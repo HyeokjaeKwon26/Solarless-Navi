@@ -14,7 +14,8 @@
 - **눈부심 회피 경로**: 예상 통과시각의 태양 방향·고도, 차량 진행방향, 직접 일사와 차광을 이용해 전방 눈부심을 비교합니다.
 - **그늘 우선 경로**: OSM 건물·터널과 SRTM/DEM 지형 단면이 태양 광선을 차단하는지 2.5D로 계산하고, 직사광선 노출 예상시간이 가장 짧은 유의미한 대안을 우선합니다.
 - **빠른 초기 결과**: 공통 휴리스틱 결과를 먼저 표시한 뒤, 필요한 장면 타일이 준비되면 같은 분석 등급끼리 다시 비교합니다.
-- **자동차용 안내**: 주소 우선 검색, 자동차 도로에 맞춘 목적지, 음성 회전 안내, 이탈 재탐색, heading-up, 자동 재중앙 정렬과 선택형 PiP를 제공합니다.
+- **자동차용 안내**: 주소 우선 검색, 자동차 도로에 맞춘 목적지, 음성 회전 안내, 이탈 재탐색, heading-up, 자동 재중앙 정렬, 선택형 PiP와 저장된 경유지·안내 이어가기, 평행도로 방향·연속 위치 검사를 제공합니다.
+- **출발시각·지속 눈부심 통합 비교 (1.3.40–1.3.45)**: 사전계산 건물·지형 차광을 반영해 출발 시각별 눈부심을 다시 계산하고 허용 도착 시간 안에서 경로와 출발 시각을 함께 비교하며, 연속 눈부심 회피 우회 탐색(주행 전 최대 +2분 후보 추가 확인)과 주행 복기 눈부심 평가·음성/GPS 지연 진단을 지원합니다.
 - **부분 실패 보존**: 장면 API나 타일 일부가 실패해도 OSRM 도로 경로는 유지하며, 정밀값과 휴리스틱값을 조용히 섞지 않습니다.
 
 ## 앱 화면 / App screenshots
@@ -279,7 +280,7 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## SolarLess Navi
 
-SolarLess Navi is an experimental Android-focused navigation app that compares the fastest, glare-avoidance and shade-priority routes using road geometry, solar position, buildings, tunnels and terrain.
+SolarLess Navi is an experimental Android-focused navigation app that compares the fastest, glare-avoidance and shade-priority routes using road geometry, solar position, buildings, tunnels and terrain. Latest releases through **1.3.45** add combined departure-time & detour budget comparison with cached building/terrain re-scoring, sustained-glare detour filtering (plus optional +2 min pre-drive glare candidates), parallel-road heading inspection, confirmed itinerary / saved-route resume, and post-drive glare recall with voice-latency, battery, thermal, and GPS diagnostics.
 
 ### Scientific calculation
 
