@@ -2654,6 +2654,64 @@ test('departure shortcut stops analysis when closed and rejects late results fro
     expect(state.errors).toEqual([]);
 });
 
+test('departure worker screens with saved buildings, then ignores expired, wrong-version and malformed data',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    await page.setViewportSize({width:320,height:740});
+    await page.evaluate(async()=>{
+        await SceneShadow.storageStats();
+        const db=await new Promise((resolve,reject)=>{
+            const r=indexedDB.open('solarless-scene-cache',2);
+            r.onsuccess=()=>resolve(r.result);
+            r.onerror=()=>reject(r.error);
+        });
+        const date=new Date('2026-12-21T13:30:00Z'),origin={lat:42,lng:-71};
+        const sun=SolarPhysics.spaPosition(date,origin.lat,origin.lng),theta=sun.azimuth*Math.PI/180;
+        const x=100*Math.sin(theta),y=100*Math.cos(theta);
+        const polygon=[[-10,-10],[10,-10],[10,10],[-10,10]].map(([u,v])=>{
+            const p=SceneShadow.unprojectPoint(x+u,y+v,origin);
+            return [p.lat,p.lng];
+        });
+        const group={grid:{latOrigin:41.99,lngOrigin:-71.01,cosLat:.74},tileSizeM:5000,
+            files:{'0:0':'0_0.json'},identity:'test',errorM:2};
+        const tile={key:'0:0',schema:3,tileSizeM:5000,grid:group.grid,terrain:[[42,-71,0]],
+            buildings:[{ground:0,heightLower:60,heightUpper:60,minHeightLower:0,minHeightUpper:0,polygon}]};
+        const target=SceneShadow.unprojectPoint(3*x,3*y,origin);
+        const analyzed=ShadowRouter.analyzeRouteSegments([[-71,42],[target.lng,target.lat]],date,60);
+        const r={id:'saved',durationSec:60,distanceMeters:300,analysisMode:'heuristic',analyzed,raw:{},departureTiles:[group]};
+        window.originalGlare=analyzed.segments[0].glareRisk;
+        window.reopen=async (patch={})=>{
+            RouteCompareView.close();
+            await new Promise((resolve,reject)=>{
+                const tx=db.transaction('tiles','readwrite');
+                tx.objectStore('tiles').put({value:JSON.stringify(tile),manifestIdentity:group.identity,
+                    expiresAt:Date.now()+60000,...patch},group.identity+':tile:0_0.json');
+                tx.oncomplete=resolve;
+                tx.onerror=()=>reject(tx.error);
+            });
+            RouteCompareView.show([r],r,r,true);
+            return analyzed.segments[0].glareRisk;
+        };
+        await window.reopen();
+    });
+    const shade=page.locator('#glare-screened');
+    await expect(shade).toBeVisible();
+    await expect(page.locator('#departure-coverage')).toContainText('1 min → 0 s');
+    await expect(page.locator('#route-compare-map path[stroke="#0d9488"]')).toHaveCount(1);
+    await shade.click();
+    await expect(page.locator('#glare-position')).toContainText('Building shade likely');
+    expect(await page.locator('.map-review-card').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    for(const patch of [{expiresAt:0},{manifestIdentity:'other'},{value:'{'}]) {
+        expect(await page.evaluate(async p=>(await reopen(p))===originalGlare,patch)).toBe(true);
+        await expect(page.locator('#departure-results')).toBeVisible();
+        await expect(page.locator('#departure-status')).toBeEmpty();
+        await expect(page.locator('#glare-total')).toContainText('1 min');
+        await expect(shade).toBeHidden();
+        await expect(page.locator('#departure-method')).toContainText('No building or terrain shade');
+    }
+    expect(state.errors).toEqual([]);
+});
+
 test('departure window calculates offline, switches time and restores the original route on a narrow phone',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});
     await page.goto('./');

@@ -20,10 +20,11 @@
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         for (const sample of timeline.samples) {
-            if (!sample.high) continue;
+            if (!sample.high && !sample.source) continue;
             const start = sample.start / timeline.total * canvas.width;
             const width = (sample.end - sample.start) / timeline.total * canvas.width;
-            ctx.fillStyle = sample.uncertain ? root.RoutePresentation.colors.uncertain : root.RoutePresentation.colors.glare;
+            const colors=root.RoutePresentation.colors;
+            ctx.fillStyle = sample.source ? root.RoutePresentation.screenedColor : sample.uncertain ? colors.uncertain : colors.glare;
             ctx.fillRect(start, 0, Math.max(1, width), canvas.height);
         }
         // Match the dashed map legend for intervals missing weather or shade.
@@ -43,7 +44,7 @@
         const limit=el('departure-limit'), suggest=el('departure-suggest');
         const dialog=el('route-compare-select').closest('.map-review-card');
         const cache=new WeakMap();
-        let analysis, worker, timeout, data, selected=0, frame, tripSeconds;
+        let analysis, worker, timeout, data, selected=0, frame, tripSeconds, tiles, preview;
         const clock=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
         function cancel() {
             clearTimeout(timeout);
@@ -66,63 +67,90 @@
                 : t('눈부심 ','Glare ')+(saved>0?'−':'+')+duration(Math.abs(saved));
             pick.setAttribute('aria-valuetext',label+' · '+t('눈부심 예상 ','Glare potential ')+duration(row.strong));
             [...bars.children].forEach((bar,i)=>bar.classList.toggle('current',i===Number(pick.value)));
-            renderGlare(row.high);
+            const removed=row.openStrong-row.strong;
+            const note=el('departure-coverage');
+            note.hidden=!row.checked && !(row.strong && data.rows.some(r=>r.checked));
+            if (!note.hidden && !row.checked) note.textContent=t('이 시각은 차폐 자료 부족','No shade data for this time');
+            if (row.checked) {
+                note.textContent=removed<.01 ? t('확인한 구간에서 차폐 효과 없음','No shielding found in checked stretches')
+                    : t('건물·지형 반영 전 ','Before shade ')+duration(row.openStrong)+' → '+duration(row.strong);
+                if (row.checked<row.openStrong-.01) note.textContent+=t(' · 일부 구간만 분석',' · Partial coverage');
+            }
+            renderGlare(row.high,undefined,row.shield);
         }
         function updateSuggestion() {
             const best=root.DepartureWindow.recommend(data.rows,Number(limit.value));
             const row=data.rows[best], saved=data.rows[0].strong-row.strong;
-            suggest.textContent=best ? t('추천 ','Try ')+clock(data.startTimestamp+row.minutes*60000)+' · −'+duration(saved)
-                : t('늦출 이점 불분명','No clear benefit');
-            suggest.disabled=!best;
+            suggest.textContent=worker ? t('추천 계산 중…','Comparing…')
+                : best ? t('추천 ','Try ')+clock(data.startTimestamp+row.minutes*60000)+' · −'+duration(saved)
+                : t('범위 내 추천 없음','No later start suggested');
+            suggest.disabled=!best || !!worker;
             suggest.onclick=()=>{ pick.value=best; showSlot(); };
         }
-        function display(result) {
-            cancel();
+        function display(result, pending=false) {
+            if (!pending) cancel();
             data=result;
             results.hidden=false;
-            status.textContent='';
+            status.textContent=pending?t('저장된 지도에서 그림자 계산 중…','Checking shadows on saved maps…'):'';
             el('route-compare-summary').hidden=true;
             el('departure-arrival').hidden=false;
             const {rows,startTimestamp,forecast}=data;
             pick.max=rows.length-1;
             pick.value=Math.round(selected/rows[1].minutes);
-            const max=Math.max(1,...rows.map(row=>row.strong));
+            const max=Math.max(1,...rows.map(row=>row.openStrong??row.strong));
             bars.replaceChildren(...rows.map(row=>{
                 const bar=document.createElement('span');
                 bar.style.left=(row.minutes/60*100)+'%';
-                bar.style.height=Math.max(4,row.strong/max*100)+'%';
-                if (!row.strong) bar.className='no-glare';
+                const before=row.openStrong??row.strong;
+                bar.style.height=Math.max(4,before/max*100)+'%';
+                if (!before) bar.className='no-glare';
+                if (before>row.strong) bar.style.setProperty('--unblocked',row.strong/before*100+'%');
                 return bar;
             }));
             el('departure-start').textContent=clock(startTimestamp);
-            el('departure-method').textContent=t('막대 높이 = 눈부심 예상 시간 · ','Bar height = glare duration · ')+(forecast?t('예보 반영','Forecast'):t('맑은 하늘 가정','Clear sky'))+
-                t(' · 기기 시각 · 주행 시간 고정 · 건물·지형 차폐 제외',' · Device time · Fixed trip time · No building or terrain shade');
+            const checked=rows.some(row=>row.checked);
+            el('departure-method').textContent=(checked ? t('노랑은 눈부심 가능 · 청록은 건물·지형에 가릴 것으로 예상',
+                'Yellow: possible glare · Teal: likely blocked by buildings or terrain')
+                : t('막대는 눈부심 예상 시간 · 건물·지형 차폐 미반영','Glare duration · No building or terrain shade'))+
+                (forecast?t(' · 예보 반영',' · Forecast'):t(' · 맑은 하늘 가정',' · Clear sky'))+
+                t(' · 기기 시각 · 주행 시간 고정',' · Device time · Fixed trip time');
             updateSuggestion();
             showSlot();
         }
         function fail() {
             cancel();
+            if (preview) { display(preview); return; }
             status.textContent=t('시간별 분석을 완료하지 못했습니다. 원래 경로를 표시합니다.',
                 'Departure comparison unavailable. Showing original route.');
         }
         function start() {
             cancel();
+            preview=null;
             results.hidden=true;
             el('route-compare-summary').hidden=false;
             el('departure-arrival').hidden=true;
             data=null;
-            if (cache.has(analysis)) { display(cache.get(analysis)); return; }
+            const cached=cache.get(analysis);
+            if (cached && cached.tiles===tiles) { display(cached.result); return; }
             status.textContent=t('출발 시각별 눈부심 계산 중','Comparing departure times');
             try {
-                const input=root.DepartureWindow.prepare(analysis);
+                const input=root.DepartureWindow.prepare(analysis,tiles);
                 if (!input) { fail(); return; }
                 const task=worker=new Worker('js/departure-window.js');
                 task.onmessage=event=>{
                     if (task!==worker) return;
                     const msg=event.data;
                     if (msg.failed) { fail(); return; }
+                    if (msg.preview) {
+                        preview=msg.preview;
+                        display(preview,true);
+                        clearTimeout(timeout);
+                        timeout=setTimeout(fail,6500);
+                        return;
+                    }
                     if (msg.result) {
-                        cache.set(analysis,msg.result);
+                        preview=null;
+                        cache.set(analysis,{tiles,result:msg.result});
                         display(msg.result);
                     } else status.textContent=t('계산 중 ','Calculating ')+msg.done+'/'+msg.total;
                 };
@@ -148,11 +176,13 @@
             resize();
         };
         pick.oninput=()=>{
+            selected=data.rows[Number(pick.value)].minutes;
             cancelAnimationFrame(frame);
             frame=requestAnimationFrame(showSlot);
         };
         limit.onchange=updateSuggestion;
-        return {cancel,update(next,keep,seconds) {
+        return {cancel,update(next,keep,seconds,references) {
+            tiles=references;
             if (!keep || next.startTimestamp!==analysis?.startTimestamp) selected=0;
             tripSeconds=seconds;
             analysis=next;
@@ -202,6 +232,7 @@
                             <button id="departure-suggest"></button>
                         </div>
                         <p id="departure-method"></p>
+                        <p id="departure-coverage" hidden></p>
                     </div>
                 </section>
                 <div id="route-compare-map"></div>
@@ -214,6 +245,7 @@
                     <output id="glare-position" for="glare-scrubber"></output>
                     <div class="glare-actions">
                         <button id="glare-longest"></button>
+                        <button id="glare-screened" hidden></button>
                         <button id="glare-overview">${t('경로 전체','Full route')}</button>
                     </div>
                 </section>
@@ -268,7 +300,10 @@
             const location = p1.map((n,i) => n + (p2[i] - n) * sample.fraction);
             const road = root.NavigationGuidance.roadAt(route, {isSnapped:true,
                 segmentIndex:route.analyzed.segments[sample.index].geometryIndex ?? sample.index});
-            const condition = sample.uncertain ? t('눈부심 가능 · 자료 제한','Possible glare · limited data')
+            const condition = sample.source===3 ? t('건물·지형 차폐 예상','Building and terrain shade likely')
+                : sample.source===1 ? t('건물 차폐 예상','Building shade likely')
+                : sample.source===2 ? t('지형 차폐 예상','Terrain shade likely')
+                : sample.uncertain ? t('눈부심 가능 · 자료 제한','Possible glare · limited data')
                 : sample.high ? t('강한 눈부심 예상','Strong glare predicted') : t('강한 눈부심 예측 없음','No strong glare predicted');
             const label = [t('출발 후 ','After ') + duration(seconds), road?.name || road?.ref, condition].filter(Boolean).join(' · ');
             el('glare-position').textContent = label;
@@ -277,18 +312,30 @@
             if (!marker) {
                 marker = root.L.circleMarker(location, {radius:7,color:'#fff',weight:3,fillOpacity:1,interactive:false}).addTo(highlights);
             }
-            marker.setLatLng(location).setStyle({fillColor:sample.high ? (sample.uncertain ? '#eab308' : '#f59e0b') : '#0284c7'});
+            marker.setLatLng(location).setStyle({fillColor:sample.source ? root.RoutePresentation.screenedColor
+                : sample.high ? (sample.uncertain ? '#eab308' : '#f59e0b') : '#0284c7'});
             if (follow && !map.getBounds().pad(-.12).contains(location)) map.panTo(location,{animate:false});
         }
         slider.oninput = () => seek(Number(slider.value), true);
         overview.onclick = () => { overviewActive=true; fit(layer.getBounds()); };
-        longest.onclick = () => {
-            const run = timeline.longest;
+        function focusRun(run) {
             if (!run) return;
             overviewActive=false;
             const segments = route.analyzed.segments.slice(run.first, run.last + 1);
             fit(root.L.latLngBounds([segments[0].p1, ...segments.map(s => s.p2)]));
             seek(run.start, false);
+        }
+        longest.onclick = () => focusRun(timeline.longest);
+        const screened=el('glare-screened');
+        let nextRun=0;
+        screened.onclick=()=>{
+            const runs=timeline.screenedRuns;
+            if (!runs.length) return;
+            const run=runs[nextRun];
+            focusRun(run);
+            el('glare-position').textContent+=' · '+duration(run.seconds);
+            screened.textContent=t('차폐 ','Shade ')+(nextRun+1)+' / '+runs.length;
+            nextRun=(nextRun+1)%runs.length;
         };
 
         function draw(keepPosition = false) {
@@ -321,18 +368,22 @@
             el('compare-details').textContent = details.join(' · ');
 
             renderGlare(null,keep ? elapsed : 0);
-            departures.update(route.analyzed,keep,route.durationSec);
+            departures.update(route.analyzed,keep,route.durationSec,route.departureTiles);
             map.invalidateSize();
             if (!keep) { overviewActive=true; fit(layer.getBounds()); }
         }
 
-        function renderGlare(mask, elapsed = Number(slider.value)) {
+        function renderGlare(mask, elapsed = Number(slider.value), shield=null) {
             const segments = route.analyzed.segments || [];
             highlights.clearLayers();
             marker = null;
-            timeline = root.RoutePresentation.glareTimeline(segments,mask);
-            const runs = root.RoutePresentation.segmentRuns(segments,0,Infinity,mask);
-            for (const color of [root.RoutePresentation.colors.glare,root.RoutePresentation.colors.uncertain]) {
+            timeline = root.RoutePresentation.glareTimeline(segments,mask,shield);
+            timeline.screenedRuns.sort((a,b)=>b.seconds-a.seconds);
+            nextRun=0;
+            screened.hidden=!timeline.screenedRuns.length;
+            screened.textContent=t('차폐 구간','View shade');
+            const runs = root.RoutePresentation.segmentRuns(segments,0,Infinity,mask,shield);
+            for (const color of [root.RoutePresentation.colors.glare,root.RoutePresentation.colors.uncertain,root.RoutePresentation.screenedColor]) {
                 const hot = runs.filter(run => run.style.color === color);
                 if (hot.length) root.L.polyline(hot.map(run=>run.points), {...hot[0].style,weight:7,lineCap:'butt',interactive:false}).addTo(highlights);
             }

@@ -2,6 +2,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const presentation = require('../js/route-presentation');
 
+test('screened portions are a solid overlay with distinct building and terrain intervals',()=>{
+    const segments=[0,1,2,3,4].map(i=>({p1:[0,i],p2:[0,i+1],segmentDurationSec:10}));
+    const mask=Uint8Array.of(1,0,0,0,1),shield=Uint8Array.of(0,1,1,2,0);
+    const timeline=presentation.glareTimeline(segments,mask,shield);
+    assert.equal(timeline.strongSeconds,20);
+    assert.equal(timeline.longest.seconds,10);
+    assert.deepEqual(timeline.screenedRuns.map(r=>[r.start,r.seconds,r.source]),[[10,20,1],[30,10,2]]);
+    assert.equal(presentation.sampleAt(timeline,30).source,2);
+    const runs=presentation.segmentRuns(segments,0,Infinity,mask,shield);
+    assert.equal(runs.length,3);
+    assert.equal(runs[1].style.color,presentation.screenedColor);
+    assert.equal(runs[1].style.dashArray,null);
+    assert.equal(runs[1].points.length,4);
+});
+
 test('a departure preview highlights only its own intervals, even on previously confirmed shade',()=>{
     const segments=[0,1,2,3].map(i=>({p1:[0,i],p2:[0,i+1],segmentDurationSec:30,confirmedShade:true,glareRisk:0}));
     const mask=Uint8Array.from([1,0,1,1]);

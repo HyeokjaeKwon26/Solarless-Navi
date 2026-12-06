@@ -43,6 +43,47 @@ const VersionUtils = sandbox.SolarlessVersionUtils;
 const SolarPhysics = sandbox.SolarPhysics;
 vm.runInContext(fs.readFileSync(path.join(root,'js/departure-window.js'),'utf8'),sandbox);
 const Departures = sandbox.DepartureWindow;
+vm.runInContext(fs.readFileSync(path.join(root,'js/departure-shadows.js'),'utf8'),sandbox);
+
+test('departure shadows follow the new sun ray, require reliable heights and keep gaps exposed',async()=>{
+    const s={lat:42,lng:-71,seconds:60};
+    const group={grid:{latOrigin:41.99,lngOrigin:-71.01,cosLat:.74},tileSizeM:5000,
+        files:{'0:0':'0_0.json'},identity:'test',errorM:2};
+    const at=(x,y)=>{
+        const p=SceneShadow.unprojectPoint(x,y,s);
+        return [p.lat,p.lng];
+    };
+    const building={ground:0,groundVerticalErrorM:2,heightLower:32,heightUpper:35,minHeightUpper:0,minHeightLower:0,
+        polygon:[at(100,-15),at(116,-15),at(116,15),at(100,15)]};
+    const terrain=[[42,-71,0],...[250,600,1200,2400].map(y=>[...at(0,y),y===250?100:0])];
+    const input={samples:[s,s,s],departureTiles:[group]};
+    async function run(read) {
+        const rows=[[90,8],[0,8],[270,8],[90,42]].map(([azimuth,altitude])=>({
+            high:Uint8Array.of(1,1,1),shield:new Uint8Array(3),checked:0,strong:180,weighted:144,
+            rays:new Map([0,1,2].map(i=>[i,{azimuth:i===1?azimuth:270,altitude,risk:.8}]))
+        }));
+        await sandbox.DepartureShadows.refine(input,{rows},read);
+        return rows;
+    }
+    let reads=0;
+    const rows=await run(async(g,k)=>{reads++;assert.equal(k,'0:0');return {terrain,buildings:[building]};});
+    assert.equal(reads,1);
+    assert.deepEqual(rows.map(r=>r.shield[1]),[1,2,0,0]);
+    assert.deepEqual(rows.map(r=>r.longest),[60,60,180,180]);
+    assert.deepEqual(rows.map(r=>r.strong),[120,120,180,180]);
+    assert.equal(rows[0].burden,276);
+    assert.equal(rows[0].openStrong,180);
+    assert.equal(rows[0].checked,180);
+    for(const read of [async()=>null,async()=>{throw Error('evicted');},
+        async()=>({terrain:[],buildings:[building]}),
+        async()=>({terrain:terrain.slice(0,2),buildings:[{...building,groundVerticalErrorM:30}]})]){
+        for(const row of await run(read)) {
+            assert.equal(row.strong,180);
+            assert.equal(row.longest,180);
+            assert.equal(row.shield.some(Boolean),false);
+        }
+    }
+});
 
 test('departure windows match full route recalculation at every offset on a winter California trip', () => {
     const raw=require('../docs/data/us-route-candidates.json').routes['WE-L'][0];

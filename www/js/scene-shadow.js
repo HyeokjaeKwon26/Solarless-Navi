@@ -599,6 +599,20 @@
         });
     }
 
+    // Read only the version used to plan this route. Departure previews must
+    // never trigger archive downloads, touch LRU entries or extend expiry.
+    async function readDepartureTile(group, key) {
+        const file = group.files[key];
+        if (!file || !group.identity) return null;
+        const stored = await readStoredSceneValue('tiles', group.identity + ':tile:' + file);
+        if (!stored || stored.manifestIdentity !== group.identity || !(stored.expiresAt > Date.now()) ||
+            typeof stored.value !== 'string' || stored.value.length > 16 * 1024 * 1024) return null;
+        const tile = JSON.parse(stored.value);
+        if (tile?.key !== key || tile.schema !== 3 || tile.tileSizeM !== group.tileSizeM ||
+            !['latOrigin','lngOrigin','cosLat'].every(k => tile.grid?.[k] === group.grid[k])) return null;
+        return tile;
+    }
+
     async function writeStoredSceneValue(storeName, key, value) {
         if (storeName === 'tiles') return storeSceneEntries([{key,value}]);
         const db = await openPrecomputedDb();
@@ -1618,6 +1632,11 @@
         const precisionReady = terrainAvailable && buildingGroundAvailable && segmentCount > 0 &&
             coveredSegments === segmentCount;
         return {
+            departureTiles: manifest.schema === 3 && manifest.grid ? [{
+                identity: await manifestCacheIdentity(manifest), grid: manifest.grid,
+                tileSizeM: manifest.tileSizeM, errorM: manifest.uncertaintyModel?.terrain?.relativeVerticalErrorM,
+                files: Object.fromEntries([...loadedTileKeys].map(key=>[key,manifest.tiles[key].file]))
+            }] : [],
             origin,
             baseElevation: terrainSamples[0] && finite(terrainSamples[0].elevation) ? terrainSamples[0].elevation : null,
             buildings: relevantBuildings,
@@ -1749,6 +1768,7 @@
         };
         return {
             ...parts[0], origin, buildings: mergedBuildings, tunnels: [...tunnels.values()], terrainSamples: mergedTerrain,
+            departureTiles: parts.flatMap(part=>part.departureTiles || []),
             terrainProfiles,
             terrainGrid: buildTerrainGrid(mergedTerrain), buildingGrid: buildBuildingGrid(mergedBuildings),
             segmentCoverage, coverage: {
@@ -2119,6 +2139,7 @@
 
     return {
         statusAt, repairTile, storageStats:sceneStorageStats, trimStorage:pruneStoredSceneTiles, clearStorage:clearSceneStorage,
+        readDepartureTile, sceneTileKeyForCoordinate,
         projectPoint,
         unprojectPoint,
         pointInPolygon,

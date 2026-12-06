@@ -5,6 +5,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     const colors = Object.freeze({ glare: '#f59e0b', uncertain: '#eab308', shade: '#7c3aed', estimated: '#0e7490', normal: '#0284c7', alternative: '#64748b' });
+    // Only the departure comparison has a separate shielding overlay.
+    const screenedColor = '#0d9488';
     function assessment(segment) {
         const risk = Number(segment?.glareRisk) || 0;
         const knownShade = typeof segment?.occlusionRatio === 'number' && Number.isFinite(segment.occlusionRatio);
@@ -22,13 +24,14 @@
         const color = segmentColor(segment);
         return { color, dashArray: color === colors.uncertain ? '7 7' : null };
     }
-    function segmentRuns(segments, from = 0, limit = Infinity, departureMask = null) {
+    function segmentRuns(segments, from = 0, limit = Infinity, departureMask = null, shield = null) {
         const runs = [];
         let run;
         for (let i = from; i < segments.length; i++) {
             const segment = segments[i];
-            if (departureMask && !departureMask[i]) { run=null; continue; }
-            const style = departureMask ? {color:colors.uncertain,dashArray:'7 7'} : segmentStyle(segment);
+            if (departureMask && !departureMask[i] && !shield?.[i]) { run=null; continue; }
+            const style = shield?.[i] ? {color:screenedColor,dashArray:null}
+                : departureMask ? {color:colors.uncertain,dashArray:'7 7'} : segmentStyle(segment);
             const end = run?.points.at(-1);
             if (!run || i - run.start >= limit || run.style.color !== style.color ||
                 end[0] !== segment.p1[0] || end[1] !== segment.p1[1]) {
@@ -47,15 +50,26 @@
         return [minutes ? minutes + (ko ? '분' : ' min') : '',
             rest || !minutes ? rest + (ko ? '초' : ' s') : ''].filter(Boolean).join(' ');
     }
-    function glareTimeline(segments, departureMask = null) {
+    function glareTimeline(segments, departureMask = null, shield = null) {
         const samples = [];
+        const screenedRuns = [];
+        let screened = null;
         let elapsed = 0, strongSeconds = 0, uncertainSeconds = 0, longest = null, run = null;
         for (const [index, segment] of segments.entries()) {
             const seconds = segment.segmentDurationSec;
             if (!Number.isFinite(seconds) || seconds <= 0) continue;
             const state = departureMask ? {uncertain:!!departureMask[index],warningRisk:0} : assessment(segment);
             const high = state.uncertain || state.warningRisk > 0;
-            samples.push({ index, start: elapsed, end: elapsed + seconds, high, uncertain: state.uncertain });
+            const source=shield?.[index] || 0;
+            samples.push({ index, start: elapsed, end: elapsed + seconds, high, uncertain: state.uncertain, source });
+            if (source) {
+                if (!screened || screened.source!==source) {
+                    screened={start:elapsed,first:index,seconds:0,source};
+                    screenedRuns.push(screened);
+                }
+                screened.last=index;
+                screened.seconds+=seconds;
+            } else screened=null;
             if (high) {
                 strongSeconds += seconds;
                 if (state.uncertain) uncertainSeconds += seconds;
@@ -66,7 +80,7 @@
             } else run = null;
             elapsed += seconds;
         }
-        return { samples, total: elapsed, strongSeconds, uncertainSeconds, longest };
+        return { samples, total: elapsed, strongSeconds, uncertainSeconds, longest, screenedRuns };
     }
     function sampleAt(timeline, seconds) {
         if (!timeline.samples.length || !Number.isFinite(seconds)) return null;
@@ -118,6 +132,6 @@
             previewAddress: 'Preview from your selected origin · Guidance starts from current GPS.'
         };
     }
-    return { colors, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels,
+    return { colors, screenedColor, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels,
         elapsedLabel, glareTimeline, sampleAt };
 });

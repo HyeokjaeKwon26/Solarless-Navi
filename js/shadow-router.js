@@ -2041,6 +2041,7 @@ window.ShadowRouter = (function () {
                 )
             };
             if (refinedAnalyzed) route.sceneAnalysis = refinedAnalyzed;
+            if (scene?.departureTiles?.length) route.departureTiles = scene.departureTiles;
             route.sceneCoverage = scene && scene.coverage ? { ...scene.coverage } : route.analyzed.sceneCoverage;
             route.sceneSource = scene && scene.source ? scene.source : route.analyzed.sceneSource;
             route.fallbackReason = fallbackReason || null;
