@@ -2064,6 +2064,46 @@ async function expectCenteredVehicle(page, selector) {
     }, selector)).toBeLessThan(3);
 }
 
+async function driveToNearbyStop(page) {
+    await page.evaluate(()=>{
+        window.initialWatch=window.__solarlessProcessNavigationPosition;
+        const now=Date.now.bind(Date);
+        let elapsed=0;
+        Date.now=()=>now()+elapsed;
+        window.moveToFix=(fraction,speed=0)=>{
+            elapsed+=2500;
+            testGps.emit({latitude:42.36+.0006*fraction,longitude:-71.07+.0003*fraction,speed,heading:20});
+        };
+        moveToFix(.25,8);moveToFix(.5,8);moveToFix(.75,8);
+    });
+    await expect(page.locator('body')).not.toHaveClass(/free-drive-active/);
+    await page.evaluate(()=>moveToFix(1));
+}
+
+test('3D arrival clears the old route and accepts a new destination in the same drive', async ({page}) => {
+    const state=await fixtures(page,{pitched:true});
+    await captureJourneyControls(page);
+    await captureDrivingMap(page);
+    await page.goto('./');
+    await selectDestination(page,'Nearby');
+    await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    await driveToNearbyStop(page);
+    await expect(page.locator('#btn-arrival-summary')).toBeVisible();
+    await expectCenteredVehicle(page,'.driving-vehicle');
+    await expect.poll(()=>page.evaluate(async()=> (await drivingTestMap.getSource('driving-route').getData()).features.length)).toBe(0);
+    await expect(page.locator('.driving-end')).toBeHidden();
+    await changeDestination(page,'Bravo');
+    await expect(page.locator('#btn-arrival-summary')).toBeHidden();
+    await expect(page.locator('#btn-map-start-nav')).toContainText('Stop Nav');
+    expect(await page.evaluate(()=>{
+        const s=journeyTestApi.state();
+        return [s.live,s.free,!!s.route,s.completedStop,testGps.watchers(),initialWatch===window.__solarlessProcessNavigationPosition];
+    })).toEqual([true,false,true,null,1,true]);
+    expect(state.errors).toEqual([]);
+});
+
 test('arrival keeps the same GPS watch and screen lock until the driver stops free drive', async ({page}) => {
     const state = await fixtures(page, {brokenMap:true});
     await captureJourneyControls(page);
@@ -2082,19 +2122,7 @@ test('arrival keeps the same GPS watch and screen lock until the driver stops fr
     await selectDestination(page,'Nearby');
     await page.locator('#btn-map-start-nav').click();
     await establishMapFix(page);
-    await page.evaluate(()=>{
-        window.initialWatch=window.__solarlessProcessNavigationPosition;
-        const now=Date.now.bind(Date);
-        let elapsed=0;
-        Date.now=()=>now()+elapsed;
-        window.moveToFix=(fraction,speed=0)=>{
-            elapsed+=2500;
-            testGps.emit({latitude:42.36+.0006*fraction,longitude:-71.07+.0003*fraction,speed,heading:20});
-        };
-        moveToFix(.25,8);moveToFix(.5,8);moveToFix(.75,8);
-    });
-    await expect(page.locator('body')).not.toHaveClass(/free-drive-active/);
-    await page.evaluate(()=>moveToFix(1));
+    await driveToNearbyStop(page);
     await expect(page.locator('#btn-arrival-summary')).toBeVisible();
     await expect(page.locator('#arrival-modal')).toBeHidden();
     await expect(page.locator('#btn-map-start-nav')).toContainText('Stop free drive');

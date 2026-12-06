@@ -1664,7 +1664,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (directMapBtn) {
                     directMapBtn.innerHTML = isLiveNavActive ?
-                        `<i class="fa-solid fa-square"></i> ${I18n.getText('mapStopNav')}` :
+                        `<i class="fa-solid fa-square"></i> ${I18n.getText(isFreeDriveMode ? 'freeDriveStop' : 'mapStopNav')}` :
                         `<i class="fa-solid fa-play"></i> ${I18n.getText('mapStartNav')}`;
                 }
                 updateDrawerPrimaryActionButton();
@@ -3618,6 +3618,12 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('arrival-modal').classList.add('hidden');
         }
         document.getElementById('btn-arrival-summary').hidden = !enabled || !completedStop;
+        if (isLiveNavActive) {
+            const direct = document.getElementById('btn-map-start-nav');
+            direct.classList.remove('reroute-mode');
+            direct.innerHTML = '<i class="fa-solid fa-square"></i> ' + I18n.getText(enabled ? 'freeDriveStop' : 'mapStopNav');
+            document.getElementById('live-gps-nav-btn').classList.remove('reroute-mode');
+        }
         const destinationBar = document.getElementById('bar-dest-text');
         const originChip = document.getElementById('orig-chip-text');
         if (enabled) {
@@ -4316,13 +4322,15 @@ document.addEventListener('DOMContentLoaded', () => {
                             JourneyUI.requestState('ready',routeData.recovery?.reason);
                             rerouteRecorded = true;
                             if (rerouteReason === 'destination-change') {
-                                DriveArchive.record('trip-redirect', {id:navigationSessionStartedAt});
+                                const leavingFreeDrive = isFreeDriveMode;
+                                if (!leavingFreeDrive) DriveArchive.record('trip-redirect', {id:navigationSessionStartedAt});
                                 if (liveDestinationWatchdog !== null) {
                                     clearTimeout(liveDestinationWatchdog);
                                     liveDestinationWatchdog = null;
                                 }
                                 liveDestinationBackup = null;
                                 isFreeDriveMode = false;
+                                if (leavingFreeDrive) beginTripTiming(Date.now());
                                 refreshDrivingFocus();
                                 setFreeDriveUi(false);
                                 ensureRouteSummaryCycling();
@@ -5561,6 +5569,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function beginTripTiming(navStartTime) {
+        const navStartDistanceMeters = selectedRouteObj ? (selectedRouteObj.distanceMeters || 0) : 0;
+        navigationSessionStartedAt = navStartTime;
+        tripEta=!isFreeDriveMode&&isRealTimeMode?{...etaLearning.estimate(selectedRouteObj),key:EtaLearning.routeKey(selectedRouteObj)}:null;
+        if(!isFreeDriveMode&&isRealTimeMode)etaLearning.start(selectedRouteObj);else etaLearning.cancel();
+        if (!isFreeDriveMode) DriveArchive.record('trip-start', {id:navStartTime,predictedDurationSec:selectedRouteObj?.durationSec*(tripEta?.factor||1),baseDurationSec:selectedRouteObj?.durationSec,
+            solar:JourneyPolicy.solarTradeoff(routeData?.routes?.fastest, selectedRouteObj)});
+        navigationSessionStartDistanceMeters = navStartDistanceMeters;
+    }
+
     function handleDestinationArrival(navStartTime, navStartDistanceMeters) {
         journeyControls?.invalidate();
         try{etaLearning.finish(selectedRouteObj,true);renderEtaSettings();}catch{renderEtaSettings(true);}
@@ -5603,11 +5621,6 @@ document.addEventListener('DOMContentLoaded', () => {
         clearRouteFromMap();
         DriveExperience.arrival(false, 0, null, null);
         updateTurnBannerText(null, 0, true);
-        for (const id of ['live-gps-nav-btn', 'btn-map-start-nav']) {
-            const button = document.getElementById(id);
-            button.classList.remove('reroute-mode');
-            button.innerHTML = '<i class="fa-solid fa-square"></i> ' + (isKo ? '자유 주행 종료' : 'Stop free drive');
-        }
         setFreeDriveUi(true);
         journeyControls?.arrival();
         journeyControls?.render();
@@ -5746,15 +5759,9 @@ document.addEventListener('DOMContentLoaded', () => {
         recenterMapToVehicle();
 
         const navStartTime = Date.now();
-        const navStartDistanceMeters = selectedRouteObj ? (selectedRouteObj.distanceMeters || 0) : 0;
-        navigationSessionStartedAt = navStartTime;
-        tripEta=!isFreeDriveMode&&isRealTimeMode?{...etaLearning.estimate(selectedRouteObj),key:EtaLearning.routeKey(selectedRouteObj)}:null;
-        if(!isFreeDriveMode&&isRealTimeMode)etaLearning.start(selectedRouteObj);else etaLearning.cancel();
-        if (!isFreeDriveMode) DriveArchive.record('trip-start', {id:navStartTime,predictedDurationSec:selectedRouteObj?.durationSec*(tripEta?.factor||1),baseDurationSec:selectedRouteObj?.durationSec,
-            solar:JourneyPolicy.solarTradeoff(routeData?.routes?.fastest, selectedRouteObj)});
+        beginTripTiming(navStartTime);
         lastReliableFixAt = 0;
         routingUnavailable = false;
-        navigationSessionStartDistanceMeters = navStartDistanceMeters;
         navigationSessionArrived = false;
         if (!isFreeDriveMode) saveActiveNavigationSession();
         precisionReroutePending = false;
