@@ -1106,7 +1106,7 @@ test('voice preview cannot interrupt active guidance',async({page})=>{
 test('registering Home requires choosing and confirming an address instead of saving the first hit', async ({page}) => {
     const state=await fixtures(page,{brokenMap:true});
     page.removeAllListeners('dialog'); page.on('dialog',dialog=>dialog.accept('Alpha'));
-    await page.route('https://photon.komoot.io/**',route=>route.fulfill({json:{features:Object.entries(places).slice(0,2).map(([name,coordinates])=>({geometry:{coordinates},properties:{name,city:'Boston',country:'United States'}}))}}));
+    await page.route('https://photon.komoot.io/**',route=>route.fulfill({json:{features:['Alpha','Bravo'].map(name=>({geometry:{coordinates:places[name]},properties:{name,city:'Boston',country:'United States'}}))}}));
     await page.goto('./');
     await page.locator('.fav-chip-btn').first().click();
     await expect(page.locator('#destination-results [role="option"]')).toHaveCount(2);
