@@ -9,6 +9,17 @@
         feedback(); // Prune expired observations on app start, not only on export.
         let originalRecording,recording,report,map,routeLayer,rawMarker,snapMarker,trigger,timer,token=0,scenePoint,drawnRoute=-2;
         const modal=el('drive-lab-modal');
+        const skip=document.createElement('button');
+        skip.type='button';skip.id='glare-skip';skip.className='nav-btn';
+        skip.textContent=text('기억나지 않음 · 다음 시점','Unsure · next observation');
+        el('btn-glare-no').after(skip);
+        skip.onclick=()=>{
+            stop();
+            const slider=el('replay-position'),i=Number(slider.value);
+            const next=recording?.samples.findIndex((s,j)=>j>i&&s.timestamp>=recording.samples[i].timestamp+15000&&s.glarePrediction&&report.frames[j]?.accepted);
+            if(next>=0){slider.value=next;frame();}
+            else el('drive-lab-message').textContent=text('다음 평가 시점이 없습니다.','No more observation points.');
+        };
         const details=document.createElement('details');details.id='drive-evidence-details';
         const heading=document.createElement('summary');heading.textContent=text('조건별 눈부심·성능 평가','Glare conditions and performance review');
         const evidence=document.createElement('div');evidence.className='evidence-report';evidence.id='drive-evidence-report';
@@ -25,21 +36,33 @@
             heading.textContent=text('조건별 눈부심·성능 평가','Glare conditions and performance review');
             const values=feedback(),groups=root.GlareFeedback.stratify(values),evaluation=root.GlareFeedback.evaluateThreshold(values);
             const perf=root.JourneyEvidence.performanceReport(originalRecording||{});
+            const blind=root.GlareFeedback.summarize(values.filter(v=>v.blinded&&v.prediction?.evidenceKnown===true));
             const fmt=n=>Number.isFinite(n)?n.toFixed(1):'—';
-            evidence.textContent=text('눈부심 관찰은 운전자 기억에 따른 평가입니다. 자동 보정하지 않습니다.','Glare observations are driver recall, not sensor measurements. No automatic calibration.')+'\n'+
+            const timing=(group,label)=>label+' · '+group.started+'/'+group.requested+' · P90 '+fmt(group.p90StartMs)+' ms'+
+                text(' · 1초 초과 ',' · Over 1 s ')+group.overOneSecond+text(' · 오류 ',' · Errors ')+group.failures+'\n';
+            evidence.textContent=text('예측을 가린 첫 평가 ','First ratings with estimate hidden ')+blind.labelled+
+                text(' · 오탐률 ',' · False alarms ')+(blind.falsePositiveRate==null?'—':fmt(blind.falsePositiveRate*100)+'%')+
+                text(' · 누락률 ',' · Misses ')+(blind.missRate==null?'—':fmt(blind.missRate*100)+'%')+'\n'+text('눈부심 관찰은 운전자 기억에 따른 평가입니다. 자동 보정하지 않습니다.','Glare observations are driver recall, not sensor measurements. No automatic calibration.')+'\n'+
                 groups.map(g=>g.condition.split(' / ').map(v=>({'low-sun':text('낮은 태양','Low sun'),'mid-sun':text('중간 태양 고도','Mid sun'),'high-sun':text('높은 태양','High sun'),'sun-unknown':text('태양 고도 미확인','Sun elevation unknown'),shaded:text('차폐 많음','More occlusion'),exposed:text('차폐 적음','Less occlusion'),'shade-unknown':text('차폐 미확인','Occlusion unknown'),'heading-unknown':text('도로 방향 미확인','Road heading unknown'),OPEN_METEO_FORECAST:text('기상 예보 반영','Weather forecast'), 'weather-unknown':text('기상 자료 미확인','Weather unknown')})[v]||v).join(' / ')+': '+text('평가 ','labelled ')+g.labelled+text(' · 오탐 ',' · false alarms ')+g.falsePositive+text(' · 누락 ',' · misses ')+g.falseNegative+text(' · 미확인 ',' · unknown ')+g.unknown).join('\n')+'\n'+
                 (evaluation.eligible?text('날짜를 분리한 검증: ','Held-out dates: ')+(evaluation.recommendedThreshold!==null?text('검토 후보 기준값 ','Candidate threshold for review ')+evaluation.recommendedThreshold:text('기존 기준보다 개선 확인 안 됨','No verified improvement over the current threshold')):text('보정 평가 자료 부족: 4일 이상·40건 이상이며 학습/검증 각각 눈부심 유/무 5건 이상 필요','Calibration evidence insufficient: need 4+ days, 40+ observations and 5+ positives/negatives in each train/test set.'))+'\n\n'+
                 text('성능 기록 ','Performance samples ')+perf.samples+' · '+fmt(perf.minutes)+' min\n'+
                 text('배터리 소모(%p/시간): ','Battery drain (percentage points/hour): ')+fmt(perf.batteryPointsPerHour)+'\n'+
                 text('최고 배터리 온도: ','Peak battery temperature: ')+fmt(perf.maxBatteryTemperatureC)+' °C\n'+
                 text('주기적 렌더 지연 표본 p90: ','Periodic render-latency samples p90: ')+fmt(perf.p90RenderEventLatencyMs)+' ms\n'+
+                text('최고 발열 단계 ','Peak thermal status ')+fmt(perf.thermalPeak)+'\n'+
+                text('GPS → 도로 매칭 P90 ','GPS → match P90 ')+fmt(perf.guidance.p90FixToMatchMs)+' ms\n'+
+                text('회전 음성 엔진 시작 / 요청 · 실제 소리까지의 시간은 별도 측정\n','Turn speech engine starts / requests · audible delay requires a device test\n')+
+                timing(perf.guidance.foreground,text('화면 안내','Foreground'))+
+                timing(perf.guidance.background,text('백그라운드','Background'))+
                 text('비교에는 같은 폰·경로·밝기·거치·날씨와 30분 이상 비충전 기록이 필요합니다. 실제 패널 FPS가 아닙니다.','Compare only the same phone, route, brightness, mount and weather with 30+ unplugged minutes. This is not panel FPS.');
         }
         compareInput.onchange=async()=>{const file=compareInput.files[0];if(!file)return;try{
             if(file.size>16*1024*1024)throw Error('SIZE');
             const baseline=JSON.parse(await file.text());if(!Array.isArray(baseline.events)||baseline.events.length>60000)throw Error('INVALID');
             const result=root.JourneyEvidence.comparePerformance(root.JourneyEvidence.performanceReport(baseline),root.JourneyEvidence.performanceReport(originalRecording||{}));
-            comparison.textContent=result.comparable?text('배터리 소모 변화 ','Battery drain change ')+result.batteryPointsPerHourChange.toFixed(1)+text('%p/시간. 같은 경로·날씨·거치 조건인지 직접 확인해야 합니다.',' percentage points/hour. Manually confirm the same route, weather and mount conditions.'):text('비교 자료 부족: 같은 기기·고정 밝기·비충전 30분 이상 연속 기록을 사용하세요.','Insufficient comparison: use continuous 30+ minute unplugged recordings on the same device with fixed brightness.');
+            comparison.textContent=result.comparable?text('배터리 소모 변화 ','Battery drain change ')+result.batteryPointsPerHourChange.toFixed(1)+text('%p/시간. 같은 경로·날씨·거치 조건인지 직접 확인해야 합니다.',' percentage points/hour. Manually confirm the same route, weather and mount conditions.')+'\n'+text('최고 온도 변화 ','Peak temperature change ')+(Number.isFinite(result.temperatureChange)?result.temperatureChange.toFixed(1)+' °C':'—')+
+                ' · '+text('음성 시작 P90 변화 ','Voice start P90 change ')+(Number.isFinite(result.foregroundStartChangeMs)?result.foregroundStartChangeMs+' ms':'—')
+                :text('비교 자료 부족: 같은 기기·고정 밝기·비충전 30분 이상 연속 기록을 사용하세요.','Insufficient comparison: use continuous 30+ minute unplugged recordings on the same device with fixed brightness.');
         }catch{comparison.textContent=text('지원하는 주행 JSON 파일을 선택하세요.','Choose a supported drive JSON file.');}compareInput.value='';};
         function stop(){clearInterval(timer);timer=null;el('btn-replay-play').textContent=text('재생','Play');}
         function open(title){trigger=document.activeElement;modal.classList.remove('hidden');el('drive-lab-title').textContent=title;el('drive-lab-message').textContent='';el('btn-lab-close').focus();}
@@ -57,9 +80,11 @@
             const sample=recording.samples[index];
             const labels=feedback();const saved=labels.find(v=>v.timestamp===f.timestamp&&v.lat===sample?.lat&&v.lng===sample?.lng);
             const prediction=sample?.glarePrediction;
+            skip.disabled=options.live()||!prediction;
             el('replay-frame').textContent=`${new Date(f.timestamp).toLocaleString()} · ${index+1}/${report.frames.length}\n`+
                 text('노랑: GPS · 청록: 다시 계산한 위치 · 파랑: 경로','Yellow: GPS · cyan: recomputed match · blue: route')+`\n${f.snapped?text('도로 매칭','Matched'):f.reason||text('경로 없음','No route')}`+
-                (prediction?`\n${text('당시 눈부심 예측','Recorded glare estimate')}: ${Math.round(prediction.risk*100)}% · ${prediction.uncertain||prediction.evidenceKnown===false?text('미확인','uncertain'):text('기상·차폐 반영','weather / occlusion included')}`:'')+
+                (prediction&&saved?`\n${text('당시 눈부심 예측','Recorded glare estimate')}: ${Math.round(prediction.risk*100)}% · ${prediction.uncertain||prediction.evidenceKnown===false?text('미확인','uncertain'):text('기상·차폐 반영','weather / occlusion included')}`:'')+
+                (prediction&&!saved?'\n'+text('예측 숨김 · 기억으로 먼저 평가하세요.','Estimate hidden · record what you remember first.'):'')+
                 (saved?'\n'+text('저장한 관찰: ','Saved observation: ')+(saved.glare?text('눈부셨음','Glare'):text('눈부시지 않았음','No glare')):'');
             for(const id of ['btn-glare-yes','btn-glare-no'])el(id).disabled=options.live()||!prediction||!f.accepted;
             truth.refresh();
@@ -101,7 +126,9 @@
         for(const [id,value] of [['btn-glare-yes',true],['btn-glare-no',false]])el(id).onclick=()=>{
             if(options.live())return;
             try{const sample=recording.samples[Number(el('replay-position').value)],label=root.GlareFeedback.observation(sample,value);
-                const items=feedback().filter(v=>v.timestamp!==label.timestamp||v.lat!==label.lat||v.lng!==label.lng);items.push(label);localStorage.setItem(feedbackKey,JSON.stringify(root.GlareFeedback.retain(items)));
+                const prior=feedback();
+                label.blinded=!prior.some(v=>v.timestamp===label.timestamp&&v.lat===label.lat&&v.lng===label.lng);
+                const items=prior.filter(v=>v.timestamp!==label.timestamp||v.lat!==label.lat||v.lng!==label.lng);items.push(label);localStorage.setItem(feedbackKey,JSON.stringify(root.GlareFeedback.retain(items)));
                 const stats=root.GlareFeedback.summarize(feedback());
                 el('drive-lab-message').textContent=text(`관찰 저장됨 · 오탐 ${stats.falsePositive} · 누락 ${stats.falseNegative} · 예측 미확인 ${stats.unknown}. 자동 보정하지 않습니다.`,`Observation saved · ${stats.falsePositive} false alarms · ${stats.falseNegative} misses · ${stats.unknown} unknown predictions. No automatic recalibration.`);renderEvidence();frame();
             }catch{el('drive-lab-message').textContent=text('저장하지 못했습니다.','Could not save.');}

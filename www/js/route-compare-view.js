@@ -90,7 +90,7 @@
             if (row.minutes) details.unshift(t('대기 ','Wait ')+duration(row.minutes*60));
             if (option!==base) details.push(t('도착 +','Arrival +')+duration(option.delay));
             add('span','plan-detail',details.join(' · '));
-            button.onclick=()=>leave({...option,reference:base.row.strong});
+            button.onclick=()=>leave({...option,reference:base.row.strong,deadline:start+(base.route.durationSec+allowance*60)*1000});
             list.append(button);
         }
         function render() {
@@ -112,6 +112,7 @@
             status.textContent=pick===base ? t('최단시간 경로보다 뚜렷하게 유리한 조합이 없습니다.','No clear gain over the fastest start.')
                 : t('강한 눈부심 '+saved+' 감소 예상','Predicted strong glare down by '+saved);
             if (pick!==base) card(pick,pick.i?t('눈부심 우선','Less glare'):t('바로 출발 추천','Leave now'),base,true);
+            if(plan.earlier)card(plan.earlier,t('더 일찍 도착','Earlier arrival'),base,false);
             if (immediate!==pick && immediate!==base) card(immediate,t('바로 출발','Leave now'),base,false);
             card(base,t('기준','Reference'),base,false);
             const scope=t(groups.length+'개 중 '+routes+'개 경로 · '+count+'개 조합',
@@ -333,7 +334,7 @@
         };
         limit.onchange=updateSuggestion;
         const plans=planControls(el,dialog,planner,compute,cancel,()=>start());
-        return {cancel,update(next,keep,seconds,references,choice) {
+        return {cancel,minutes:()=>section.hidden||!data?0:selected,update(next,keep,seconds,references,choice) {
             tiles=references;
             if (!keep || next.startTimestamp!==analysis?.startTimestamp) selected=0;
             tripSeconds=seconds;
@@ -344,7 +345,7 @@
         }};
     }
 
-    function show(routes, baseline, selected, compareTimes=false, detourMinutes=5) {
+    function show(routes, baseline, selected, compareTimes=false, detourMinutes=5, actions=null) {
         close();
         if (!routes?.length || !baseline?.analyzed?.coordinates?.length) return;
         trigger = document.activeElement;
@@ -371,6 +372,7 @@
                     <div id="plan-list"></div>
                     <p id="plan-method"></p>
                 </section>
+                <button id="flex-offer" type="button" hidden></button>
                 <select id="route-compare-select" aria-labelledby="route-compare-title"></select>
                 <div class="compare-mode">
                     <p id="route-compare-summary"></p>
@@ -401,6 +403,10 @@
                     </div>
                 </section>
                 <div id="route-compare-map"></div>
+                <div id="comparison-action" hidden>
+                    <button id="compare-start" type="button"></button>
+                    <div id="compare-status" role="status"></div>
+                </div>
                 <section id="glare-review">
                     <div id="glare-total"></div>
                     <div class="glare-track">
@@ -504,11 +510,36 @@
             nextRun=(nextRun+1)%runs.length;
         };
 
+        let deadline,starting=false;
+        const go=el('compare-start'),notice=el('compare-status');
+        go.onclick=async()=>{
+            if(starting||!actions)return;
+            const snapshot=route, current=modal, time=route.analyzed.startTimestamp+departures.minutes()*60000;
+            const active=()=>modal===current&&route===snapshot&&el('trip-planner').hidden&&time===route.analyzed.startTimestamp+departures.minutes()*60000;
+            starting=true;
+            go.disabled=true;
+            notice.textContent=t('출발 위치와 경로 확인 중…','Checking origin and route…');
+            try{
+                const message=await actions.start(snapshot,baseline,time,deadline,active);
+                if(active())notice.textContent=message;
+            }catch{if(active())notice.textContent=t('경로를 확인할 수 없습니다. 다시 시도해 주세요.','Cannot verify route. Try again.');}
+            finally{starting=false;if(modal===current)go.disabled=!root.JourneyUpgrades.canChoose(baseline,route,detourMinutes);}
+        };
         function draw(keepPosition = false,choice) {
             const previousId = route?.id;
             const elapsed = Number(slider.value);
             route = groups[Number(select.value)]?.route;
             if (!route) return;
+            deadline=choice?.deadline;
+            el('comparison-action').hidden=!actions;
+            if(actions){
+                const extra=route.durationSec-baseline.durationSec-detourMinutes*60;
+                const eligible=root.JourneyUpgrades.canChoose(baseline,route,detourMinutes);
+                go.disabled=starting||!eligible;
+                go.textContent=t('이 경로로 지금 안내','Start this route now');
+                notice.textContent=!eligible?t('우회 한도 밖의 경로입니다.','Outside your detour range.'):
+                    extra>0?t('이번에만 한도 초과 +','One trip only · over limit +')+duration(extra):'';
+            }
             const keep = keepPosition && previousId === route.id;
             layer.clearLayers();
             root.L.polyline(points(baseline.analyzed.coordinates), {color:'#64748b',weight:7,opacity:.8}).addTo(layer);
@@ -585,6 +616,24 @@
             const id = manualChoice ? route?.id : chosen?.id;
             baseline = fastest;
             groups = root.RouteComparison.groups(list);
+            const flex=el('flex-offer');
+            flex.hidden=true;
+            if(actions && detourMinutes>0){
+                const initial=root.ShadowRouter.glareMetrics(baseline.analyzed);
+                const offer=groups.map(({route:r},index)=>{
+                    if(!root.JourneyUpgrades.canChoose(baseline,r,detourMinutes)||r.analysisMode!==baseline.analysisMode||
+                        r.analyzed.startTimestamp!==baseline.analyzed.startTimestamp||r.weatherMode!==baseline.weatherMode)return null;
+                    const extra=r.durationSec-baseline.durationSec-detourMinutes*60;
+                    const grade=root.ShadowRouter.glareMetrics(r.analyzed), gain=initial.strongSeconds-grade.strongSeconds;
+                    return extra>0&&gain>=30&&grade.longestSeconds<=initial.longestSeconds&&grade.burden<initial.burden?
+                        {index,extra,gain}:null;
+                }).filter(Boolean).sort((a,b)=>b.gain-a.gain)[0];
+                if(offer){
+                    flex.hidden=false;
+                    flex.textContent=t('우회 한도 +','Over limit +')+duration(offer.extra)+t(' · 눈부심 예상 −',' · Predicted glare −')+duration(offer.gain)+t(' 보기',' · Preview');
+                    flex.onclick=()=>{select.value=offer.index;select.onchange();};
+                }
+            }
             select.replaceChildren();
             for (const [i, group] of groups.entries()) {
                 const option = document.createElement('option');

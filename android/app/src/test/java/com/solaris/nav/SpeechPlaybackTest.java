@@ -4,6 +4,19 @@ import org.json.*;
 import static org.junit.Assert.*;
 
 public class SpeechPlaybackTest {
+    @Test public void journalSeesOnlyOneStartPerGroupAndNoSpokenText() {
+        SpeechPlayback p=new SpeechPlayback();
+        java.util.List<JSONObject> entries=new java.util.ArrayList<>();
+        p.setListener(entries::add);
+        p.begin("group-","group-1",100,true);
+        assertTrue(p.start("group-0",160));
+        assertTrue(p.start("group-1",240));
+        assertTrue(p.done("group-1",500));
+        assertEquals(3,entries.size());
+        assertEquals("background",entries.get(1).optString("source"));
+        assertEquals(60,entries.get(1).optLong("startDelayMs"));
+        assertFalse(entries.get(1).has("text"));
+    }
     @Test public void delayedBridgeRequestsMustMatchCurrentOwnerAndTurn() {
         SpeechTurnPolicy t=new SpeechTurnPolicy();t.update("old",false);t.update("native",true);
         t.update("new",false);assertFalse(t.accepts("old",false));assertTrue(t.accepts("new",false));

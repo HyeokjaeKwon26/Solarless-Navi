@@ -89,7 +89,9 @@
         const useful=options.filter(o=>{
             if (!improves(o.row) || base.row.strong-o.row.strong<30 || o.row.longest>base.row.longest) return false;
             // Reject an isolated dip around the glare threshold.
-            return !o.i || improves(o.result.rows[o.i+1]||o.result.rows[o.i-1]);
+            if(!o.i)return true;
+            const neighbor=o.result.rows[o.i+1]||o.result.rows[o.i-1];
+            return !!neighbor&&improves(neighbor)&&neighbor.longest<=base.row.longest;
         });
         function best(pool) {
             if (!pool.length) return base;
@@ -101,7 +103,13 @@
         // Waiting must improve on a drive available immediately as well.
         const pick=best(useful.filter(o=>!o.i || (immediate.row.strong-o.row.strong>=30 &&
             o.row.longest<=immediate.row.longest && o.row.burden<immediate.row.burden)));
-        return {base,immediate,pick,shaded,count:options.length,routes:matching.length};
+        // Offer a second, earlier arrival only if the improvement is stable and
+        // meaningfully different from both the best and the immediate start.
+        const earlier=useful.filter(o=>o.i && o.delay+300<=pick.delay &&
+            immediate.row.strong-o.row.strong>=30 && o.row.longest<=immediate.row.longest &&
+            o.row.burden<immediate.row.burden)
+            .sort((a,b)=>a.delay-b.delay||a.row.strong-b.row.strong)[0];
+        return {base,immediate,pick,earlier,shaded,count:options.length,routes:matching.length};
     }
 
     function compare({samples, weatherProfile, startTimestamp}, progress, trace=false) {

@@ -16,13 +16,22 @@
         }).sort((a,b)=>a.score-b.score).slice(0,6);
         if(!list.length)return fallback;
         const best=list[0],other=list.find(c=>c.edge.way!==best.edge.way&&roads.distance(c.point,best.point)>5);
-        const ambiguous=!!other&&other.score-best.score<Math.max(6,fix.accuracy*.6);
+        const margin=other?other.score-best.score:Infinity;
+        const aligned=!!other&&Number.isFinite(heading)&&Math.abs((best.edge.heading-other.edge.heading+540)%360-180)<25;
+        const lateral=aligned&&Math.abs((heading-best.edge.heading+540)%360-180)<25&&best.distance<=3&&margin>=6;
+        const streak=lateral ? (continuity&&previous.way===best.edge.way&&best.connected ?
+            Math.min(4,(previous.streak||0)+1) : 1) : 0;
+        // Require sustained moving fixes on the same legal road. A midpoint stays ambiguous.
+        const supported=streak>=3&&snap.isSnapped&&snap.distMeters<=3;
+        const ambiguous=!!other&&margin<Math.max(6,fix.accuracy*.6)&&!supported;
         const routePoint=Number.isFinite(snap.lng)&&Number.isFinite(snap.lat)?[snap.lng,snap.lat]:null;
         const separated=routePoint&&roads.distance(best.point,routePoint)>Math.max(10,fix.accuracy);
-        const conflict=!!(snap.isSnapped&&separated&&best.distance+Math.max(6,fix.accuracy*.5)<snap.distMeters);
+        const parallel=routePoint&&lateral&&roads.distance(best.point,routePoint)>Math.max(6,fix.accuracy*.7)&&
+            best.distance+Math.max(5,fix.accuracy*.5)<snap.distMeters;
+        const conflict=!!(snap.isSnapped&&(parallel||separated&&best.distance+Math.max(6,fix.accuracy*.5)<snap.distMeters));
         const hold=ambiguous||conflict;
         return {status:ambiguous?'ambiguous':conflict?'conflict':'supported',hold,at:fix.timestamp,packSavedAt:graph.pack.savedAt,
-            way:best.edge.way,point:best.point,connected:best.connected,
+            streak,way:best.edge.way,point:best.point,connected:best.connected,
             candidates:list.map(c=>({edge:c.edge.id,to:c.edge.to,score:c.score}))};
     }
     function nativeSnapshot(graph){

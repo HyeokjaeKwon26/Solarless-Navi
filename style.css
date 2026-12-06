@@ -1501,6 +1501,10 @@ body.pip-mode #map-detail-status { display:none; }
 #route-compare-modal button { min-height:44px; color:#bae6fd; background:#152e45; border:1px solid #367799; border-radius:10px; font:inherit; font-weight:650; padding:6px 10px; cursor:pointer; }
 #route-compare-modal button:active { background:#1d4e71; }
 #route-compare-modal #route-compare-close { min-width:44px; border-radius:50%; padding:0; font-size:25px; line-height:1; }
+#route-compare-modal #compare-start:enabled { width:100%; background:#036155; border-color:#2dd4bf; color:#fff; font-weight:700; }
+#comparison-action { margin:10px 0; }
+#compare-start { width:100%; }
+#compare-status:not(:empty), #flex-offer:not(:empty) { margin:6px 0; font-size:14px; line-height:1.4; color:#fcd38a; }
 #route-compare-map { height:clamp(185px,32dvh,340px); border-radius:10px; }
 .compare-mode,.departure-caption,.departure-options,.departure-axis { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .compare-mode { margin-bottom:10px; font-size:14px; }

@@ -336,5 +336,149 @@
         "speed": 50
       }
     ]
+  },
+  {
+    "name": "parallel 8m road cannot impersonate the planned one",
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        0.01,
+        0
+      ]
+    ],
+    "edges": [
+      [
+        0,
+        0,
+        0.01,
+        0,
+        90,
+        11
+      ],
+      [
+        0,
+        0.000072,
+        0.01,
+        0.000072,
+        90,
+        12
+      ]
+    ],
+    "successors": [
+      [],
+      []
+    ],
+    "fixes": [
+      {
+        "lng": 0.001,
+        "lat": 0.000072,
+        "accuracy": 5,
+        "at": 100000,
+        "expected": false
+      },
+      {
+        "lng": 0.0011,
+        "lat": 0.000072,
+        "accuracy": 5,
+        "at": 101000,
+        "expected": false
+      },
+      {
+        "lng": 0.0012,
+        "lat": 0.000072,
+        "accuracy": 5,
+        "at": 102000,
+        "expected": false
+      },
+      {
+        "lng": 0.0013,
+        "lat": 0.000072,
+        "accuracy": 5,
+        "at": 103000,
+        "expected": false
+      },
+      {
+        "lng": 0.0014,
+        "lat": 0.000072,
+        "accuracy": 5,
+        "at": 104000,
+        "expected": false
+      }
+    ]
+  },
+  {
+    "name": "sustained on-route evidence after parallel ambiguity",
+    "points": [
+      [
+        0,
+        0
+      ],
+      [
+        0.01,
+        0
+      ]
+    ],
+    "edges": [
+      [
+        0,
+        0,
+        0.01,
+        0,
+        90,
+        11
+      ],
+      [
+        0,
+        0.000072,
+        0.01,
+        0.000072,
+        90,
+        12
+      ]
+    ],
+    "successors": [
+      [],
+      []
+    ],
+    "fixes": [
+      {
+        "lng": 0.001,
+        "lat": 0,
+        "accuracy": 25,
+        "at": 100000,
+        "expected": false
+      },
+      {
+        "lng": 0.0011,
+        "lat": 0,
+        "accuracy": 25,
+        "at": 101000,
+        "expected": false
+      },
+      {
+        "lng": 0.0012,
+        "lat": 0,
+        "accuracy": 25,
+        "at": 102000,
+        "expected": false
+      },
+      {
+        "lng": 0.0013,
+        "lat": 0,
+        "accuracy": 25,
+        "at": 103000,
+        "expected": true
+      },
+      {
+        "lng": 0.0014,
+        "lat": 0,
+        "accuracy": 25,
+        "at": 104000,
+        "expected": true
+      }
+    ]
   }
 ]

@@ -14,10 +14,12 @@ final class NavigationProgress {
     private int[][] successors;
     private int[] priorNearby = new int[0];
     private long nearbyAt;
+    private double parallelWay = Double.NaN;
+    private int parallelStreak;
     void setNearbyRoads(double[][] edges, long expiresAt) { setNearbyRoads(edges, expiresAt, null); }
     void setNearbyRoads(double[][] edges, long expiresAt, int[][] links) {
         nearbyRoads = edges; nearbyExpiresAt = expiresAt; successors = links;
-        priorNearby = new int[0]; nearbyAt = 0;
+        priorNearby = new int[0]; nearbyAt = 0; parallelStreak = 0;
     }
     private boolean nearbyConflict(double lon, double lat, double heading, double speed, double accuracy, double routeLon, double routeLat, long now) {
         if (now > nearbyExpiresAt) { priorNearby = new int[0]; return false; }
@@ -36,16 +38,26 @@ final class NavigationProgress {
                 if(prior==id) connected=true;
                 if(successors!=null && prior<successors.length) for(int next:successors[prior]) if(next==id) connected=true;
             }
-            if (d<=25) candidates.add(new double[]{x,y,d,d+diff*.12+(successors!=null&&continuous&&priorNearby.length>0&&!connected?18:0),e[5],id});
+            if (d<=25) candidates.add(new double[]{x,y,d,d+diff*.12+(successors!=null&&continuous&&priorNearby.length>0&&!connected?18:0),e[5],id,e[4],connected?1:0});
         }
         nearbyAt=now;
-        if(candidates.isEmpty()) { priorNearby=new int[0]; return false; }
+        if(candidates.isEmpty()) { parallelStreak=0; priorNearby=new int[0]; return false; }
         java.util.Collections.sort(candidates,(a,b)->Double.compare(a[3],b[3]));
         priorNearby=new int[Math.min(6,candidates.size())];
         for(int i=0;i<priorNearby.length;i++) priorNearby[i]=(int)candidates.get(i)[5];
         double[] best=candidates.get(0);
+        int priorStreak=parallelStreak;
+        parallelStreak=0;
         for(int i=0;i<priorNearby.length;i++) { double[] other=candidates.get(i); if(other[4]!=best[4] && distance(other[0],other[1],best[0],best[1])>5) {
-            if(other[3]-best[3]<Math.max(6,accuracy*.6)) return true;
+            double margin=other[3]-best[3], offset=distance(lon,lat,routeLon,routeLat);
+            boolean aligned=finite(heading)&&speed*3.6>=8&&Math.abs((best[6]-other[6]+540)%360-180)<25 &&
+                Math.abs((heading-best[6]+540)%360-180)<25 && best[2]<=3 && margin>=6;
+            if(aligned){
+                parallelStreak=continuous&&parallelWay==best[4]&&best[7]==1 ? Math.min(4,priorStreak+1) : 1;
+                parallelWay=best[4];
+                if(distance(best[0],best[1],routeLon,routeLat)>Math.max(6,accuracy*.7)&&best[2]+Math.max(5,accuracy*.5)<offset)return true;
+            }
+            if(margin<Math.max(6,accuracy*.6)&&!(parallelStreak>=3&&offset<=3)) return true;
             break;
         } }
         return distance(best[0],best[1],routeLon,routeLat)>Math.max(10,accuracy) && best[2]+Math.max(6,accuracy*.5)<distance(lon,lat,routeLon,routeLat);

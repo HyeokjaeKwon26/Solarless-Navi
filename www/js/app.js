@@ -422,7 +422,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showApiNotice(I18n.getLanguage().startsWith('ko')?'경로를 먼저 계산해 주세요.':'Calculate a route first.');
             return;
         }
-        RouteCompareView.show(routeData.routes.all,routeData.routes.fastest,selectedRouteObj,true,routeBudget);
+        RouteCompareView.show(routeData.routes.all,routeData.routes.fastest,selectedRouteObj,true,routeBudget,comparisonActions);
     });
     document.getElementById('btn-route-analysis').addEventListener('click', () => {
         const ko = I18n.getLanguage().startsWith('ko');
@@ -453,7 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-compare-routes').addEventListener('click',()=>{
         const ko=I18n.getLanguage().startsWith('ko'),baseline=routeData?.routes?.fastest;
         if(!baseline){showApiNotice(ko?'경로를 먼저 계산해 주세요.':'Calculate a route first.');return;}
-        if(!isLiveNavActive){RouteCompareView.show(routeData.routes.all,baseline,selectedRouteObj,false,routeBudget);return;}
+        if(!isLiveNavActive){RouteCompareView.show(routeData.routes.all,baseline,selectedRouteObj,false,routeBudget,comparisonActions);return;}
         const rows=RouteComparison.rows(routeData.routes.all,baseline,ShadowRouter.routeDrivingQuality);
         const text=rows.map((row,i)=>{
             const selected=row.id===selectedRouteObj?.id;
@@ -4200,6 +4200,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // includes the fastest baseline for same-tier comparison.
                     preferredRouteRole: currentMode,
                     maxExtraSeconds: routeBudget * 60,
+                    reviewExtra: !isMidDrive && !isBatterySaverActive,
                     onRoadPreview: coordinates => {
                         if (isMidDrive || isLiveNavActive || selectedRouteObj || !map || coordinates.length < 2 ||
                             requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted ||
@@ -4675,6 +4676,65 @@ document.addEventListener('DOMContentLoaded', () => {
     function getCurrentRouteRequestKey(dateObj) {
         return getRouteRequestKeyFor(currentStart, currentEnd, currentMode, isTollFreeOnly, dateObj);
     }
+
+    // An explicit comparison choice is trip-local. Never substitute a role for a road.
+    const comparisonActions = {
+        async start(road, base, departure, deadline, active) {
+            const ko=I18n.getLanguage().startsWith('ko');
+            const data=routeData, key=verifiedRouteRequestKey;
+            const valid=()=>active() && !navigationTransitionPending && !isLiveNavActive && data===routeData &&
+                key===verifiedRouteRequestKey && isCurrentRouteReady() && !routeRefinementPending &&
+                data.routes.fastest===base && data.routes.all.includes(road) && !road.traffic?.blocked;
+            const changed=ko?'경로가 변경됐거나 계산 중입니다. 비교를 다시 열어 주세요.':'Route changed or still updating. Reopen the comparison.';
+            if(!valid())return changed;
+            const at=Date.now(), delta=road.durationSec-base.durationSec;
+            if(!isRealTimeMode)return ko?'실시간으로 전환한 뒤 경로를 다시 확인해 주세요.':'Switch to live time and check the route again.';
+            if(!JourneyUpgrades.canChoose(base,road,routeBudget))return ko?'이 경로는 허용 범위를 넘습니다.':'Outside the available detour range.';
+            const warnings=[];
+            const duration=n=>RoutePresentation.elapsedLabel(n,I18n.getLanguage());
+            if(delta>routeBudget*60)warnings.push(ko?'이번에만 우회 한도를 '+duration(delta-routeBudget*60)+' 초과합니다.':'One trip only · '+duration(delta-routeBudget*60)+' beyond your limit.');
+            if(departure>at+60000 || departure<at-300000)
+                warnings.push(ko?'예정 시각과 달라 눈부심 예측이 달라집니다.':'Starting at a different time changes the glare estimate.');
+            if(deadline && at+road.durationSec*1000>deadline+30000)
+                warnings.push(ko?'선택한 도착 시각을 넘을 수 있습니다.':'You may miss the selected arrival deadline.');
+            if(warnings.length&&!confirm([...warnings,ko?'이 경로로 지금 출발할까요?':'Start this route now?'].join('\n')))return '';
+            let chosen=road;
+            if(Date.now()-data.calculatedAt>300000){
+                const fresh=await ShadowRouter.fetchAndAnalyzeRoutes(currentStart,currentEnd,new Date(),isTollFreeOnly,
+                    {reuseOsrmCache:false,viaRequestBudget:2,maxExtraSeconds:routeBudget*60,
+                        preferredRouteRole:currentMode,disableWeatherRefinement:true,disableLiveSceneFallback:true});
+                if(!valid())return changed;
+                const points=JSON.stringify(road.analyzed.coordinates);
+                chosen=fresh.routes.all.find(r=>JSON.stringify(r.analyzed.coordinates)===points);
+                if(!chosen||!JourneyUpgrades.canChoose(fresh.routes.fastest,chosen,routeBudget)||
+                    chosen.durationSec!==road.durationSec||fresh.routes.fastest.durationSec!==base.durationSec){
+                    RouteCompareView.close();
+                    showApiNotice(ko?'도로 또는 예상 시간이 변경됐습니다. 다시 선택해 주세요.':'Road or travel time changed. Please choose again.');
+                    updateRoute(false,{nativeCandidates:fresh.routeCandidates});
+                    return '';
+                }
+            }
+            if(!navigator.geolocation)return ko?'GPS를 사용할 수 없습니다.':'GPS is unavailable.';
+            const pos=await new Promise(resolve=>navigator.geolocation.getCurrentPosition(resolve,()=>resolve(null),
+                {enableHighAccuracy:true,timeout:8000,maximumAge:1000}));
+            if(!valid())return changed;
+            const fix=pos&&{lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:pos.coords.accuracy,timestamp:pos.timestamp};
+            const origin=road.analyzed.coordinates[0];
+            if(!fix||fix.timestamp>Date.now()+2000||RouteState.isProvisionalRouteOrigin(fix)||ShadowRouter.calculateDistanceMeters(fix.lat,fix.lng,origin[1],origin[0])>60)
+                return ko?'출발지 근처에서 GPS를 확인하거나 현재 위치로 다시 검색해 주세요.':'Check GPS near the start or search again from your location.';
+            selectedRouteObj=chosen;
+            applyGpsFix(pos,'comparison');
+            verifiedRouteOriginProvisional=false;
+            verifiedRouteRequestKey=getCurrentRouteRequestKey(new Date());
+            data.requestKey=verifiedRouteRequestKey;
+            RouteCompareView.close();
+            setSidebarOpen(false);
+            updateSummaryBox(chosen);
+            renderMapMarkersAndPolyline(chosen,false);
+            await toggleLiveGpsNavigation({comparison:true});
+            return '';
+        }
+    };
 
     function isCurrentRouteReady() {
         const dateObj = isRealTimeMode ? new Date() : getDateFromMinutes(selectedTimeMinutes);
@@ -5769,7 +5829,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ? (automaticallyDetectedFreeDrive
                 ? (isKo ? '차량 이동을 감지해 자유 주행을 시작합니다.' : 'Driving detected. Starting free drive.')
                 : (isKo ? '자유 주행을 시작합니다.' : 'Starting free drive.'))
-            : getRouteAnnouncementText(currentMode, false));
+            : options.comparison ? (isKo?'선택한 경로로 안내를 시작합니다.':'Starting guidance on the selected route.')
+                : getRouteAnnouncementText(currentMode, false));
         if (automaticallyDetectedFreeDrive) {
             showApiNotice(isKo
                 ? '차량 이동이 연속 확인되어 자유 주행을 자동으로 시작했습니다.'

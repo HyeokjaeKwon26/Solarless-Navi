@@ -3,6 +3,13 @@
     'use strict';
     const modes=['fastest','simple','glareFree','shade'];
     const budget=value=>[0,2,5,10].includes(Number(value))?Number(value):5;
+    function canChoose(base,road,minutes){
+        if(!base||!road||road.traffic?.blocked||!Number.isFinite(base.durationSec)||!(base.durationSec>0)||
+            !Number.isFinite(road.durationSec)||road.durationSec<base.durationSec||!road.analyzed?.coordinates?.length)return false;
+        // One explicitly confirmed near miss, never a new default.
+        const cap=budget(minutes)*60;
+        return road.durationSec<=Math.min(base.durationSec*1.35,base.durationSec+Math.min(600,cap+(cap?120:0)))+.001;
+    }
     function complexity(route){
         const steps=route?.raw?.legs?.flatMap(l=>l.steps||[])||route?.routeSteps||[];
         let turns=0,uturns=0,branches=0,rapidTurns=0,sharpTurns=0,narrowMeters=0,widthMeters=0,totalMeters=0;
@@ -81,5 +88,5 @@
         if(!isCurrent()||!await inspect(legs.map(l=>l.raw))||!isCurrent())throw Error('TRIP_UNVERIFIED');
         return {legs,seconds:legs.reduce((n,l)=>n+l.raw.duration,0),meters:legs.reduce((n,l)=>n+l.raw.distance,0)};
     }
-    return {modes,budget,complexity,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
+    return {canChoose,modes,budget,complexity,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
 });

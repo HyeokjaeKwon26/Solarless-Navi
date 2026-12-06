@@ -64,6 +64,9 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         return instance;
     }
     private NavigationSpeech(Context context) {
+        playback.setListener(row -> {
+            if(!spokenTurnKey.isEmpty()) DriveJournal.get(context).append("turn-playback", row);
+        });
         preferences = context.getSharedPreferences("solarless_speech", Context.MODE_PRIVATE);
         audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         tts = new TextToSpeech(context, status -> {
@@ -186,6 +189,7 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         backgroundOwner = fromBackground;
         currentGroup = "nav-" + (++sequence) + "-";
         currentId = currentGroup + (parts.size() - 1);
+        playback.cancel("replaced",SystemClock.elapsedRealtime());
         spokenTurnKey=turnKey==null?"":turnKey;
         playback.begin(currentGroup,currentId,SystemClock.elapsedRealtime(),fromBackground);
         List<Voice> availableVoices = voices();

@@ -5,6 +5,9 @@ import org.json.*;
 
 /** Bounded, session-only engine callback diagnostics; no spoken text or location. */
 final class SpeechPlayback {
+    interface Listener { void event(JSONObject row); }
+    private Listener listener;
+    void setListener(Listener listener) { this.listener=listener; }
     private String group = "", last = "", source = "";
     private long requestedAt, startedAt = -1;
     private int requested, started, completed, errors, expired, cancelled, missingStart;
@@ -42,6 +45,7 @@ final class SpeechPlayback {
                 .put("elapsedMs",Math.max(0,now-requestedAt));
             if(startedAt>=0)row.put("startDelayMs",Math.max(0,startedAt-requestedAt));
             events.addLast(row);while(events.size()>48)events.removeFirst();
+            if(listener!=null)listener.event(row);
         } catch(JSONException ignored) { }
     }
     JSONObject snapshot() {

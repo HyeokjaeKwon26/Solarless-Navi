@@ -116,8 +116,12 @@ test('drive replay imports locally, selects a point and persists explicit glare 
         {type:'native-location',recordedAt:at,data:{timestamp:at,lat:42.36,lng:-71.07,accuracy68:3,heading:90,speedMps:5}}]};
     await page.locator('#replay-import').setInputFiles({name:'drive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(recording))});
     await expect(page.locator('#replay-summary')).toContainText('3 fixes');
+    await expect(page.locator('#replay-frame')).toContainText('Estimate hidden');
+    await expect(page.locator('#replay-frame')).not.toContainText('80%');
     await expect(page.locator('#btn-glare-no')).toBeEnabled();await page.locator('#btn-glare-no').click();
     await expect(page.locator('#replay-frame')).toContainText('No glare');
+    await expect(page.locator('#replay-frame')).toContainText('80%');
+    expect(await page.evaluate(()=>DriveLab.feedback()[0].blinded)).toBe(true);
     expect(await page.evaluate(()=>GlareFeedback.summarize(DriveLab.feedback()).falsePositive)).toBe(1);
     await page.locator('#replay-source').selectOption('native');await expect(page.locator('#replay-summary')).toContainText('1 fixes');await expect(page.locator('#btn-glare-no')).toBeDisabled();
     await page.locator('#replay-source').selectOption('foreground');await expect(page.locator('#replay-summary')).toContainText('3 fixes');

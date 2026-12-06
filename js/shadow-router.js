@@ -1399,6 +1399,9 @@ window.ShadowRouter = (function () {
 
     function isMeaningfulGlareAlternative(tradeoff) {
         return tradeoff.detourRatio <= MAX_ALTERNATIVE_DETOUR_RATIO &&
+            // A small average gain must not buy a longer uninterrupted hazard.
+            tradeoff.continuousGlareSecondsSaved >= -0.5 &&
+            tradeoff.strongGlareSecondsSaved >= -0.5 &&
             tradeoff.glareBurdenSaved > 0 &&
             (tradeoff.glareImprovement >= MIN_GLARE_IMPROVEMENT ||
                 (tradeoff.glareImprovement >= -0.02 && tradeoff.glareBurdenSaved > 0 &&
@@ -1507,7 +1510,8 @@ window.ShadowRouter = (function () {
         };
         const scored = alternatives.map(route => ({ route, tradeoff: calculateRouteTradeoff(fastest, route) }));
         const glareFree = scored.filter(item => isMeaningfulGlareAlternative(item.tradeoff))
-            .sort((a,b) => b.tradeoff.glareBurdenSaved - a.tradeoff.glareBurdenSaved ||
+            .sort((a,b) => (b.tradeoff.glareBurdenSaved+b.tradeoff.continuousGlareSecondsSaved) -
+                (a.tradeoff.glareBurdenSaved+a.tradeoff.continuousGlareSecondsSaved) ||
                 a.tradeoff.extraDurationSec - b.tradeoff.extraDurationSec)
             .map(item => item.route);
         const shade = scored.filter(item => isMeaningfulShadeAlternative(item.tradeoff))
@@ -1708,6 +1712,24 @@ window.ShadowRouter = (function () {
         };
     }
 
+    // Integrate sustained forward glare over distance, independent of vertex density.
+    // Reuse the direct preview so no new ephemeris or network work blocks first paint.
+    function glareCorridor(segments){
+        let dist=0, best=null, run=null;
+        for(const s of segments||[]){
+            const meters=Number(s.distanceMeters??s.distance??(s.p1&&s.p2?calculateDistanceMeters(...s.p1,...s.p2):0));
+            if(!Number.isFinite(meters)||meters<=0)continue;
+            if(s.glareRisk>.45&&s.segmentDurationSec>0){
+                run ||= {start:dist,seconds:0,weight:0};
+                run.seconds+=s.segmentDurationSec;
+                run.weight+=s.glareRisk*s.segmentDurationSec;
+                if(run.seconds>=20&&(!best||run.weight>best.weight))best={...run,end:dist+meters};
+            }else run=null;
+            dist+=meters;
+        }
+        return best&&dist>0?(best.start+best.end)/(2*dist):null;
+    }
+
     function buildExplorationViaPoints(rawRoute, fraction = .5) {
         // Stay near the actual road corridor rather than the straight OD chord.
         const coordinates = rawRoute && rawRoute.geometry && rawRoute.geometry.coordinates;
@@ -1824,8 +1846,12 @@ window.ShadowRouter = (function () {
                 const at=new Date(dateObj.getTime()+fraction*(fastestRaw.duration||0)*1000),sun=SunCalc.getPosition(at,a[1],a[0]);
                 return options.preferredRouteRole==='shade'?calculateSolarUvIntensity(sun.altitude):calculateSegmentGlare(window.RoadGraph.bearing(a,b),sun,window.SolarPhysics?.birdClearSky(sun,at,{}),null);
             },{tollFree:isTollFreeOnly});
-            const offsets = fastestRaw?.offline ? [] : [...connected,...buildExplorationViaPoints(fastestRaw),
-                buildExplorationViaPoints(fastestRaw, .3)[0], buildExplorationViaPoints(fastestRaw, .7)[1]].filter(Boolean);
+            const hot = options.preferredRouteRole==='glareFree'
+                ? glareCorridor(initialByGeometry.get(fastestRaw?.geometry?.coordinates)?.analyzed?.segments) : null;
+            const focused = hot==null?[]:buildExplorationViaPoints(fastestRaw, hot);
+            const offsets = fastestRaw?.offline ? [] : [...connected,...focused,...buildExplorationViaPoints(fastestRaw),
+                buildExplorationViaPoints(fastestRaw, .3)[0], buildExplorationViaPoints(fastestRaw, .7)[1]].filter(Boolean).filter((point,i,list)=>
+                    !list.slice(0,i).some(p=>calculateDistanceMeters(point.lat,point.lng,p.lat,p.lng)<60));
             const directDistinct = rawCandidates.filter((route, index) => rawCandidates.slice(0, index).every(previous => !areRoutesGeometricallySimilar(previous, route))).length;
             const requestedBudget = options.viaRequestBudget === undefined ? 2 : Number(options.viaRequestBudget);
             const solarExploration = options.preferredRouteRole === 'shade' || options.preferredRouteRole === 'glareFree';
@@ -1899,6 +1925,16 @@ window.ShadowRouter = (function () {
         initialByGeometry.clear();
 
         const selection = selectPrecisionCandidates(analyzedRoutes, 5, options.preferredRouteRole, maxExtraSeconds);
+        // Evaluate at most one promising near miss after normal candidates.
+        // It can never replace an in-budget role or consume its analysis slot.
+        if (options.reviewExtra && maxExtraSeconds>0 && maxExtraSeconds<600 &&
+            selection.precisionCandidates.length<5 && options.preferredRouteRole==='glareFree'){
+            const near=analyzedRoutes.map(route=>({route,t:calculateRouteTradeoff(selection.fastest,route)}))
+                .filter(({t})=>t.extraDurationSec>maxExtraSeconds&&t.extraDurationSec<=Math.min(600,maxExtraSeconds+120)&&
+                    t.detourRatio<=1.35&&t.strongGlareSecondsSaved>=30&&t.continuousGlareSecondsSaved>=0)
+                .sort((a,b)=>b.t.strongGlareSecondsSaved-a.t.strongGlareSecondsSaved)[0];
+            if(near&&!selection.precisionCandidates.includes(near.route))selection.precisionCandidates.push(near.route);
+        }
         let weatherProfile = null;
         let weatherFallbackReason = null;
         if (window.WeatherRadiation && typeof window.WeatherRadiation.fetchForecastForRoutes === 'function' &&
@@ -2389,7 +2425,7 @@ window.ShadowRouter = (function () {
     }
 
     return {
-        buildExplorationViaPoints,
+        glareCorridor, buildExplorationViaPoints,
         calculateBearing: calculateBearing,
         calculateDistanceMeters: calculateDistanceMeters,
         distanceToRoute: distanceToRoute,
