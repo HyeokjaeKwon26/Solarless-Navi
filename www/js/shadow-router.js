@@ -1790,6 +1790,8 @@ window.ShadowRouter = (function () {
             } catch (error) {
                 if (options.signal?.aborted || !window.RoadPack) throw error;
                 const policy={ heading: Number.isFinite(startHeading) ? startHeading : undefined, tollFree: isTollFreeOnly };
+                await RoadPack.init?.();
+                if (options.signal?.aborted) throw createAbortError();
                 const saved=RoadPack.savedRoute?.(start,end,policy);
                 if(!saved&&!RoadPack.graph)throw error;
                 const offline = saved||await RoadPack.route(start, end, policy);
@@ -1857,7 +1859,7 @@ window.ShadowRouter = (function () {
             if (progress) await options.onProgress(progress);
         }
 
-        cacheOsrmRoutes(routeCacheKey, rawCandidates);
+        if (!rawCandidates.some(route => route.offline)) cacheOsrmRoutes(routeCacheKey, rawCandidates);
         const closedCount = rawCandidates.filter(r => r.traffic?.blocked).length;
         rawCandidates = rawCandidates.filter(r => !r.traffic?.blocked);
         if (closedCount && !rawCandidates.length) throw createApiError('CONFIRMED_CLOSURE', 'routeClosureError', 'All candidates cross verified full closures');

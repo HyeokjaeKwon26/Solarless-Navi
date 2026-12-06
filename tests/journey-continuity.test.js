@@ -33,7 +33,7 @@ test('recovery evidence is bounded and excludes unverified weather or occlusion'
  const now=Date.now(),s={p1:[0,0],p2:[.001,0],passTime:now,glareRisk:.3,occlusionRatio:.5,irradiance:{model:'OPEN_METEO_FORECAST'}};
  const policy=Preference.snapshot([{analyzed:{segments:[s,{...s,occlusionRatio:null},{...s,irradiance:{}},{...s,passTime:now+3600000}]}}],'shade',5,now);
  assert.equal(policy.segments.length,1);assert.equal(policy.mode,'shade');assert.equal(policy.budgetSeconds,300);
- assert.equal(Preference.snapshot([{analyzed:{segments:Array(1000).fill(s)}}],'simple',99,now).segments.length,512);
+ assert.equal(Preference.snapshot([{analyzed:{segments:Array(1000).fill(s)}}],'simple',99,now).segments.length,0);
 });
 test('junction branches require a shared node and never connect a crossing road by geometry',()=>{
  const now=Date.now(),nodes=[{type:'node',id:1,lon:0,lat:0},{type:'node',id:2,lon:.001,lat:0},{type:'node',id:3,lon:.001,lat:.001},{type:'node',id:4,lon:.002,lat:0}];

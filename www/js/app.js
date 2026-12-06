@@ -3068,6 +3068,10 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
+    function measuredCourse(position) {
+        const {latitude:lat,longitude:lng,heading,speed,accuracy} = position.coords;
+        return {lat,lng,heading,speed,accuracy,at:position.timestamp};
+    }
     function applyGpsFix(pos, source = 'web') {
         const coords = pos && pos.coords;
         const lat = Number(coords && coords.latitude);
@@ -3082,7 +3086,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const timestamp = Number(pos && pos.timestamp) > 0 ? Number(pos.timestamp) : Date.now();
         const accuracyMetadata = getGpsAccuracyMetadata(coords, source);
         currentStart = {
-            lat, lng, accuracy: Number.isFinite(accuracy) ? accuracy : null, timestamp,
+            lat, lng, accuracy: Number.isFinite(accuracy) ? accuracy : null, timestamp, courseFix:measuredCourse(pos),
             accuracyConfidenceLevel: accuracyMetadata.confidenceLevel,
             accuracySource: accuracyMetadata.accuracySource
         };
@@ -4056,6 +4060,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentStart = {
                     lat: Number(lastGpsPosition.lat),
                     lng: Number(lastGpsPosition.lng),
+                    courseFix:currentStart?.courseFix,
                     accuracy: currentStart && currentStart.accuracy,
                     accuracyConfidenceLevel: currentStart && currentStart.accuracyConfidenceLevel,
                     accuracySource: currentStart && currentStart.accuracySource,
@@ -4821,7 +4826,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-arrival-preview').disabled = !selectedRouteObj.analyzed?.coordinates?.length;
         document.getElementById('btn-arrival-preview').textContent = isKo ? '도착 구간 미리보기' : 'Preview arrival approach';
         document.getElementById('traffic-status').textContent = selectedRouteObj.offline
-            ? (isKo ? '저장 도로 경로 · 정체/통제 미반영 · 기본 ETA' : 'Saved-road route · no live traffic/closures · base ETA')
+            ? (selectedRouteObj.raw?.resumedJourney ? (isKo ? '저장 경로의 남은 구간 · 실시간 교통 미반영' : 'Remaining saved route · no live traffic') : isKo ? '저장 도로 경로 · 정체/통제 미반영 · 기본 ETA' : 'Saved-road route · no live traffic/closures · base ETA')
             : PublicTraffic.label(selectedRouteObj.traffic, isKo);
         if (selectedRouteObj.offline && map) RoadPack.draw(map);
         const analyzed = selectedRouteObj.analyzed;
@@ -5780,7 +5785,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return true;
                 }
             }
-            const normalized = { coords: { ...coords, latitude: lat, longitude: lng }, timestamp };
+            const normalized = { coords: { ...coords, latitude: lat, longitude: lng, accuracy:coords.accuracy, speed:coords.speed, heading:coords.heading }, timestamp };
             const rawSpeedKmh = getPositionSpeedKmh(normalized);
             lastNavigationSpeedKmh = rawSpeedKmh;
             const previousForValidation = navigationRouteNeedsReliableOrigin ? null :
@@ -5985,7 +5990,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (hasHwHeading && !compassModeUserOverride && compassMode === 'north-up') setCompassMode('heading-up');
 
                 // CRITICAL FOR DYNAMIC ROUTING: Keep currentStart synced to vehicle's actual coordinates!
-                currentStart = { lat, lng, accuracy: Number.isFinite(Number(pos.coords.accuracy)) ? Number(pos.coords.accuracy) : null };
+                currentStart = { lat, lng, courseFix:measuredCourse(pos), accuracy: Number.isFinite(Number(pos.coords.accuracy)) ? Number(pos.coords.accuracy) : null };
                 gpsLastFixSource = 'web-watch';
                 gpsLastFixAt = Date.now();
                 gpsLastError = null;

@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 
-test('patched Capacitor CLI extracts its real Android plugin template with tar 7', async () => {
+test('patched Capacitor CLI extracts its real Android plugin template with the installed tar version', async () => {
     const cliRoot = path.dirname(require.resolve('@capacitor/cli/package.json'));
     const { extractTemplate } = require(path.join(cliRoot, 'dist/util/template.js'));
     const destination = await fs.mkdtemp(path.join(os.tmpdir(), 'solarless-cap-template-'));

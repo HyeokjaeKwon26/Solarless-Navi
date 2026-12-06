@@ -140,6 +140,9 @@ final class NativeGuidance {
         if(uncertain)return language.startsWith("ko")?"위치 확인 중 · 정확한 위치에서 경로 복구":"Checking position · recovery requires a reliable fix";
         if(snapshot!=null&&snapshot.has("rawRoute")){
             String reason=snapshot.optString("recoveryReason");boolean ko=language.startsWith("ko");
+            if("easier-driving".equals(reason))return ko?"운전하기 편한 경로로 복구":"Recovered using easier-driving preference";
+            if("sun-evidence-unavailable".equals(reason))return ko?"햇빛 분석 자료 부족 · 최단 시간 경로로 복구":"Sun estimates unavailable · fastest recovery route";
+            if("no-sun-benefit".equals(reason))return ko?"햇빛 회피 효과가 충분한 대안 없음 · 최단 시간 경로":"No qualifying sun-saving alternative · fastest route";
             if("fewer-turns".equals(reason))return ko?"회전 적은 복구 경로":"Recovery route with fewer turns";
             if("cached-sun-comparison".equals(reason))return ko?"저장 분석으로 복구 · 복귀 후 갱신":"Recovery using cached sun estimates · refresh on return";
             return ko?"일반 경로 복구 · 선호 개선 확인 안 됨":"Ordinary recovery · preference benefit unverified";

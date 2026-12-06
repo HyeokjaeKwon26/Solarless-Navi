@@ -1,5 +1,5 @@
 // Capacitor 6 imports tar's removed default export. Keep the native runtime
-// on its patched 6.x line while using the security-maintained tar 7 package.
+// on its patched 6.x line while using the security-maintained tar package.
 // Fail closed if an upstream CLI update changes the code this patch expects.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,4 +26,4 @@ for (const [before, after] of replacements) {
     else if (!patched.includes(after)) throw new Error(`Unexpected Capacitor template extractor: ${target}`);
 }
 if (patched !== original) fs.writeFileSync(target, patched);
-console.log('Capacitor CLI tar 7 compatibility patch verified.');
+console.log('Capacitor CLI tar compatibility patch verified.');

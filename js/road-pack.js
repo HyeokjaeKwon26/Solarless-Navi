@@ -9,7 +9,12 @@
     const status=text=>{const el=document.getElementById('road-pack-status');if(el)el.textContent=text;};
     const localized=(ko,en)=>root.I18n?.getLanguage().startsWith('ko')?ko:en;
     function show(){status(pack?localized(`OSM 지역 저장됨 · ${(bytes(pack).length/1048576).toFixed(1)} MB · 장소/주소 ${catalog.length}개 · ${new Date(pack.savedAt).toLocaleString()} · 7일 유효`,`Saved OSM area · ${(bytes(pack).length/1048576).toFixed(1)} MB · ${catalog.length} places/addresses · ${new Date(pack.savedAt).toLocaleString()} · valid 7 days`):localized('저장된 도로 없음','No offline road pack'));}
-    async function init(){
+    let initialLoad;
+    function init(){
+        if (!initialLoad) initialLoad = loadStoredPacks().catch(error => { initialLoad=null; throw error; });
+        return initialLoad;
+    }
+    async function loadStoredPacks(){
         const r=indexedDB.open('solarless-road-pack',1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');db=await req(r);
         const saved=await req(db.transaction('packs').objectStore('packs').get('local'));
         const trip=await req(db.transaction('packs').objectStore('packs').get('journey'));
@@ -74,6 +79,6 @@
         if(token===generation)journey=next;
     }
     root.RoadPack={init,save,saveJourney,clear:async()=>{const result=await clear();if(result!==false)journey=null;return result;},
-        savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,options),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
+        savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,{...options,graph:valid()?graph:null}),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
         storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:(saved?bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
 })(window);

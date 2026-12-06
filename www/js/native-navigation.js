@@ -35,7 +35,7 @@
         });
         plugin().setGuidanceRoute({ route: { revision: nextRevision(), coordinates: model.coordinates, turns, language, unitSystem, muted,
             destination: options.destination || model.coordinates.at(-1), avoidTolls: options.avoidTolls === true,
-            preference: root.RecoveryPreference?.snapshot(options.candidates||[route],options.mode,options.budget) || null,
+            preference: root.RecoveryPreference?.snapshot(options.candidates||[route],options.mode,options.budget,Date.now(),options.analysisAt) || null,
             nearbyRoads: root.NearbyRoads?.nativeSnapshot(root.RoadPack?.graph) || null } })
             .then(() => { if (generation === token) { identity = route; identityPresentation = presentation; root.ServiceHealth?.shared.success('native-guidance'); } })
             .catch(() => { if(generation===token)root.ServiceHealth?.shared.failure('native-guidance',0); })

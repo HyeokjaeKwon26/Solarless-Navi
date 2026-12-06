@@ -12,7 +12,24 @@ test('journey preparation saves bounded instructions and corridor roads across r
     await page.setViewportSize({width:320,height:740});await page.locator('#journey-preparation summary').scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath('preparation-320.png')});
     const saved=await page.evaluate(()=>RoadPack.journey);await page.reload();await expect.poll(()=>page.evaluate(()=>!!RoadPack.journey)).toBe(true);
     const available=await page.evaluate(({saved})=>{const c=saved.raw.geometry.coordinates;return {same:!!RoadPack.savedRoute({lng:c[0][0],lat:c[0][1]},{lng:saved.destination[0],lat:saved.destination[1]}),other:RoadPack.savedRoute({lng:0,lat:0},{lng:saved.destination[0],lat:saved.destination[1]})};},{saved});
-    expect(available.same).toBe(true);expect(available.other).toBeNull();expect(state.errors).toEqual([]);
+    expect(available.same).toBe(true);
+    expect(available.other).toBeNull();
+    const resumed = await page.evaluate(async () => {
+        Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+        const points = RoadPack.journey.raw.geometry.coordinates;
+        const lng = (points[20][0]+points[21][0])/2;
+        const lat = (points[20][1]+points[21][1])/2;
+        const fix = {lat,lng,at:Date.now(),heading:RoadGraph.bearing(points[20],points[21]),speed:8,accuracy:3};
+        const [endLng,endLat] = RoadPack.journey.destination;
+        const result = await ShadowRouter.fetchAndAnalyzeRoutes({lat,lng,courseFix:fix},{lat:endLat,lng:endLng},new Date());
+        const route = result.routes.fastest.raw;
+        return {resumed:route.resumedJourney, turns:route.legs[0].steps.map(step=>step.maneuver.type),seconds:route.duration};
+    });
+    expect(resumed.resumed).toBe(true);
+    expect(resumed.turns).toEqual(['depart','arrive']);
+    expect(resumed.seconds).toBeGreaterThan(0);
+    expect(resumed.seconds).toBeLessThan(saved.raw.duration);
+    expect(state.errors).toEqual([]);
 });
 
 test('parking memory requires explicit stop confirmation and keeps destination separate on narrow screens',async({page})=>{
