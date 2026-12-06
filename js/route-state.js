@@ -140,7 +140,7 @@
     function shouldRefreshRoadRules(now, state = {}, context = {}, config = {}) {
         const lastPosition = state.lastPosition;
         if (!lastPosition) return true;
-        if (context.routeKey && state.lastRouteKey && context.routeKey !== state.lastRouteKey) return true;
+        if ((context.routeKey ?? null) !== (state.lastRouteKey ?? null)) return true;
         const distanceMeters = typeof config.distanceMeters === 'function'
             ? config.distanceMeters(lastPosition.lat, lastPosition.lng, context.lat, context.lng)
             : Infinity;

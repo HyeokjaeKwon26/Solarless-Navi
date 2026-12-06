@@ -193,7 +193,8 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
 });
 
 test('an old speed-limit response cannot restore a sign after GPS loses the road',async({page})=>{
-    const state=await fixtures(page,{brokenMap:true});
+    const state=await fixtures(page,{brokenMap:true,holdWatchFix:true});
+    await captureJourneyControls(page);
     await page.goto('./');
     await page.evaluate(()=>{
         const original=Geocoder.fetchCurrentRoadSpeedLimitAndRules;
@@ -205,9 +206,12 @@ test('an old speed-limit response cannot restore a sign after GPS loses the road
     });
     await selectDestination(page,'Alpha');
     await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.evaluate(()=>{journeyTestApi.state().start.timestamp=Date.now()-10000;});
     await page.locator('#btn-map-start-nav').click();
-    await establishReliableGuidance(page);
-    await expect.poll(()=>page.evaluate(()=>delayedRoadLookups.length)).toBeGreaterThan(0);
+    await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBeGreaterThan(0);
+    // Only one real fix. Its road lookup must start when the new route arrives.
+    await page.evaluate(()=>testGps.emit({latitude:42.36005,accuracy:5}));
+    await expect.poll(()=>page.evaluate(()=>delayedRoadLookups.length),{timeout:15000}).toBeGreaterThan(0);
     await expect.poll(()=>page.evaluate(()=>{
         testGps.emit({latitude:42.3603,accuracy:150});
         return delayedRoadLookups.every(item=>item.signal.aborted);

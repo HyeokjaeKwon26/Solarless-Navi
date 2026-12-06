@@ -1043,6 +1043,7 @@ test('road-rule refresh cadence ignores GPS jitter but refreshes route context c
     assert.equal(RouteState.shouldRefreshRoadRules(2000, state, { lat: 37.001, lng: 127, segmentIndex: 2, heading: 90, routeKey: 'route-a' }, config), true);
     assert.equal(RouteState.shouldRefreshRoadRules(2000, state, { lat: 37, lng: 127, segmentIndex: 3, heading: 90, routeKey: 'route-a' }, config), true);
     assert.equal(RouteState.shouldRefreshRoadRules(2000, state, { lat: 37, lng: 127, segmentIndex: 2, heading: 90, routeKey: 'route-b' }, config), true);
+    assert.equal(RouteState.shouldRefreshRoadRules(1100, {...state,lastRouteKey:null}, {lat:37,lng:127,segmentIndex:2,heading:90,routeKey:'route-a'}, config), true);
     assert.equal(RouteState.shouldRefreshRoadRules(32001, state, { lat: 37, lng: 127, segmentIndex: 2, heading: 90, routeKey: 'route-a' }, config), true);
 });
 

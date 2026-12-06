@@ -2548,6 +2548,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return segments;
     }
 
+    // A verified reroute may arrive between GPS callbacks. Reuse only the last
+    // accepted real fix to refresh guidance and road rules on the new geometry.
+    function presentRouteAtLastFix() {
+        if (!lastGpsPosition || !lastReliableFixAt || lastReliableFixAt !== lastGpsTimestamp ||
+            Date.now()-lastReliableFixAt > 10000 || drivingFixRejected || navigationRouteNeedsReliableOrigin) {
+            holdRoadRules();
+            holdLiveGlare();
+            updateTurnBannerText(null,0);
+            return;
+        }
+        const {lat,lng} = lastGpsPosition;
+        const snap = snapNavigationPosition(lat,lng,currentHeading,selectedRouteObj);
+        updateSpeedLimitDisplay(lat,lng,snap);
+        updateTurnBannerText(NavigationGuidance.next(selectedRouteObj,snap),calculateLiveGlareRisk(lat,lng,currentHeading,snap));
+    }
+
     function holdLiveGlare() {
         liveGlareAssessment = {risk:null,uncertain:false,warningRisk:0};
         renderGlareStatus(null,false,true);
@@ -2556,9 +2572,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function calculateLiveGlareRisk(lat, lng, heading, snap, at = new Date()) {
         const analyzed = selectedRouteObj?.analyzed;
         let segment;
-        if (!isFreeDriveMode && analyzed?.coordinates?.length > 1) {
-            snap ??= snapNavigationPosition(lat,lng,heading,selectedRouteObj);
-            if (!snap?.isSnapped) { holdLiveGlare(); return 0; }
+        if (!isFreeDriveMode) {
+            if (!snap?.isSnapped || !(analyzed?.coordinates?.length > 1)) { holdLiveGlare(); return 0; }
             segment = currentGlareSegments(selectedRouteObj,snap,at)[snap.segmentIndex];
             if (!segment) { holdLiveGlare(); return 0; }
         } else {
@@ -4140,11 +4155,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     : 'The new road route timed out, so the previous driving state was restored. You can choose another destination now.');
                 if (destinationBackup.freeDrive) {
                     setFreeDriveUi(true);
-                } else if (currentStart && selectedRouteObj) {
-                    updateTurnBannerText(
-                        findNextManeuver(currentStart.lat, currentStart.lng),
-                        calculateLiveGlareRisk(currentStart.lat, currentStart.lng, currentHeading)
-                    );
+                } else if (selectedRouteObj) {
+                    presentRouteAtLastFix();
                 }
             }, LIVE_DESTINATION_ROUTE_TIMEOUT_MS);
         }
@@ -4300,12 +4312,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             // and weather refinement may continue, but must
                             // not leave the turn banner stuck on “calculating”.
                             markRouteCalculationPending(false);
-                            if (currentStart) {
-                                updateTurnBannerText(
-                                    findNextManeuver(currentStart.lat, currentStart.lng),
-                                    calculateLiveGlareRisk(currentStart.lat, currentStart.lng, currentHeading)
-                                );
-                            }
+                            presentRouteAtLastFix();
                             if (window.DebugLogger) window.DebugLogger.log('route-reroute-committed', {
                                 reason: rerouteReason, routeId: navigationSessionRouteId || 'geometry-session'
                             });
