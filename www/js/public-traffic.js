@@ -7,6 +7,7 @@
     'use strict';
     const TTL = 10 * 60000;
     const cache = new Map();
+    const pending = new Map();
     const sources = {
         nyc: { url: 'https://data.cityofnewyork.us/resource/i4gi-tjb9.json?$limit=5000&$order=data_as_of%20DESC', bounds: [-74.3,40.45,-73.65,40.95] },
         ma: { url: 'https://feed.massdot-swzm.com/massdot_wzdx_v4.1_work_zone_feed.geojson', bounds: [-73.6,41.2,-69.8,43] }
@@ -79,20 +80,39 @@
         return {source:'MassDOT',newest:at,events,status:fresh(at,now)?'fresh':Number.isFinite(at)?'stale':'unavailable'};
     }
     async function fetchSource(key,now) {
-        const old=cache.get(key);
-        if(old&&now-old.fetchedAt<300000)return key==='nyc'?parseNYC(old.data,now):parseMA(old.data,now);
         let data;
         try {
             const url=sources[key].url, native=root.Capacitor?.isNativePlatform?.()&&root.Capacitor?.Plugins?.CapacitorHttp;
             if(native) {const r=await native.get({url,connectTimeout:5000,readTimeout:8000});if(r.status!==200)throw Error('http');data=typeof r.data==='string'?JSON.parse(r.data):r.data;}
             else {const r=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('http');const text=await r.text();if(text.length>8000000)throw Error('size');data=JSON.parse(text);}
             cache.set(key,{data,fetchedAt:now});
-        } catch(e) {cache.set(key,{data:old?.data,fetchedAt:now});data=old?.data;}
-        return key==='nyc'?parseNYC(data,now):parseMA(data,now);
+        } catch(e) {
+            data = cache.get(key)?.data;
+            cache.set(key,{data,fetchedAt:now});
+        }
+        return data;
     }
-    async function load(coordinates,now=Date.now()) {
-        const keys=Object.keys(sources).filter(k=>coordinates.some(p=>{const b=sources[k].bounds;return p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];}));
-        return Promise.all(keys.map(k=>fetchSource(k,now)));
+    function regions(coordinates) {
+        return Object.keys(sources).filter(k=>coordinates.some(p=>{const b=sources[k].bounds;return p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3];}));
+    }
+    function sourceData(key, now) {
+        const old = cache.get(key);
+        if (old && now >= old.fetchedAt && now - old.fetchedAt < 300000) return old.data;
+        if (!pending.has(key)) {
+            pending.set(key, fetchSource(key, now).finally(() => pending.delete(key)));
+        }
+        return pending.get(key);
+    }
+    function warm(coordinates) {
+        for (const key of regions(coordinates)) sourceData(key, Date.now());
+    }
+    async function load(coordinates, now) {
+        // Recheck region coverage against the full road geometry, and evaluate
+        // freshness when data is used, even for a request started with OSRM.
+        return Promise.all(regions(coordinates).map(async key => {
+            const data = await sourceData(key, now ?? Date.now());
+            return key === 'nyc' ? parseNYC(data, now) : parseMA(data, now);
+        }));
     }
     function evaluate(raw,feeds,now=Date.now()) {
         const coords=raw.geometry.coordinates,total=coords.slice(1).reduce((s,p,i)=>s+distance(coords[i],p),0);
@@ -198,5 +218,5 @@
         if(updated)text+=(ko?' · 자료 ':' · data ')+new Date(updated).toLocaleTimeString();
         return text;
     }
-    return {parseNYC,parseMA,nyTime,decode,load,evaluate,label,project,distance,fresh,matchesClosure};
+    return {parseNYC,parseMA,nyTime,decode,warm,load,evaluate,label,project,distance,fresh,matchesClosure};
 });

@@ -689,7 +689,7 @@ test('confirmed full closures prevent early route preview and final guidance can
         PublicTraffic.load=async()=>[feed];
         let previews=0;
         try { await ShadowRouter.fetchAndAnalyzeRoutes({lat:42.36,lng:-71.07},{lat:42.37,lng:-71.065},new Date(),false,
-            {onProgress:()=>previews++,viaRequestBudget:0,disableWeatherRefinement:true});return {previews,code:'unexpected-success'}; }
+            {onRoadPreview:()=>previews++,onProgress:()=>previews++,viaRequestBudget:0,disableWeatherRefinement:true});return {previews,code:'unexpected-success'}; }
         catch(error){return {previews,code:error.code,key:error.messageKey};}
     });
     expect(result).toEqual({previews:0,code:'CONFIRMED_CLOSURE',key:'routeClosureError'});
@@ -1205,6 +1205,81 @@ async function previewGeometry(page, start, end) {
         return {paths,endpoints,top,bottom};
     },{start,end});
 }
+
+test('same-route enrichment preserves spoken turns and retires the static preview on a good fix', async ({page}) => {
+    const state = await fixtures(page,{brokenMap:true});
+    await observePreviewMap(page);
+    await page.goto('./');
+    await page.evaluate(()=>{
+        const fetchRoutes = ShadowRouter.fetchAndAnalyzeRoutes;
+        ShadowRouter.fetchAndAnalyzeRoutes = async (start,end,date,toll,options)=>{
+            const progress = options.onProgress;
+            return fetchRoutes(start,end,date,toll,{...options,onProgress:async result=>{
+                if (result.analysisPhase === 'precision-final') {
+                    await new Promise(resolve=>{window.finishAnalysis=resolve;});
+                }
+                await progress(result);
+            }});
+        };
+    });
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.evaluate(()=>{
+        window.plannedLayers = [];
+        previewTestMap.eachLayer(layer=>{
+            if (layer instanceof L.Polyline && !(layer instanceof L.Polygon)) plannedLayers.push(layer);
+        });
+    });
+    await page.locator('#btn-map-start-nav').click();
+    await establishReliableGuidance(page);
+    await expect.poll(()=>page.evaluate(()=>typeof finishAnalysis)).toBe('function');
+    expect(await page.evaluate(()=>plannedLayers.length > 0 && plannedLayers.every(layer=>!previewTestMap.hasLayer(layer)))).toBe(true);
+    await page.evaluate(()=>{
+        const reset = TTSVoice.resetGuidance;
+        window.turnResets=0;
+        TTSVoice.resetGuidance=()=>{turnResets++;reset();};
+        finishAnalysis();
+    });
+    await expect(page.locator('#route-summary-box')).toHaveAttribute('aria-busy','false');
+    expect(await page.evaluate(()=>turnResets)).toBe(0);
+    await expect(page.locator('#banner-lanes')).toContainText('Use lane');
+    expect(state.errors).toEqual([]);
+});
+
+test('road preview appears during solar analysis, stays non-navigable and clears on destination replacement', async ({page}) => {
+    const state = await fixtures(page,{brokenMap:true,holdBravo:true});
+    await observePreviewMap(page);
+    let resume;
+    const gate = new Promise(resolve=>{resume=resolve;});
+    await page.route('**/js/solar-worker.js', async route => { await gate; await route.continue(); });
+    await page.goto('./');
+    const preview = page.locator('#map path[stroke-dasharray="10 9"]');
+    try {
+        await selectDestination(page,'Alpha');
+        await expect(page.locator('#cached-preview-status')).toContainText('Checking glare and shade');
+        await expect(preview).toHaveCount(1);
+        await expect(page.locator('#btn-map-start-nav')).toBeDisabled();
+        const geometry = await previewGeometry(page,[-71.07,42.36],places.Alpha);
+        for (const point of geometry.endpoints) {
+            expect(point.visible).toBe(true);
+            expect(point.y).toBeGreaterThan(geometry.top);
+            expect(point.y).toBeLessThan(geometry.bottom);
+        }
+        await changeDestination(page,'Bravo');
+        await expect(preview).toHaveCount(0);
+        await expect(page.locator('#cached-preview-status')).toBeHidden();
+        await expect(page.locator('#btn-map-start-nav')).toBeDisabled();
+        await expect.poll(()=>!!state.releaseBravo).toBe(true);
+    } finally {
+        resume();
+        state.releaseBravo?.();
+    }
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await expect(preview).toHaveCount(0);
+    await expect(page.locator('#cached-preview-status')).toBeHidden();
+    await expect(page.locator('#bar-dest-text')).toContainText('Bravo');
+    expect(state.errors).toEqual([]);
+});
 
 for (const originKind of ['stale GPS','selected address','coarse GPS']) {
     test(`route preview draws both endpoints with ${originKind} and waits for reliable live GPS`, async ({page})=>{

@@ -18,7 +18,25 @@
         return state.uncertain ? colors.uncertain : state.warningRisk > .45 ? colors.glare : segment.confirmedShade ? colors.shade
             : segment.shadeState === 'estimated-shade' && segment.shadeScore > 0.5 ? colors.estimated : colors.normal;
     }
-    function segmentStyle(segment) { return { color: segmentColor(segment), dashArray: assessment(segment).uncertain ? '7 7' : null }; }
+    function segmentStyle(segment) {
+        const color = segmentColor(segment);
+        return { color, dashArray: color === colors.uncertain ? '7 7' : null };
+    }
+    function segmentRuns(segments, from = 0, limit = Infinity) {
+        const runs = [];
+        let run;
+        for (let i = from; i < segments.length; i++) {
+            const segment = segments[i], style = segmentStyle(segment);
+            const end = run?.points.at(-1);
+            if (!run || i - run.start >= limit || run.style.color !== style.color ||
+                end[0] !== segment.p1[0] || end[1] !== segment.p1[1]) {
+                run = { start: i, points: [segment.p1], style };
+                runs.push(run);
+            }
+            run.points.push(segment.p2);
+        }
+        return runs;
+    }
     function fallbackText(reason, language) {
         const ko = String(language).startsWith('ko');
         const text = ko ? {
@@ -55,5 +73,5 @@
             previewAddress: 'Preview from your selected origin · Guidance starts from current GPS.'
         };
     }
-    return { colors, segmentColor, segmentStyle, assessment, fallbackText, labels };
+    return { colors, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels };
 });

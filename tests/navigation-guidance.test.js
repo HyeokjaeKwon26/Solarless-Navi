@@ -73,6 +73,36 @@ test('repeat visits to one junction retain maneuver order and chain distance', (
     assert.ok(next.following.distanceAfter > 100 && next.following.distanceAfter < 120);
     assert.equal(guidance.model(r), guidance.model(r));
 });
+test('verified step boundaries resolve the second visit even without provider distances', () => {
+    const a = [0,0], b = [.001,0], c = [.001,.001], d = [.002,0];
+    const step = (type, coordinates) => ({geometry:{coordinates}, maneuver:{type, location:coordinates[0]}});
+    const r = route([a,b,b,c,b,d], [{type:'turn', location:b}, {type:'arrive', location:d}]);
+    r.raw = {legs:[
+        {steps:[step('depart',[a,b,c]), step('arrive',[c,c])]},
+        {steps:[step('depart',[c,b]), step('turn',[b,d]), step('arrive',[d,d])]}
+    ]};
+    const model = guidance.model(r);
+    assert.equal(model.maneuvers[0].progressMeters, model.cumulative[4]);
+    assert.equal(guidance.next(r, {isSnapped:true, progressMeters:model.cumulative[4]+8}).type, 'turn');
+    assert.equal(guidance.next(r, {isSnapped:true, progressMeters:model.cumulative[4]+8.01}).type, 'arrive');
+    // A changed or simplified provider shape invalidates the entire shortcut.
+    r.raw.legs = [{steps:[step('depart',[a,b]), step('turn',[b,d]), step('arrive',[d,d])]}];
+    assert.equal(guidance.model(r).maneuvers[0].progressMeters, model.cumulative[1]);
+    assert.equal(guidance.roadAt(r, {isSnapped:true,segmentIndex:3}), null);
+});
+test('next turn lookup retains the first eligible turn through tiny backwards projections and skipped departures', () => {
+    const r = route([[0,0],[.01,0]], [
+        {type:'depart',location:[0,0]}, {type:'turn',location:[.002,0]},
+        {type:'turn',location:[.001994,0]}, {type:'arrive',location:[.01,0]}
+    ]);
+    const turns = guidance.model(r).maneuvers;
+    assert.ok(turns[2].progressMeters < turns[1].progressMeters);
+    for (const turn of turns) for (const delta of [-1,0,7.99,8,8.01]) {
+        const progressMeters = turn.progressMeters + delta;
+        const expected = turns.find(m=>m.type !== 'depart' && m.progressMeters >= progressMeters - 8);
+        assert.equal(guidance.next(r, {isSnapped:true,progressMeters})?.sequence, expected?.sequence);
+    }
+});
 test('session restore rejects future, expired, coerced and out-of-range coordinates', () => {
     const saved = { end: { lat: 42, lng: -71 }, savedAt: 1000 };
     assert.equal(guidance.validSession(saved, 1500, 1000), true);

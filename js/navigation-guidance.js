@@ -21,7 +21,8 @@
     }
     function model(route) {
         const cached = cache.get(route);
-        if (cached && cached.coordinates === route.analyzed.coordinates && cached.sourceManeuvers === route.maneuvers) return cached;
+        if (cached && cached.coordinates === route.analyzed.coordinates && cached.sourceManeuvers === route.maneuvers &&
+            cached.sourceLegs === route.raw?.legs && cached.sourceDistance === route.distanceMeters) return cached;
         const coordinates = route.analyzed.coordinates;
         const cumulative = [0], headings = [];
         for (let i = 0; i < coordinates.length - 1; i++) {
@@ -31,13 +32,18 @@
         }
         const total = cumulative[cumulative.length - 1];
         let previous = 0;
-        const maneuvers = (route.maneuvers || []).filter(m => Array.isArray(m.location)).map((m, sequence) => {
+        const source = (route.maneuvers || []).filter(m => Array.isArray(m.location));
+        const turns = source.length ? stepGeometry(route)?.turns : null;
+        const exactSteps = turns?.length === source.length && source.every((m, i) =>
+            m.type === turns[i].type && samePoint(m.location, coordinates[turns[i].start]));
+        const maneuvers = source.map((m, sequence) => {
+            if (exactSteps) return { ...m, sequence, progressMeters: cumulative[turns[sequence].start] };
             // Cumulative provider distance disambiguates repeat visits to the same
             // junction; geometry determines the actual distance used for guidance.
             const expected = route.distanceMeters > 0 && Number.isFinite(m.cumulativeDistance)
                 ? total * m.cumulativeDistance / route.distanceMeters : previous;
             let best = null;
-            for (let i = 0; i < coordinates.length - 1; i++) {
+            for (let i = firstSegment(cumulative, previous - 1); i < coordinates.length - 1; i++) {
                 const p = project(m.location, coordinates[i], coordinates[i + 1]);
                 const progress = cumulative[i] + p.t * (cumulative[i + 1] - cumulative[i]);
                 if (progress + 1 < previous) continue;
@@ -50,7 +56,15 @@
             previous = best ? best.progress : previous;
             return { ...m, sequence, progressMeters: previous };
         });
-        const result = { coordinates, cumulative, headings, total, maneuvers, sourceManeuvers: route.maneuvers };
+        // A projected turn may regress by up to one metre. Prefix maxima
+        // let a lower-bound search retain the original first eligible turn.
+        let furthest = -Infinity;
+        const turnThresholds = maneuvers.map(m => {
+            if (m.type !== 'depart') furthest = Math.max(furthest, m.progressMeters);
+            return furthest;
+        });
+        const result = { coordinates, cumulative, headings, total, maneuvers, turnThresholds,
+            sourceManeuvers: route.maneuvers, sourceLegs: route.raw?.legs, sourceDistance: route.distanceMeters };
         cache.set(route, result);
         return result;
     }
@@ -66,41 +80,50 @@
         return low;
     }
 
-    const streetSpans = new WeakMap();
-    function buildStreetSpans(coords,legs) {
-        const spans = [];
+    const geometryCache = new WeakMap();
+    const samePoint = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+    function indexStepGeometry(coords, legs) {
+        const spans = [], turns = [];
         let index = 0;
-        const same = (a,b) => a && b && a[0] === b[0] && a[1] === b[1];
-        // Verify the step geometry in travel order to distinguish repeated passes.
-        for (const leg of legs) for (const step of leg.steps || []) {
+        for (const [legIndex, leg] of legs.entries()) for (const step of leg.steps || []) {
             const points = step.geometry?.coordinates;
-            if (!points?.length || !same(coords[index],points[0])) return [];
+            if (!points?.length || !samePoint(coords[index], points[0])) return null;
             const start = index;
             for (const p of points) {
-                if (same(coords[index],p)) continue;
-                if (!same(coords[index+1],p)) return [];
+                if (samePoint(coords[index], p)) continue;
+                while (samePoint(coords[index], coords[index + 1])) index++;
+                if (!samePoint(coords[index + 1], p)) return null;
                 index++;
             }
+            const turn = step.maneuver;
+            if (turn && turn.type !== 'depart' && !(turn.type === 'arrive' && legIndex < legs.length - 1))
+                turns.push({type: turn.type, start: samePoint(turn.location, coords[start]) ? start : -1});
             if (index > start) spans.push({start,end:index,name:step.name || '',ref:step.ref || ''});
         }
-        return index===coords.length-1 ? spans : [];
+        while (samePoint(coords[index], coords[index + 1])) index++;
+        return index === coords.length - 1 ? { spans, turns } : null;
+    }
+    function stepGeometry(route) {
+        const coords = route.analyzed.coordinates, legs = route.raw?.legs;
+        if (!Array.isArray(legs)) return null;
+        let cached = geometryCache.get(route);
+        if (!cached || cached.coords !== coords || cached.legs !== legs) {
+            cached = { coords, legs, index: indexStepGeometry(coords, legs) };
+            geometryCache.set(route, cached);
+        }
+        return cached.index;
     }
     function roadAt(route, snap) {
         if (!snap?.isSnapped || !Number.isInteger(snap.segmentIndex) || snap.segmentIndex<0) return null;
-        const coords = route.analyzed.coordinates, legs = route.raw?.legs;
-        if (!Array.isArray(legs)) return null;
-        let cached = streetSpans.get(route);
-        if (cached?.coords !== coords || cached.legs !== legs) {
-            cached = {coords,legs,spans:buildStreetSpans(coords,legs)};
-            streetSpans.set(route,cached);
-        }
-        let low = 0, high = cached.spans.length;
+        const spans = stepGeometry(route)?.spans;
+        if (!spans) return null;
+        let low = 0, high = spans.length;
         while (low < high) {
             const mid = Math.floor((low+high)/2);
-            if (cached.spans[mid].end <= snap.segmentIndex) low=mid+1;
+            if (spans[mid].end <= snap.segmentIndex) low=mid+1;
             else high=mid;
         }
-        return cached.spans[low] || null;
+        return spans[low] || null;
     }
     function match(route, fix, previous = null) {
         if (![fix.lng, fix.lat, fix.timestamp].every(Number.isFinite) || Math.abs(fix.lng) > 180 || Math.abs(fix.lat) > 90 ||
@@ -176,10 +199,15 @@
             result: { ...candidate, lat: fix.lat, lng: fix.lng, isSnapped: false, reason: 'reacquiring', remainingMeters: Infinity } };
     }
     function next(route, snap) {
-        if (!snap || !snap.isSnapped) return null;
-        const maneuvers = model(route).maneuvers;
-        const index = maneuvers.findIndex(m => m.progressMeters >= snap.progressMeters - 8 && m.type !== 'depart');
-        if (index < 0) return null;
+        if (!snap?.isSnapped || !Number.isFinite(snap.progressMeters)) return null;
+        const { maneuvers, turnThresholds } = model(route);
+        let index = 0, high = maneuvers.length;
+        while (index < high) {
+            const mid = Math.floor((index + high) / 2);
+            if (turnThresholds[mid] < snap.progressMeters - 8) index = mid + 1;
+            else high = mid;
+        }
+        if (index === maneuvers.length) return null;
         const m = maneuvers[index], following = maneuvers[index + 1];
         const distanceFromCar = Math.max(0, m.progressMeters - snap.progressMeters);
         if (distanceFromCar > 2500) return null;

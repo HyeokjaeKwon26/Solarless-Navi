@@ -96,8 +96,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeRoutePolylineGroup = null;
     let dynamicRemainingPolylineGroup = null;
     let dynamicRemainingLayers = new Map();
-    let dynamicRemainingRouteId = null;
-    let dynamicRemainingSegmentIndex = null;
+    let dynamicSegments = null;
+    let dynamicRunStart = null;
     // Route progress is monotonic during one guidance session.  GPS can
     // briefly snap to a previously passed vertex (especially on parallel
     // roads/loops); retaining the last accepted progress prevents the
@@ -592,7 +592,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (route) DriveArchive.record('route', { id: route.id, coordinates: route.analyzed?.coordinates, maneuvers: route.maneuvers, distanceMeters: route.distanceMeters });
         offRouteEvidence = { lastAttempt: lastRerouteTime || undefined };
         navigationRouteProgress = {
-            routeId: getRouteGeometryIdentity(route), value: 0,
+            routeId: getRouteGeometryIdentity(route), coordinates: route?.analyzed?.coordinates, value: 0,
             segmentIndex: 0, t: 0, snap: null
         };
     }
@@ -3371,9 +3371,23 @@ document.addEventListener('DOMContentLoaded', () => {
         vehicleAnimFrameId = requestAnimationFrame(animateFrame);
     }
 
+    function clearRemainingPath() {
+        dynamicRemainingPolylineGroup?.clearLayers();
+        dynamicRemainingLayers.clear();
+        dynamicSegments = null;
+        dynamicRunStart = null;
+    }
+
+    function drawRouteRun(run, group) {
+        return L.polyline(run.points, {
+            ...run.style, weight: 8, opacity: 0.95, lineCap: 'round', lineJoin: 'round',
+            smoothFactor: 0, interactive: false
+        }).addTo(group);
+    }
+
     function renderDynamicRemainingPath(carLat, carLng, carHeading, knownSnap = null) {
         if (isLiveNavActive && navigationRouteNeedsReliableOrigin) {
-            if (dynamicRemainingPolylineGroup) dynamicRemainingPolylineGroup.clearLayers();
+            clearRemainingPath();
             return;
         }
         if (!selectedRouteObj || !selectedRouteObj.analyzed || !selectedRouteObj.analyzed.segments || !dynamicRemainingPolylineGroup) {
@@ -3419,46 +3433,27 @@ document.addEventListener('DOMContentLoaded', () => {
         const segments = currentGlareSegments(selectedRouteObj, snap);
         drivingSceneSegments=segments;
         syncDrivingView();
-        if (dynamicRemainingRouteId !== routeIdentity) {
-            dynamicRemainingPolylineGroup.clearLayers();
-            dynamicRemainingLayers = new Map();
-            dynamicRemainingRouteId = routeIdentity;
-            dynamicRemainingSegmentIndex = null;
-        }
-        const colorForSegment = RoutePresentation.segmentColor;
-        // Reuse one Leaflet layer per segment. GPS ticks update only the
-        // current segment; unchanged future layers keep their DOM/SVG path.
-        if (dynamicRemainingSegmentIndex === segIdx && dynamicRemainingLayers.size > 0 &&
-            dynamicRemainingPolylineGroup._glareSegments === segments) {
-            const currentLayer = dynamicRemainingLayers.get(segIdx);
-            if (currentLayer) currentLayer.setLatLngs([[effectiveLat, effectiveLng], segments[segIdx].p2]);
-            const remDistMeters = ShadowRouter.calculateRemainingRouteDistance(
-                effectiveLat, effectiveLng, coords, segIdx, selectedRouteObj._remainingDistanceLookup
-            );
-            const remSec = Math.max(30, Math.round(ShadowRouter.calculateRemainingRouteDuration(
-                coords, selectedRouteObj.routeSteps, selectedRouteObj.durationSec, segIdx, effectiveSegmentT,
-                selectedRouteObj._remainingTimeLookup
-            )));
-            updateRemainingSummary(remSec, remDistMeters);
-            return;
-        }
-        dynamicRemainingPolylineGroup._glareSegments = segments;
-        for (let i = 0; i < segments.length; i++) {
-            const seg = segments[i];
-            let layer = dynamicRemainingLayers.get(i);
-            if (!layer) {
-                layer = L.polyline([], {
-                    color: colorForSegment(seg), weight: 8, opacity: 0.95,
-                    lineCap: 'round', lineJoin: 'round'
-                }).addTo(dynamicRemainingPolylineGroup);
-                dynamicRemainingLayers.set(i, layer);
+        // Rebuild on a new analysis or a backward jump. With a stable forecast
+        // each fix edits just the leading chunk, even across segment boundaries.
+        if (dynamicSegments !== segments || segIdx < dynamicRunStart) {
+            if (!dynamicSegments) activeRoutePolylineGroup?.clearLayers();
+            clearRemainingPath();
+            dynamicSegments = segments;
+            dynamicRunStart = segIdx;
+            for (const run of RoutePresentation.segmentRuns(segments, segIdx, 32)) {
+                const layer = drawRouteRun(run, dynamicRemainingPolylineGroup);
+                dynamicRemainingLayers.set(run.start, { layer, points: run.points });
             }
-            layer.setStyle(RoutePresentation.segmentStyle(seg));
-            if (i < segIdx) layer.setLatLngs([]);
-            else if (i === segIdx) layer.setLatLngs([[effectiveLat, effectiveLng], seg.p2]);
-            else layer.setLatLngs([seg.p1, seg.p2]);
         }
-        dynamicRemainingSegmentIndex = segIdx;
+        let active = dynamicRemainingLayers.get(dynamicRunStart);
+        while (segIdx >= dynamicRunStart + active.points.length - 1) {
+            dynamicRemainingPolylineGroup.removeLayer(active.layer);
+            dynamicRemainingLayers.delete(dynamicRunStart);
+            dynamicRunStart += active.points.length - 1;
+            active = dynamicRemainingLayers.get(dynamicRunStart);
+        }
+        const ahead = active.points.slice(segIdx - dynamicRunStart + 1);
+        active.layer.setLatLngs([[effectiveLat, effectiveLng], ...ahead]);
 
         // 3. Dynamic remaining distance and ETA calculation
         const remDistMeters = ShadowRouter.calculateRemainingRouteDistance(
@@ -4195,6 +4190,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     // before lower-value alternatives. ShadowRouter still
                     // includes the fastest baseline for same-tier comparison.
                     preferredRouteRole: currentMode,
+                    onRoadPreview: coordinates => {
+                        if (isMidDrive || isLiveNavActive || selectedRouteObj || !map || coordinates.length < 2 ||
+                            requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted ||
+                            routeAbortController !== requestController) return;
+                        clearCachedPreview();
+                        const layer = L.polyline(coordinates.map(p => [p[1], p[0]]), {
+                            color: '#38bdf8', weight: 6, dashArray: '10 9', interactive: false
+                        }).addTo(map);
+                        cachedPreviewLayer = layer;
+                        requestController.signal.addEventListener('abort', () => {
+                            if (cachedPreviewLayer === layer) clearCachedPreview();
+                        }, {once: true});
+                        const notice = document.getElementById('cached-preview-status');
+                        notice.textContent = I18n.getLanguage().startsWith('ko')
+                            ? '예상 경로 · 눈부심과 그늘을 분석하고 있습니다'
+                            : 'Route preview · Checking glare and shade';
+                        notice.hidden = false;
+                        frameRoutePreview(coordinates);
+                    },
                     onProgress: async progress => {
                         if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
                         const progressRequestKey = requestKey;
@@ -4302,10 +4316,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 ? selectedRouteObj.analyzed.coordinates.map(point => [Number(point[0]), Number(point[1])])
                                 : null;
                             if (activeRoutePolylineGroup) activeRoutePolylineGroup.clearLayers();
-                            if (dynamicRemainingPolylineGroup) dynamicRemainingPolylineGroup.clearLayers();
-                            dynamicRemainingLayers = new Map();
-                            dynamicRemainingRouteId = null;
-                            dynamicRemainingSegmentIndex = null;
+                            clearRemainingPath();
                             lastPrecisionSwitchRouteId = null;
                             resetNavigationRouteProgress(selectedRouteObj);
                             // The direct OSRM route is already usable. Scene
@@ -4672,11 +4683,19 @@ document.addEventListener('DOMContentLoaded', () => {
             activeRoutePolylineGroup = L.featureGroup().addTo(map);
         }
         if (!dynamicRemainingPolylineGroup) dynamicRemainingPolylineGroup = L.featureGroup().addTo(map);
-        dynamicRemainingPolylineGroup.clearLayers();
-        dynamicRemainingLayers = new Map();
-        dynamicRemainingRouteId = getRouteGeometryIdentity(selectedRouteObj);
-        dynamicRemainingSegmentIndex = null;
-        resetNavigationRouteProgress(selectedRouteObj);
+        // Weather and shade results can arrive after driving has started.
+        // Keep the accepted fix, recovery evidence and spoken-turn history
+        // only when the active route still follows the same ordered geometry.
+        const previous = navigationRouteProgress.coordinates;
+        const coordinates = selectedRouteObj.analyzed.coordinates;
+        const sameDrive = isLiveDrive && isLiveNavActive &&
+            navigationRouteProgress.routeId === getRouteGeometryIdentity(selectedRouteObj) &&
+            (previous === coordinates || (previous?.length === coordinates.length &&
+                previous.every((p, i) => p[0] === coordinates[i][0] && p[1] === coordinates[i][1])));
+        if (!sameDrive) {
+            clearRemainingPath();
+            resetNavigationRouteProgress(selectedRouteObj);
+        }
 
         const endIcon = L.divIcon({
             className: 'custom-map-marker end',
@@ -4721,41 +4740,29 @@ document.addEventListener('DOMContentLoaded', () => {
         const segments = selectedRouteObj.analyzed.segments;
         const useDynamicRemainingPath = isLiveDrive && isLiveNavActive;
         if (segments && !useDynamicRemainingPath) {
-            segments.forEach(seg => {
-                const segColor = RoutePresentation.segmentColor(seg);
-
-                L.polyline([seg.p1, seg.p2], {
-                    ...RoutePresentation.segmentStyle(seg), color: segColor,
-                    weight: 8,
-                    opacity: 0.95,
-                    lineCap: 'round',
-                    lineJoin: 'round'
-                }).addTo(activeRoutePolylineGroup);
-            });
+            for (const run of RoutePresentation.segmentRuns(segments)) drawRouteRun(run, activeRoutePolylineGroup);
         }
 
-        // Camera auto-framing: only fit bounds when planning/previewing route, NOT when actively navigating
-        if (!isLiveDrive && !isLiveNavActive) {
-            if (compassMode !== 'north-up' || Math.abs(manualMapRotation) >= 0.1) setCompassMode('north-up');
-            const allCoords = selectedRouteObj.analyzed.coordinates.map(c => [c[1], c[0]]);
-            if (currentEnd) allCoords.push([currentEnd.lat, currentEnd.lng]);
-            if (allCoords.length >= 2) {
-                // Reserve space occupied by the destination/header and the
-                // bottom route summary so both endpoints remain visible.
-                const size = map.getSize();
-                const mapRect = map.getContainer().getBoundingClientRect();
-                const topBar = document.getElementById('map-top-bar')?.getBoundingClientRect();
-                const bottomStack = document.getElementById('map-bottom-overlay-stack')?.getBoundingClientRect();
-                const topSpace = Math.min(size.y * 0.25, Math.max(68, topBar ? topBar.bottom - mapRect.top + 12 : 68));
-                const bottomSpace = Math.min(size.y * 0.45, Math.max(156, bottomStack ? mapRect.bottom - bottomStack.top + 20 : 156));
-                map.fitBounds(L.latLngBounds(allCoords), {
-                    paddingTopLeft: [60, topSpace],
-                    paddingBottomRight: [60, bottomSpace],
-                    maxZoom: PREVIEW_MAX_ZOOM,
-                    animate: false
-                });
-            }
-        }
+        if (!isLiveDrive && !isLiveNavActive) frameRoutePreview(selectedRouteObj.analyzed.coordinates);
+    }
+
+    function frameRoutePreview(coordinates) {
+        if (compassMode !== 'north-up' || Math.abs(manualMapRotation) >= 0.1) setCompassMode('north-up');
+        const allCoords = coordinates.map(c => [c[1], c[0]]);
+        if (currentEnd) allCoords.push([currentEnd.lat, currentEnd.lng]);
+        if (allCoords.length < 2) return;
+        const size = map.getSize();
+        const mapRect = map.getContainer().getBoundingClientRect();
+        const topBar = document.getElementById('map-top-bar')?.getBoundingClientRect();
+        const bottomStack = document.getElementById('map-bottom-overlay-stack')?.getBoundingClientRect();
+        const topSpace = Math.min(size.y * 0.25, Math.max(68, topBar ? topBar.bottom - mapRect.top + 12 : 68));
+        const bottomSpace = Math.min(size.y * 0.45, Math.max(156, bottomStack ? mapRect.bottom - bottomStack.top + 20 : 156));
+        map.fitBounds(L.latLngBounds(allCoords), {
+            paddingTopLeft: [60, topSpace],
+            paddingBottomRight: [60, bottomSpace],
+            maxZoom: PREVIEW_MAX_ZOOM,
+            animate: false
+        });
     }
 
     /* CLEAR ALL MAP POLYLINES, DESTINATION MARKERS, & BANNER WHEN GUIDANCE ENDS */
@@ -4774,10 +4781,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (activeRoutePolylineGroup) {
             activeRoutePolylineGroup.clearLayers();
         }
-        if (dynamicRemainingPolylineGroup) dynamicRemainingPolylineGroup.clearLayers();
-        dynamicRemainingLayers = new Map();
-        dynamicRemainingRouteId = null;
-        dynamicRemainingSegmentIndex = null;
+        clearRemainingPath();
         resetNavigationRouteProgress(null);
         if (endMarker) {
             map.removeLayer(endMarker);
@@ -5738,7 +5742,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // A coarse/stale fix may be used to keep startup responsive, but
             // never draw that provisional road geometry as trusted guidance.
             if (activeRoutePolylineGroup) activeRoutePolylineGroup.clearLayers();
-            if (dynamicRemainingPolylineGroup) dynamicRemainingPolylineGroup.clearLayers();
+            clearRemainingPath();
             updateVehicleMarkerPosition(currentStart.lat, currentStart.lng, currentHeading, 0, { snapToRoute: false });
             renderProvisionalGuidanceBanner();
         }

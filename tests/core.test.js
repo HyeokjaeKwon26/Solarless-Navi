@@ -2300,6 +2300,58 @@ test('aborting scene tiles prevents the next Overpass tile from starting', async
     }
 });
 
+test('a faster toll route cannot suppress a slower free route in the preview or final selection', async () => {
+    const toll = {distance:900,duration:90,geometry:{coordinates:[[0,0],[.01,0]]},
+        legs:[{steps:[{classes:['toll']}]}]};
+    const free = {distance:1100,duration:110,geometry:{coordinates:[[0,0],[.004,.001],[.01,0]]},
+        legs:[{steps:[{maneuver:{modifier:'uturn'}}]}]};
+    const previews = [], phases = [];
+    const run = candidates => ShadowRouter.fetchAndAnalyzeRoutes({lat:0,lng:0},{lat:0,lng:.01},new Date(0),true,{
+        candidates, disableWeatherRefinement:true, viaRequestBudget:0,
+        onRoadPreview:points=>previews.push(points),onProgress:phase=>phases.push(phase)
+    });
+    const scene = sandbox.SceneShadow;
+    sandbox.SceneShadow = null;
+    try {
+        await assert.rejects(run([toll]),{code:'TOLL_FREE_UNAVAILABLE'});
+        assert.equal(previews.length + phases.length,0);
+        const result = await run([toll,free]);
+        assert.deepEqual(previews,[free.geometry.coordinates]);
+        assert.ok(phases.length >= 2);
+        for (const phase of phases) assert.equal(phase.routes.fastest.raw,free);
+        assert.equal(result.routes.fastest.raw,free);
+        assert.equal(result.routes.fastest.analyzed,phases[0].routes.fastest.analyzed);
+    } finally { sandbox.SceneShadow = scene; }
+});
+
+test('changed traffic timing refreshes solar estimates even at equal total duration', async () => {
+    const previous = {traffic:sandbox.PublicTraffic,scene:sandbox.SceneShadow,fetch:sandbox.fetch};
+    const coords = [[0,0],[.005,0],[.01,0]];
+    const route = {distance:1000,duration:100,geometry:{coordinates:coords},legs:[{steps:[]}]};
+    let evaluations = 0;
+    const elapsed = [];
+    sandbox.fetch = async()=>({ok:true,json:async()=>({routes:[route]})});
+    sandbox.SceneShadow = null;
+    sandbox.PublicTraffic = {load:async()=>[],evaluate:()=>{
+        const first = ++evaluations === 1 ? 20 : 80;
+        return {coverage:1,duration:100,steps:[{distance:500,duration:first},{distance:500,duration:100-first}]};
+    }};
+    try {
+        await ShadowRouter.fetchAndAnalyzeRoutes({lat:0,lng:0},{lat:0,lng:.01},new Date(0),false,{
+            disableWeatherRefinement:true, viaRequestBudget:0, onProgress:phase=>{
+                const fastest = phase.routes.fastest;
+                elapsed.push(fastest.analyzed.segments[0].segmentDurationSec / fastest.durationSec);
+            }
+        });
+        assert.ok(Math.abs(elapsed[0]-.2)<1e-6);
+        assert.ok(Math.abs(elapsed.at(-1)-.8)<1e-6);
+    } finally {
+        sandbox.SceneShadow = previous.scene;
+        sandbox.PublicTraffic = previous.traffic;
+        sandbox.fetch = previous.fetch;
+    }
+});
+
 test('toll-free routing adds exclusion to direct and via-point OSRM requests', async () => {
     const originalFetch = sandbox.fetch;
     const requestedUrls = [];

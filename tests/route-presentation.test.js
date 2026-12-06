@@ -14,6 +14,24 @@ test('route colors preserve priority and distinguish modeled from estimated shad
     assert.equal(presentation.segmentColor({shadeState:'night'}), presentation.colors.normal);
 });
 
+test('batched route lines retain every bend, split gaps and styles, and bound the live redraw', () => {
+    const points = Array.from({length:102}, (_,i)=>[i%3,i]);
+    const segments = points.slice(1).map((p2,i)=>({p1:points[i],p2}));
+    assert.deepEqual(presentation.segmentRuns(segments)[0].points,points);
+    segments[40].glareRisk = .9;
+    segments[45].p1 = [50,50];
+    const runs = presentation.segmentRuns(segments, 4, 32);
+    assert.deepEqual(runs.map(run=>run.start), [4,36,40,41,45,77]);
+    assert.equal(runs[2].style.dashArray, '7 7');
+    for (const run of runs) {
+        assert.ok(run.points.length <= 33);
+        for (let i=1; i<run.points.length; i++) {
+            const segment = segments[run.start+i-1];
+            assert.deepEqual(run.points.slice(i-1,i+1),[segment.p1,segment.p2]);
+            assert.deepEqual(run.style,presentation.segmentStyle(segment));
+        }
+    }
+});
 test('fallback explanations distinguish no candidates, limits, and no modeled improvement', () => {
     for (const lang of ['ko','en']) for (const reason of ['no-candidates','budget','ratio','no-improvement','incomparable']) {
         assert.ok(presentation.fallbackText(reason,lang).length > 20);

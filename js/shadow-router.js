@@ -433,24 +433,16 @@ window.ShadowRouter = (function () {
         const distanceScale = stepDistanceTotal / routeTotalDistance;
         let intervalStartDistance = 0;
         let intervalStartTime = 0;
+        let stepIndex = 0;
+        let intervalEndDistance = intervals[0].distance;
         for (let i = 0; i < n; i++) {
             const targetDistance = routeDistances[i] * distanceScale;
-            let interval = intervals[intervals.length - 1];
-            let intervalEndDistance = stepDistanceTotal;
-            let cursorDistance = 0;
-            let cursorTime = 0;
-            for (const candidate of intervals) {
-                const candidateEnd = cursorDistance + candidate.distance;
-                if (targetDistance <= candidateEnd || candidate === intervals[intervals.length - 1]) {
-                    interval = candidate;
-                    intervalStartDistance = cursorDistance;
-                    intervalStartTime = cursorTime;
-                    intervalEndDistance = candidateEnd;
-                    break;
-                }
-                cursorDistance = candidateEnd;
-                cursorTime += candidate.duration * durationScale;
+            while (targetDistance > intervalEndDistance && stepIndex + 1 < intervals.length) {
+                intervalStartTime += intervals[stepIndex].duration * durationScale;
+                intervalStartDistance = intervalEndDistance;
+                intervalEndDistance += intervals[++stepIndex].distance;
             }
+            const interval = intervals[stepIndex];
             const fraction = intervalEndDistance > intervalStartDistance
                 ? (targetDistance - intervalStartDistance) / (intervalEndDistance - intervalStartDistance)
                 : 0;
@@ -1668,7 +1660,8 @@ window.ShadowRouter = (function () {
         return results;
     }
 
-    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal) {
+    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial) {
+        if (signal?.aborted) throw createAbortError();
         const baseDuration = Number(rawRoute.duration) || 0;
         const liveDuration = Math.round((rawRoute.traffic?.duration || baseDuration) * timeOfDayAdjustment);
         let routeSteps = null;
@@ -1695,7 +1688,13 @@ window.ShadowRouter = (function () {
             }
         }
         if (rawRoute.traffic?.coverage > 0 && rawRoute.traffic.steps?.length) routeSteps = rawRoute.traffic.steps;
-        const analyzed = await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, liveDuration, routeSteps, null, signal);
+        // A second traffic evaluation can change per-step timing even when
+        // total ETA stays equal. Only reuse the original, unchanged step list.
+        const reuse = initial && initial.durationSec === liveDuration &&
+            (initial.routeSteps === routeSteps || (routeSteps && routeSteps.length === initial.routeSteps?.length &&
+                routeSteps.every((step, i) => step === initial.routeSteps[i])));
+        const analyzed = reuse ? initial.analyzed :
+            await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, liveDuration, routeSteps, null, signal);
         return {
             id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute,
             distanceMeters: Number(rawRoute.distance) || 0, durationSec: liveDuration,
@@ -1766,6 +1765,22 @@ window.ShadowRouter = (function () {
         
         const routeCacheKey = osrmRouteCacheKey(start, end, isTollFreeOnly, options.startHeading);
         let progressEmitted = false;
+        const initialByGeometry = new Map();
+        const tollAllowed = route => !isTollFreeOnly || !routeContainsToll(route);
+        const emitInitial = async candidates => {
+            const eligible = filterDrivingCandidates(candidates.filter(route => !route.traffic?.blocked && tollAllowed(route)));
+            if (!eligible.length) return;
+            if (options.onRoadPreview && !options.signal?.aborted) {
+                const duration = route => route.traffic?.duration || route.duration;
+                const fastest = eligible.reduce((a, b) => duration(a) <= duration(b) ? a : b);
+                options.onRoadPreview(fastest.geometry.coordinates);
+            }
+            const analyzed = await Promise.all(eligible.map((route, index) =>
+                analyzeRawRoute(route, index, dateObj, timeOfDayAdjustment, options.signal)));
+            for (const route of analyzed) initialByGeometry.set(route.raw.geometry.coordinates, route);
+            const progress = buildHeuristicProgressResult(analyzed, timeOfDayAdjustment, dateObj, start);
+            if (progress) { await options.onProgress(progress); progressEmitted = true; }
+        };
         const checkTraffic = async candidates => {
             if (!window.PublicTraffic) return candidates;
             if ((typeof navigator !== 'undefined' && navigator.onLine === false) || candidates.some(r => r.offline)) return candidates.map(raw => raw.traffic ? ({...raw,traffic:null}) : raw);
@@ -1797,6 +1812,7 @@ window.ShadowRouter = (function () {
             let directResponse;
             try {
                 if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
+                if (!options.signal?.aborted) window.PublicTraffic?.warm?.([[start.lng, start.lat], [end.lng, end.lat]]);
                 directResponse = await fetchJsonWithTimeout(directUrl, { signal: options.signal, timeoutMs: options.directTimeoutMs || 10000 });
             } catch (error) {
                 if (options.signal?.aborted || !window.RoadPack) throw error;
@@ -1815,10 +1831,7 @@ window.ShadowRouter = (function () {
             }
             if (rawCandidates.length && typeof options.onProgress === 'function') {
                 rawCandidates = await checkTraffic(rawCandidates);
-                const directAnalyzed = await Promise.all(filterDrivingCandidates(rawCandidates.filter(r => !r.traffic?.blocked)).map((route, index) =>
-                    analyzeRawRoute(route, index, dateObj, timeOfDayAdjustment, options.signal)));
-                const progress = buildHeuristicProgressResult(directAnalyzed, timeOfDayAdjustment, dateObj, start);
-                if (progress) { await options.onProgress(progress); progressEmitted = true; }
+                await emitInitial(rawCandidates);
             }
 
             // Generate lateral via-points only after direct results are
@@ -1864,20 +1877,14 @@ window.ShadowRouter = (function () {
 
         rawCandidates = await checkTraffic(rawCandidates);
         if (!progressEmitted && rawCandidates && rawCandidates.length && typeof options.onProgress === 'function') {
-            const cachedAnalyzed = await Promise.all(filterDrivingCandidates(rawCandidates.filter(r => !r.traffic?.blocked)).map((route, index) =>
-                analyzeRawRoute(route, index, dateObj, timeOfDayAdjustment, options.signal)));
-            const progress = buildHeuristicProgressResult(cachedAnalyzed, timeOfDayAdjustment, dateObj, start);
-            if (progress) await options.onProgress(progress);
+            await emitInitial(rawCandidates);
         }
 
         if (!rawCandidates.some(route => route.offline)) cacheOsrmRoutes(routeCacheKey, rawCandidates);
         const closedCount = rawCandidates.filter(r => r.traffic?.blocked).length;
         rawCandidates = rawCandidates.filter(r => !r.traffic?.blocked);
         if (closedCount && !rawCandidates.length) throw createApiError('CONFIRMED_CLOSURE', 'routeClosureError', 'All candidates cross verified full closures');
-        rawCandidates = filterDrivingCandidates(rawCandidates);
-        const filteredCandidates = isTollFreeOnly
-            ? rawCandidates.filter(route => !routeContainsToll(route))
-            : rawCandidates;
+        const filteredCandidates = filterDrivingCandidates(rawCandidates.filter(tollAllowed));
 
         if (filteredCandidates.length === 0) {
             if (isTollFreeOnly && rawCandidates.length > 0) {
@@ -1905,7 +1912,8 @@ window.ShadowRouter = (function () {
         // First analyse every candidate with the same lightweight model. Scene
         // data is selected only after these common scores are available.
         const analyzedRoutes = await Promise.all(uniqueRoutes.map((route, idx) =>
-            analyzeRawRoute(route, idx, dateObj, timeOfDayAdjustment, options.signal)));
+            analyzeRawRoute(route, idx, dateObj, timeOfDayAdjustment, options.signal, initialByGeometry.get(route.geometry.coordinates))));
+        initialByGeometry.clear();
 
         const selection = selectPrecisionCandidates(analyzedRoutes, 5, options.preferredRouteRole);
         let weatherProfile = null;
@@ -2394,8 +2402,6 @@ window.ShadowRouter = (function () {
      * Falls back to synchronous main-thread computation if Worker is unavailable.
      */
     function analyzeRouteSegmentsAsync(coordinates, dateObj, durationSec, steps, scene = null, signal = null, workerOptions = {}) {
-        // Build time lookup on main thread (lightweight) so Worker gets it ready
-        const timeLookup = buildStepTimeLookup(coordinates, steps, durationSec);
         const weatherProfile = workerOptions && workerOptions.weatherProfile || null;
 
         const fallback = () => {
@@ -2408,6 +2414,7 @@ window.ShadowRouter = (function () {
         if (signal && signal.aborted) return Promise.reject(createAbortError());
 
         if (initSolarWorker() && solarWorker) {
+            const timeLookup = buildStepTimeLookup(coordinates, steps, durationSec);
             const generation = workerGeneration;
             const timeoutMs = calculateWorkerTimeoutMs(coordinates, scene, workerOptions.timeoutMs);
             return new Promise((resolve, reject) => {
