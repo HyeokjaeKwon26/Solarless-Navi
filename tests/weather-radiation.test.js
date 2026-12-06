@@ -30,6 +30,24 @@ function mockLocation(lat, lng) {
 
 test.beforeEach(() => WeatherRadiation._resetForTests());
 
+test('zero radiation is valid, missing samples and the end of a forecast never imply shade', () => {
+    const site = {lat:42.35,lng:-71.10};
+    const response = mockLocation(site.lat,site.lng);
+    const at = t => WeatherRadiation.interpolateAt({locations:[WeatherRadiation._responseToLocation(response,site)]},
+        site.lat,site.lng,'2026-06-01T'+t+'Z');
+    assert.equal(at('00:30').dni,0);
+    assert.equal(at('00:31'),null);
+    for (const absent of [null,'',false,undefined]) {
+        response.minutely_15.direct_normal_irradiance[1]=absent;
+        assert.equal(at('00:15'),null);
+        assert.equal(at('00:07'),null);
+        assert.equal(at('00:22'),null);
+        assert.equal(at('00:30').dni,0);
+    }
+    response.minutely_15.time[1]='broken';
+    assert.equal(WeatherRadiation._responseToLocation(response,site),null);
+});
+
 test('weather route sampling keeps endpoints and deduplicates overlapping candidates', () => {
     const start = new Date('2026-06-01T00:00:00Z');
     const first = route('a', [[-71.10, 42.35], [-70.90, 42.35]], 1800);

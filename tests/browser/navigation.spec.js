@@ -2616,6 +2616,89 @@ test('Korean glare review switches between real Chicago itineraries without chan
     expect(state.errors).toEqual([]);
 });
 
+test('departure shortcut stops analysis when closed and rejects late results from another trip',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await expect(page.locator('#route-summary-box')).toHaveAttribute('aria-busy','false',{timeout:15000});
+    await page.locator('#mobile-toggle-panel').click();
+    await page.evaluate(()=>{
+        const NativeWorker=window.Worker;
+        window.pendingDepartures=[];
+        window.Worker=class {
+            constructor(url,opts) {
+                if(!url.endsWith('departure-window.js')) return new NativeWorker(url,opts);
+                pendingDepartures.push(this);
+            }
+            postMessage(input){ this.input=input; }
+            terminate(){ this.closed=true; }
+        };
+    });
+    const button=page.locator('#btn-departures');
+    await button.click();
+    await expect(page.locator('#departure-status')).toContainText('Comparing departure');
+    await page.keyboard.press('Escape');
+    await expect(button).toBeFocused();
+    expect(await page.evaluate(()=>pendingDepartures.every(w=>w.closed))).toBe(true);
+    await button.click();
+    await page.evaluate(()=>{
+        pendingDepartures[0].onmessage({data:{failed:true}});
+        const current=pendingDepartures.at(-1);
+        current.onmessage({data:{result:DepartureWindow.compare(current.input)}});
+    });
+    await expect(page.locator('#departure-results')).toBeVisible();
+    await expect(page.locator('#departure-status')).toHaveText('');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    expect(state.errors).toEqual([]);
+});
+
+test('departure window calculates offline, switches time and restores the original route on a narrow phone',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    await page.locator('#btn-toggle-lang').click();
+    await page.evaluate(raw=>{
+        const analyzed=ShadowRouter.analyzeRouteSegments(raw.geometry.coordinates,new Date('2026-12-21T15:00:00Z'),
+            Math.round(raw.duration),raw.legs.flatMap(l=>l.steps));
+        const r=window.realTrip={id:'west',durationSec:Math.round(raw.duration),distanceMeters:raw.distance,
+            analysisMode:'heuristic',analyzed,raw};
+        window.initialRisks=analyzed.segments.map(s=>s.glareRisk);
+        RouteCompareView.show([r],r,r);
+    },require('../../docs/data/us-route-candidates.json').routes['WE-L'][0]);
+    const toggle=page.locator('#departure-toggle'), pick=page.locator('#departure-pick');
+    const total=page.locator('#glare-total');
+    const original=await total.innerText();
+    await toggle.click();
+    await expect(pick).toBeVisible({timeout:10000});
+    await expect(page.locator('#departure-bars span')).toHaveCount(13);
+    await expect(page.locator('#departure-method')).toContainText('맑은 하늘');
+    await expect(total).toContainText('2분 13초');
+    await page.locator('#departure-suggest').click();
+    await expect(pick).toHaveValue('2');
+    await expect(total).toContainText('1분 9초');
+    await expect(page.locator('#departure-time')).toContainText('15:10');
+    await page.screenshot({path:test.info().outputPath('departure-compare.png')});
+    await page.setViewportSize({width:320,height:740});
+    await page.locator('#departure-limit').selectOption('60');
+    await pick.focus();
+    await page.keyboard.press('End');
+    await expect(page.locator('#departure-time')).toContainText('16:00');
+    await expect(total).toContainText('2분 40초');
+    await expect(page.locator('#departure-arrival')).toContainText('17:47');
+    await page.evaluate(()=>RouteCompareView.refresh([realTrip],realTrip,realTrip));
+    await expect(pick).toHaveValue('12');
+    await page.locator('#glare-longest').click();
+    await expect(page.locator('#glare-position')).toContainText('눈부심 가능');
+    expect(await page.locator('.map-review-card').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:test.info().outputPath('departure-320.png')});
+    await toggle.click();
+    await expect(total).toHaveText(original);
+    expect(await page.evaluate(()=>realTrip.analyzed.segments.every((s,i)=>s.glareRisk===initialRisks[i]))).toBe(true);
+    await page.keyboard.press('Escape');
+    expect(state.errors).toEqual([]);
+});
+
 test('refinement visual comparison groups identical geometry and closes without changing selection',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#mobile-toggle-panel').click();
     await page.locator('#btn-compare-routes').click();await expect(page.locator('#route-compare-modal')).toBeVisible();await expect(page.locator('#route-compare-summary')).toContainText('Time vs baseline');

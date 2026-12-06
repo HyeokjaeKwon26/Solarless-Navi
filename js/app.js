@@ -416,6 +416,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event.key === 'Escape') document.getElementById('btn-close-journey-detail').click();
         if (event.key === 'Tab') { event.preventDefault(); document.getElementById('btn-close-journey-detail').focus(); }
     });
+    document.getElementById('btn-departures').addEventListener('click', () => {
+        if (isLiveNavActive) return;
+        if (!routeData?.routes?.fastest || !selectedRouteObj) {
+            showApiNotice(I18n.getLanguage().startsWith('ko')?'경로를 먼저 계산해 주세요.':'Calculate a route first.');
+            return;
+        }
+        RouteCompareView.show(routeData.routes.all,routeData.routes.fastest,selectedRouteObj,true);
+    });
     document.getElementById('btn-route-analysis').addEventListener('click', () => {
         const ko = I18n.getLanguage().startsWith('ko');
         const comparison = JourneyPolicy.solarTradeoff(routeData?.routes?.fastest, selectedRouteObj);
@@ -1419,6 +1427,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('navigation-units-label').textContent = ko ? '거리·속도 단위' : 'Distance and speed units';
         document.getElementById('driving-focus-label').textContent = ko ? '주행 집중 화면' : 'Focused driving display';
         document.getElementById('btn-route-analysis').textContent = ko ? '경로 분석 보기' : 'View route analysis';
+        document.getElementById('btn-departures').textContent = ko ? '출발 시각 비교' : 'Compare departures';
         document.getElementById('btn-drive-report').textContent = ko ? '주행 품질 요약' : 'Drive quality summary';
         document.getElementById('btn-drive-replay').textContent = ko ? '주행 재생·눈부심 평가' : 'Drive replay & glare review';
         document.getElementById('btn-scene-status').textContent = ko ? '정밀 자료 상태·복구' : 'Scene data & repair';

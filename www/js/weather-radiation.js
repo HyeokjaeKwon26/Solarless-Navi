@@ -23,7 +23,10 @@
     const cache = new Map();
     const inFlight = new Map();
 
-    function finite(value) { return Number.isFinite(Number(value)); }
+    function finite(value) {
+        return (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+            Number.isFinite(Number(value));
+    }
     function clamp(value, min, max) { return Math.max(min, Math.min(max, Number(value))); }
 
     function abortError() {
@@ -140,6 +143,7 @@
 
     function parseTime(value) {
         if (finite(value)) return Number(value);
+        if (typeof value !== 'string' || !value.trim()) return NaN;
         const text = String(value || '');
         const normalized = /(?:Z|[+-]\d\d:\d\d)$/.test(text) ? text : `${text}Z`;
         return new Date(normalized).getTime();
@@ -153,8 +157,13 @@
         if (!response || typeof response !== 'object') return null;
         const minutely = response.minutely_15 || {};
         const hourly = response.hourly || {};
-        const radiationTimes = (minutely.time || []).map(parseTime).filter(Number.isFinite);
-        const cloudTimes = (hourly.time || []).map(parseTime).filter(Number.isFinite);
+        // Never drop a timestamp independently of the corresponding values.
+        const validTimes = values => {
+            const times = Array.isArray(values) ? values.map(parseTime) : [];
+            return times.every((at,i) => Number.isFinite(at) && (!i || at > times[i-1])) ? times : [];
+        };
+        const radiationTimes = validTimes(minutely.time);
+        const cloudTimes = validTimes(hourly.time);
         if (!radiationTimes.length) return null;
         return {
             lat: finite(response.latitude) ? Number(response.latitude) : Number(requested.lat),
@@ -191,9 +200,8 @@
         const left = Math.max(0, right - 1);
         const leftValue = values[left];
         const rightValue = values[right];
-        if (!finite(leftValue) && !finite(rightValue)) return null;
-        if (left === right || times[right] === times[left] || !finite(leftValue)) return finite(rightValue) ? Number(rightValue) : null;
-        if (!finite(rightValue)) return Number(leftValue);
+        if (times[right] === targetMs) return finite(rightValue) ? Number(rightValue) : null;
+        if (!finite(leftValue) || !finite(rightValue) || times[right] <= times[left]) return null;
         const fraction = clamp((targetMs - times[left]) / (times[right] - times[left]), 0, 1);
         return Number(leftValue) + (Number(rightValue) - Number(leftValue)) * fraction;
     }
@@ -215,12 +223,11 @@
         const directRadiation = interpolate(radiation.times, radiation.direct, targetMs);
         const diffuseRadiation = interpolate(radiation.times, radiation.diffuse, targetMs);
         const shortwaveRadiation = interpolate(radiation.times, radiation.shortwave, targetMs);
-        if (![dni, directRadiation, diffuseRadiation, shortwaveRadiation].some(finite)) return null;
+        // The direct beam governs both glare and direct exposure. Missing
+        // observations (including a time outside the profile) are not zeroes.
+        if (![dni, directRadiation, diffuseRadiation, shortwaveRadiation].every(finite)) return null;
         return {
-            dni: finite(dni) ? Number(dni) : 0,
-            directRadiation: finite(directRadiation) ? Number(directRadiation) : 0,
-            diffuseRadiation: finite(diffuseRadiation) ? Number(diffuseRadiation) : 0,
-            shortwaveRadiation: finite(shortwaveRadiation) ? Number(shortwaveRadiation) : 0,
+            dni, directRadiation, diffuseRadiation, shortwaveRadiation,
             cloudCover: interpolate(cloud.times, cloud.total, targetMs),
             cloudCoverLow: interpolate(cloud.times, cloud.low, targetMs),
             cloudCoverMid: interpolate(cloud.times, cloud.mid, targetMs),

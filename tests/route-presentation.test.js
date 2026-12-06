@@ -2,6 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const presentation = require('../js/route-presentation');
 
+test('a departure preview highlights only its own intervals, even on previously confirmed shade',()=>{
+    const segments=[0,1,2,3].map(i=>({p1:[0,i],p2:[0,i+1],segmentDurationSec:30,confirmedShade:true,glareRisk:0}));
+    const mask=Uint8Array.from([1,0,1,1]);
+    const runs=presentation.segmentRuns(segments,0,Infinity,mask);
+    assert.equal(runs.length,2);
+    assert.equal(runs[1].style.color,presentation.colors.uncertain);
+    assert.equal(runs[1].points.length,3);
+    const preview=presentation.glareTimeline(segments,mask);
+    assert.equal(preview.uncertainSeconds,90);
+    assert.equal(preview.longest.start,60);
+    assert.equal(presentation.glareTimeline(segments).strongSeconds,0);
+});
+
 test('glare review uses elapsed time, preserves gaps in confidence and reaches the final bend', () => {
     const low = {segmentDurationSec:1};
     const high = {segmentDurationSec:12,glareRisk:.8,occlusionRatio:0,irradiance:{model:'OPEN_METEO_FORECAST'}};

@@ -321,6 +321,7 @@ self.onmessage = function (e) {
     self.postMessage({
         id,
         result: {
+            startTimestamp,
             segments,
             avgGlareRisk: isFinite(avgGlare) ? avgGlare : 0,
             weatherProfile,

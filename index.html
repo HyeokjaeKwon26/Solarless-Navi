@@ -517,7 +517,10 @@
                         <span class="estimate-note" id="estimate-note">실험용 추정값</span>
                     </div>
                     <div class="card-body">
-                        <button type="button" class="nav-btn secondary" id="btn-route-analysis">경로 분석 보기</button>
+                        <div class="planning-tools">
+                            <button type="button" class="nav-btn secondary" id="btn-route-analysis">경로 분석 보기</button>
+                            <button type="button" class="nav-btn secondary" id="btn-departures" aria-haspopup="dialog">출발 시각 비교</button>
+                        </div>
                         <div class="mode-options">
                             <!-- 1. Fastest Route Option -->
                             <button class="mode-btn" data-mode="fastest">
@@ -892,6 +895,7 @@
     <script src="js/road-network.js"></script>
     <script src="js/solar-exploration.js"></script>
     <script src="js/route-comparison.js"></script>
+    <script src="js/departure-window.js"></script>
     <script src="js/route-compare-view.js"></script>
     <script src="js/offline-catalog.js"></script>
     <script src="js/trip-tools.js"></script>

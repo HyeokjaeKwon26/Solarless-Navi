@@ -41,6 +41,72 @@ const RouteState = sandbox.RouteState;
 const Geocoder = sandbox.Geocoder;
 const VersionUtils = sandbox.SolarlessVersionUtils;
 const SolarPhysics = sandbox.SolarPhysics;
+vm.runInContext(fs.readFileSync(path.join(root,'js/departure-window.js'),'utf8'),sandbox);
+const Departures = sandbox.DepartureWindow;
+
+test('departure windows match full route recalculation at every offset on a winter California trip', () => {
+    const raw=require('../docs/data/us-route-candidates.json').routes['WE-L'][0];
+    const start=Date.parse('2026-12-21T15:00:00Z');
+    const at=minutes=>ShadowRouter.analyzeRouteSegments(raw.geometry.coordinates,new Date(start+minutes*60000),
+        Math.round(raw.duration),raw.legs.flatMap(l=>l.steps));
+    const initial=at(0);
+    const result=Departures.compare(Departures.prepare(initial));
+    assert.equal(result.startTimestamp,start);
+    assert.equal(result.forecast,false);
+    assert.equal(result.rows.length,13);
+    for (const row of result.rows) {
+        const full=at(row.minutes);
+        const metric=ShadowRouter.glareMetrics(full);
+        assert.equal(row.strong,metric.strongSeconds);
+        assert.equal(row.longest,metric.longestSeconds);
+        assert.ok(full.segments.every((s,i)=>row.high[i]===Number(s.segmentDurationSec>0 && s.glareRisk>.45)));
+    }
+    assert.equal(result.rows[Departures.recommend(result.rows,15)].minutes,10);
+    assert.equal(Departures.recommend(result.rows,0),0);
+});
+
+test('forecast gaps switch the whole comparison to clear sky while a true zero remains valid', () => {
+    const date=new Date('2026-12-21T13:30:00Z');
+    const profile=createForecastProfile(date,{dni:0,direct:0});
+    const sun=SolarPhysics.spaPosition(date,42.35,-71.10);
+    const s={p1:[42.35,-71.10],heading:sun.azimuth,passTime:date,segmentDurationSec:60,
+        occlusionRatio:1,shadeSource:'building',confirmedShade:true};
+    const analysis={startTimestamp:date.getTime(),segments:[s],weatherProfile:profile};
+    const covered=Departures.compare(Departures.prepare(analysis));
+    assert.equal(covered.forecast,true);
+    assert.ok(covered.rows.every(row=>!row.strong));
+    profile.locations[0].radiation.dni[2]=null;
+    const fallback=Departures.compare(Departures.prepare(analysis));
+    assert.equal(fallback.forecast,false);
+    assert.equal(fallback.rows[0].strong,60);
+    assert.deepEqual(fallback.rows,Departures.compare(Departures.prepare({...analysis,weatherProfile:null})).rows);
+    assert.equal(s.occlusionRatio,1);
+    const tunnel=Departures.compare(Departures.prepare({...analysis,segments:[{...s,shadeSource:'tunnel'}]}));
+    assert.ok(tunnel.rows.every(row=>!row.strong));
+    assert.equal(Departures.prepare({...analysis,startTimestamp:undefined}),null);
+    assert.equal(Departures.prepare({...analysis,segments:[{...s,heading:NaN}]}),null);
+});
+
+test('departure suggestions exclude isolated dips, longer peaks and worse overall glare', () => {
+    const base={minutes:0,strong:180,longest:60,burden:400};
+    const better={minutes:5,strong:80,longest:25,burden:180};
+    const other={...better,minutes:10,strong:70};
+    assert.equal(Departures.recommend([base,better,other]),1);
+    assert.equal(Departures.recommend([base,better,base]),0);
+    assert.equal(Departures.recommend([base,{...better,longest:81},other],5),0);
+    assert.equal(Departures.recommend([base,{...better,burden:402},other],5),0);
+    assert.equal(Departures.recommend([base,{...better,strong:151},other],5),0);
+});
+
+test('worker departure clock survives midnight and sparse geometry without rewriting the original segments', () => {
+    const startTimestamp=Date.parse('2026-06-01T23:59:00Z');
+    const result=runSolarWorkerMessage({id:37,startTimestamp,durationSec:180,coordinates:[[-71,42],[-71,42],[-71.01,42]],timeLookup:[0,0,180]});
+    assert.equal(result.startTimestamp,startTimestamp);
+    assert.equal(result.segments[0].geometryIndex,1);
+    const input=Departures.prepare(result);
+    assert.equal(input.samples[0].at,startTimestamp+90000);
+    assert.equal(Departures.compare(input).rows.at(-1).minutes,60);
+});
 
 test('Chicago winter morning retains the next-best glare route inside a two-minute detour', async () => {
     const candidates = require('../docs/data/us-route-candidates.json').routes['MW-S'];

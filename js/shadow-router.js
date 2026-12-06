@@ -700,6 +700,7 @@ window.ShadowRouter = (function () {
             ? confirmedShadeTimeSeconds / confirmedSceneTimeSeconds : 0;
         const estimatedShadeRatio = estimatedDistance > 0 ? estimatedShadeWeighted / estimatedDistance : 0;
         return {
+            startTimestamp,
             weatherProfile,
             segments: segments,
             avgGlareRisk: isFinite(avgGlare) ? avgGlare : 0,
