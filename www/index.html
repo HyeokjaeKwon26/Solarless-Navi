@@ -302,7 +302,7 @@
                         </div>
                         <div>
                             <h2 id="arrival-modal-title">🏁 목적지 부근에 도착했습니다!</h2>
-                            <p id="arrival-modal-sub">안전하게 목적지에 도달하여 안내를 마칩니다.</p>
+                            <p id="arrival-modal-sub">자유 주행을 계속합니다. 주행을 종료하면 화면 유지가 해제됩니다.</p>
                         </div>
                     </div>
 
@@ -332,7 +332,7 @@
 
                     <button type="button" class="nav-btn" id="btn-arrival-next" hidden>다음 구간 이어가기</button>
                     <button type="button" class="confirm-start-btn" id="btn-close-arrival-modal" style="background: linear-gradient(135deg, #10b981, #059669); margin-top: 14px;">
-                        <i class="fa-solid fa-check"></i> <span id="arrival-btn-confirm-text">안내 종료 확인</span>
+                        <i class="fa-solid fa-check"></i> <span id="arrival-btn-confirm-text">지도로 돌아가기</span>
                     </button>
                 </div>
             </div>
@@ -845,6 +845,7 @@
                     </div>
 
                     <!-- Direct One-Tap Start Navigation Button on Map -->
+                    <button type="button" id="btn-arrival-summary" aria-controls="arrival-modal" hidden>도착 요약</button>
                     <button class="map-direct-start-btn" id="btn-map-start-nav">
                         <i class="fa-solid fa-play"></i> 안내 시작
                     </button>

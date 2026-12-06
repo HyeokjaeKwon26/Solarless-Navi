@@ -440,6 +440,7 @@ test('real app launch offers update before free drive and Continue returns to de
 });
 
 const places = {
+    Nearby: [-71.0697, 42.3606],
     Alpha: [-71.065, 42.37],
     Bravo: [-71.06, 42.375],
     Charlie: [-71.055, 42.38]
@@ -2053,6 +2054,78 @@ async function startTilted(page,options={}){
     await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);return state;
 }
 
+async function expectCenteredVehicle(page, selector) {
+    await expect.poll(() => page.evaluate(sel => {
+        const car = document.querySelector(sel)?.getBoundingClientRect();
+        const map = document.getElementById('map-perspective-wrapper').getBoundingClientRect();
+        if (!car?.width) return Infinity;
+        return Math.max(Math.abs(car.left + car.width / 2 - map.left - map.width / 2),
+            Math.abs(car.top + car.height / 2 - map.top - map.height / 2));
+    }, selector)).toBeLessThan(3);
+}
+
+test('arrival keeps the same GPS watch and screen lock until the driver stops free drive', async ({page}) => {
+    const state = await fixtures(page, {brokenMap:true});
+    await captureJourneyControls(page);
+    await page.addInitScript(() => {
+        window.locks = {requested:0, released:0};
+        Object.defineProperty(navigator, 'wakeLock', {value:{async request(){
+            locks.requested++;
+            return {released:false, addEventListener(){}, async release(){ this.released=true; locks.released++; }};
+        }}});
+    });
+    await page.goto('./');
+    await page.evaluate(() => {
+        window.activeChanges=[];
+        PipController.setNavigationActive=async active => { activeChanges.push(active); return {locationServiceStarted:active}; };
+    });
+    await selectDestination(page,'Nearby');
+    await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    await page.evaluate(()=>{
+        window.initialWatch=window.__solarlessProcessNavigationPosition;
+        const now=Date.now.bind(Date);
+        let elapsed=0;
+        Date.now=()=>now()+elapsed;
+        window.moveToFix=(fraction,speed=0)=>{
+            elapsed+=2500;
+            testGps.emit({latitude:42.36+.0006*fraction,longitude:-71.07+.0003*fraction,speed,heading:20});
+        };
+        moveToFix(.25,8);moveToFix(.5,8);moveToFix(.75,8);
+    });
+    await expect(page.locator('body')).not.toHaveClass(/free-drive-active/);
+    await page.evaluate(()=>moveToFix(1));
+    await expect(page.locator('#btn-arrival-summary')).toBeVisible();
+    await expect(page.locator('#arrival-modal')).toBeHidden();
+    await expect(page.locator('#btn-map-start-nav')).toContainText('Stop free drive');
+    await expect(page.locator('#arrival-pin-note')).toBeHidden();
+    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    expect(await page.evaluate(()=>{
+        const s=journeyTestApi.state();
+        return [s.live,s.free,s.end,s.route,localStorage.getItem('solarless_active_navigation_session'),
+            testGps.watchers(),initialWatch===window.__solarlessProcessNavigationPosition,locks,activeChanges];
+    })).toEqual([true,true,null,null,null,1,true,{requested:1,released:0},[true]]);
+    await page.locator('#btn-arrival-summary').click();
+    await expect(page.locator('#arrival-dest-name')).toContainText('Nearby');
+    await page.locator('#parking-stopped').check();
+    await page.locator('#btn-save-parking').click();
+    await expect(page.locator('#arrival-parking-status')).toContainText('Parking location saved');
+    await page.locator('#btn-close-arrival-modal').click();
+    await page.evaluate(()=>moveToFix(1.25,7));
+    await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().start.lat)).toBeCloseTo(42.36075,5);
+    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await page.setViewportSize({width:740,height:360});
+    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await page.setViewportSize({width:360,height:780});
+    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await page.screenshot({path:test.info().outputPath('arrival-free-drive.png'),animations:'disabled'});
+    await page.locator('#btn-map-start-nav').click();
+    await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+    await expect(page.locator('#btn-arrival-summary')).toBeHidden();
+    expect(await page.evaluate(()=>[testGps.watchers(),locks.released,activeChanges])).toEqual([0,1,[true,false]]);
+    expect(state.errors).toEqual([]);
+});
+
 test('tilted renderer caps pixel ratio under thermal pressure and keeps the live route',async({page})=>{
     const state=await startTilted(page);
     await page.evaluate(()=>Object.defineProperty(window,'devicePixelRatio',{value:2,configurable:true}));
@@ -2070,7 +2143,7 @@ test('tilted driving projects the route and vehicle together, explores and retur
         return {pitch:map.getPitch(),dx:Math.abs(vehicle.x+vehicle.width/2-canvas.x-p.x),dy:Math.abs(vehicle.y+vehicle.height/2-canvas.y-p.y),count:(await map.getSource('driving-route').getData()).features.length,centerY:p.y,height:canvas.height};
     });
     expect(result.pitch).toBeGreaterThan(30);expect(result.count).toBeGreaterThan(0);expect(result.dx).toBeLessThan(5);expect(result.dy).toBeLessThan(8);
-    expect(result.centerY).toBeGreaterThan(result.height*.5);
+    await expectCenteredVehicle(page,'.driving-vehicle');
     await page.screenshot({path:test.info().outputPath('tilted-drive.png')});
     const rect=await page.locator('#driving-map').boundingBox();await page.mouse.move(rect.x+100,rect.y+rect.height*.5);await page.mouse.down();await page.mouse.move(rect.x+170,rect.y+rect.height*.5,{steps:10});await page.mouse.up();
     await expect(page.locator('#btn-recenter-gps')).toHaveClass(/panned/);
@@ -2078,7 +2151,9 @@ test('tilted driving projects the route and vehicle together, explores and retur
     const explored=await page.evaluate(()=>drivingTestMap.getCenter().toArray());await page.evaluate(()=>testGps.emit({heading:30}));
     expect(await page.evaluate(()=>drivingTestMap.getCenter().toArray())).toEqual(explored);
     await page.locator('#btn-recenter-gps').click();await expect(page.locator('#btn-recenter-gps')).not.toHaveClass(/panned/);
+    await expectCenteredVehicle(page,'.driving-vehicle');
     await page.locator('#btn-driving-view').click();await expect(page.locator('#driving-map')).not.toHaveClass(/ready/);await expect(page.locator('#map')).toBeVisible();
+    await expectCenteredVehicle(page,'.vehicle-marker-core');
     expect(await page.evaluate(()=>localStorage.getItem('solarless_driving_3d'))).toBe('false');
     await page.reload();expect(await page.evaluate(()=>localStorage.getItem('solarless_driving_3d'))).toBe('false');expect(state.errors).toEqual([]);
 });
@@ -2123,7 +2198,7 @@ test('tilted junction camera fits consecutive turns and changes geometry colors 
         expect(await page.evaluate(()=>[scrollX,scrollY])).toEqual([0,0]);
         const box=await page.locator('#btn-driving-view').boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(size.width);expect(box.height).toBeGreaterThanOrEqual(44);
         if(size.width===640){
-            await expect.poll(()=>page.evaluate(()=>drivingTestMap.getPadding().left)).toBeGreaterThan(250);
+            await expectCenteredVehicle(page,'.driving-vehicle');
             const boxes=await page.locator('#mobile-turn-banner,#route-summary-box').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
             expect(boxes[0].right).toBeLessThan(boxes[1].left);
             for(const rect of boxes){expect(rect.top).toBeGreaterThanOrEqual(44);expect(rect.bottom).toBeLessThanOrEqual(size.height);}

@@ -970,6 +970,13 @@ body.pip-mode .map-attribution {
     transition: transform 0.15s ease, background 0.2s;
 }
 
+#btn-arrival-summary {
+    color: #e0f2fe; font-size: 13px; font-weight: 700; min-height: 44px;
+    padding: 8px 12px; border-radius: 10px; cursor: pointer;
+    background: #123651; border: 1px solid #38bdf8;
+}
+body.free-drive-active #btn-map-start-nav { min-height: 44px; }
+
 .map-direct-start-btn:active {
     transform: scale(0.95);
 }

@@ -9,7 +9,7 @@ window.JourneyControls={create(api){
     const routeKey=route=>EtaLearning.routeKey(route),endKey=end=>JSON.stringify([end?.lat,end?.lng]);
     const distance=(a,b)=>ShadowRouter.calculateDistanceMeters(a.lat,a.lng,b.lat,b.lng);
     function snapshot(){const s=api.state();return {...s,routeKey:routeKey(s.route),destinationKey:endKey(s.end),position:s.start,now:Date.now()};}
-    function matchingPlan(){const p=TripTools.get();return p&&TripTools.same(p.current.coords,api.state().end)?p:null;}
+    function matchingPlan(){const p=TripTools.get(),s=api.state();return p&&TripTools.same(p.current.coords,s.end||s.completedStop?.end)?p:null;}
     function render(){
         continuity?.render();
         const s=api.state(),p=matchingPlan(),c=JourneyUpgrades.complexity(s.route);

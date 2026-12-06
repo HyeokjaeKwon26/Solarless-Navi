@@ -166,12 +166,14 @@
             if(state.panning)return;
             const size=viewSize||(viewSize=container.getBoundingClientRect());
             if(size.width<64||size.height<64)return;
-            // Reserve actual HUD bounds. Extra top padding places the vehicle
-            // below the centre of the remaining map, leaving more road ahead.
+            // HUD margins constrain turn fitting and labels only. Asymmetric
+            // camera padding would shift the vehicle toward the opposite edge.
             const top=Math.min(size.height*.4,Math.max(20,state.top||0)),bottom=Math.min(Math.max(20,size.height-top-60),Math.max(20,state.bottom||0));
-            const room=Math.max(0,size.height-top-bottom);
             const left=Math.min(size.width*.48,Math.max(24,state.left||32)),right=state.left>32?24:Math.min(88,size.width*.2);
-            const padding={top:top+room*.3,bottom,left,right};
+            // Only leave the vertical midpoint if the HUD would cover the marker.
+            const margin=Math.min(26,(size.height-top-bottom)/2);
+            const y=Math.max(top+margin,Math.min(size.height/2,size.height-bottom-margin));
+            const padding={top:Math.max(0,2*y-size.height),bottom:Math.max(0,size.height-2*y),left:0,right:0};
             const desired=state.bearing||0;
             if(heldBearing===null||state.speed>=3||state.bearing===0)heldBearing=desired;
             const delta=(heldBearing-map.getBearing()+540)%360-180;

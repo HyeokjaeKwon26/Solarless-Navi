@@ -114,6 +114,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let isLiveNavActive = false;
     let isFreeDriveMode = false;
+    // Only for the optional summary, parking save and next leg. Never route to it.
+    let completedStop = null;
     let isPipMode = false;
     const etaLearning = EtaLearning.create(localStorage);
     const recentDelay = JourneyEvidence.delayTracker();
@@ -1063,7 +1065,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 else if(currentTileLayer&&!map.hasLayer(currentTileLayer))addBaseLayerSafely(currentTileLayer);
                 if(!active&&currentSmoothLat!==null){map.panTo([currentSmoothLat,currentSmoothLng],{animate:false});applyMapRotation(currentSmoothHeading);
                     // Destroy finishes after onActive; restore the skipped 2D marker immediately after it.
-                    queueMicrotask(()=>{if(!drivingView?.active())renderVehicleMarker();});
+                    queueMicrotask(()=>{if(!drivingView?.active())renderVehicleMarker(true);});
                 }
                 updateDrivingViewButton();
             },onFailure:()=>{
@@ -1167,6 +1169,7 @@ document.addEventListener('DOMContentLoaded', () => {
             headingMapOverscanKey = '';
             updateHeadingMapOverscan();
             if (map) map.invalidateSize({ pan: false, debounceMoveend: true });
+            if (isLiveNavActive && !isUserMapPanning && !drivingView?.active()) renderVehicleMarker(true);
         }, { passive: true });
 
         const btnRecenterToast = document.getElementById('btn-recenter-now-toast');
@@ -1390,7 +1393,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (wrapper) wrapper.classList.remove('user-map-panning', 'manual-rotation-gesture');
 
         if (map && currentStart) {
-            map.setView([currentStart.lat, currentStart.lng], isLiveNavActive ? NAVIGATION_ZOOM : 17, { animate: true });
+            const follow = isLiveNavActive && currentSmoothLat !== null && currentSmoothLng !== null;
+            const center = follow ? [currentSmoothLat, currentSmoothLng] : [currentStart.lat, currentStart.lng];
+            map.setView(center, isLiveNavActive ? NAVIGATION_ZOOM : 17, { animate: !isLiveNavActive });
             applyMapRotation(compassMode === 'heading-up' ? currentHeading : 0);
         }
         syncDrivingView();drivingView?.recenter();
@@ -1449,6 +1454,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('offline-simpler-label').textContent=ko?'오프라인에서 회전·연결도로가 적은 경로 선호':'Prefer fewer turns and service roads offline';
         document.getElementById('btn-close-journey-detail').textContent = ko ? '닫기' : 'Close';
         document.getElementById('btn-preview-voice').textContent = ko ? '한영 혼합 안내 미리 듣기' : 'Preview mixed-language guidance';
+        document.getElementById('btn-arrival-summary').textContent = ko ? '도착 요약' : 'Trip summary';
         VoiceSettings.render();
         DriveExperience.render();
         MapDetailSettings.render();
@@ -3288,9 +3294,17 @@ document.addEventListener('DOMContentLoaded', () => {
         return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
 
-    function renderVehicleMarker() {
+    function renderVehicleMarker(finalFrame = false) {
         if(drivingView?.active()){syncDrivingView();if(drivingView?.active())return;}
         if (!map || currentSmoothLat === null || currentSmoothLng === null) return;
+        const now = Date.now();
+        const cameraFrameInterval = window.RouteState && typeof window.RouteState.navigationCameraFrameIntervalMs === 'function'
+            ? window.RouteState.navigationCameraFrameIntervalMs(!isRasterMapFallbackActive, isBatterySaverActive)
+            : (isBatterySaverActive ? 50 : (isRasterMapFallbackActive ? 16 : 33));
+        // On a throttled 2D frame, move the marker and camera together.
+        // Always flush the last sample, even if no more GPS fixes follow.
+        const following = isLiveNavActive && !isUserMapPanning;
+        if (following && !finalFrame && now - lastVehicleMapPanAt < cameraFrameInterval) return;
         if (!startMarker) {
             const vehicleIcon = L.divIcon({
                 className: 'custom-vehicle-marker',
@@ -3311,12 +3325,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const carArrow = document.getElementById('car-heading-arrow');
         if (carArrow) carArrow.style.transform = `translate(-50%, -50%) rotate(${currentSmoothHeading}deg)`;
-        const now = Date.now();
-        const cameraFrameInterval = window.RouteState && typeof window.RouteState.navigationCameraFrameIntervalMs === 'function'
-            ? window.RouteState.navigationCameraFrameIntervalMs(!isRasterMapFallbackActive, isBatterySaverActive)
-            : (isBatterySaverActive ? 50 : (isRasterMapFallbackActive ? 16 : 33));
         syncDrivingView();
-        if (isLiveNavActive && !drivingView?.active() && !isUserMapPanning && map && now - lastVehicleMapPanAt >= cameraFrameInterval) {
+        if (following && !drivingView?.active()) {
             lastVehicleMapPanAt = now;
             map.panTo([currentSmoothLat, currentSmoothLng], { animate: false, noMoveStart: true });
             applyMapRotation(currentSmoothHeading);
@@ -3329,7 +3339,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentSmoothLat = targetSnapLat;
             currentSmoothLng = targetSnapLng;
             currentSmoothHeading = targetSnapHeading;
-            renderVehicleMarker();
+            renderVehicleMarker(true);
             stopVehicleMarkerAnimation();
             return;
         }
@@ -3365,13 +3375,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentSmoothLat = from.lat + (targetSnapLat - from.lat) * easedProgress;
                 currentSmoothLng = from.lng + (targetSnapLng - from.lng) * easedProgress;
                 currentSmoothHeading = (from.heading + headingDelta * easedProgress + 360) % 360;
-                renderVehicleMarker();
+                if (progress < 1) renderVehicleMarker();
             }
             if (progress >= 1 || (Math.abs(targetSnapLat - currentSmoothLat) < 0.0000001 && Math.abs(targetSnapLng - currentSmoothLng) < 0.0000001 && Math.abs(headingDelta) < 0.5)) {
                 currentSmoothLat = targetSnapLat;
                 currentSmoothLng = targetSnapLng;
                 currentSmoothHeading = targetSnapHeading;
-                renderVehicleMarker();
+                renderVehicleMarker(true);
                 stopVehicleMarkerAnimation();
                 return;
             }
@@ -3603,6 +3613,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const enabled = !!active;
         const isKo = I18n.getLanguage().startsWith('ko');
         document.body.classList.toggle('free-drive-active', enabled);
+        if (!enabled) {
+            completedStop = null;
+            document.getElementById('arrival-modal').classList.add('hidden');
+        }
+        document.getElementById('btn-arrival-summary').hidden = !enabled || !completedStop;
         const destinationBar = document.getElementById('bar-dest-text');
         const originChip = document.getElementById('orig-chip-text');
         if (enabled) {
@@ -5551,18 +5566,15 @@ document.addEventListener('DOMContentLoaded', () => {
         try{etaLearning.finish(selectedRouteObj,true);renderEtaSettings();}catch{renderEtaSettings(true);}
         tripEta=null;
         DriveArchive.record('trip-end', {id:navigationSessionStartedAt,arrived:true});
-        navigationSessionArrived = true;
+        // Finish route guidance in place. The existing GPS watch, foreground
+        // service, screen lock, compass preference and PiP session stay live.
+        completedStop = {end: currentEnd, name: destinationName};
+        isFreeDriveMode = true;
         clearActiveNavigationSession();
-        stopGpsWatch();
-        isLiveNavActive = false;
         NativeNavigation.clear(true);
         refreshDrivingFocus();
         stopRouteSummaryCycling();
-        setLiveNavigationMapMode(false);
-        if (window.PipController) window.PipController.setNavigationActive(false);
-
         const isKo = I18n.getLanguage().startsWith('ko');
-        TTSVoice.speak(isKo ? "목적지 부근에 도착했습니다. 안내를 종료합니다." : "You have arrived at your destination. Navigation guidance completed.", true, null, 3);
 
         const durTotalMin = Math.max(1, Math.round((Date.now() - (navStartTime || Date.now())) / 60000));
 
@@ -5582,32 +5594,26 @@ document.addEventListener('DOMContentLoaded', () => {
             else modeValEl.innerText = currentMode === 'simple' ? (isKo ? '회전·유턴 적게' : 'Fewer turns') : (isKo ? "최단 시간" : "Fastest");
         }
 
-        const arrivalModal = document.getElementById('arrival-modal');
-        journeyControls?.arrival();
-        if (arrivalModal) arrivalModal.classList.remove('hidden');
-        journeyControls?.render();
-
-        const liveNavBtn = document.getElementById('live-gps-nav-btn');
-        const directMapNavBtn = document.getElementById('btn-map-start-nav');
-        if (liveNavBtn) {
-            liveNavBtn.innerHTML = `<i class="fa-solid fa-location-arrow"></i> ${I18n.getText('liveNavStart')}`;
-            liveNavBtn.classList.remove('active', 'reroute-mode');
-        }
-        if (directMapNavBtn) {
-            directMapNavBtn.innerHTML = `<i class="fa-solid fa-play"></i> ${I18n.getText('mapStartNav')}`;
-            directMapNavBtn.classList.remove('active', 'reroute-mode');
-        }
-
-        disableKeepAwake();
-        compassModeUserOverride = false;
-        setCompassMode('north-up');
         navigationSessionRouteId = null;
         navigationSessionRouteGeometry = null;
         navigationRouteNeedsReliableOrigin = false;
         gpsOriginReroutePending = false;
-        window.__solarlessProcessNavigationPosition = null;
+        navigationSessionStartedAt = Date.now();
+        navigationSessionStartDistanceMeters = 0;
         clearRouteFromMap();
+        DriveExperience.arrival(false, 0, null, null);
+        updateTurnBannerText(null, 0, true);
+        for (const id of ['live-gps-nav-btn', 'btn-map-start-nav']) {
+            const button = document.getElementById(id);
+            button.classList.remove('reroute-mode');
+            button.innerHTML = '<i class="fa-solid fa-square"></i> ' + (isKo ? '자유 주행 종료' : 'Stop free drive');
+        }
+        setFreeDriveUi(true);
+        journeyControls?.arrival();
+        journeyControls?.render();
         recenterMapToVehicle();
+        TTSVoice.speak(isKo ? '목적지 부근에 도착했습니다. 자유 주행을 계속합니다.' :
+            'You have arrived. Continuing in free drive.', true, null, 3);
     }
 
     async function toggleLiveGpsNavigation(options = {}) {
@@ -6022,6 +6028,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? navigationSnap.remainingMeters : (routeCoords && navigationSnap
                         ? ShadowRouter.calculateRemainingRouteDistance(lat, lng, routeCoords, navigationSnap.segmentIndex) : Infinity);
                 if (navigationSnap && navigationSnap.isSnapped && RouteState.canConfirmArrival(distToDest, remaining, incomingAccuracy, rawSpeedKmh)) {
+                    updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, { snapToRoute: false, sampleTimestampMs: timestamp });
                     handleDestinationArrival(navigationSessionStartedAt, navigationSessionStartDistanceMeters);
                     return true;
                 }
@@ -6109,12 +6116,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     document.getElementById('btn-recenter-gps').addEventListener('click', recenterMapToVehicle);
 
+    document.getElementById('btn-arrival-summary').addEventListener('click', () => {
+        if (!completedStop || !isFreeDriveMode || liveDestinationBackup) return;
+        journeyControls?.render();
+        document.getElementById('arrival-modal').classList.remove('hidden');
+    });
     const btnCloseArrival = document.getElementById('btn-close-arrival-modal');
     if (btnCloseArrival) {
         btnCloseArrival.addEventListener('click', () => {
             const arrivalModal = document.getElementById('arrival-modal');
             if (arrivalModal) arrivalModal.classList.add('hidden');
-            schedulePassiveDrivingDetection(0);
         });
     }
 
@@ -6312,6 +6323,7 @@ document.addEventListener('DOMContentLoaded', () => {
     journeyControls = JourneyControls.create({
         state: () => ({ route: selectedRouteObj, data: routeData, start: currentStart, end: currentEnd, name: destinationName,
             mode: currentMode, budget: routeBudget, toll: isTollFreeOnly, live: isLiveNavActive, free: isFreeDriveMode,
+            completedStop: isFreeDriveMode && !liveDestinationBackup ? completedStop : null,
             realtime: isRealTimeMode, ready: isCurrentRouteReady(), busy: !!pendingRouteRequestKey || !!routeAbortController || navigationTransitionPending || !!liveDestinationBackup,
             fixAt: lastGpsTimestamp || gpsLastFixAt, accuracy: currentStart?.accuracy, speed: lastNavigationSpeedKmh,
             snapped: navigationRouteProgress.result?.isSnapped === true, heading: hasValidGpsHeading ? currentHeading : null }),

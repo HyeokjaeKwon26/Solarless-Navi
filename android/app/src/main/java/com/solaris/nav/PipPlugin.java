@@ -371,6 +371,7 @@ public class PipPlugin extends Plugin {
         if (!requestedActive) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> NativeGuidance.get(getContext()).clear());
         autoEnter = call.getBoolean("autoEnter", autoEnter);
         Activity activity = getActivity();
+        if (activity instanceof MainActivity) ((MainActivity) activity).setDriving(requestedActive);
         boolean locationServiceStarted = false;
         if (requestedActive) {
             locationServiceStarted = startLocationService(activity);

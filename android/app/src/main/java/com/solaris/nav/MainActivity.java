@@ -8,11 +8,34 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     static volatile boolean foreground;
+    private boolean driving;
+    private boolean resumed;
+
+    // Scope the timeout override to the visible driving window. Never wake
+    // a locked screen or keep another app awake while navigation is in PiP.
+    void setDriving(boolean active) {
+        runOnUiThread(() -> {
+            driving = active;
+            updateScreenTimeout();
+        });
+    }
+
+    private void updateScreenTimeout() {
+        int flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        boolean pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
+        if (driving && resumed && !pip) getWindow().addFlags(flag);
+        else getWindow().clearFlags(flag);
+    }
+
     @Override public void onResume() {
         super.onResume(); foreground = true;
+        resumed = true;
+        updateScreenTimeout();
         NativeGuidance.get(this).setBackground(false);
     }
     @Override public void onPause() {
+        resumed = false;
+        updateScreenTimeout();
         foreground = false; NativeGuidance.get(this).setBackground(true);
         LocationForegroundService.flushLastLocation(this);
         DriveJournal.get(this).flush();
@@ -41,6 +64,7 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         }
+        updateScreenTimeout();
         PipPlugin.dispatchModeChanged(isInPictureInPictureMode);
     }
 }
