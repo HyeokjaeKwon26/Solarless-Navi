@@ -125,6 +125,8 @@
         for (const row of rows) {
             let run=0;
             row.openStrong=row.strong;
+            row.openLongest=row.longest;
+            row.openBurden=row.burden;
             row.strong=row.longest=0;
             samples.forEach((sample,i)=>{
                 if (!sample.seconds) return;

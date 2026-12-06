@@ -38,13 +38,141 @@
         }
     }
 
-    function departureControls(el, renderGlare, resize) {
+    function planControls(el,dialog,planner,compute,cancel,resume) {
+        const open=el('plan-open'),panel=el('trip-planner'),back=el('plan-back');
+        const list=el('plan-list'),status=el('plan-status'),method=el('plan-method');
+        const limits=el('plan-limits'), heading=el('route-compare-title'), originalTitle=heading.textContent;
+        let allowance=15,entries=[],finished=false;
+        const clock=(start,seconds)=>{
+            const date=new Date(start+seconds*1000);
+            const day=date.toDateString()===new Date(start).toDateString()?'':t(' 다음 날',' +1 day');
+            return date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+day;
+        };
+        function leave(choice) {
+            cancel();
+            panel.hidden=true;
+            heading.textContent=originalTitle;
+            dialog.classList.remove('planning');
+            dialog.scrollTop=0;
+            if (choice) planner.preview(choice);
+            else { resume(); open.focus({preventScroll:true}); }
+        }
+        function card(option,label,base,recommended) {
+            const button=document.createElement('button');
+            button.className='plan-card'+(recommended?' recommended':'');
+            const add=(tag,cls,value)=>{
+                const child=document.createElement(tag);
+                child.className=cls;
+                child.textContent=value;
+                button.append(child);
+                return child;
+            };
+            const {index,row,route,result}=option, start=result.startTimestamp;
+            const from=clock(start,row.minutes*60), to=clock(start,row.minutes*60+route.durationSec);
+            const routeName=option.base?t('최단시간','Fastest'):t('경로 ','Route ')+(index+1);
+            add('strong','plan-label',label+' · '+routeName);
+            add('span','plan-arrow','›').setAttribute('aria-hidden','true');
+            const steps=r=>r.routeSteps?.length?r.routeSteps:(r.raw?.legs||[]).flatMap(leg=>leg.steps||[]);
+            const shared=new Set(option.base?[]:steps(base.route).map(s=>s.name));
+            const roads=new Map();
+            for (const step of steps(route)) {
+                if (step.name && step.distance>0 && !shared.has(step.name))
+                    roads.set(step.name,(roads.get(step.name)||0)+step.distance);
+            }
+            const via=[...roads].sort((a,b)=>b[1]-a[1])[0]?.[0];
+            if (via) add('span','plan-road',t(via+' 경유','Via '+via));
+            add('span','plan-time',from+' → '+to);
+            add('span','plan-glare',t('눈부심 ','Glare ')+duration(row.strong));
+            const bar=add('span','plan-bar','');
+            bar.style.setProperty('--exposure',(base.row.strong?100*row.strong/base.row.strong:0)+'%');
+            bar.setAttribute('aria-hidden','true');
+            const details=[t('주행 ','Drive ')+duration(route.durationSec),t('최장 연속 ','Longest ')+duration(row.longest)];
+            if (row.minutes) details.unshift(t('대기 ','Wait ')+duration(row.minutes*60));
+            if (option!==base) details.push(t('도착 +','Arrival +')+duration(option.delay));
+            add('span','plan-detail',details.join(' · '));
+            button.onclick=()=>leave({...option,reference:base.row.strong});
+            list.append(button);
+        }
+        function render() {
+            const {baseline,groups,detourMinutes}=planner.context();
+            const deadline=clock(baseline.analyzed.startTimestamp,baseline.durationSec+allowance*60);
+            el('plan-deadline').textContent=t(deadline+'까지 도착 · 대기와 우회 포함 · 주행 우회 최대 '+detourMinutes+'분',
+                'Arrive by '+deadline+' including wait · Driving detour up to '+detourMinutes+' min');
+            if (!finished) return;
+            list.replaceChildren();
+            const plan=root.DepartureWindow.choices(entries,allowance);
+            if (!plan || plan.routes<2) {
+                status.textContent=t('같은 조건으로 비교할 수 있는 경로가 부족합니다.','Too few routes with comparable data.');
+                method.textContent=t('우회 한도, 통제 도로, 분석 시각과 예보 조건을 확인했습니다. 각 경로는 지도에서 따로 볼 수 있습니다.',
+                    'Detour limits, closures, time and forecast coverage are checked. Preview each route on the map.');
+                return;
+            }
+            const {base,immediate,pick,count,routes,shaded}=plan;
+            const saved=duration(base.row.strong-pick.row.strong);
+            status.textContent=pick===base ? t('최단시간 경로보다 뚜렷하게 유리한 조합이 없습니다.','No clear gain over the fastest start.')
+                : t('강한 눈부심 '+saved+' 감소 예상','Predicted strong glare down by '+saved);
+            if (pick!==base) card(pick,pick.i?t('눈부심 우선','Less glare'):t('바로 출발 추천','Leave now'),base,true);
+            if (immediate!==pick && immediate!==base) card(immediate,t('바로 출발','Leave now'),base,false);
+            card(base,t('기준','Reference'),base,false);
+            const scope=t(groups.length+'개 중 '+routes+'개 경로 · '+count+'개 조합',
+                routes+' of '+groups.length+' routes · '+count+' combinations');
+            const model=(base.result.forecast?t('예보 반영','Forecast'):t('맑은 하늘 가정','Clear sky'))+
+                (shaded?t(' · 건물·지형 반영',' · Buildings and terrain'):t(' · 건물·지형 미반영',' · No building or terrain shade'));
+            method.textContent=scope+' · '+model+t(' · 주행 시간 고정. 카드를 누르면 지도에서 미리 봅니다. 안내 경로는 바뀌지 않습니다.',
+                ' · Fixed driving time. Tap to preview on the map. Guidance stays unchanged.');
+        }
+        function run() {
+            cancel();
+            finished=false;
+            list.replaceChildren();
+            method.textContent='';
+            const {groups,baseline,detourMinutes}=planner.context();
+            entries=root.DepartureWindow.candidates(groups,baseline,detourMinutes);
+            render();
+            const started=Date.now();
+            function next(i) {
+                if (i>=entries.length || (i && !entries[0].result) || Date.now()-started>25000) {
+                    finished=true;
+                    render();
+                    return;
+                }
+                const entry=entries[i], r=entry.route;
+                status.textContent=t('경로별 출발 시각 계산 중 ','Comparing starts ')+(i+1)+' / '+entries.length;
+                compute(r.analyzed,r.departureTiles,result=>{ entry.result=result; next(i+1); });
+            }
+            next(0);
+        }
+        limits.onclick=e=>{
+            const button=e.target.closest('button');
+            if (!button) return;
+            allowance=Number(button.value);
+            for (const b of limits.children) b.setAttribute('aria-pressed',String(b===button));
+            render();
+        };
+        open.onclick=()=>{
+            panel.hidden=false;
+            heading.textContent=t('경로와 출발 시각','Routes and departures');
+            dialog.classList.add('planning');
+            dialog.scrollTop=0;
+            back.focus();
+            run();
+        };
+        back.onclick=()=>leave();
+        return {refresh() {
+            open.hidden=planner.context().groups.length<2;
+            if (panel.hidden) return false;
+            run();
+            return true;
+        }};
+    }
+
+    function departureControls(el, renderGlare, resize, planner) {
         const toggle=el('departure-toggle'), section=el('departure-window'), results=el('departure-results');
         const status=el('departure-status'), bars=el('departure-bars'), pick=el('departure-pick');
         const limit=el('departure-limit'), suggest=el('departure-suggest');
         const dialog=el('route-compare-select').closest('.map-review-card');
         const cache=new WeakMap();
-        let analysis, worker, timeout, data, selected=0, frame, tripSeconds, tiles, preview;
+        let analysis, worker, timeout, data, selected=0, frame, tripSeconds, tiles, preview, reference;
         const clock=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
         function cancel() {
             clearTimeout(timeout);
@@ -61,10 +189,11 @@
             const tomorrow=new Date(arrival).toDateString()!==new Date(data.startTimestamp).toDateString();
             el('departure-arrival').textContent=t('도착 예상 ','Arrive ')+clock(arrival)+(tomorrow?t(' (다음 날)',' (+1 day)'):'');
             const label=t(time+' 출발', 'Depart '+time)+(selected?' (+'+duration(selected*60)+')':'');
-            const saved=data.rows[0].strong-row.strong;
+            const saved=(reference??data.rows[0].strong)-row.strong;
             el('departure-time').textContent=label;
             el('departure-benefit').textContent=Math.abs(saved)<.5 ? t('기준과 동일','Same as start')
-                : t('눈부심 ','Glare ')+(saved>0?'−':'+')+duration(Math.abs(saved));
+                : (reference!=null?t('최단시간 대비 눈부심 ','Glare vs fastest '):t('눈부심 ','Glare '))+
+                    (saved>0?'−':'+')+duration(Math.abs(saved));
             pick.setAttribute('aria-valuetext',label+' · '+t('눈부심 예상 ','Glare potential ')+duration(row.strong));
             [...bars.children].forEach((bar,i)=>bar.classList.toggle('current',i===Number(pick.value)));
             const removed=row.openStrong-row.strong;
@@ -123,41 +252,62 @@
             status.textContent=t('시간별 분석을 완료하지 못했습니다. 원래 경로를 표시합니다.',
                 'Departure comparison unavailable. Showing original route.');
         }
-        function start() {
+        function start(choice) {
             cancel();
             preview=null;
             results.hidden=true;
             el('route-compare-summary').hidden=false;
             el('departure-arrival').hidden=true;
             data=null;
-            const cached=cache.get(analysis);
-            if (cached && cached.tiles===tiles) { display(cached.result); return; }
+            reference=choice?.reference;
+            dialog.classList.toggle('plan-preview',!!choice);
+            if (choice) {
+                selected=choice.row.minutes;
+                display(choice.result);
+                return;
+            }
             status.textContent=t('출발 시각별 눈부심 계산 중','Comparing departure times');
+            compute(analysis,tiles,result=>{
+                if (!result) { fail(); return; }
+                preview=null;
+                display(result);
+            },msg=>{
+                if (msg.preview) {
+                    preview=msg.preview;
+                    display(preview,true);
+                } else status.textContent=t('계산 중 ','Calculating ')+msg.done+'/'+msg.total;
+            });
+        }
+        // A comparison shares the single-route cache and never starts concurrent
+        // scene workers. Termination drops late messages from any earlier trip.
+        function compute(target,references,done,progress) {
+            const cached=cache.get(target);
+            if (cached && cached.tiles===references) { done(cached.result); return; }
+            const finish=result=>{
+                cancel();
+                if (result) cache.set(target,{tiles:references,result});
+                done(result);
+            };
             try {
-                const input=root.DepartureWindow.prepare(analysis,tiles);
-                if (!input) { fail(); return; }
+                const input=root.DepartureWindow.prepare(target,references);
+                if (!input) { finish(null); return; }
                 const task=worker=new Worker('js/departure-window.js');
+                const failed=()=>{ if (task===worker) finish(null); };
                 task.onmessage=event=>{
                     if (task!==worker) return;
                     const msg=event.data;
-                    if (msg.failed) { fail(); return; }
+                    if (msg.failed) { failed(); return; }
+                    if (msg.result) { finish(msg.result); return; }
                     if (msg.preview) {
-                        preview=msg.preview;
-                        display(preview,true);
                         clearTimeout(timeout);
-                        timeout=setTimeout(fail,6500);
-                        return;
+                        timeout=setTimeout(failed,6500);
                     }
-                    if (msg.result) {
-                        preview=null;
-                        cache.set(analysis,{tiles,result:msg.result});
-                        display(msg.result);
-                    } else status.textContent=t('계산 중 ','Calculating ')+msg.done+'/'+msg.total;
+                    progress?.(msg);
                 };
-                task.onerror=event=>{ event.preventDefault(); if(task===worker) fail(); };
-                timeout=setTimeout(fail,20000);
+                task.onerror=event=>{ event.preventDefault(); failed(); };
+                timeout=setTimeout(failed,20000);
                 task.postMessage(input);
-            } catch { fail(); }
+            } catch { finish(null); }
         }
         toggle.onclick=()=>{
             const open=section.hidden;
@@ -169,6 +319,7 @@
             if (open) start();
             else {
                 cancel();
+                dialog.classList.remove('plan-preview');
                 el('route-compare-summary').hidden=false;
                 el('departure-arrival').hidden=true;
                 renderGlare(null);
@@ -181,17 +332,19 @@
             frame=requestAnimationFrame(showSlot);
         };
         limit.onchange=updateSuggestion;
-        return {cancel,update(next,keep,seconds,references) {
+        const plans=planControls(el,dialog,planner,compute,cancel,()=>start());
+        return {cancel,update(next,keep,seconds,references,choice) {
             tiles=references;
             if (!keep || next.startTimestamp!==analysis?.startTimestamp) selected=0;
             tripSeconds=seconds;
             analysis=next;
             toggle.disabled=!Number.isFinite(next.startTimestamp) || !next.segments?.length;
-            if (!section.hidden) { toggle.disabled=false; start(); }
+            if (plans.refresh()) return;
+            if (!section.hidden) { toggle.disabled=false; start(choice); }
         }};
     }
 
-    function show(routes, baseline, selected, compareTimes=false) {
+    function show(routes, baseline, selected, compareTimes=false, detourMinutes=5) {
         close();
         if (!routes?.length || !baseline?.analyzed?.coordinates?.length) return;
         trigger = document.activeElement;
@@ -207,6 +360,17 @@
                     <h3 id="route-compare-title">${t('경로별 눈부심 비교','Compare route glare')}</h3>
                     <button id="route-compare-close" aria-label="${t('닫기','Close')}">×</button>
                 </header>
+                <section id="trip-planner" hidden>
+                    <button id="plan-back">‹ ${t('지도로 돌아가기','Back to map')}</button>
+                    <h4>${t('도착이 얼마나 늦어져도 될까요?','How much later could you arrive?')}</h4>
+                    <div id="plan-limits" role="group" aria-label="${t('도착 여유','Arrival flexibility')}">
+                        ${[5,10,15,30,60].map(n=>`<button value="${n}" aria-pressed="${n===15}">+${n}${t('분',' min')}</button>`).join('')}
+                    </div>
+                    <p id="plan-deadline"></p>
+                    <p id="plan-status" role="status"></p>
+                    <div id="plan-list"></div>
+                    <p id="plan-method"></p>
+                </section>
                 <select id="route-compare-select" aria-labelledby="route-compare-title"></select>
                 <div class="compare-mode">
                     <p id="route-compare-summary"></p>
@@ -214,6 +378,7 @@
                     <button id="departure-toggle" aria-expanded="false" aria-controls="departure-window">${t('출발 시각 비교','Compare departures')}</button>
                 </div>
                 <section id="departure-window" hidden>
+                    <button id="plan-open" hidden>${t('경로와 출발 시각 함께 비교','Compare routes and departure times')} ›</button>
                     <div id="departure-status" role="status"></div>
                     <div id="departure-results" hidden>
                         <div class="departure-caption">
@@ -283,6 +448,7 @@
         let overviewActive=true;
         const fit = bounds => map.fitBounds(bounds, {padding:[24,24],maxZoom:17,animate:false});
         function resize() {
+            if (!modal || !el('trip-planner').hidden) return;
             map.invalidateSize({animate:false});
             if (overviewActive && layer.getLayers().length) fit(layer.getBounds());
         }
@@ -338,7 +504,7 @@
             nextRun=(nextRun+1)%runs.length;
         };
 
-        function draw(keepPosition = false) {
+        function draw(keepPosition = false,choice) {
             const previousId = route?.id;
             const elapsed = Number(slider.value);
             route = groups[Number(select.value)]?.route;
@@ -368,9 +534,9 @@
             el('compare-details').textContent = details.join(' · ');
 
             renderGlare(null,keep ? elapsed : 0);
-            departures.update(route.analyzed,keep,route.durationSec,route.departureTiles);
-            map.invalidateSize();
-            if (!keep) { overviewActive=true; fit(layer.getBounds()); }
+            departures.update(route.analyzed,keep,route.durationSec,route.departureTiles,choice);
+            if (!keep) overviewActive=true;
+            resize();
         }
 
         function renderGlare(mask, elapsed = Number(slider.value), shield=null) {
@@ -404,9 +570,18 @@
                 seek(Math.min(elapsed, timeline.total), false);
             }
         }
-        const departures = departureControls(el,renderGlare,resize);
+        const departures = departureControls(el,renderGlare,resize,{
+            context:()=>({groups,baseline,detourMinutes}),
+            preview(choice) {
+                manualChoice=true;
+                select.value=choice.index;
+                draw(false,choice);
+                el('departure-pick').focus({preventScroll:true});
+            }
+        });
         cancelComparison = departures.cancel;
-        refresh = (list, fastest, chosen) => {
+        refresh = (list, fastest, chosen, budget=detourMinutes) => {
+            detourMinutes=budget;
             const id = manualChoice ? route?.id : chosen?.id;
             baseline = fastest;
             groups = root.RouteComparison.groups(list);

@@ -43,6 +43,75 @@ const VersionUtils = sandbox.SolarlessVersionUtils;
 const SolarPhysics = sandbox.SolarPhysics;
 vm.runInContext(fs.readFileSync(path.join(root,'js/departure-window.js'),'utf8'),sandbox);
 const Departures = sandbox.DepartureWindow;
+test('joint departure planner respects independent driving, closure, tier and time restrictions',()=>{
+    const group=(id,durationSec,patch={})=>{
+        const route={id,durationSec,analysisMode:'scene',analyzed:{startTimestamp:1,segments:[{}]},...patch};
+        return {route,members:[route]};
+    };
+    const groups=[group('far',841),group('just',720),group('blocked',602,{traffic:{blocked:true}}),
+        group('base',600),group('wrong',620,{analysisMode:'heuristic'}),
+        group('stale',630,{analyzed:{startTimestamp:2,segments:[{}]}}),group('near',650)];
+    const fastest=groups[3].route;
+    assert.deepEqual(Array.from(Departures.candidates(groups,fastest,2),r=>r.index),[3,6,1]);
+    assert.deepEqual(Array.from(Departures.candidates(groups,fastest,10),r=>r.index),[3,6,1]);
+    assert.equal(Departures.candidates(groups,fastest,0).length,1);
+    assert.equal(Departures.candidates(groups,{...fastest,traffic:{blocked:true}},5).length,0);
+});
+
+test('joint departure choices count wait plus detour and reject trivial gains over leaving now',()=>{
+    const entry=(base,extra,values)=>({base,extra,result:{startTimestamp:10,forecast:false,
+        rows:values.map((strong,i)=>({minutes:i*5,strong,longest:strong/2,burden:strong*2}))}});
+    const fastest=entry(true,0,[200,210,205,205]);
+    const other=entry(false,120,[120,100,40,45]);
+    const plan=n=>Departures.choices([fastest,other],n);
+    assert.equal(plan(1).pick.base,true);
+    assert.equal(plan(10).count,5);
+    assert.equal(plan(10).pick.delay,120);
+    assert.equal(plan(11).pick.i,0);
+    assert.equal(plan(12).pick.delay,720);
+    assert.equal(plan(15).immediate.row.strong,120);
+    other.result.rows[2].longest=61;
+    assert.equal(plan(15).pick.i,0);
+    other.result.rows[2].longest=20;
+    other.result.rows[3].strong=201;
+    assert.equal(plan(15).pick.i,0);
+    other.result.forecast=true;
+    assert.equal(plan(15).routes,1);
+    assert.equal(plan(15).pick.base,true);
+});
+
+test('joint planner compares partial maps on one basis and restores the matching preview without mutation',()=>{
+    const row={minutes:0,strong:80,longest:25,burden:145,high:Uint8Array.of(1,1)};
+    const base={base:true,extra:0,result:{startTimestamp:10,forecast:true,rows:[row]}};
+    const alt={...row,strong:0,longest:0,burden:0,openStrong:90,openLongest:40,openBurden:180,
+        high:Uint8Array.of(0,0),shield:Uint8Array.of(1,2),checked:90};
+    const other={base:false,extra:1,result:{...base.result,rows:[alt]}};
+    const plan=()=>Departures.choices([base,other],5);
+    assert.equal(plan().shaded,false);
+    assert.equal(plan().pick.base,true);
+    const single=Departures.choices([{...other,base:true,extra:0},{...base,base:false}],5);
+    assert.deepEqual([...single.base.row.high],[1,1]);
+    assert.equal(single.base.row.longest,40);
+    assert.deepEqual([...alt.high],[0,0]);
+    row.checked=80;
+    assert.equal(plan().shaded,true);
+    assert.equal(plan().pick.base,false);
+    assert.equal(plan().pick.row.strong,0);
+});
+
+test('Chicago winter trips never need to wait for a negligible improvement over an immediate alternative',()=>{
+    const candidates=require('../docs/data/us-route-candidates.json').routes['MW-S'];
+    const start=new Date('2026-12-21T15:00:00Z');
+    const entries=candidates.map((r,i)=>{
+        const a=ShadowRouter.analyzeRouteSegments(r.geometry.coordinates,start,Math.round(r.duration),r.legs.flatMap(l=>l.steps));
+        return {base:!i,index:i,extra:Math.round(r.duration)-Math.round(candidates[0].duration),
+            result:Departures.compare(Departures.prepare(a))};
+    });
+    const {pick,base,immediate}=Departures.choices(entries,60);
+    assert.equal(pick,immediate);
+    assert.equal(pick.row.minutes,0);
+    assert.ok(base.row.strong-pick.row.strong>450);
+});
 vm.runInContext(fs.readFileSync(path.join(root,'js/departure-shadows.js'),'utf8'),sandbox);
 
 test('departure shadows follow the new sun ray, require reliable heights and keep gaps exposed',async()=>{

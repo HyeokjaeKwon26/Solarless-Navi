@@ -422,7 +422,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showApiNotice(I18n.getLanguage().startsWith('ko')?'경로를 먼저 계산해 주세요.':'Calculate a route first.');
             return;
         }
-        RouteCompareView.show(routeData.routes.all,routeData.routes.fastest,selectedRouteObj,true);
+        RouteCompareView.show(routeData.routes.all,routeData.routes.fastest,selectedRouteObj,true,routeBudget);
     });
     document.getElementById('btn-route-analysis').addEventListener('click', () => {
         const ko = I18n.getLanguage().startsWith('ko');
@@ -453,7 +453,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-compare-routes').addEventListener('click',()=>{
         const ko=I18n.getLanguage().startsWith('ko'),baseline=routeData?.routes?.fastest;
         if(!baseline){showApiNotice(ko?'경로를 먼저 계산해 주세요.':'Calculate a route first.');return;}
-        if(!isLiveNavActive){RouteCompareView.show(routeData.routes.all,baseline,selectedRouteObj);return;}
+        if(!isLiveNavActive){RouteCompareView.show(routeData.routes.all,baseline,selectedRouteObj,false,routeBudget);return;}
         const rows=RouteComparison.rows(routeData.routes.all,baseline,ShadowRouter.routeDrivingQuality);
         const text=rows.map((row,i)=>{
             const selected=row.id===selectedRouteObj?.id;
@@ -4755,7 +4755,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!isLiveDrive && !isLiveNavActive) {
             frameRoutePreview(selectedRouteObj.analyzed.coordinates);
-            if (routeData?.routes) RouteCompareView.refresh(routeData.routes.all, routeData.routes.fastest, selectedRouteObj);
+            if (routeData?.routes) RouteCompareView.refresh(routeData.routes.all, routeData.routes.fastest, selectedRouteObj,routeBudget);
         }
     }
 

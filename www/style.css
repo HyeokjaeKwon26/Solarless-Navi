@@ -1512,6 +1512,34 @@ body.pip-mode #map-detail-status { display:none; }
 .comparing-departures #route-compare-map { height:clamp(155px,23dvh,240px); }
 .comparing-departures .key-glare { display:none; }
 #departure-status:empty { display:none; }
+#route-compare-modal #plan-open { width:100%; margin:0 0 10px; font-size:14px; color:#99f6e4; background:#083b3b; border-color:#0d9488; }
+#route-compare-modal .planning > :not(.compare-heading):not(#trip-planner), #plan-open[hidden], #trip-planner[hidden] { display:none!important; }
+#trip-planner { font-size:14px; font-variant-numeric:tabular-nums; }
+#route-compare-modal #plan-back { padding:0 4px; background:transparent; border:0; color:#7dd3fc; }
+#trip-planner h4 { margin:6px 0 10px; font-size:16px; }
+#plan-limits { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+#route-compare-modal #plan-limits button { padding:3px 0; font-size:13px; }
+#route-compare-modal #plan-limits [aria-pressed=true] { background:#7dd3fc; color:#082f49; border-color:#bae6fd; }
+#plan-deadline,#plan-method { margin:8px 0; font-size:13px; color:#bacbdd; line-height:1.5; }
+#plan-status { margin:16px 0 10px; font-size:16px; color:#e0f2fe; font-weight:700; }
+#plan-list { display:grid; gap:10px; }
+#route-compare-modal .plan-card { display:grid; text-align:left; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:6px; padding:12px; border-radius:14px; background:#19273b; border-color:#40536d; color:#f1f5f9; }
+#route-compare-modal .plan-card.recommended { background:#093737; border-color:#2dd4bf; }
+.plan-label { font-size:14px; color:#bae6fd; }
+.plan-road { grid-column:1/-1; font-size:13px; color:#d2e5f1; font-weight:500; }
+#route-compare-modal .plan-preview .departure-options { display:none; }
+.plan-preview .departure-caption { flex-wrap:wrap; gap:2px 6px; }
+.recommended .plan-label,.recommended .plan-arrow { color:#99f6e4; }
+.plan-arrow { text-align:right; font-size:24px; line-height:18px; }
+.plan-time { font-size:18px; font-weight:750; }
+.plan-glare { color:#fde68a; }
+.plan-bar,.plan-detail { grid-column:1/-1; }
+.plan-bar { height:6px; margin:2px 0; border-radius:8px; background:linear-gradient(to right,#fbbf24 var(--exposure),#425568 var(--exposure)); }
+.plan-detail { color:#cbdbe8; font-size:13px; font-weight:400; }
+@media (max-width:390px) {
+    .plan-time,.plan-glare { grid-column:1/-1; }
+    #route-compare-modal #plan-limits button { font-size:12px; }
+}
 #departure-time { font-weight:700; }
 #departure-benefit { color:#fcd798; text-align:right; }
 .departure-chart { position:relative; height:48px; margin-top:4px; }

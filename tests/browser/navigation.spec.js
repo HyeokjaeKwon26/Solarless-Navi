@@ -2654,6 +2654,86 @@ test('departure shortcut stops analysis when closed and rejects late results fro
     expect(state.errors).toEqual([]);
 });
 
+test('joint departure planner previews an exact time and road under a combined arrival limit without changing guidance',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    await page.setViewportSize({width:320,height:740});
+    await page.locator('#btn-toggle-lang').click();
+    await page.evaluate(raws=>{
+        const date=new Date('2026-12-21T20:00:00Z');
+        const routes=window.planRoutes=raws.map((raw,i)=>{
+            const durationSec=Math.round(raw.duration);
+            const analyzed=ShadowRouter.analyzeRouteSegments(raw.geometry.coordinates,date,durationSec,raw.legs.flatMap(l=>l.steps));
+            return {id:'boston'+i,raw,durationSec,distanceMeters:raw.distance,analysisMode:'heuristic',analyzed};
+        });
+        window.originalAnalysis=JSON.stringify(routes.map(r=>r.analyzed.segments.map(s=>s.glareRisk)));
+        RouteCompareView.show(routes,routes[0],routes[0],true,5);
+    },require('../../docs/data/us-route-candidates.json').routes['NE-S']);
+    await page.locator('#plan-open').click();
+    await page.locator('#plan-limits [value="60"]').click();
+    const first=page.locator('.plan-card.recommended');
+    await expect(first).toBeVisible({timeout:15000});
+    await expect(first.locator('.plan-road')).toContainText('경유');
+    await expect(page.locator('#plan-method')).toContainText('49개 조합');
+    expect(await page.locator('.map-review-card').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    const picked=await first.locator('.plan-time').innerText();
+    const glare=(await first.locator('.plan-glare').innerText()).replace('눈부심 ','');
+    await first.click();
+    await expect(page.locator('#departure-time')).toContainText(picked.split(' → ')[0]);
+    await expect(page.locator('#departure-arrival')).toContainText(picked.split(' → ')[1]);
+    await expect(page.locator('#glare-total')).toContainText(glare);
+    await expect(page.locator('#departure-benefit')).toContainText('최단시간 대비');
+    await expect(page.locator('#route-compare-map')).toBeVisible();
+    await page.locator('#plan-open').click();
+    await page.locator('#plan-limits [value="5"]').click();
+    await expect(page.locator('#plan-method')).toContainText('5개 조합');
+    await page.evaluate(()=>RouteCompareView.refresh(planRoutes,planRoutes[0],planRoutes[0],0));
+    await expect(page.locator('#plan-status')).toContainText('부족');
+    await expect(page.locator('.plan-card')).toHaveCount(0);
+    await page.locator('#plan-back').click();
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(()=>originalAnalysis===JSON.stringify(planRoutes.map(r=>r.analyzed.segments.map(s=>s.glareRisk))))).toBe(true);
+    expect(state.errors).toEqual([]);
+});
+
+test('departure planner discards a late route after refresh or close and shares the first result',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    await page.evaluate(raws=>{
+        const date=new Date('2026-12-21T15:00:00Z');
+        const routes=window.planRoutes=raws.map((raw,i)=>{
+            const durationSec=Math.round(raw.duration);
+            const analyzed=ShadowRouter.analyzeRouteSegments(raw.geometry.coordinates,date,durationSec,raw.legs.flatMap(l=>l.steps));
+            return {id:'chicago'+i,raw,durationSec,distanceMeters:raw.distance,analysisMode:'heuristic',analyzed};
+        });
+        const RealWorker=window.Worker;
+        window.tasks=[];
+        window.Worker=class {
+            constructor(url,options) {
+                if(!url.endsWith('departure-window.js')) return new RealWorker(url,options);
+                tasks.push(this);
+            }
+            postMessage(input){ this.input=input; }
+            terminate(){ this.closed=true; }
+            finish(){ this.onmessage({data:{result:DepartureWindow.compare(this.input)}}); }
+        };
+        RouteCompareView.show(routes,routes[0],routes[0],true,5);
+        tasks[0].finish();
+    },require('../../docs/data/us-route-candidates.json').routes['MW-S']);
+    await page.locator('#plan-open').click();
+    await expect(page.locator('#plan-status')).toContainText('2 / 3');
+    expect(await page.evaluate(()=>tasks.length)).toBe(2);
+    await page.evaluate(()=>{
+        RouteCompareView.refresh(planRoutes,planRoutes[0],planRoutes[0],2);
+        tasks[1].finish();
+    });
+    await expect(page.locator('#plan-status')).toContainText('2 / 2');
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(()=>{tasks[2].finish();return tasks.every(t=>t.closed);})).toBe(true);
+    await expect(page.locator('#route-compare-modal')).toHaveCount(0);
+    expect(state.errors).toEqual([]);
+});
+
 test('departure worker screens with saved buildings, then ignores expired, wrong-version and malformed data',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});
     await page.goto('./');

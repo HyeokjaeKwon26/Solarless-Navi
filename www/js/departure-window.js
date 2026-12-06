@@ -36,6 +36,74 @@
         return rows.indexOf(useful.find(row=>row.strong <= minimum+15));
     }
 
+    // Compare only one start time and analysis tier. The driving detour cap
+    // applies independently of the user's combined waiting + driving budget.
+    function candidates(groups, fastest, detourMinutes) {
+        if (!fastest || fastest.traffic?.blocked || !Number.isFinite(fastest.durationSec) ||
+            fastest.durationSec<=0 || !Number.isFinite(fastest.analyzed?.startTimestamp)) return [];
+        const cap=Math.min(fastest.durationSec*.35,Math.max(0,detourMinutes)*60);
+        const tier=r=>r.analysisMode || r.analyzed?.analysisMode;
+        const list=[];
+        groups.forEach(({route,members},index)=>{
+            const base=members.some(r=>r.id===fastest.id);
+            if (base) route=fastest;
+            const extra=route.durationSec-fastest.durationSec;
+            if (!Number.isFinite(route.durationSec) || route.traffic?.blocked || extra<0 || extra>cap+.001 ||
+                route.analyzed?.startTimestamp!==fastest.analyzed.startTimestamp || tier(route)!==tier(fastest) ||
+                !route.analyzed?.segments?.length) return;
+            list.push({route,index,extra,base});
+        });
+        list.sort((a,b)=>Number(b.base)-Number(a.base)||a.extra-b.extra);
+        return list[0]?.base ? list.slice(0,5) : [];
+    }
+
+    // A missing tile on just one road must not give the better-mapped
+    // alternative an artificial advantage. Restore both score and map mask.
+    function withoutShadows(result) {
+        return {...result,rows:result.rows.map(row=>{
+            if (row.openStrong==null) return row;
+            const high=row.high.slice();
+            row.shield.forEach((source,i)=>{ if(source) high[i]=1; });
+            return {minutes:row.minutes,high,strong:row.openStrong,longest:row.openLongest,burden:row.openBurden};
+        })};
+    }
+    function choices(entries, allowance) {
+        const first=entries.find(e=>e.base);
+        if (!first?.result || !Number.isFinite(allowance) || allowance<0) return null;
+        const matching=entries.filter(e=>e.result?.startTimestamp===first.result.startTimestamp &&
+            e.result.forecast===first.result.forecast);
+        const covered=matching.every(e=>e.result.rows.every(r=>
+            (r.checked||0)+.001 >= (r.openStrong??r.strong)));
+        const shaded=covered && matching.some(e=>e.result.rows.some(r=>r.checked));
+        const options=[];
+        for (const entry of matching) {
+            const result=shaded ? entry.result : withoutShadows(entry.result);
+            result.rows.forEach((row,i)=>{
+                const delay=entry.extra+row.minutes*60;
+                if (delay<=allowance*60+.001) options.push({...entry,result,row,i,delay});
+            });
+        }
+        const base=options.find(o=>o.base && o.i===0);
+        if (!base) return null;
+        const improves=row=>row.strong<base.row.strong && row.burden<base.row.burden;
+        const useful=options.filter(o=>{
+            if (!improves(o.row) || base.row.strong-o.row.strong<30 || o.row.longest>base.row.longest) return false;
+            // Reject an isolated dip around the glare threshold.
+            return !o.i || improves(o.result.rows[o.i+1]||o.result.rows[o.i-1]);
+        });
+        function best(pool) {
+            if (!pool.length) return base;
+            const min=Math.min(...pool.map(o=>o.row.strong));
+            return pool.filter(o=>o.row.strong<=min+15).sort((a,b)=>a.delay-b.delay ||
+                a.row.longest-b.row.longest || a.row.burden-b.row.burden)[0];
+        }
+        const immediate=best(useful.filter(o=>!o.i));
+        // Waiting must improve on a drive available immediately as well.
+        const pick=best(useful.filter(o=>!o.i || (immediate.row.strong-o.row.strong>=30 &&
+            o.row.longest<=immediate.row.longest && o.row.burden<immediate.row.burden)));
+        return {base,immediate,pick,shaded,count:options.length,routes:matching.length};
+    }
+
     function compare({samples, weatherProfile, startTimestamp}, progress, trace=false) {
         const physics = root.SolarPhysics;
         const rows = [];
@@ -113,6 +181,6 @@
             } catch { root.postMessage({failed:true}); }
         };
     } else {
-        root.DepartureWindow = {prepare,compare,recommend};
+        root.DepartureWindow = {prepare,compare,recommend,candidates,choices};
     }
 })(typeof self!=='undefined' ? self : globalThis);
