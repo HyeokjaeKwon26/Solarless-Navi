@@ -1441,6 +1441,16 @@ window.ShadowRouter = (function () {
         return 'no-improvement';
     }
 
+    function canReuseGlareSnapshot(old, route, index, now, profile) {
+        if (!old || old.analyzed !== route.analyzed || old.forecast !== route.remainingForecast || old.profile !== profile ||
+            now < old.at || now-old.at >= 60000 || index < old.startIndex) return false;
+        const forecast = old.segments[index], source = route.analyzed.segments[index];
+        if (!forecast || !source || Math.abs(now-new Date(forecast.passTime).getTime()) >= 60000) return false;
+        const shadeAt = new Date(source.occlusionAt || source.passTime).getTime();
+        const shadeFresh = Number.isFinite(source.occlusionRatio) && Math.abs(now-shadeAt)<=120000;
+        return shadeFresh === Number.isFinite(forecast.occlusionRatio);
+    }
+
     function refreshGlareSegments(segments, startIndex, fraction, at, weatherProfile) {
         let elapsed = 0;
         return segments.map((segment, index) => {
@@ -2490,7 +2500,7 @@ window.ShadowRouter = (function () {
         selectRouteRoles: selectRouteRoles,
         buildHeuristicProgressResult: buildHeuristicProgressResult,
         calculateRouteTradeoff: calculateRouteTradeoff,
-        glareMetrics, compareGlareRoutes, glareAlternativeReason, refreshGlareSegments,
+        glareMetrics, compareGlareRoutes, glareAlternativeReason, canReuseGlareSnapshot, refreshGlareSegments,
         routeSolarExposure: routeSolarExposure,
         routeSunlitTimeSeconds: routeSunlitTimeSeconds,
         compareShadeRoutes: compareShadeRoutes,

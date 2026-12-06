@@ -155,6 +155,10 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
     await page.evaluate(()=>{
         SunCalc.getPosition=()=>({azimuth:0,altitude:10});
         WeatherRadiation.interpolateAt=p=>({dni:p.dni,directRadiation:p.dni*.17,diffuseRadiation:0,shortwaveRadiation:p.dni*.17});
+        // A second, geometry-only snap can pick the other pass at a crossing.
+        // Make it return the wrong answer; live glare must still track the confirmed pass.
+        const geometricSnap=ShadowRouter.snapPositionAndHeadingToRoad;
+        ShadowRouter.snapPositionAndHeadingToRoad=(...args)=>({...geometricSnap(...args),isSnapped:false});
         window.glareVoiceCalls=0;TTSVoice.announceProactiveGlareWarning=()=>glareVoiceCalls++;
         window.setGlareFixture=(dni,occlusion)=>{
             const route=journeyTestApi.state().route,at=Date.now();
@@ -179,7 +183,42 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
     await page.evaluate(()=>setGlareFixture(600,1));
     await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('banner-desc').textContent;})).not.toContain('Possible glare');
     await expect(page.locator('#map path[stroke="#7c3aed"]').first()).toBeAttached();
-    expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);expect(state.errors).toEqual([]);
+    expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
+    await expect.poll(()=>page.evaluate(()=>{
+        testGps.emit({accuracy:150,latitude:42.3603});
+        return document.getElementById('glare-pct-val').textContent;
+    })).toBe('—');
+    await expect(page.locator('#glare-risk-badge')).toHaveText('CHECKING POSITION');
+    expect(state.errors).toEqual([]);
+});
+
+test('an old speed-limit response cannot restore a sign after GPS loses the road',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    await page.evaluate(()=>{
+        const original=Geocoder.fetchCurrentRoadSpeedLimitAndRules;
+        window.delayedRoadLookups=[];
+        Geocoder.fetchCurrentRoadSpeedLimitAndRules=(lat,lng,options)=>{
+            if (!options.roadContext.routeKey) return original(lat,lng,options);
+            return new Promise(resolve=>delayedRoadLookups.push({signal:options.signal,resolve}));
+        };
+    });
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.locator('#btn-map-start-nav').click();
+    await establishReliableGuidance(page);
+    await expect.poll(()=>page.evaluate(()=>delayedRoadLookups.length)).toBeGreaterThan(0);
+    await expect.poll(()=>page.evaluate(()=>{
+        testGps.emit({latitude:42.3603,accuracy:150});
+        return delayedRoadLookups.every(item=>item.signal.aborted);
+    })).toBe(true);
+    await page.evaluate(async()=>{
+        for (const request of delayedRoadLookups) request.resolve({country:'US',countryCode:'us',speedLimitKmh:115});
+        await new Promise(resolve=>setTimeout(resolve,0));
+    });
+    await expect(page.locator('#speed-limit-badge-us')).toBeHidden();
+    await expect(page.locator('#speeding-warning-overlay')).toBeHidden();
+    expect(state.errors).toEqual([]);
 });
 
 async function captureJourneyControls(page){

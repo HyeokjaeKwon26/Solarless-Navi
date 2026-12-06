@@ -61,6 +61,15 @@ final class NavigationProgress {
     static double distance(double lon1, double lat1, double lon2, double lat2) {
         return Math.hypot((lon2 - lon1) * Math.cos(Math.toRadians((lat1 + lat2) / 2)), lat2 - lat1) * 111194.9266;
     }
+    private int firstSegment(double minimum) {
+        int low=0, high=meters.length-1;
+        while (low<high) {
+            int mid=(low+high)>>>1;
+            if (meters[mid+1]<minimum) low=mid+1;
+            else high=mid;
+        }
+        return low;
+    }
     double match(double lon, double lat, double accuracy, double heading, double speed, long at, long now) {
         if (!finite(lon) || !finite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || !finite(speed) || speed < 0 || !finite(accuracy) || accuracy <= 0 || accuracy > 35 || now - at > 10000 || at - now > 2000 || at <= lastAt || (pending >= 0 && at <= pendingAt)) return Double.NaN;
         boolean continuous = last >= 0 && at - lastAt <= 15000;
@@ -71,9 +80,12 @@ final class NavigationProgress {
         double allowance = Math.max(45, speed * Math.max(0, at - lastAt) / 1000 * 1.8 + accuracy * 2);
         double best = Double.POSITIVE_INFINITY, bestDistance=Double.POSITIVE_INFINITY, progress = -1, routeLon=lon, routeLat=lat;
         java.util.ArrayList<double[]> candidates = new java.util.ArrayList<>();
-        for (int i = 0; i < points.length - 1; i++) {
+        int start = continuous ? firstSegment(last-20) : 0;
+        double endMeters = continuous ? last+allowance : Double.POSITIVE_INFINITY;
+        double cos = Math.cos(Math.toRadians(lat));
+        for (int i = start; i < points.length-1 && meters[i]<=endMeters; i++) {
             double[] a = points[i], b = points[i + 1];
-            double cos = Math.cos(Math.toRadians(lat)), dx = (b[0] - a[0]) * cos, dy = b[1] - a[1];
+            double dx = (b[0] - a[0]) * cos, dy = b[1] - a[1];
             double t = Math.max(0, Math.min(1, ((lon - a[0]) * cos * dx + (lat - a[1]) * dy) / Math.max(1e-20, dx * dx + dy * dy)));
             double d = distance(lon, lat, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
             if (d > 40) continue;

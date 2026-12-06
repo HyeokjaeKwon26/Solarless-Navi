@@ -54,6 +54,54 @@
         cache.set(route, result);
         return result;
     }
+    // First segment whose end reaches the lower edge of the progress window.
+    // Equality matters at junctions and for duplicate vertices.
+    function firstSegment(cumulative, minimum) {
+        let low = 0, high = cumulative.length - 1;
+        while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            if (cumulative[mid + 1] < minimum) low = mid + 1;
+            else high = mid;
+        }
+        return low;
+    }
+
+    const streetSpans = new WeakMap();
+    function buildStreetSpans(coords,legs) {
+        const spans = [];
+        let index = 0;
+        const same = (a,b) => a && b && a[0] === b[0] && a[1] === b[1];
+        // Verify the step geometry in travel order to distinguish repeated passes.
+        for (const leg of legs) for (const step of leg.steps || []) {
+            const points = step.geometry?.coordinates;
+            if (!points?.length || !same(coords[index],points[0])) return [];
+            const start = index;
+            for (const p of points) {
+                if (same(coords[index],p)) continue;
+                if (!same(coords[index+1],p)) return [];
+                index++;
+            }
+            if (index > start) spans.push({start,end:index,name:step.name || '',ref:step.ref || ''});
+        }
+        return index===coords.length-1 ? spans : [];
+    }
+    function roadAt(route, snap) {
+        if (!snap?.isSnapped || !Number.isInteger(snap.segmentIndex) || snap.segmentIndex<0) return null;
+        const coords = route.analyzed.coordinates, legs = route.raw?.legs;
+        if (!Array.isArray(legs)) return null;
+        let cached = streetSpans.get(route);
+        if (cached?.coords !== coords || cached.legs !== legs) {
+            cached = {coords,legs,spans:buildStreetSpans(coords,legs)};
+            streetSpans.set(route,cached);
+        }
+        let low = 0, high = cached.spans.length;
+        while (low < high) {
+            const mid = Math.floor((low+high)/2);
+            if (cached.spans[mid].end <= snap.segmentIndex) low=mid+1;
+            else high=mid;
+        }
+        return cached.spans[low] || null;
+    }
     function match(route, fix, previous = null) {
         if (![fix.lng, fix.lat, fix.timestamp].every(Number.isFinite) || Math.abs(fix.lng) > 180 || Math.abs(fix.lat) > 90 ||
             (fix.accuracy !== undefined && (!Number.isFinite(fix.accuracy) || fix.accuracy <= 0 || fix.accuracy > 35))) {
@@ -72,8 +120,9 @@
         let nearest = Infinity;
         let oppositeNearby = false;
         let motionConflict = false;
-        for (let i = 0; i < data.coordinates.length - 1; i++) {
-            if (continuous && (data.cumulative[i + 1] < previous.progressMeters - 120 || data.cumulative[i] > previous.progressMeters + allowance)) continue;
+        const start = continuous ? firstSegment(data.cumulative,previous.progressMeters-120) : 0;
+        const endMeters = continuous ? previous.progressMeters+allowance : Infinity;
+        for (let i = start; i < data.coordinates.length-1 && data.cumulative[i]<=endMeters; i++) {
             const p = project(point, data.coordinates[i], data.coordinates[i + 1]);
             nearest = Math.min(nearest, p.distance);
             if (p.distance > 40) continue;
@@ -198,5 +247,5 @@
     function voicePlan(segments, language, unifiedVoice = true) {
         return unifiedVoice === false || !segments.length ? segments : [{text:segments.map(part=>part.text).join(''),lang:language}];
     }
-    return { model, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan };
+    return { model, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan };
 });

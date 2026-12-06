@@ -70,6 +70,14 @@ public class NavigationProgressTest {
         NavigationProgress p=new NavigationProgress(new double[][]{{-71,40},{-70.99,40},{-71,40},{-70.99,40}});
         assertTrue(Double.isNaN(p.match(-70.995,40,5,90,10,100000,100000)));
     }
+    @Test public void progressWindowKeepsTheSouthboundPassAtACrossing() {
+        double[][] points={{-71.01,42},{-70.99,42},{-70.99,42.01},{-71,42.01},{-71,41.99}};
+        NavigationProgress matcher=new NavigationProgress(points);
+        double first=matcher.match(-71,42.0001,5,180,10,100000,100000);
+        double crossing=matcher.match(-71,42,5,180,10,101000,101000);
+        assertTrue(first>4000);
+        assertEquals(11.12,crossing-first,.1);
+    }
     @Test public void speedChangesAdvanceWarningButKeepsExecutionBounded() {
         assertEquals(0,NavigationProgress.phase(600,5));
         assertEquals(1,NavigationProgress.phase(600,30));

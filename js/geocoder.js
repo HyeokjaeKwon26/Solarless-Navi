@@ -322,14 +322,15 @@ window.Geocoder = (function () {
         return getDistanceKm(lat, lng, projectedLat, projectedLng) * 1000;
     }
 
-    function distanceToWayMeters(lat, lng, element) {
-        const geometry = element && Array.isArray(element.geometry) ? element.geometry : [];
-        if (geometry.length < 2) return Infinity;
-        let best = Infinity;
+    function localWaySegment(lat, lng, element) {
+        const geometry = Array.isArray(element?.geometry) ? element.geometry : [];
+        let best = {distance:Infinity,bearing:null};
         for (let i = 0; i < geometry.length - 1; i++) {
             const a = [Number(geometry[i].lat), Number(geometry[i].lon)];
             const b = [Number(geometry[i + 1].lat), Number(geometry[i + 1].lon)];
-            best = Math.min(best, pointToSegmentDistanceMeters(lat, lng, a, b));
+            if (!a.every(Number.isFinite) || !b.every(Number.isFinite) || a[0]===b[0] && a[1]===b[1]) continue;
+            const distance = pointToSegmentDistanceMeters(lat,lng,a,b);
+            if (distance < best.distance) best = {distance,bearing:wayBearing(geometry[i],geometry[i+1])};
         }
         return best;
     }
@@ -338,11 +339,7 @@ window.Geocoder = (function () {
         return Math.abs(((Number(a) - Number(b) + 540) % 360) - 180);
     }
 
-    function wayBearing(element) {
-        const geometry = element && Array.isArray(element.geometry) ? element.geometry : [];
-        if (geometry.length < 2) return null;
-        const first = geometry[0];
-        const last = geometry[geometry.length - 1];
+    function wayBearing(first,last) {
         const lat1 = Number(first.lat) * Math.PI / 180;
         const lat2 = Number(last.lat) * Math.PI / 180;
         const dLng = (Number(last.lon) - Number(first.lon)) * Math.PI / 180;
@@ -354,16 +351,12 @@ window.Geocoder = (function () {
     function parseMaxspeed(rawValue, country) {
         const raw = String(rawValue || '').trim().toLowerCase();
         if (!raw || /^(signals|none|variable|national|walk|living_street)$/.test(raw)) return null;
-        const match = raw.match(/\d+(?:[.,]\d+)?/);
+        const match = raw.match(/^(\d+(?:[.,]\d+)?)\s*(mph|km\/h|kmh|kph)?$/);
         if (!match) return null;
-        const numeric = Number(match[0].replace(',', '.'));
+        const numeric = Number(match[1].replace(',', '.'));
         if (!Number.isFinite(numeric) || numeric <= 0 || numeric > 300) return null;
 
-        const explicitMph = /\bmph\b/.test(raw);
-        const explicitKmh = /\b(?:km\/h|kmh|kph)\b/.test(raw);
-        const sourceUnit = explicitMph
-            ? 'mph'
-            : (explicitKmh ? 'km/h' : ((country === 'US' || country === 'GB') ? 'mph' : 'km/h'));
+        const sourceUnit = match[2] === 'mph' ? 'mph' : 'km/h';
         const speedLimitKmh = sourceUnit === 'mph' ? numeric * 1.609344 : numeric;
         return {
             value: numeric,
@@ -418,23 +411,26 @@ window.Geocoder = (function () {
                 const roadContext = options.roadContext || {};
                 const targetBearing = roadContext.heading !== null && roadContext.heading !== undefined &&
                     Number.isFinite(Number(roadContext.heading)) ? Number(roadContext.heading) : null;
-                const targetName = String(roadContext.name || roadContext.ref || '').trim().toLowerCase();
-                const matchedWay = wayCandidates
+                const normalize = value => String(value || '').trim().toLowerCase();
+                const names = [roadContext.name,roadContext.ref].map(normalize).filter(Boolean);
+                const ranked = wayCandidates
                     .map(elem => {
-                        const distance = distanceToWayMeters(lat, lng, elem);
-                        const candidateBearing = wayBearing(elem);
-                        const difference = targetBearing !== null && candidateBearing !== null
-                            ? bearingDifference(candidateBearing, targetBearing) : 0;
-                        const bearingPenalty = targetBearing === null || candidateBearing === null ? 0
-                            : elem.tags.oneway === 'yes' ? difference * 2
-                            : elem.tags.oneway === '-1' ? (180 - difference) * 2
-                            : Math.min(difference, 180 - difference) * 2;
-                        const tags = elem.tags || {};
-                        const candidateName = String(tags.name || tags.ref || '').trim().toLowerCase();
-                        const nameBonus = targetName && candidateName && (targetName === candidateName || targetName.includes(candidateName) || candidateName.includes(targetName)) ? 80 : 0;
-                        return { elem, score: distance + bearingPenalty - nameBonus };
-                    })
-                    .sort((a, b) => a.score - b.score)[0]?.elem || null;
+                        const tags = elem.tags;
+                        const access = tags.motorcar || tags.motor_vehicle || tags.vehicle || tags.access;
+                        if (['no','private'].includes(access) ||
+                            (!['yes','permissive','designated'].includes(access) &&
+                            ['footway','cycleway','path','steps','pedestrian','bridleway','construction','proposed','platform'].includes(tags.highway))) return null;
+                        const local = localWaySegment(lat,lng,elem);
+                        if (local.distance > 25) return null;
+                        const difference = targetBearing === null ? null : bearingDifference(local.bearing,targetBearing);
+                        const directionError = difference === null ? 0 : ['yes','1','true'].includes(tags.oneway) ? difference :
+                            tags.oneway === '-1' ? 180-difference : Math.min(difference,180-difference);
+                        if (directionError>65) return null;
+                        const sameName = [tags.name,tags.ref].some(value=>names.includes(normalize(value)));
+                        return {elem,difference,score:local.distance + directionError*.3 - (sameName?6:0)};
+                    }).filter(Boolean).sort((a,b)=>a.score-b.score);
+                const match = ranked[0] && (!ranked[1] || ranked[1].score-ranked[0].score>=4) ? ranked[0] : null;
+                const matchedWay = match?.elem;
 
                 // Suppress nearby side-road/behind signs. Missing way membership
                 // is unknown, not evidence that the sign applies to this car.
@@ -442,7 +438,7 @@ window.Geocoder = (function () {
                     const tags = elem.tags || {};
                     if (!matchedWay || !Array.isArray(matchedWay.nodes) || !matchedWay.nodes.includes(elem.id) ||
                         !Number.isFinite(elem.lat) || !Number.isFinite(elem.lon) || targetBearing === null) continue;
-                    const signBearing = wayBearing({ geometry: [{ lat, lon: lng }, { lat: elem.lat, lon: elem.lon }] });
+                    const signBearing = wayBearing({lat,lon:lng},elem);
                     if (bearingDifference(signBearing, targetBearing) > 60) continue;
                     if (tags.highway === 'stop') isStopSignAhead = true;
                     if (tags.barrier === 'toll_booth' || tags.highway === 'toll_booth') isTollBoothAhead = true;
@@ -454,8 +450,12 @@ window.Geocoder = (function () {
                     isToll = tags.toll === 'yes';
                     isTunnel = tags.tunnel === 'yes' || tags.tunnel === 'building_passage' || tags.covered === 'yes' || (tags.layer && parseInt(tags.layer, 10) < 0);
                     roadName = tags.name || tags.ref || '';
-                    if (tags.maxspeed) {
-                        const parsed = parseMaxspeed(tags.maxspeed, country);
+                    const direction = match.difference === null ? null : match.difference < 90 ? 'forward' : 'backward';
+                    const directional = tags['maxspeed:forward'] || tags['maxspeed:backward'];
+                    const conditional = tags['maxspeed:conditional'] || tags['maxspeed:variable'] && tags['maxspeed:variable'] !== 'no'
+                        || (direction ? tags['maxspeed:'+direction+':conditional'] : tags['maxspeed:forward:conditional'] || tags['maxspeed:backward:conditional']);
+                    if (!conditional && (!directional || direction)) {
+                        const parsed = parseMaxspeed(tags['maxspeed:'+direction] ?? tags.maxspeed, country);
                         if (parsed) {
                             speedLimitKmh = parsed.speedLimitKmh;
                             speedLimit = speedLimitKmh;
@@ -738,7 +738,7 @@ window.Geocoder = (function () {
         resolveCountryCode: resolveCountryCode,
         parseMaxspeed: parseMaxspeed,
         pointToSegmentDistanceMeters: pointToSegmentDistanceMeters,
-        distanceToWayMeters: distanceToWayMeters,
+        distanceToWayMeters: (lat,lng,element) => localWaySegment(lat,lng,element).distance,
         fetchCurrentRoadSpeedLimitAndRules: fetchCurrentRoadSpeedLimitAndRules
     };
 })();

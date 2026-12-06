@@ -306,6 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const key = unavailable + ':' + ko;
         if (gpsControlPresentation === key) return unavailable;
         gpsControlPresentation = key;
+        if (unavailable) { holdRoadRules(); holdLiveGlare(); }
         button.classList.toggle('gps-unavailable', unavailable);
         button.querySelector('i').className = unavailable ? 'fa-solid fa-satellite-dish' : 'fa-solid fa-location-crosshairs';
         button.querySelector('i').setAttribute('aria-hidden', 'true');
@@ -2537,23 +2538,29 @@ document.addEventListener('DOMContentLoaded', () => {
     function currentGlareSegments(route, snap, at = new Date()) {
         if (!route?.analyzed?.segments) return [];
         const old = route.glareSnapshot;
-        if (old && old.analyzed === route.analyzed && old.forecast === route.remainingForecast &&
-            at.getTime() >= old.at && at.getTime() - old.at < 60000) return old.segments;
         const candidateProfile = route.remainingForecast ? route.remainingForecast.analyzed?.weatherProfile : route.analyzed.weatherProfile;
         const retrievedAt = Number(candidateProfile?.weatherRetrievedAt);
         const profile = Number.isFinite(retrievedAt) && at.getTime() >= retrievedAt && at.getTime() - retrievedAt <= 30 * 60 * 1000 ? candidateProfile : null;
-        const segments = ShadowRouter.refreshGlareSegments(route.analyzed.segments, Math.max(0, snap?.segmentIndex || 0), snap?.t || 0, at, profile);
-        route.glareSnapshot = { at: at.getTime(), analyzed: route.analyzed, forecast: route.remainingForecast, segments };
+        const startIndex = Math.max(0, snap?.segmentIndex || 0);
+        if (ShadowRouter.canReuseGlareSnapshot(old,route,startIndex,at.getTime(),profile)) return old.segments;
+        const segments = ShadowRouter.refreshGlareSegments(route.analyzed.segments,startIndex,snap?.t || 0,at,profile);
+        route.glareSnapshot = {at:at.getTime(),analyzed:route.analyzed,forecast:route.remainingForecast,startIndex,profile,segments};
         return segments;
     }
 
-    function calculateLiveGlareRisk(lat, lng, heading, at = new Date()) {
+    function holdLiveGlare() {
+        liveGlareAssessment = {risk:null,uncertain:false,warningRisk:0};
+        renderGlareStatus(null,false,true);
+    }
+
+    function calculateLiveGlareRisk(lat, lng, heading, snap, at = new Date()) {
         const analyzed = selectedRouteObj?.analyzed;
         let segment;
         if (!isFreeDriveMode && analyzed?.coordinates?.length > 1) {
-            const snap = ShadowRouter.snapPositionAndHeadingToRoad(lat, lng, heading, analyzed.coordinates);
-            const segments = currentGlareSegments(selectedRouteObj, snap, at);
-            segment = snap.isSnapped ? segments[snap.segmentIndex] : null;
+            snap ??= snapNavigationPosition(lat,lng,heading,selectedRouteObj);
+            if (!snap?.isSnapped) { holdLiveGlare(); return 0; }
+            segment = currentGlareSegments(selectedRouteObj,snap,at)[snap.segmentIndex];
+            if (!segment) { holdLiveGlare(); return 0; }
         } else {
             const sun = SunCalc.getPosition(at, lat, lng);
             const irradiance = SolarPhysics.birdClearSky(sun, at, {});
@@ -2570,9 +2577,15 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('meter-label-text').textContent = current
             ? (ko ? '현재 구간 눈부심 추정 지수' : 'Current section glare estimate')
             : (ko ? '경로 평균 눈부심 추정 지수' : 'Route-average glare estimate');
-        document.getElementById('glare-pct-val').textContent = `${score}/100`;
+        document.getElementById('glare-pct-val').textContent = risk === null ? '—' : `${score}/100`;
         document.getElementById('glare-meter-fill').style.width = `${score}%`;
         const badge = document.getElementById('glare-risk-badge');
+        if (risk === null) {
+            badge.textContent = ko ? '위치 확인 중' : 'CHECKING POSITION';
+            badge.className = 'status-badge mod';
+            document.getElementById('hazard-advice-text').textContent = ko ? '현재 위치가 확인되면 눈부심 추정치를 표시합니다.' : 'The glare estimate will resume when your position is confirmed.';
+            return;
+        }
         badge.textContent = uncertain ? (ko ? '자료 미확인' : 'UNVERIFIED')
             : score > 45 ? (ko ? '눈부심 예상' : 'GLARE PREDICTED') : (ko ? '낮은 추정값' : 'LOW ESTIMATE');
         badge.className = 'status-badge' + (uncertain ? ' mod' : score > 45 ? '' : ' low');
@@ -4830,7 +4843,8 @@ document.addEventListener('DOMContentLoaded', () => {
             : PublicTraffic.label(selectedRouteObj.traffic, isKo);
         if (selectedRouteObj.offline && map) RoadPack.draw(map);
         const analyzed = selectedRouteObj.analyzed;
-        renderGlareStatus(analyzed?.avgGlareRisk || 0, (analyzed?.segments || []).some(s => RoutePresentation.assessment(s).uncertain), false);
+        if (isLiveNavActive) renderGlareStatus(liveGlareAssessment.risk,liveGlareAssessment.uncertain,true);
+        else renderGlareStatus(analyzed?.avgGlareRisk || 0, (analyzed?.segments || []).some(s => RoutePresentation.assessment(s).uncertain), false);
     }
 
     function setupAutocomplete(inputId, dropdownId, onSelect) {
@@ -5185,21 +5199,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    function getRoadRuleQueryContext(lat, lng) {
-        const context = { heading: currentHeading, segmentIndex: null, position: { lat, lng }, routeKey: null };
-        if (selectedRouteObj && selectedRouteObj.analyzed && Array.isArray(selectedRouteObj.analyzed.coordinates)) {
-            context.routeKey = selectedRouteObj.id || verifiedRouteRequestKey || null;
-            const snap = ShadowRouter.snapPositionAndHeadingToRoad(lat, lng, currentHeading, selectedRouteObj.analyzed.coordinates);
-            const segment = selectedRouteObj.analyzed.coordinates[snap.segmentIndex || 0];
-            const nextSegment = selectedRouteObj.analyzed.coordinates[(snap.segmentIndex || 0) + 1];
-            context.segmentIndex = snap.segmentIndex || 0;
-            if (segment && nextSegment) {
-                context.heading = ShadowRouter.calculateBearing(segment[1], segment[0], nextSegment[1], nextSegment[0]);
-                context.name = selectedRouteObj.maneuvers && selectedRouteObj.maneuvers.find(m => m.name)?.name || '';
-                context.ref = selectedRouteObj.maneuvers && selectedRouteObj.maneuvers.find(m => m.ref)?.ref || '';
-            }
-        }
-        return context;
+    function getRoadRuleQueryContext(lat, lng, snap) {
+        const context = {heading:hasValidGpsHeading ? currentHeading : null, segmentIndex:null,position:{lat,lng},routeKey:null};
+        if (!isLiveNavActive || isFreeDriveMode) return context;
+        if (!snap?.isSnapped || !selectedRouteObj || liveDestinationBackup || navigationRouteNeedsReliableOrigin) return null;
+        const street = NavigationGuidance.roadAt(selectedRouteObj,snap);
+        return {...context, heading:snap.heading, segmentIndex:street?.start ?? null,
+            name:street?.name, ref:street?.ref, routeKey:selectedRouteObj.id || verifiedRouteRequestKey};
+    }
+
+    function clearRoadRules() {
+        currentSpeedLimit = null;
+        isSpeedingWarningActive = false;
+        for (const id of ['speed-limit-badge-kr','speed-limit-badge-us','us-stop-sign-badge','road-badge-highway',
+            'road-badge-toll','road-badge-tollbooth','speeding-warning-overlay']) document.getElementById(id)?.classList.add('hidden');
+        if (isCurrentRoadTunnel) { isCurrentRoadTunnel=false; checkAndUpdateMapTileTheme(); }
+    }
+
+    function holdRoadRules() {
+        if (!lastSpeedLimitQueryPosition && !speedLimitAbortController) return;
+        speedLimitRequestGeneration++;
+        speedLimitAbortController?.abort();
+        speedLimitAbortController=null;
+        lastSpeedLimitQueryPosition=null;
+        lastSpeedLimitFetchTime=0;
+        clearRoadRules();
     }
 
     function shouldRefreshRoadRules(now, context) {
@@ -5238,9 +5262,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* COUNTRY-SPECIFIC ROAD SIGN DISPLAY (US MUTCD RECTANGULAR vs KR RED CIRCLE & US STOP SIGN) */
-    async function updateSpeedLimitDisplay(lat, lng) {
+    async function updateSpeedLimitDisplay(lat, lng, snap) {
         const now = Date.now();
-        const roadContext = getRoadRuleQueryContext(lat, lng);
+        const roadContext = getRoadRuleQueryContext(lat, lng, snap);
+        if (!roadContext) { holdRoadRules(); return; }
         const needsRefresh = shouldRefreshRoadRules(now, roadContext);
         const requestInFlight = speedLimitAbortController && !speedLimitAbortController.signal.aborted;
         const movedSinceQuery = lastSpeedLimitQueryPosition
@@ -5260,6 +5285,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (lastSpeedLimitFetchTime && now - lastSpeedLimitFetchTime < SPEED_LIMIT_MIN_REFRESH_MS &&
             !urgentContextChange) return;
 
+        if (segmentChanged || roadContext.routeKey !== lastSpeedLimitQueryRouteKey ||
+            (roadContext.segmentIndex === null && urgentContextChange)) clearRoadRules();
         const requestGeneration = ++speedLimitRequestGeneration;
         if (speedLimitAbortController) speedLimitAbortController.abort();
         lastSpeedLimitFetchTime = now;
@@ -5294,11 +5321,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!requestController.signal.aborted && requestGeneration === speedLimitRequestGeneration) {
                 // Do not leave a previous road's limit visible after a lookup
                 // failure; an unknown limit is safer than a stale one.
-                currentSpeedLimit = null;
-                const staleLimit = document.getElementById('speed-limit-badge-kr');
-                const staleUsLimit = document.getElementById('speed-limit-badge-us');
-                if (staleLimit) staleLimit.classList.add('hidden');
-                if (staleUsLimit) staleUsLimit.classList.add('hidden');
+                clearRoadRules();
                 showApiNotice(I18n.getText('roadDataUnavailable'));
             }
             return;
@@ -5401,16 +5424,15 @@ document.addEventListener('DOMContentLoaded', () => {
         return calcSpeedMps < 50 ? calcSpeedMps * 3.6 : 0;
     }
 
-    function updateGpsSpeedometer(pos) {
+    function updateGpsSpeedometer(pos, snap = null, kmh = getPositionSpeedKmh(pos)) {
         const speedEl = document.getElementById('speed-val');
         if (!speedEl) return;
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
-        const kmh = getPositionSpeedKmh(pos);
         lastDisplaySpeedKmh = kmh;
         NavigationUnits.setCountry(Geocoder.detectCountry(lat, lng, Geocoder.getCachedCountryCode(lat, lng)));
         renderSpeedDisplay();
-        updateSpeedLimitDisplay(lat, lng);
+        updateSpeedLimitDisplay(lat, lng, snap);
         // Speed comparison remains in km/h regardless of the display unit.
         checkSpeedingHazard(kmh);
     }
@@ -5675,8 +5697,6 @@ document.addEventListener('DOMContentLoaded', () => {
             ? selectedRouteObj.analyzed.coordinates.map(point => [Number(point[0]), Number(point[1])]) : null;
         resetNavigationRouteProgress(selectedRouteObj);
         if (window.DebugLogger) window.DebugLogger.log('route-frozen-for-navigation', { routeId: navigationSessionRouteId || 'geometry-session' });
-        let isArrived = false;
-        let consecutiveOffRouteCount = 0;
 
         if (btn) {
             btn.innerHTML = `<i class="fa-solid fa-square"></i> ${isFreeDriveMode
@@ -5829,7 +5849,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (hasHwHeading) hasValidGpsHeading = true;
             if (hasHwHeading && !compassModeUserOverride && compassMode === 'north-up') setCompassMode('heading-up');
             applyGpsFix(normalized, source);
-            updateGpsSpeedometer(normalized);
 
             let heading = currentHeading;
             if (!lastStableMovingGps) {
@@ -5858,6 +5877,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const navigationSnap = !navigationRouteNeedsReliableOrigin && activeNavigationCoords && activeNavigationCoords.length > 1
                 ? snapNavigationPosition(lat, lng, heading, selectedRouteObj)
                 : null;
+            updateGpsSpeedometer(normalized,navigationSnap,rawSpeedKmh);
+            if (!isFreeDriveMode && !navigationSnap?.isSnapped) holdLiveGlare();
             const markerOptions = navigationSnap
                 ? { knownSnap: navigationSnap, sampleTimestampMs: timestamp }
                 : { snapToRoute: false, sampleTimestampMs: timestamp };
@@ -5965,7 +5986,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (following) following.hidden = true;
                 return true;
             }
-            const glareRisk = calculateLiveGlareRisk(lat, lng, currentHeading);
+            const glareRisk = calculateLiveGlareRisk(lat, lng, currentHeading,navigationSnap);
             const nextManeuver = findNextManeuver(lat, lng);
             updateTurnBannerText(nextManeuver, glareRisk);
             TTSVoice.announceTurnManeuver(nextManeuver, nextManeuver?.distanceFromCar, lastNavigationSpeedKmh);
@@ -5978,122 +5999,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.__solarlessProcessNavigationPosition = processNavigationPosition;
 
         gpsWatchId = navigator.geolocation.watchPosition(
-            (pos) => {
-                if (processNavigationPosition(pos, 'web-watch')) return;
-                if (isArrived) return;
-
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
-                const rawSpeedKmh = getPositionSpeedKmh(pos);
-                const hasHwHeading = (pos.coords.heading !== null && !isNaN(pos.coords.heading) && pos.coords.heading >= 0);
-                if (hasHwHeading) hasValidGpsHeading = true;
-                if (hasHwHeading && !compassModeUserOverride && compassMode === 'north-up') setCompassMode('heading-up');
-
-                // CRITICAL FOR DYNAMIC ROUTING: Keep currentStart synced to vehicle's actual coordinates!
-                currentStart = { lat, lng, courseFix:measuredCourse(pos), accuracy: Number.isFinite(Number(pos.coords.accuracy)) ? Number(pos.coords.accuracy) : null };
-                gpsLastFixSource = 'web-watch';
-                gpsLastFixAt = Date.now();
-                gpsLastError = null;
-                updateGpsAccuracyCircle(lat, lng, pos.coords.accuracy);
-
-                setGpsStatusIndicator(false, true);
-                updateGpsSpeedometer(pos);
-
-                let heading = currentHeading;
-
-                if (!lastStableMovingGps) {
-                    lastStableMovingGps = { lat, lng };
-                    if (hasHwHeading) {
-                        heading = pos.coords.heading;
-                        stableGpsHeading = heading;
-                    }
-                } else {
-                    const distMoved = ShadowRouter.calculateDistanceMeters(lastStableMovingGps.lat, lastStableMovingGps.lng, lat, lng);
-                    
-                    // INDOOR & STATIONARY DRIFT DEADBAND FILTER:
-                    // If moving speed < 3.5 km/h AND displacement from last confirmed point < 4.5m,
-                    // do NOT compute noisy bearing from jitter; preserve the solid stable heading!
-                    if (rawSpeedKmh < 3.5 && distMoved < 4.5) {
-                        heading = stableGpsHeading || currentHeading;
-                    } else {
-                        // Vehicle is moving meaningfully!
-                        if (hasHwHeading && rawSpeedKmh > 2.0) {
-                            heading = pos.coords.heading;
-                        } else if (distMoved >= 3.0) {
-                            heading = ShadowRouter.calculateBearing(lastStableMovingGps.lat, lastStableMovingGps.lng, lat, lng);
-                        }
-                        stableGpsHeading = heading;
-                        lastStableMovingGps = { lat, lng };
-                    }
-                }
-
-                currentHeading = heading;
-                lastGpsPosition = { lat, lng };
-                lastGpsTimestamp = pos.timestamp;
-
-                // 1. Destination Arrival Multi-Tier Proximity Check
-                if (Date.now() - lastSessionCheckpointAt >= 30000) saveActiveNavigationSession();
-            const roadDestination = getActiveRoadDestination();
-                if (isLiveNavActive && roadDestination && !isArrived) {
-                    const distToDest = ShadowRouter.calculateDistanceMeters(lat, lng, roadDestination.lat, roadDestination.lng);
-                    let isNearEndSegment = false;
-                    if (selectedRouteObj && selectedRouteObj.analyzed && selectedRouteObj.analyzed.coordinates) {
-                        const coords = selectedRouteObj.analyzed.coordinates;
-                        const snap = ShadowRouter.snapPositionAndHeadingToRoad(lat, lng, heading, coords);
-                        if (snap.segmentIndex >= Math.max(0, coords.length - 3)) {
-                            isNearEndSegment = true;
-                        }
-                    }
-
-                    if (distToDest <= 55 || (isNearEndSegment && distToDest <= 80 && rawSpeedKmh < 30)) {
-                        isArrived = true;
-                        handleDestinationArrival(navStartTime, navStartDistanceMeters);
-                        return;
-                    }
-                }
-
-                // 2. Off-Route Detection & Auto Recalculation from Vehicle's Current Position
-                if (selectedRouteObj && selectedRouteObj.analyzed && selectedRouteObj.analyzed.coordinates && !isArrived) {
-                    const offRouteDist = ShadowRouter.distanceToRoute(lat, lng, selectedRouteObj.analyzed.coordinates);
-                    const now = Date.now();
-
-                    if (offRouteDist > 45) {
-                        consecutiveOffRouteCount++;
-                    } else {
-                        consecutiveOffRouteCount = 0;
-                    }
-
-                    if ((consecutiveOffRouteCount >= 2 || offRouteDist > 65) && (now - lastRerouteTime) > 8000) {
-                        lastRerouteTime = now;
-                        consecutiveOffRouteCount = 0;
-                        TTSVoice.speak(isKo ? "경로를 이탈했습니다. 현재 위치에서 새로 탐색합니다." : "Off route. Recalculating from current position.", true);
-                        updateRoute(true, { reason: 'off-route' });
-                        return;
-                    }
-                }
-
-                updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh);
-
-                // Marker rendering owns the throttled camera pan. Keeping a
-                // second animated setView here queues pans on every GPS fix.
-
-                const glareRisk = calculateLiveGlareRisk(lat, lng, currentHeading);
-
-                // GPS turn-by-turn: find next maneuver and update banner + voice
-                const nextManeuver = findNextManeuver(lat, lng);
-                updateTurnBannerText(nextManeuver, glareRisk);
-
-                // Turn-by-turn voice announcement (3-tier: 300m/100m/30m)
-                TTSVoice.announceTurnManeuver(nextManeuver, nextManeuver?.distanceFromCar, lastNavigationSpeedKmh);
-
-                if(glareRisk>0.45)TTSVoice.announceProactiveGlareWarning(currentHeading,glareRisk);else TTSVoice.observeGlareRecovery(glareRisk);
-
-                // The turn engine owns voice prompts whenever a maneuver is
-                // ahead; the generic hazard engine is only a no-maneuver
-                // fallback and must not announce "straight" after "turn
-                // left/right" on the same GPS fix.
-                if (!nextManeuver) TTSVoice.announceNavHazard(200, currentHeading, glareRisk);
-            },
+            pos => processNavigationPosition(pos, 'web-watch'),
             (err) => {
                 gpsLastError = err && err.code;
                 setGpsStatusIndicator(false, false);

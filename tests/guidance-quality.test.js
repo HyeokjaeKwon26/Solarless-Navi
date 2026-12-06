@@ -31,11 +31,36 @@ test('native background snapshots carry mixed languages and a following turn', a
     assert.equal(payload.route.turns[0].complex,true);
     assert.equal(payload.route.unitSystem,'imperial');
 });
+test('street hints follow the confirmed pass through a crossing, including the origin and leg boundary',()=>{
+    const pts=[[-71.01,42],[-70.99,42],[-70.99,42.01],[-71,42.01],[-71,41.99]];
+    const step=(start,end,name,ref)=>({name,ref,geometry:{coordinates:pts.slice(start,end+1)}});
+    const legs=[{steps:[step(0,1,'East St','A'),step(1,2,'Connector')]},{steps:[step(2,3,'Connector'),step(3,4,'South St','B')]}];
+    const route={analyzed:{coordinates:pts},maneuvers:[],raw:{legs}};
+    const fix={lat:42,lng:-71,accuracy:4,timestamp:10000,speedKmh:35};
+    for (const [heading,index,name] of [[90,0,'East St'],[180,3,'South St']]) {
+        const snap=guidance.match(route,{...fix,heading});
+        assert.equal(snap.segmentIndex,index);
+        assert.equal(guidance.roadAt(route,snap).name,name);
+    }
+    assert.equal(guidance.roadAt(route,{isSnapped:false,segmentIndex:0}),null);
+    route.analyzed={coordinates:pts.slice(1)};
+    assert.equal(guidance.roadAt(route,{isSnapped:true,segmentIndex:0}),null);
+});
 function router() {
     const context={console,Date,Math,setTimeout,clearTimeout};context.window=context;
     vm.createContext(context);vm.runInContext(fs.readFileSync('js/shadow-router.js','utf8'),context);
     return context.ShadowRouter;
 }
+test('live glare cache expires at the shadow boundary, after a progress jump, or when the weather expires',()=>{
+    const api=router(),profile={},source={passTime:10000,occlusionAt:10000,occlusionRatio:0};
+    const route={analyzed:{segments:[source,source]}};
+    const old={at:110000,segments:[{passTime:110000,occlusionRatio:0},{passTime:240000,occlusionRatio:0}],startIndex:0,analyzed:route.analyzed,profile};
+    assert.equal(api.canReuseGlareSnapshot(old,route,0,130000,profile),true);
+    assert.equal(api.canReuseGlareSnapshot(old,route,0,130001,profile),false);
+    assert.equal(api.canReuseGlareSnapshot(old,route,1,110001,profile),false);
+    assert.equal(api.canReuseGlareSnapshot(old,route,0,110001,null),false);
+    assert.equal(api.canReuseGlareSnapshot({...old,startIndex:1},route,0,110001,profile),false);
+});
 const candidate = (duration, distance, modifier = 'straight') => ({duration,distance,legs:[{steps:[{name:'Main Street',distance:distance,maneuver:{modifier}}]}]});
 test('dominated U-turn alternative is removed but the only U-turn route is retained', () => {
     const api=router(), direct=candidate(100,1000), uturn=candidate(130,1200,'uturn');

@@ -1631,7 +1631,7 @@ test('OSM maxspeed values normalize to km/h while preserving regional display un
     assert.equal(Geocoder.detectCountry(51.5, -0.1), 'GB');
     assert.equal(Geocoder.parseMaxspeed('30 mph', 'US').speedLimitKmh, 48.28032);
     assert.equal(Geocoder.parseMaxspeed('50 km/h', 'US').speedLimitKmh, 50);
-    assert.equal(Geocoder.parseMaxspeed('50', 'GB').sourceUnit, 'mph');
+    assert.equal(Geocoder.parseMaxspeed('50', 'GB').sourceUnit, 'km/h');
     assert.equal(Geocoder.parseMaxspeed('50', 'INT').sourceUnit, 'km/h');
     assert.equal(Geocoder.parseMaxspeed('signals', 'US'), null);
 });
@@ -2482,7 +2482,9 @@ test('named road destination retains the OSRM snapped waypoint', () => {
 test('turn voice does not append a generic straight prompt when a maneuver is pending', () => {
     const appSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
     const guardedHazardCalls = appSource.match(/if \(!nextManeuver\) TTSVoice\.announceNavHazard/g) || [];
-    assert.equal(guardedHazardCalls.length, 2);
+    const allHazardCalls = appSource.match(/TTSVoice\.announceNavHazard\(/g) || [];
+    assert.ok(allHazardCalls.length > 0);
+    assert.equal(guardedHazardCalls.length, allHazardCalls.length);
 });
 
 test('left and right navigation arrows use long road-shaped approach stems', () => {
@@ -2590,6 +2592,29 @@ test('nearest OSM way geometry determines the speed limit', async () => {
     } finally {
         sandbox.fetch = originalFetch;
     }
+});
+
+test('road rule matching uses the local tangent, direction and explicit speed unit', async () => {
+    const original=sandbox.fetch;
+    const curved={type:'way',id:1,tags:{highway:'primary',name:'Curve','maxspeed:forward':'50','maxspeed:backward':'20 mph'},
+        geometry:[{lat:42,lon:-71.01},{lat:42,lon:-70.999},{lat:42.02,lon:-71.011}]};
+    const parallel={type:'way',id:2,tags:{highway:'residential',name:'Old Road',maxspeed:'80 mph'},
+        geometry:[{lat:42.00017,lon:-71.01},{lat:42.00017,lon:-70.999}]};
+    const sidepath={...curved,id:3,tags:{highway:'cycleway',maxspeed:'10'}};
+    let elements=[parallel,sidepath,curved];
+    sandbox.fetch=async()=>({ok:true,json:async()=>({elements})});
+    const lookup=heading=>Geocoder.fetchCurrentRoadSpeedLimitAndRules(42,-71,{countryCode:'us',roadContext:{heading,name:'Old Road'}});
+    try {
+        assert.equal((await lookup(90)).speedLimitKmh,50);
+        assert.equal((await lookup(270)).rawSpeedLimitUnit,'mph');
+        assert.equal((await lookup(null)).speedLimitKmh,null);
+        curved.tags['maxspeed:conditional']='20 mph @ (school hours)';
+        assert.equal((await lookup(90)).speedLimitKmh,null);
+        delete curved.tags['maxspeed:conditional'];
+        elements=[curved,{...curved,id:4,tags:{highway:'secondary',maxspeed:'65 mph'}}];
+        assert.equal((await lookup(90)).speedLimitKmh,null);
+        for (const value of ['30;50','30 @ (wet)','US:30','30 knots']) assert.equal(Geocoder.parseMaxspeed(value,'US'),null);
+    } finally { sandbox.fetch=original; }
 });
 
 test('scene caches expose a finite TTL and bounded entry counts', () => {
