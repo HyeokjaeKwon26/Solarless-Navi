@@ -36,8 +36,27 @@
 
         // Only resume when the per-step geometry is a continuous, exact partition
         // of the saved overview. This also verifies our new turn distances.
-        if (raw.legs.length !== 1) return null;
-        const steps = raw.legs[0].steps, overview = raw.geometry.coordinates;
+        const steps = [], overview = raw.geometry.coordinates;
+        for (const [index,leg] of raw.legs.entries()) {
+            if (!Array.isArray(leg?.steps) || !leg.steps.length) return null;
+            if (index) {
+                // OSRM places arrive/depart markers at generated via points. Join
+                // only a straight continuation on the same named road, preserving
+                // the departure step's geometry, distance and travel time.
+                const arrival = steps.at(-1), departure = leg.steps[0];
+                const before = arrival?.maneuver, after = departure?.maneuver;
+                if (before?.type !== 'arrive' || after?.type !== 'depart'
+                    || !equalPoint(before.location,after.location)
+                    || !arrival.name || arrival.name !== departure.name
+                    || !Number.isFinite(before.bearing_before) || !Number.isFinite(after.bearing_after)
+                    || angle(before.bearing_before,after.bearing_after)>25
+                    || arrival.distance !== 0 || arrival.duration !== 0
+                    || !arrival.geometry?.coordinates?.length
+                    || !arrival.geometry.coordinates.every(p=>equalPoint(p,before.location))) return null;
+                steps.pop();
+            }
+            for (const step of leg.steps) steps.push(step);
+        }
         if (steps.at(-1)?.maneuver?.type !== 'arrive') return null;
         let cursor = 0, match = null;
         for (const [index,step] of steps.entries()) {

@@ -1666,10 +1666,11 @@ window.ShadowRouter = (function () {
         if (Array.isArray(rawRoute.legs) && rawRoute.legs.length > 0) {
             routeSteps = [];
             let cumulativeStepDist = 0;
-            for (const leg of rawRoute.legs) {
+            for (const [legIndex,leg] of rawRoute.legs.entries()) {
                 for (const step of leg.steps || []) {
                     routeSteps.push(step);
-                    if (step.maneuver && step.maneuver.type !== 'depart') {
+                    const intermediateArrival = step.maneuver?.type === 'arrive' && legIndex < rawRoute.legs.length-1;
+                    if (step.maneuver && step.maneuver.type !== 'depart' && !intermediateArrival) {
                         maneuvers.push({
                             type: step.maneuver.type, modifier: step.maneuver.modifier || '',
                             location: step.maneuver.location, bearingBefore: step.maneuver.bearing_before,

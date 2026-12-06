@@ -48,6 +48,21 @@ test('offline resume trims the passed turn, clips the active step and keeps the 
     assert.ok(Math.abs(route.duration-90)<.001);assert.ok(Math.abs(route.distance-1200)<.01);
     assert.equal(saved.raw.legs[0].steps.length,4);
 });
+test('straight routing via points preserve the remaining turns and only one arrival',()=>{
+    const saved=trip(), [first,second,turn,arrive]=saved.raw.legs[0].steps;
+    const via={...arrive,name:second.name,geometry:{coordinates:[path[1],path[1]]},
+        maneuver:{type:'arrive',location:path[1],bearing_before:90}};
+    const onward={...second,maneuver:{type:'depart',location:path[1],bearing_after:90}};
+    saved.raw.legs=[{steps:[first,via]},{steps:[onward,turn,arrive]}];
+    for (const lng of [-71.125,-71.115]) {
+        const origin={...start,lng,courseFix:{...start.courseFix,lng}};
+        const resumed=Prep.savedRoute(saved,origin,end,{graph:graph()},100000);
+        assert.ok(resumed.resumedJourney);
+        assert.deepEqual(resumed.legs[0].steps.filter(s=>s.maneuver.type!=='depart').map(s=>s.maneuver.type),['turn','arrive']);
+    }
+    onward.maneuver.bearing_after=270;
+    assert.equal(Prep.savedRoute(saved,start,end,{graph:graph()},100000),null);
+});
 test('parallel roads, repeated passes, missed GPS, wrong direction and inconsistent geometry cannot resume saved turns',()=>{
     for(const delta of [{heading:270},{at:89000},{speed:0},{accuracy:18},{lat:43}])
         assert.equal(Prep.savedRoute(trip(),{...start,courseFix:{...start.courseFix,...delta}},end,{graph:graph()},100000),null);

@@ -16,17 +16,28 @@ test('journey preparation saves bounded instructions and corridor roads across r
     expect(available.other).toBeNull();
     const resumed = await page.evaluate(async () => {
         Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
-        const points = RoadPack.journey.raw.geometry.coordinates;
+        const original = RoadPack.journey.raw;
+        const points = original.geometry.coordinates;
         const lng = (points[20][0]+points[21][0])/2;
         const lat = (points[20][1]+points[21][1])/2;
         const fix = {lat,lng,at:Date.now(),heading:RoadGraph.bearing(points[20],points[21]),speed:8,accuracy:3};
         const [endLng,endLat] = RoadPack.journey.destination;
         const result = await ShadowRouter.fetchAndAnalyzeRoutes({lat,lng,courseFix:fix},{lat:endLat,lng:endLng},new Date());
         const route = result.routes.fastest.raw;
-        return {resumed:route.resumedJourney, turns:route.legs[0].steps.map(step=>step.maneuver.type),seconds:route.duration};
+        const [depart,turn,arrive] = original.legs[0].steps;
+        const via = points[5];
+        const inbound = {...depart,distance:depart.distance/2,duration:depart.duration/2,geometry:{coordinates:points.slice(0,6)}};
+        const outbound = {...inbound,geometry:{coordinates:points.slice(5,11)},maneuver:{...depart.maneuver,location:via}};
+        const marker = {...arrive,geometry:{coordinates:[via,via]},maneuver:{...arrive.maneuver,location:via}};
+        const viaRoute = {...original,legs:[{steps:[inbound,marker]},{steps:[outbound,turn,arrive]}]};
+        const guidance = await ShadowRouter.fetchAndAnalyzeRoutes({lat:points[0][1],lng:points[0][0]},
+            {lat:endLat,lng:endLng},new Date(),false,{candidates:[viaRoute]});
+        return {resumed:route.resumedJourney, turns:route.legs[0].steps.map(step=>step.maneuver.type),
+            seconds:route.duration, viaTurns:guidance.routes.fastest.maneuvers.map(m=>m.type)};
     });
     expect(resumed.resumed).toBe(true);
     expect(resumed.turns).toEqual(['depart','arrive']);
+    expect(resumed.viaTurns).toEqual(['turn','arrive']);
     expect(resumed.seconds).toBeGreaterThan(0);
     expect(resumed.seconds).toBeLessThan(saved.raw.duration);
     expect(state.errors).toEqual([]);
