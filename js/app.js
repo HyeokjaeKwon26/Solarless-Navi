@@ -4190,6 +4190,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // before lower-value alternatives. ShadowRouter still
                     // includes the fastest baseline for same-tier comparison.
                     preferredRouteRole: currentMode,
+                    maxExtraSeconds: routeBudget * 60,
                     onRoadPreview: coordinates => {
                         if (isMidDrive || isLiveNavActive || selectedRouteObj || !map || coordinates.length < 2 ||
                             requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted ||
@@ -4743,7 +4744,10 @@ document.addEventListener('DOMContentLoaded', () => {
             for (const run of RoutePresentation.segmentRuns(segments)) drawRouteRun(run, activeRoutePolylineGroup);
         }
 
-        if (!isLiveDrive && !isLiveNavActive) frameRoutePreview(selectedRouteObj.analyzed.coordinates);
+        if (!isLiveDrive && !isLiveNavActive) {
+            frameRoutePreview(selectedRouteObj.analyzed.coordinates);
+            if (routeData?.routes) RouteCompareView.refresh(routeData.routes.all, routeData.routes.fastest, selectedRouteObj);
+        }
     }
 
     function frameRoutePreview(coordinates) {
@@ -6257,6 +6261,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stop: () => toggleLiveGpsNavigation(), notice: showApiNotice,
         candidates: (state, signal) => ShadowRouter.fetchAndAnalyzeRoutes(state.start, state.end, new Date(), state.toll,
             { signal, sceneSignal: signal, reuseOsrmCache: false, viaRequestBudget: 4, preferredRouteRole: state.mode,
+                maxExtraSeconds: state.budget * 60,
                 startHeading: hasValidGpsHeading ? currentHeading : null }),
         commit: data => updateRoute(true, { reason: 'closure-accepted', precomputed: data })
     });

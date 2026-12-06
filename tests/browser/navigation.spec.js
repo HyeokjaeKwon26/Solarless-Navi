@@ -2552,6 +2552,70 @@ test('refinement road labels stay bounded and disappear with uncertain GPS',asyn
     await page.evaluate(()=>mapDetailUpdate({...mapDetailBase,reliable:false}));await expect(page.locator('.driving-road-label:visible')).toHaveCount(0);expect(state.errors).toEqual([]);
 });
 
+test('glare timeline seeks a road, preserves progress on refinement and never changes the planned route',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await captureJourneyControls(page);
+    await page.goto('./');
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);
+    await page.evaluate(()=>{
+        const route=window.beforeReview=journeyTestApi.state().route;
+        const segments=route.analyzed.segments.map((s,i)=>({...s,segmentDurationSec:10,
+            glareRisk:i>=10&&i<20 ? .8 : 0,occlusionRatio:i<15?0:null,irradiance:{model:'OPEN_METEO_FORECAST'}}));
+        const candidate=window.reviewCandidate={...route,analyzed:{...route.analyzed,segments}};
+        RouteCompareView.show([candidate],candidate,candidate);
+    });
+    await expect(page.locator('#glare-total')).toContainText('1 min 40 s');
+    await expect(page.locator('#glare-total')).toContainText('Limited data for 50 s');
+    await expect(page.locator('#route-compare-map [stroke="#eab308"][stroke-dasharray="7 7"]')).toHaveCount(1);
+    await expect(page.locator('#route-compare-map [stroke="#f59e0b"]')).toHaveCount(1);
+    const slider=page.locator('#glare-scrubber');
+    await page.locator('#glare-longest').click();
+    await expect(slider).toHaveValue('100');
+    await expect(page.locator('#glare-position')).toContainText('Fixture Road');
+    await expect(slider).toHaveAttribute('aria-valuetext',/Strong glare predicted/);
+    await slider.evaluate(el=>{el.value=160;el.dispatchEvent(new Event('input'));});
+    await expect(page.locator('#glare-position')).toContainText('Possible glare');
+    await page.evaluate(()=>RouteCompareView.refresh([reviewCandidate],reviewCandidate,reviewCandidate));
+    await expect(slider).toHaveValue('160');
+    await page.locator('#glare-overview').click();
+    await page.screenshot({path:test.info().outputPath('glare-review.png')});
+    await page.setViewportSize({width:320,height:740});
+    expect(await page.locator('.map-review-card').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#route-compare-modal')).toHaveCount(0);
+    expect(await page.evaluate(()=>journeyTestApi.state().route===beforeReview)).toBe(true);
+    expect(state.errors).toEqual([]);
+});
+
+test('Korean glare review switches between real Chicago itineraries without changing the detour limit',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    await page.locator('#btn-toggle-lang').click();
+    await page.evaluate(async candidates=>{
+        const c=candidates[0].geometry.coordinates, point=([lng,lat])=>({lat,lng});
+        const result=await ShadowRouter.fetchAndAnalyzeRoutes(point(c[0]),point(c.at(-1)),
+            new Date('2026-12-21T15:00:00Z'),false,{candidates,disableWeatherRefinement:true,disableLiveSceneFallback:true,
+                preferredRouteRole:'glareFree',maxExtraSeconds:120});
+        const {all,fastest,glareFree}=JourneyUpgrades.apply(result,2).routes;
+        RouteCompareView.show(all,fastest,glareFree);
+    },require('../../docs/data/us-route-candidates.json').routes['MW-S']);
+    await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
+    await expect(page.locator('#route-compare-summary')).toContainText('+1분 26초');
+    await expect(page.locator('#glare-total')).toContainText('1분 28초');
+    await expect(page.locator('#glare-longest')).toContainText('1분 3초');
+    await page.screenshot({path:test.info().outputPath('chicago-detour-ko.png')});
+    const fastest=await page.locator('#route-compare-select option').filter({hasText:'최단시간'}).getAttribute('value');
+    await page.locator('#route-compare-select').selectOption(fastest);
+    await expect(page.locator('#glare-total')).toContainText('8분 9초');
+    await expect(page.locator('#glare-longest')).toContainText('3분 24초');
+    await page.locator('#glare-longest').click();
+    await expect(page.locator('#glare-position')).toContainText('눈부심 가능');
+    await page.locator('#route-compare-close').click();
+    expect(state.errors).toEqual([]);
+});
+
 test('refinement visual comparison groups identical geometry and closes without changing selection',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#mobile-toggle-panel').click();
     await page.locator('#btn-compare-routes').click();await expect(page.locator('#route-compare-modal')).toBeVisible();await expect(page.locator('#route-compare-summary')).toContainText('Time vs baseline');

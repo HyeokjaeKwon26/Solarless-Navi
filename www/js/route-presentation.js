@@ -37,18 +37,61 @@
         }
         return runs;
     }
+    function elapsedLabel(seconds, language) {
+        const ko = String(language).startsWith('ko');
+        const rounded = Math.max(0, Math.round(seconds));
+        const minutes = Math.floor(rounded / 60), rest = rounded % 60;
+        if (seconds > 0 && !rounded) return ko ? '1초 미만' : '<1 s';
+        return [minutes ? minutes + (ko ? '분' : ' min') : '',
+            rest || !minutes ? rest + (ko ? '초' : ' s') : ''].filter(Boolean).join(' ');
+    }
+    function glareTimeline(segments) {
+        const samples = [];
+        let elapsed = 0, strongSeconds = 0, uncertainSeconds = 0, longest = null, run = null;
+        for (const [index, segment] of segments.entries()) {
+            const seconds = segment.segmentDurationSec;
+            if (!Number.isFinite(seconds) || seconds <= 0) continue;
+            const state = assessment(segment);
+            const high = state.uncertain || state.warningRisk > 0;
+            samples.push({ index, start: elapsed, end: elapsed + seconds, high, uncertain: state.uncertain });
+            if (high) {
+                strongSeconds += seconds;
+                if (state.uncertain) uncertainSeconds += seconds;
+                if (!run) run = { start: elapsed, first: index, seconds: 0 };
+                run.seconds += seconds;
+                run.last = index;
+                if (!longest || run.seconds > longest.seconds) longest = run;
+            } else run = null;
+            elapsed += seconds;
+        }
+        return { samples, total: elapsed, strongSeconds, uncertainSeconds, longest };
+    }
+    function sampleAt(timeline, seconds) {
+        if (!timeline.samples.length || !Number.isFinite(seconds)) return null;
+        const at = Math.min(timeline.total, Math.max(0, seconds));
+        let low = 0, high = timeline.samples.length - 1;
+        while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            if (timeline.samples[mid].end <= at) low = mid + 1;
+            else high = mid;
+        }
+        const sample = timeline.samples[low];
+        return { ...sample, fraction: (at - sample.start) / (sample.end - sample.start) };
+    }
     function fallbackText(reason, language) {
         const ko = String(language).startsWith('ko');
         const text = ko ? {
             'no-candidates': '비교 가능한 다른 경로를 받지 못했습니다.',
             incomparable: '후보는 있지만 같은 기준의 기상·차폐 자료가 부족해 비교할 수 없습니다.',
             budget: '눈부심 감소 후보가 설정한 추가 시간 한도를 넘었습니다.',
+            'over-limit': '다른 경로는 모두 설정한 우회 시간 한도를 넘었습니다.',
             ratio: '받은 우회 후보가 최단시간 대비 35% 한도를 넘었습니다.',
             'no-improvement': '비교 가능한 후보 중 눈부심 감소 기준과 우회 한도를 함께 충족한 경로가 없습니다.'
         } : {
             'no-candidates': 'No comparable alternative was returned.',
             incomparable: 'Alternatives exist, but compatible weather/shade data is missing.',
             budget: 'Glare-reducing alternatives exceed your extra-time limit.',
+            'over-limit': 'All other routes exceed your detour limit.',
             ratio: 'Returned alternatives exceed the 35% detour limit.',
             'no-improvement': 'No comparable alternative met both the glare-reduction and detour limits.'
         };
@@ -73,5 +116,6 @@
             previewAddress: 'Preview from your selected origin · Guidance starts from current GPS.'
         };
     }
-    return { colors, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels };
+    return { colors, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels,
+        elapsedLabel, glareTimeline, sampleAt };
 });

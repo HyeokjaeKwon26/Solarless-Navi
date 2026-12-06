@@ -1,6 +1,26 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presentation = require('../js/route-presentation');
+
+test('glare review uses elapsed time, preserves gaps in confidence and reaches the final bend', () => {
+    const low = {segmentDurationSec:1};
+    const high = {segmentDurationSec:12,glareRisk:.8,occlusionRatio:0,irradiance:{model:'OPEN_METEO_FORECAST'}};
+    const unknown = {...high,occlusionRatio:null,segmentDurationSec:20};
+    const timeline = presentation.glareTimeline([...Array(301).fill(low),high,{segmentDurationSec:0},unknown,low,high]);
+    assert.deepEqual(timeline.longest, {first:301,last:303,start:301,seconds:32});
+    assert.equal(timeline.strongSeconds,44);
+    assert.equal(timeline.uncertainSeconds,20);
+    assert.equal(presentation.sampleAt(timeline,301).uncertain,false);
+    assert.equal(presentation.sampleAt(timeline,313).uncertain,true);
+    assert.equal(presentation.sampleAt(timeline,323).fraction,.5);
+    assert.equal(presentation.sampleAt(timeline,Infinity),null);
+    assert.equal(presentation.sampleAt(timeline,500).fraction,1);
+    assert.equal(presentation.sampleAt(timeline,-1).index,0);
+    assert.equal(presentation.sampleAt(presentation.glareTimeline([]),0),null);
+    assert.equal(presentation.elapsedLabel(86,'ko-KR'),'1분 26초');
+    assert.equal(presentation.elapsedLabel(119.9,'en'),'2 min');
+    assert.equal(presentation.elapsedLabel(.2,'en'),'<1 s');
+});
 test('route colors preserve priority and distinguish modeled from estimated shade', () => {
     assert.equal(presentation.segmentColor({glareRisk:0.46,occlusionRatio:0,irradiance:{model:'OPEN_METEO_FORECAST'}}), presentation.colors.glare);
     assert.equal(presentation.segmentColor({glareRisk:0.46,occlusionRatio:null}), presentation.colors.uncertain);

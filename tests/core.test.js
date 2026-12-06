@@ -42,6 +42,47 @@ const Geocoder = sandbox.Geocoder;
 const VersionUtils = sandbox.SolarlessVersionUtils;
 const SolarPhysics = sandbox.SolarPhysics;
 
+test('Chicago winter morning retains the next-best glare route inside a two-minute detour', async () => {
+    const candidates = require('../docs/data/us-route-candidates.json').routes['MW-S'];
+    const coords = candidates[0].geometry.coordinates;
+    const point = ([lng,lat]) => ({lat,lng});
+    const previous = sandbox.SceneShadow;
+    sandbox.SceneShadow = null;
+    try {
+        const result = await ShadowRouter.fetchAndAnalyzeRoutes(point(coords[0]),point(coords.at(-1)),
+            new Date('2026-12-21T15:00:00Z'),false,{candidates,disableWeatherRefinement:true,
+                preferredRouteRole:'glareFree',maxExtraSeconds:120});
+        const {fastest,glareFree,all} = result.routes;
+        assert.equal(fastest.durationSec,972);
+        assert.equal(glareFree.durationSec,1058);
+        assert.equal(all.find(r => r.id === glareFree.id),glareFree);
+        assert.ok(glareFree.tradeoff.strongGlareSecondsSaved > 399);
+        assert.ok(result.precisionCandidateIds.every(id => all.find(r => r.id === id).durationSec <= 1092));
+        const journey = require('../js/journey-upgrades');
+        for (const [minutes, expected] of [[0,972],[2,1058],[5,1122],[2,1058]]) {
+            assert.equal(journey.apply(result,minutes).routes.glareFree.durationSec,expected);
+        }
+    } finally { sandbox.SceneShadow = previous; }
+});
+
+test('traffic ETA governs the baseline and both ranked solar roles when the budget changes', () => {
+    const route=(id,durationSec,baseDurationSec,risk)=>({id,durationSec,baseDurationSec,raw:{},
+        analyzed:{avgGlareRisk:risk,totalUvExposureUnits:100*risk,avgShadeCoverage:1-risk,sunlitTimeSeconds:durationSec*risk}});
+    const base=route('base',1000,1000,.9), middle=route('middle',1120,900,.45), far=route('far',1300,800,.05);
+    const data=ShadowRouter.buildHeuristicProgressResult([far,base,middle],1,new Date('2026-07-01T16:00:00Z'),{lat:42,lng:-71},120);
+    assert.equal(data.routes.fastest,base);
+    assert.equal(data.routes.shade,middle);
+    const journey=require('../js/journey-upgrades');
+    for (const [cap,expected] of [[5,far],[2,middle],[0,base]]) {
+        const {routes}=journey.apply(data,cap);
+        assert.equal(routes.glareFree,expected);
+        assert.equal(routes.shade,expected);
+    }
+    middle.traffic={blocked:true};
+    assert.equal(journey.apply(data,2).routes.shade,base);
+    assert.equal(journey.apply(data,2).routes.glareFree,base);
+});
+
 test('strong glare duration can justify a detour even when mean improvement is small', () => {
     const make = (id, durationSec, risks) => ({id, durationSec, analyzed:{
         avgGlareRisk:risks.reduce((n,[risk,s])=>n+risk*s,0)/durationSec,
@@ -2014,6 +2055,7 @@ test('partial scene failure preserves diagnostics but downgrades every final com
         assert.ok([result.routes.fastest, result.routes.glareFree, result.routes.shade]
             .every(route => route.analysisMode === result.routes.fastest.analysisMode));
         assert.ok(result.routes.all.some(route => route.sceneAnalysis));
+        assert.equal(result.routes.all.find(r=>r.id===result.routes.fastest.id),result.routes.fastest);
     } finally {
         sandbox.fetch = originalFetch;
         SceneShadow.fetchSceneForRoute = originalSceneFetch;

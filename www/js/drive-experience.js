@@ -74,8 +74,16 @@
             const title=root.document.createElement('p');title.className='route-choice-summary';
             const trade=root.JourneyPolicy.solarTradeoff(routes.fastest,group.route);
             const delta=group.route.durationSec-routes.fastest.durationSec;
-            const time=Math.abs(delta)<30?t('추가 시간 없음','No extra time'):`${delta>=0?'+':'−'}${Math.round(Math.abs(delta)/60)} ${t('분','min')}`;
-            title.textContent=time+' · '+(same(group.route,routes.fastest)?t('최단시간 경로','Fastest route'):!trade?.comparable?t('햇빛 비교 자료 부족','Insufficient comparable sun data'):trade.glareReductionPoints>0?t(`눈부심 위험 추정 ${Math.round(trade.glareReductionPoints)}%p 감소`,`Estimated glare risk −${Math.round(trade.glareReductionPoints)} pp`):trade.sunlitSecondsSaved>0?t(`직사광 노출 추정 ${Math.round(trade.sunlitSecondsSaved/60)}분 감소`,`Estimated direct sun −${Math.round(trade.sunlitSecondsSaved/60)} min`):t('햇빛 감소 확인 안 됨','No estimated sun reduction'));
+            const elapsed=seconds=>root.RoutePresentation.elapsedLabel(seconds,root.I18n.getLanguage());
+            const time=Math.abs(delta)<.5?t('추가 시간 없음','No extra time'):(delta>=0?'+':'−')+elapsed(Math.abs(delta));
+            const saved=group.route.tradeoff?.strongGlareSecondsSaved;
+            let gain=t('햇빛 감소 확인 안 됨','No estimated sun reduction');
+            if(same(group.route,routes.fastest)) gain=t('최단시간 경로','Fastest route');
+            else if(!trade?.comparable) gain=t('햇빛 비교 자료 부족','Insufficient comparable sun data');
+            else if(group.roles.includes('glareFree') && saved>=.5) gain=t('강한 눈부심 예상 시간 −','Strong glare potential −')+elapsed(saved);
+            else if(group.roles.includes('shade') && trade.sunlitSecondsSaved>=.5) gain=t('직사광 노출 예상 시간 −','Predicted direct sun −')+elapsed(trade.sunlitSecondsSaved);
+            else if(trade.glareReductionPoints>=.5) gain=t('눈부심 위험 추정 −','Estimated glare risk −')+Math.round(trade.glareReductionPoints)+t('%p',' pp');
+            title.textContent=time+' · '+gain;
             if(group.roles.length>1)title.textContent+=' · '+t('같은 경로, 선호도만 선택','Same route; choose a preference');
             wrapper.append(title);
             group.roles.forEach((role,i)=>{

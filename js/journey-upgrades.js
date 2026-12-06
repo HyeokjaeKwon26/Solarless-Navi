@@ -47,7 +47,10 @@
         choices.sort((a,b)=>b.comparison.scoreSaved-a.comparison.scoreSaved||a.route.durationSec-b.route.durationSec);
         routes.simple=choices[0]?.route||base;
         data.comfortChoice=choices[0]?.comparison||{eligible:false,extraSeconds:0,turnsSaved:0,uturnsSaved:0,rapidTurnsSaved:0,sharpTurnsSaved:0,narrowMetersSaved:null};
-        for(const mode of ['glareFree','shade'])routes[mode]=allowed(data.unboundedRoles[mode])?data.unboundedRoles[mode]:base;
+        for (const mode of ['glareFree','shade']) {
+            const ranked = data.solarAlternatives?.[mode] || [data.unboundedRoles[mode]];
+            routes[mode] = ranked.find(allowed) || base;
+        }
         data.preferenceBudgetMinutes=budget(minutes);
         return data;
     }

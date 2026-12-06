@@ -1180,9 +1180,10 @@ window.ShadowRouter = (function () {
     }
 
     function routeDurationForSelection(route) {
-        return Number.isFinite(Number(route && route.baseDurationSec))
-            ? Number(route.baseDurationSec)
-            : Number(route && route.durationSec) || Infinity;
+        const eta = Number(route?.durationSec);
+        if (Number.isFinite(eta) && eta > 0) return eta;
+        const profile = Number(route?.baseDurationSec);
+        return Number.isFinite(profile) && profile > 0 ? profile : Infinity;
     }
 
     function routeSolarExposure(analyzed) {
@@ -1238,11 +1239,14 @@ window.ShadowRouter = (function () {
         return 'glareFree';
     }
 
-    function selectPrecisionCandidates(routes, maxCandidates = 5, preferredRole = 'glareFree') {
+    function selectPrecisionCandidates(routes, maxCandidates = 5, preferredRole = 'glareFree', maxExtraSeconds = Infinity) {
         if (!Array.isArray(routes) || routes.length === 0) {
             return { fastest: null, glareCandidates: [], shadeCandidates: [], precisionCandidates: [] };
         }
         const fastest = stableSortRoutes(routes, (a, b) => routeDurationForSelection(a) - routeDurationForSelection(b))[0];
+        // Spend the bounded refinement slots on routes the driver can take.
+        routes = routes.filter(route => routeDurationForSelection(route) <=
+            routeDurationForSelection(fastest) + maxExtraSeconds + .001);
         const glareCandidates = stableSortRoutes(routes.filter(route => route.id === fastest.id ||
             isMeaningfulGlareAlternative(calculateRouteTradeoff(fastest, route))),
         compareGlareRoutes).slice(0, 2);
@@ -1359,6 +1363,8 @@ window.ShadowRouter = (function () {
         const candidateDuration = routeDurationForSelection(candidate);
         const fastestAnalyzed = fastest && fastest.analyzed || {};
         const candidateAnalyzed = candidate && candidate.analyzed || {};
+        const fastestGlare = glareMetrics(fastestAnalyzed);
+        const candidateGlare = glareMetrics(candidateAnalyzed);
         const fastestExposure = routeSolarExposure(fastestAnalyzed);
         const candidateExposure = routeSolarExposure(candidateAnalyzed);
         const fastestSunlitTimeSec = routeSunlitTimeSeconds(fastest);
@@ -1372,9 +1378,9 @@ window.ShadowRouter = (function () {
             extraDurationSec: Number.isFinite(candidateDuration) && Number.isFinite(fastestDuration)
                 ? Math.max(0, candidateDuration - fastestDuration) : Infinity,
             glareImprovement: (Number(fastestAnalyzed.avgGlareRisk) || 0) - (Number(candidateAnalyzed.avgGlareRisk) || 0),
-            strongGlareSecondsSaved: glareMetrics(fastestAnalyzed).strongSeconds - glareMetrics(candidateAnalyzed).strongSeconds,
-            continuousGlareSecondsSaved: glareMetrics(fastestAnalyzed).longestSeconds - glareMetrics(candidateAnalyzed).longestSeconds,
-            glareBurdenSaved: glareMetrics(fastestAnalyzed).burden - glareMetrics(candidateAnalyzed).burden,
+            strongGlareSecondsSaved: fastestGlare.strongSeconds - candidateGlare.strongSeconds,
+            continuousGlareSecondsSaved: fastestGlare.longestSeconds - candidateGlare.longestSeconds,
+            glareBurdenSaved: fastestGlare.burden - candidateGlare.burden,
             // uvReductionPct is retained only for older UI/state consumers.
             // The value is broadband direct-solar energy reduction, not UV.
             uvReductionPct: Math.max(0, solarExposureReductionPct),
@@ -1405,6 +1411,7 @@ window.ShadowRouter = (function () {
         let total = 0, weighted = 0, strongSeconds = 0, longestSeconds = 0, run = 0;
         for (const segment of analyzed?.segments || []) {
             const seconds = Math.max(0, Number(segment.segmentDurationSec) || 0);
+            if (!seconds) continue;
             const risk = Math.max(0, Math.min(1, Number(segment.glareRisk) || 0));
             total += seconds; weighted += risk * seconds;
             if (risk > .45) { strongSeconds += seconds; run += seconds; longestSeconds = Math.max(longestSeconds, run); }
@@ -1423,13 +1430,15 @@ window.ShadowRouter = (function () {
     function glareAlternativeReason(routes, selected, budgetMinutes) {
         const fastest = routes?.fastest;
         if (!fastest || !selected || selected.id !== fastest.id) return 'alternative';
-        const alternatives = (routes.all || []).filter(r => r.id !== fastest.id && !r.traffic?.blocked &&
-            r.analysisMode === fastest.analysisMode && r.weatherMode === fastest.weatherMode);
-        if (!alternatives.length) return (routes.all||[]).some(r=>r.id!==fastest.id&&!r.traffic?.blocked)?'incomparable':'no-candidates';
+        const available = (routes.all || []).filter(r => r.id !== fastest.id && !r.traffic?.blocked);
+        if (!available.length) return 'no-candidates';
         const cap = Math.max(0, Number(budgetMinutes) || 0) * 60;
+        if (available.every(r => routeDurationForSelection(r) > routeDurationForSelection(fastest) * MAX_ALTERNATIVE_DETOUR_RATIO)) return 'ratio';
+        const alternatives = available.filter(r => r.analysisMode === fastest.analysisMode && r.weatherMode === fastest.weatherMode);
         const useful = alternatives.filter(r => isMeaningfulGlareAlternative(calculateRouteTradeoff(fastest, r)));
         if (useful.length && useful.every(r => r.durationSec > fastest.durationSec + cap)) return 'budget';
-        if (alternatives.every(r => routeDurationForSelection(r) > routeDurationForSelection(fastest) * MAX_ALTERNATIVE_DETOUR_RATIO)) return 'ratio';
+        if (available.every(r => routeDurationForSelection(r) > routeDurationForSelection(fastest) + cap + .001)) return 'over-limit';
+        if (!alternatives.length) return 'incomparable';
         return 'no-improvement';
     }
 
@@ -1479,7 +1488,7 @@ window.ShadowRouter = (function () {
                 tradeoff.shadeImprovement >= MIN_SHADE_IMPROVEMENT);
     }
 
-    function selectRouteRoles(routes) {
+    function selectRouteRoles(routes, maxExtraSeconds = Infinity) {
         if (!Array.isArray(routes) || routes.length === 0) return { fastest: null, glareFree: null, shade: null };
         const fastest = stableSortRoutes(routes, (a, b) => routeDurationForSelection(a) - routeDurationForSelection(b))[0];
         const alternatives = routes.filter(route => route.id !== fastest.id);
@@ -1495,21 +1504,19 @@ window.ShadowRouter = (function () {
             sunlitTimeReductionSec: 0,
             sunlitTimeReductionPct: 0
         };
-        if (alternatives.length === 0) return { fastest, glareFree: fastest, shade: fastest };
         const scored = alternatives.map(route => ({ route, tradeoff: calculateRouteTradeoff(fastest, route) }));
-        const glarePool = scored.filter(item => isMeaningfulGlareAlternative(item.tradeoff));
-        const glareFree = glarePool.length > 0
-            ? stableSortRoutes(glarePool, (a, b) => compareGlareRoutes(a.route, b.route) ||
-                a.tradeoff.extraDurationSec - b.tradeoff.extraDurationSec).map(item => item.route)[0]
-            : fastest;
-        const shadePool = scored.filter(item => isMeaningfulShadeAlternative(item.tradeoff));
-        const shade = shadePool.length > 0
-            ? stableSortRoutes(shadePool, (a, b) => compareShadeRoutes(a.route, b.route)).map(item => item.route)[0]
-            : fastest;
-        return { fastest, glareFree, shade };
+        const glareFree = scored.filter(item => isMeaningfulGlareAlternative(item.tradeoff))
+            .sort((a,b) => b.tradeoff.glareBurdenSaved - a.tradeoff.glareBurdenSaved ||
+                a.tradeoff.extraDurationSec - b.tradeoff.extraDurationSec)
+            .map(item => item.route);
+        const shade = scored.filter(item => isMeaningfulShadeAlternative(item.tradeoff))
+            .map(item => item.route).sort(compareShadeRoutes);
+        const allowed = route => routeDurationForSelection(route) <= routeDurationForSelection(fastest) + maxExtraSeconds + .001;
+        return { fastest, glareFree: glareFree.find(allowed) || fastest, shade: shade.find(allowed) || fastest,
+            solarAlternatives: { glareFree, shade } };
     }
 
-    function applyExposureReductions(fastestRoute, glareFreeRoute, shadeRoute, dateObj, start) {
+    function applyExposureReductions(fastestRoute, glareFreeRoute, shadeRoute, dateObj, start, others = []) {
         if (!fastestRoute) return;
         const baseSolarExposure = routeSolarExposure(fastestRoute.analyzed);
         const sunPos = SunCalc.getPosition(dateObj, start.lat, start.lng);
@@ -1517,7 +1524,7 @@ window.ShadowRouter = (function () {
         fastestRoute.uvReductionPct = 0;
         fastestRoute.solarExposureReductionPct = 0;
         fastestRoute.isNight = !hasDirectSolar;
-        [glareFreeRoute, shadeRoute].forEach(route => {
+        new Set([glareFreeRoute, shadeRoute, ...others]).forEach(route => {
             if (!route) return;
             if (!hasDirectSolar) {
                 route.uvReductionPct = 0;
@@ -1596,50 +1603,25 @@ window.ShadowRouter = (function () {
         return view;
     }
 
-    function selectRoleByTier(fastest, purposeCandidates, role, refinedById) {
-        const unique = [];
-        const seen = new Set();
-        [fastest, ...(purposeCandidates || [])].forEach(route => {
-            if (route && !seen.has(route.id)) { seen.add(route.id); unique.push(route); }
+    // Once the baseline is ready, score every route with matching evidence,
+    // including candidates originally refined for a different preference.
+    function comparisonViews(routes, fastest, processedResults) {
+        const processed = new Map(processedResults.map(result => [result.route.id, result]));
+        const baseline = processed.get(fastest.id);
+        const refined = baseline?.ready && baseline.refinedAnalyzed;
+        const fallback = processedResults.find(result => !result.ready)?.fallbackReason || 'SCENE_REFINEMENT_INCOMPLETE';
+        const comparable = [];
+        const all = routes.map(route => {
+            const result = processed.get(route.id);
+            const analysis = result?.ready && result.refinedAnalyzed;
+            if (refined && (!analysis || analysis.analysisMode !== refined.analysisMode ||
+                analysis.weatherMode !== refined.weatherMode)) return route;
+            const view = createRoleRouteView(route, refined ? analysis : route.analyzed,
+                refined ? refined.analysisMode : 'heuristic', refined ? result.fallbackReason : fallback);
+            comparable.push(view);
+            return view;
         });
-        const baselineResult = fastest ? refinedById.get(fastest.id) : null;
-        const baselineReady = !!(baselineResult && baselineResult.ready && baselineResult.refinedAnalyzed);
-        const baselineMode = baselineReady ? baselineResult.refinedAnalyzed.analysisMode : 'heuristic';
-        const baselineWeatherMode = baselineReady ? baselineResult.refinedAnalyzed.weatherMode : 'clear-sky-fallback';
-        // A failed, unrelated alternative must not discard a valid precision
-        // baseline. Compare only candidates that completed with the exact same
-        // analysis tier as the fastest baseline; failed/mismatched candidates
-        // remain diagnostic metadata and are never mixed into the ranking.
-        const comparable = baselineReady
-            ? unique.filter(route => {
-                const refined = refinedById.get(route.id);
-                return !!(refined && refined.ready && refined.refinedAnalyzed &&
-                    refined.refinedAnalyzed.analysisMode === baselineMode &&
-                    refined.refinedAnalyzed.weatherMode === baselineWeatherMode);
-            })
-            : unique;
-        const allReady = baselineReady;
-        const mode = baselineReady ? baselineMode : 'heuristic';
-        const failedResult = unique.map(route => refinedById.get(route.id)).find(result => result && !result.ready);
-        const roleFallbackReason = !baselineReady
-            ? (failedResult && failedResult.fallbackReason || 'SCENE_REFINEMENT_INCOMPLETE')
-            : null;
-        const views = comparable.map(route => {
-            const refined = refinedById.get(route.id);
-            return createRoleRouteView(route, baselineReady && refined ? refined.refinedAnalyzed : route.analyzed,
-                mode, roleFallbackReason || (refined && refined.fallbackReason));
-        });
-        const baseline = views[0];
-        let selected = baseline;
-        const alternatives = views.slice(1).map(route => ({ route, tradeoff: calculateRouteTradeoff(baseline, route) }));
-        const pool = role === 'glare'
-            ? alternatives.filter(item => isMeaningfulGlareAlternative(item.tradeoff))
-                .sort((a, b) => compareGlareRoutes(a.route, b.route) ||
-                    a.tradeoff.extraDurationSec - b.tradeoff.extraDurationSec)
-            : alternatives.filter(item => isMeaningfulShadeAlternative(item.tradeoff))
-                .sort((a, b) => compareShadeRoutes(a.route, b.route));
-        if (pool.length) selected = pool[0].route;
-        return { selected, baseline, mode, allReady, fallbackReason: roleFallbackReason, views };
+        return { all, comparable, ready: !!refined, fallbackReason: refined ? null : fallback };
     }
 
     async function mapWithConcurrency(items, concurrency, worker, signal) {
@@ -1699,21 +1681,19 @@ window.ShadowRouter = (function () {
             id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute,
             distanceMeters: Number(rawRoute.distance) || 0, durationSec: liveDuration,
             baseDurationSec: baseDuration, traffic: rawRoute.traffic || null, offline: !!rawRoute.offline, analyzed, maneuvers, routeSteps, arrivalAccess: rawRoute.arrivalAccess,
-            analysisMode: 'heuristic', sceneCoverage: analyzed.sceneCoverage, sceneSource: analyzed.sceneSource
+            analysisMode: 'heuristic', weatherMode: analyzed.weatherMode, sceneCoverage: analyzed.sceneCoverage, sceneSource: analyzed.sceneSource
         };
     }
 
-    function buildHeuristicProgressResult(analyzedRoutes, timeOfDayAdjustment, dateObj, start) {
+    function buildHeuristicProgressResult(analyzedRoutes, timeOfDayAdjustment, dateObj, start, maxExtraSeconds = Infinity) {
         if (!analyzedRoutes.length) return null;
         // Apply the same detour/improvement gates to the immediate heuristic
         // result as the final result. Tiny floating-point differences must not
         // recommend a visibly slower route with no meaningful user benefit.
-        const roles = selectRouteRoles(analyzedRoutes);
-        const fastest = roles.fastest;
-        const glareFree = roles.glareFree;
-        const shade = roles.shade;
-        applyExposureReductions(fastest, glareFree, shade, dateObj, start);
+        const { fastest, glareFree, shade, solarAlternatives } = selectRouteRoles(analyzedRoutes, maxExtraSeconds);
+        applyExposureReductions(fastest, glareFree, shade, dateObj, start, analyzedRoutes);
         return {
+            solarAlternatives,
             timeOfDayAdjustment,
             analysisMode: 'heuristic',
             // The first result is intentionally lightweight and may be
@@ -1762,6 +1742,7 @@ window.ShadowRouter = (function () {
         }
 
         const timeOfDayAdjustment = getTimeOfDayAdjustment(dateObj);
+        const maxExtraSeconds = Number.isFinite(options.maxExtraSeconds) ? Math.max(0, options.maxExtraSeconds) : Infinity;
         
         const routeCacheKey = osrmRouteCacheKey(start, end, isTollFreeOnly, options.startHeading);
         let progressEmitted = false;
@@ -1778,7 +1759,7 @@ window.ShadowRouter = (function () {
             const analyzed = await Promise.all(eligible.map((route, index) =>
                 analyzeRawRoute(route, index, dateObj, timeOfDayAdjustment, options.signal)));
             for (const route of analyzed) initialByGeometry.set(route.raw.geometry.coordinates, route);
-            const progress = buildHeuristicProgressResult(analyzed, timeOfDayAdjustment, dateObj, start);
+            const progress = buildHeuristicProgressResult(analyzed, timeOfDayAdjustment, dateObj, start, maxExtraSeconds);
             if (progress) { await options.onProgress(progress); progressEmitted = true; }
         };
         const checkTraffic = async candidates => {
@@ -1901,9 +1882,10 @@ window.ShadowRouter = (function () {
 
         for (const r of filteredCandidates) {
             if ((r.traffic?.duration || r.duration) > minDuration * 1.60) continue;
-            const isDuplicate = uniqueRoutes.some(u => areRoutesGeometricallySimilar(u, r));
-            if (!isDuplicate) {
-                uniqueRoutes.push(r);
+            const duplicate = uniqueRoutes.findIndex(u => areRoutesGeometricallySimilar(u, r));
+            if (duplicate < 0) uniqueRoutes.push(r);
+            else if ((r.traffic?.duration || r.duration) < (uniqueRoutes[duplicate].traffic?.duration || uniqueRoutes[duplicate].duration)) {
+                uniqueRoutes[duplicate] = r;
             }
         }
 
@@ -1915,7 +1897,7 @@ window.ShadowRouter = (function () {
             analyzeRawRoute(route, idx, dateObj, timeOfDayAdjustment, options.signal, initialByGeometry.get(route.geometry.coordinates))));
         initialByGeometry.clear();
 
-        const selection = selectPrecisionCandidates(analyzedRoutes, 5, options.preferredRouteRole);
+        const selection = selectPrecisionCandidates(analyzedRoutes, 5, options.preferredRouteRole, maxExtraSeconds);
         let weatherProfile = null;
         let weatherFallbackReason = null;
         if (window.WeatherRadiation && typeof window.WeatherRadiation.fetchForecastForRoutes === 'function' &&
@@ -2066,29 +2048,22 @@ window.ShadowRouter = (function () {
         };
 
         function buildTieredProgress(processedResults, phase, enrichmentPending) {
-            const processedById = new Map(processedResults.map(result => [result.route.id, result]));
-            const readyPurposeRoutes = routes => (routes || []).filter(route => processedById.has(route.id));
-            const fastestTier = selectRoleByTier(selection.fastest, [], 'fastest', processedById);
-            const glareTier = selectRoleByTier(selection.fastest, readyPurposeRoutes(selection.glareCandidates), 'glare', processedById);
-            const shadeTier = selectRoleByTier(selection.fastest, readyPurposeRoutes(selection.shadeCandidates), 'shade', processedById);
-            applyExposureReductions(fastestTier.baseline, null, null, dateObj, start);
-            applyExposureReductions(glareTier.baseline, glareTier.selected, null, dateObj, start);
-            applyExposureReductions(shadeTier.baseline, null, shadeTier.selected, dateObj, start);
-            const roleModes = [fastestTier.mode, glareTier.mode, shadeTier.mode];
-            const roleMeta = tier => ({
-                analysisMode: tier.mode,
-                analysisTier: tier.selected && tier.selected.analysisTier || tier.mode,
-                weatherMode: tier.selected && tier.selected.weatherMode || 'clear-sky-fallback',
-                refinementReady: tier.allReady,
-                sceneReady: tier.allReady && ['scene', 'hybrid-scene'].includes(tier.mode),
-                weatherReady: tier.allReady && tier.selected && tier.selected.weatherMode === 'forecast',
-                fallbackReason: tier.fallbackReason || null
+            const tier = comparisonViews(analyzedRoutes, selection.fastest, processedResults);
+            const { fastest, glareFree, shade, solarAlternatives } = selectRouteRoles(tier.comparable, maxExtraSeconds);
+            applyExposureReductions(fastest, glareFree, shade, dateObj, start, tier.comparable);
+            const roleMeta = route => ({
+                analysisMode: route.analysisMode,
+                analysisTier: route.analysisTier,
+                weatherMode: route.weatherMode,
+                refinementReady: tier.ready,
+                sceneReady: tier.ready && ['scene', 'hybrid-scene'].includes(route.analysisMode),
+                weatherReady: tier.ready && route.weatherMode === 'forecast',
+                fallbackReason: tier.fallbackReason
             });
             return {
                 timeOfDayAdjustment,
-                analysisMode: roleModes.every(mode => mode === 'scene') ? 'scene' :
-                    (roleModes.every(mode => mode === 'hybrid-scene') ? 'hybrid-scene' :
-                        (roleModes.every(mode => mode === 'heuristic') ? 'heuristic' : 'mixed-by-role')),
+                solarAlternatives,
+                analysisMode: fastest.analysisMode,
                 analysisPhase: phase,
                 enrichmentPending,
                 backgroundRefinementComplete: !enrichmentPending,
@@ -2103,16 +2078,11 @@ window.ShadowRouter = (function () {
                 refinedCandidateIds: processedResults.map(result => result.route.id),
                 routeCandidates: analyzedRoutes.map(route => route.raw),
                 roleAnalysis: {
-                    fastest: roleMeta(fastestTier),
-                    glareFree: roleMeta(glareTier),
-                    shade: roleMeta(shadeTier)
+                    fastest: roleMeta(fastest),
+                    glareFree: roleMeta(glareFree),
+                    shade: roleMeta(shade)
                 },
-                routes: {
-                    fastest: fastestTier.baseline,
-                    glareFree: glareTier.selected,
-                    shade: shadeTier.selected,
-                    all: analyzedRoutes
-                }
+                routes: { fastest, glareFree, shade, all: tier.all }
             };
         }
 
@@ -2202,10 +2172,7 @@ window.ShadowRouter = (function () {
             });
         }
 
-        // Keep successful scene results attached to their route, but select a
-        // comparison tier per role. Precision is never compared directly with
-        // a heuristic baseline.
-        const refinedById = new Map(comparisonResults.map(result => [result.route.id, result]));
+        // Preserve successful scene diagnostics even after a common-tier fallback.
         refinedResults.forEach(({ route, refinedAnalyzed, fallbackReason }) => {
             if (refinedAnalyzed) route.sceneAnalysis = refinedAnalyzed;
             route.sceneCoverage = refinedAnalyzed && refinedAnalyzed.sceneCoverage
@@ -2215,67 +2182,7 @@ window.ShadowRouter = (function () {
             route.fallbackReason = fallbackReason || null;
         });
 
-        // Apply reductions only after the common-tier comparison set is fixed.
-        // A role uses precision only when its fastest baseline is ready. It
-        // compares that baseline solely with successful candidates from the
-        // same precision tier; failed candidates are excluded, never replaced
-        // by heuristic scores in the precision comparison.
-        const fastestTier = selectRoleByTier(selection.fastest, [], 'fastest', refinedById);
-        const glareTier = selectRoleByTier(selection.fastest, selection.glareCandidates, 'glare', refinedById);
-        const shadeTier = selectRoleByTier(selection.fastest, selection.shadeCandidates, 'shade', refinedById);
-        const fastestRoute = fastestTier.baseline;
-        const glareFreeRoute = glareTier.selected;
-        const shadeRoute = shadeTier.selected;
-        // Reductions are calculated independently per role tier. This keeps a
-        // heuristic glare/shade fallback from being compared with a precision
-        // fastest baseline.
-        applyExposureReductions(fastestRoute, null, null, dateObj, start);
-        applyExposureReductions(glareTier.baseline, glareFreeRoute, null, dateObj, start);
-        applyExposureReductions(shadeTier.baseline, null, shadeRoute, dateObj, start);
-        const roleModes = [fastestTier.mode, glareTier.mode, shadeTier.mode];
-        const finalRoleMeta = tier => ({
-            analysisMode: tier.mode,
-            analysisTier: tier.selected && tier.selected.analysisTier || tier.mode,
-            weatherMode: tier.selected && tier.selected.weatherMode || 'clear-sky-fallback',
-            refinementReady: tier.allReady,
-            sceneReady: tier.allReady && ['scene', 'hybrid-scene'].includes(tier.mode),
-            weatherReady: tier.allReady && tier.selected && tier.selected.weatherMode === 'forecast',
-            fallbackReason: tier.fallbackReason || null
-        });
-        const finalAnalysisMode = roleModes.every(mode => mode === 'scene')
-            ? 'scene'
-            : (roleModes.every(mode => mode === 'hybrid-scene') ? 'hybrid-scene'
-                : (roleModes.every(mode => mode === 'heuristic') ? 'heuristic' : 'mixed-by-role'));
-        const finalResult = {
-            timeOfDayAdjustment: timeOfDayAdjustment,
-            analysisMode: finalAnalysisMode,
-            analysisPhase: 'precision-final',
-            enrichmentPending: false,
-            backgroundRefinementComplete: true,
-            refinedAt: Date.now(),
-            weatherMode: weatherProfile ? 'forecast' : 'clear-sky-fallback',
-            weatherCoverage: weatherProfile ? Number(weatherProfile.coverage) || 0 : 0,
-            weatherRetrievedAt: weatherProfile && weatherProfile.weatherRetrievedAt || null,
-            weatherResolutionMinutes: weatherProfile && weatherProfile.weatherResolutionMinutes || null,
-            weatherSource: weatherProfile && weatherProfile.weatherSource || 'bird-clear-sky',
-            weatherFallbackReason,
-            precisionCandidateIds: selection.precisionCandidates.map(route => route.id),
-            // Raw OSRM candidates are safe to reuse for a time-only change;
-            // their geometry, steps and base duration do not depend on the
-            // selected clock time.
-            routeCandidates: analyzedRoutes.map(route => route.raw),
-            roleAnalysis: {
-                fastest: finalRoleMeta(fastestTier),
-                glareFree: finalRoleMeta(glareTier),
-                shade: finalRoleMeta(shadeTier)
-            },
-            routes: {
-                fastest: fastestRoute,
-                glareFree: glareFreeRoute,
-                shade: shadeRoute,
-                all: analyzedRoutes
-            }
-        };
+        const finalResult = buildTieredProgress(comparisonResults, 'precision-final', false);
 
         // OSRM/heuristic progress is emitted before the optional scene
         // requests.  Emit the refined roles as a second progress event so a
