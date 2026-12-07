@@ -236,7 +236,8 @@ body #route-summary-box #btn-map-start-nav.reroute-mode {background:#036b9f}
 #route-summary-box #quick-sun[aria-expanded=true] {-webkit-line-clamp:unset}
 #arrival-modal :is(.arrival-dest-banner,.arrival-stat-box) {background:var(--soft);color:var(--ink);border:1px solid var(--line)}
 #arrival-modal .arrival-stat-box .val {font-size:16px;overflow-wrap:anywhere}
-#arrival-modal .arrival-card {border-color:var(--line)!important;box-shadow:var(--elevation)!important}
+#arrival-modal .arrival-card {background:var(--paper)!important;border-color:var(--line)!important;box-shadow:var(--elevation)!important}
+#arrival-modal #btn-close-arrival-modal {background:var(--go)!important;color:#fff!important;border:0}
 #arrival-modal #arrival-reason {font-size:13px;line-height:1.45}
 #arrival-modal #arrival-dest-name {color:var(--ink)}
 #arrival-modal .arrival-badge-icon {box-shadow:none}

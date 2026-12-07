@@ -2147,6 +2147,22 @@ test('arrival keeps the same GPS watch and screen lock until the driver stops fr
     await page.locator('#btn-arrival-summary').click();
     await expect(page.locator('#arrival-dest-name')).toContainText('Nearby');
     await expect(page.locator('#arrival-val-mode')).not.toContainText('Glare-Free');
+    // A legacy !important gradient must not sit underneath daylight text.
+    expect(await page.locator('#arrival-modal .arrival-card').evaluate(card=>{
+        const original=document.body.className;
+        try {
+            return ['', 'night-ui', 'battery-saver-active'].map(theme=>{
+                document.body.classList.remove('night-ui','battery-saver-active');
+                if(theme)document.body.classList.add(theme);
+                const surface=getComputedStyle(card);
+                return [surface.backgroundImage,surface.backgroundColor,getComputedStyle(card.querySelector('h2')).color];
+            });
+        } finally {document.body.className=original;}
+    })).toEqual([
+        ['none','rgb(255, 255, 255)','rgb(15, 29, 50)'],
+        ['none','rgb(16, 32, 51)','rgb(243, 247, 255)'],
+        ['none','rgb(0, 0, 0)','rgb(243, 247, 255)']
+    ]);
     await expect(page.locator('#arrival-reason')).toContainText('Actual glare was not measured');
     await expect(page.locator('#arrival-val-score')).toHaveText(/\d+ (s|min)/);
     await page.locator('#parking-stopped').check();
