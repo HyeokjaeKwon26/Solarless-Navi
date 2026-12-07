@@ -2184,6 +2184,143 @@ test('arrival keeps the same GPS watch and screen lock until the driver stops fr
     expect(state.errors).toEqual([]);
 });
 
+async function pullSearch(page,dy,dx=0,cancel=false,selector='#search-grip'){
+    const handle=page.locator(selector);
+    await expect(handle).toBeVisible();
+    const rect=await handle.boundingBox(),x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+    const cdp=await page.context().newCDPSession(page);
+    try{
+        for(let i=0;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{
+            type:i?'touchMove':'touchStart',touchPoints:[{x:x+i*dx/5,y:y+i*dy/5}]
+        });
+        await cdp.send('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]});
+    }finally{await cdp.detach();}
+    await expect(page.locator('#start-search-modal .start-search-card')).not.toHaveClass(/pulling/);
+    await page.evaluate(()=>Promise.all(document.querySelector('#start-search-modal .start-search-card').getAnimations().map(a=>a.finished.catch(()=>{}))));
+}
+test.describe('destination sheet',()=>{
+    test.use({hasTouch:true});
+    test('landscape grip starts free drive without a destination',async({page})=>{
+        const state=await fixtures(page);
+        await page.setViewportSize({width:844,height:390});await page.goto('./');
+        await pullSearch(page,116);
+        await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+        expect(state.routes).toHaveLength(0);expect(state.errors).toEqual([]);
+    });
+    test('short, sideways, cancelled and input drags stay put, a pull starts only one free drive',async({page})=>{
+        const state=await fixtures(page);await captureJourneyControls(page);await page.goto('./');
+        await expect(page.locator('#search-grip')).toContainText('free drive');
+        await pullSearch(page,24);await pullSearch(page,108,145);await pullSearch(page,132,0,true);
+        await pullSearch(page,115,0,false,'#destination-input');
+        await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+        await page.locator('#destination-input').fill('Al');
+        await expect(page.locator('#search-grip')).toBeHidden();
+        await page.locator('#search-return').click();
+        await page.locator('#destination-input').evaluate(el=>el.blur());
+        await pullSearch(page,135);
+        await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+        await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(1);
+        await page.locator('#free-destination').click();
+        await expect(page.locator('#search-grip')).toContainText('return to map');
+        await pullSearch(page,143);
+        await expect(page.locator('#start-search-modal')).toBeHidden();
+        expect(await page.evaluate(()=>[journeyTestApi.state().free,testGps.watchers()])).toEqual([true,1]);
+        expect(state.routes).toHaveLength(0);expect(state.errors).toEqual([]);
+    });
+    test('dragging down over a route preview or guidance never replaces the destination',async({page})=>{
+        const state=await fixtures(page);await captureJourneyControls(page);await page.goto('./');await selectDestination(page,'Alpha');
+        await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+        await page.locator('#btn-header-home').click();await pullSearch(page,130);
+        await expect(page.locator('#start-search-modal')).toBeHidden();
+        await page.locator('#btn-map-start-nav').click();await establishMapFix(page);
+        await page.evaluate(()=>document.getElementById('btn-header-home').click());
+        await pullSearch(page,135);
+        await expect(page.locator('#start-search-modal')).toBeHidden();
+        expect(await page.evaluate(()=>{const s=journeyTestApi.state();return [s.live,s.free,!!s.end,testGps.watchers()]})).toEqual([true,false,true,1]);
+        expect(state.errors).toEqual([]);
+    });
+});
+async function imageryFixture(page,fail=false){
+    const requests=[];
+    const tile=Buffer.from(await page.evaluate(()=>{
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+        const ctx=canvas.getContext('2d');ctx.fillStyle='#526948';ctx.fillRect(0,0,256,256);
+        return canvas.toDataURL('image/jpeg').split(',')[1];
+    }),'base64');
+    await page.route('https://server.arcgisonline.com/**',r=>{
+        requests.push(r.request().url());
+        return fail?r.fulfill({status:503,body:'unavailable'}):r.fulfill({contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:tile});
+    });
+    await page.evaluate(()=>document.getElementById('toggle-satellite-view').click());
+    return requests;
+}
+async function expectPhoto(page){
+    await expect.poll(()=>page.evaluate(()=>!!drivingTestMap.getSource('imagery')&&drivingTestMap.isSourceLoaded('imagery')&&
+        drivingTestMap.getPitch()>30&&!!drivingTestMap.getLayer('driving-route-solid')&&drivingTestMap.queryRenderedFeatures({layers:['driving-route-solid','driving-route-uncertain']}).length>0
+        ||drivingMapErrors.slice(0,2)),{timeout:12000}).toBe(true);
+    await expect(page.locator('#map-attribution-text')).toContainText('Esri');
+    await expect(page.locator('#map img[src*="World_Imagery"]')).toHaveCount(0);
+}
+test('satellite guidance uses a single bounded raster source and keeps route, position and GPS through 2D and PiP',async({page})=>{
+    test.setTimeout(60000);
+    const state=await startTilted(page);const requests=await imageryFixture(page);
+    await expectPhoto(page);await expectCenteredVehicle(page,'.driving-vehicle');
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every(u=>Number(u.split('/').at(-3))<=17)).toBe(true);
+    expect(await page.evaluate(()=>[!!drivingTestMap.getSource('nav-dem'),drivingTestMap.getPixelRatio()<=1.25,testGps.watchers()])).toEqual([false,true,1]);
+    await page.locator('#btn-driving-view').click();
+    await expect(page.locator('#driving-map canvas')).toHaveCount(0);
+    await expect(page.locator('#map img[src*="World_Imagery"]').first()).toBeAttached();
+    await page.locator('#btn-driving-view').click();await expectPhoto(page);
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:true}})));
+    await expect(page.locator('#driving-map canvas')).toHaveCount(0);
+    await expect(page.locator('#map-attribution-text')).not.toContainText('Esri');
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:false}})));
+    await expectPhoto(page);
+    await page.locator('#btn-toggle-battery-saver').click();
+    await expect(page.locator('#driving-map canvas')).toHaveCount(0);
+    await expect(page.locator('#map img[src*="World_Imagery"]')).toHaveCount(0);
+    await page.locator('#btn-toggle-battery-saver').click();await expectPhoto(page);
+    await page.evaluate(()=>document.getElementById('toggle-satellite-view').click());
+    await expect(page.locator('#map-attribution-text')).not.toContainText('Esri');
+    await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    expect(await page.evaluate(()=>[journeyTestApi.state().live,testGps.watchers(),!!drivingTestMap.getSource('imagery')])).toEqual([true,1,false]);
+    expect(state.errors).toEqual([]);
+});
+test('satellite guidance falls back to roads on repeated imagery errors without resetting guidance',async({page})=>{
+    const state=await startTilted(page);const requests=await imageryFixture(page,true);
+    await expect.poll(()=>requests.length).toBeGreaterThan(1);
+    await expect(page.locator('#toggle-satellite-view')).not.toBeChecked({timeout:12000});
+    await expect(page.locator('#map-attribution-text')).not.toContainText('Esri');
+    await expect(page.locator('#map')).toBeVisible();
+    expect(await page.evaluate(()=>[journeyTestApi.state().live,!!journeyTestApi.state().route,testGps.watchers()])).toEqual([true,true,1]);
+    expect(state.errors).toEqual([]);
+});
+test('satellite preview failure restores a road layer before guidance starts',async({page})=>{
+    const state=await fixtures(page);await page.goto('./');
+    const requests=await imageryFixture(page,true);
+    await expect.poll(()=>requests.length).toBeGreaterThanOrEqual(6);
+    await expect(page.locator('#toggle-satellite-view')).not.toBeChecked();
+    await expect(page.locator('#map-attribution-text')).not.toContainText('Esri');
+    await expect(page.locator('#map img[src*="World_Imagery"]')).toHaveCount(0);
+    await expect(page.locator('#start-search-modal')).toBeVisible();
+    expect(state.errors).toEqual([]);
+});
+test('satellite free drive respects data saver and resumes imagery after it is disabled',async({page})=>{
+    const state=await fixtures(page,{pitched:true});await captureDrivingMap(page);
+    await page.addInitScript(()=>Object.defineProperty(navigator.connection,'saveData',{value:true,configurable:true}));
+    await page.goto('./');await page.locator('#btn-start-free-drive').click();
+    await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    const requests=await imageryFixture(page);
+    expect(requests).toEqual([]);
+    await expect(page.locator('#map-attribution-text')).not.toContainText('Esri');
+    await page.evaluate(()=>{Object.defineProperty(navigator.connection,'saveData',{value:false});navigator.connection.dispatchEvent(new Event('change'));});
+    await expect(page.locator('#map-attribution-text')).toContainText('Esri',{timeout:12000});
+    await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+    await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    expect(requests.length).toBeGreaterThan(0);
+    expect(state.routes).toHaveLength(0);expect(state.errors).toEqual([]);
+});
 test('tilted renderer caps pixel ratio under thermal pressure and keeps the live route',async({page})=>{
     const state=await startTilted(page);
     await page.evaluate(()=>Object.defineProperty(window,'devicePixelRatio',{value:2,configurable:true}));

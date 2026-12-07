@@ -10,12 +10,20 @@
         dark: 'https://tiles.openfreemap.org/styles/dark'
     });
     const OSM_RASTER_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const IMAGERY_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    // A stable style identity avoids restarting the GL map on each GPS sample.
+    // Overzoom at junctions instead of downloading an additional imagery level.
+    const SATELLITE_STYLE = {
+        version:8,
+        sources:{imagery:{type:'raster',tiles:[IMAGERY_URL],tileSize:256,maxzoom:17}},
+        layers:[{id:'satellite-photo',type:'raster',source:'imagery',paint:{'raster-fade-duration':0}}]
+    };
     const MAPLIBRE_WORKER_URL = 'js/maplibre-gl-worker.mjs';
 
     const ATTRIBUTION = Object.freeze({
         vector: '<a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
         osm: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
-        satellite: 'Imagery © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> · Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
+        satellite: 'Imagery © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>, Maxar, Earthstar Geographics &amp; GIS User Community · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
     });
 
     function canUseVectorMap(maplibregl, leaflet) {
@@ -139,6 +147,8 @@
 
     return {
         OPENFREEMAP_STYLES,
+        IMAGERY_URL,
+        SATELLITE_STYLE,
         OSM_RASTER_URL,
         MAPLIBRE_WORKER_URL,
         ATTRIBUTION,

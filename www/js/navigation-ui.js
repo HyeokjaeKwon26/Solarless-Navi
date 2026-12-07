@@ -60,6 +60,69 @@ window.NaviUI = (() => {
         $('start-search-modal').classList.remove('editing-address');
     };
     const search=$('start-search-modal');
+    const sheet=search.querySelector('.start-search-card');
+    const handle=make('div','search-grip');
+    handle.setAttribute('aria-hidden','true'); // equivalent button remains in the sheet
+    sheet.prepend(handle);
+    function bindPull(action,commit){
+        let drag=null;
+        const title=sheet.querySelector('.start-card-title');
+        const hint=()=>{
+            const label=action()==='start'
+                ?t('아래로 내려 자유 주행','Pull down for free drive')
+                :t('아래로 내려 지도로 돌아가기','Pull down to return to map');
+            if(handle.textContent!==label)handle.textContent=label;
+        };
+        const reset=()=>{
+            drag=null;
+            sheet.classList.remove('pulling','release-ready');
+            sheet.style.removeProperty('transform');
+            hint();
+        };
+        function allowed(){
+            return !search.matches('.hidden,.editing-address') && sheet.scrollTop<=0 &&
+                !search.querySelector('.search-results-dropdown.active') && !document.hidden && handle.offsetHeight>0;
+        }
+        sheet.addEventListener('pointerdown',e=>{
+            if(drag){reset();return;}
+            if(!e.isPrimary||e.button!==0||e.target.closest('button,input,a,select,summary,label,details')||
+                !(handle.contains(e.target)||title.contains(e.target))||!allowed())return;
+            const mode=action();
+            if(!mode)return;
+            drag={id:e.pointerId,x:e.clientX,y:e.clientY,mode,threshold:Math.min(100,Math.max(64,sheet.clientHeight*.15))};
+            sheet.setPointerCapture(e.pointerId);
+        });
+        sheet.addEventListener('pointermove',e=>{
+            if(!drag||drag.id!==e.pointerId)return;
+            const dy=e.clientY-drag.y,dx=Math.abs(e.clientX-drag.x);
+            if(dy < -10 || (dx>12 && dx>dy))return reset();
+            if(dy<6&&!sheet.classList.contains('pulling'))return;
+            sheet.classList.add('pulling');
+            const armed=dy>=drag.threshold;
+            if(sheet.classList.toggle('release-ready',armed)){
+                const msg=drag.mode==='start'?t('놓으면 자유 주행 시작','Release for free drive'):t('놓으면 지도로 돌아가기','Release to return to map');
+                if(handle.textContent!==msg)handle.textContent=msg;
+            }else hint();
+            sheet.style.transform='translateY('+Math.max(0,Math.min(dy,drag.threshold*1.6))+'px)';
+        });
+        sheet.addEventListener('pointerup',e=>{
+            if(!drag||drag.id!==e.pointerId)return;
+            const {mode,y,x,threshold}=drag;
+            const ok=e.clientY-y>=threshold&&e.clientY-y>Math.abs(e.clientX-x)&&
+                sheet.classList.contains('release-ready')&&allowed()&&action()===mode;
+            reset();
+            if(ok)commit(mode);
+        });
+        for(const type of ['pointercancel','lostpointercapture'])sheet.addEventListener(type,e=>{
+            if(drag?.id===e.pointerId)reset();
+        });
+        window.addEventListener('blur',reset);
+        document.addEventListener('visibilitychange',reset);
+        new MutationObserver(reset).observe(search,{attributes:true,attributeFilter:['class']});
+        updateGrip=hint;
+        hint();
+    }
+    let updateGrip=()=>{};
     search.addEventListener('focusin',e=>{
         if (e.target.matches('#destination-input,#origin-input')) search.classList.add('editing-address');
     });
@@ -116,6 +179,7 @@ window.NaviUI = (() => {
         }
     }
     function translate(){
+        updateGrip();
         banner.dataset.freeLabel=t('자유 주행 · 현재 위치','Free drive · Current location');
         title.textContent=t('설정','Settings');
         $('settings-basic').textContent=t('자주 쓰는 설정','Basic');
@@ -199,5 +263,5 @@ window.NaviUI = (() => {
     }
     translate();
     preferences();
-    return {translate,warning,preview,trip,preferences};
+    return {translate,warning,preview,trip,preferences,bindPull};
 })();

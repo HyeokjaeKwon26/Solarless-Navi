@@ -70,6 +70,15 @@ test('MapLibre 6 probes WebGL2 without the removed supported helper and releases
     }finally{if(before===undefined)delete global.document;else global.document=before;}
 });
 
+test('pitched imagery has only one bounded source and bypasses the persistent road cache',()=>{
+    const style=provider.SATELLITE_STYLE;
+    assert.deepEqual(Object.keys(style.sources),['imagery']);
+    assert.deepEqual(style.sources.imagery.tiles,[provider.IMAGERY_URL]);
+    assert.equal(style.sources.imagery.type,'raster');
+    assert.equal(style.sources.imagery.tileSize,256);
+    assert.equal(style.sources.imagery.maxzoom,17);
+    assert.equal(require('../js/map-cache.js').allowed(provider.IMAGERY_URL),false);
+});
 test('attribution follows the visible provider', () => {
     assert.match(provider.attributionFor({ vectorSupported: true }), /OpenFreeMap/);
     assert.match(provider.attributionFor({ vectorSupported: true }), /OpenMapTiles/);

@@ -915,8 +915,17 @@ document.addEventListener('DOMContentLoaded', () => {
         darkTileLayer = MapProvider.layerForTheme(roadLayerSet, 'dark', isRasterMapFallbackActive);
 
         // High-Resolution Satellite Photo Tile Layer: ESRI World Imagery
-        satelliteTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            maxZoom: 19
+        satelliteTileLayer = L.tileLayer(MapProvider.IMAGERY_URL, {
+            maxNativeZoom: 18, maxZoom: 20, keepBuffer: 1, updateWhenIdle: true, updateWhenZooming: false
+        });
+        let imageryErrors=[];
+        satelliteTileLayer.on('remove',()=>{imageryErrors=[];});
+        satelliteTileLayer.on('tileerror',()=>{
+            if(currentTileLayer!==satelliteTileLayer || !map.hasLayer(satelliteTileLayer) || !useImagery())return;
+            const now=Date.now();
+            imageryErrors=imageryErrors.filter(t=>now-t<10000);
+            imageryErrors.push(now);
+            if(imageryErrors.length>=6)fallbackFromImagery();
         });
 
         currentTileLayer = lightTileLayer;
@@ -1067,7 +1076,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     queueMicrotask(()=>{if(!drivingView?.active())renderVehicleMarker(true);});
                 }
                 updateDrivingViewButton();
-            },onFailure:()=>{
+            },onFailure:satellite=>{
+                if(satellite){fallbackFromImagery();return;}
                 updateDrivingViewButton();
                 showApiNotice(I18n.getLanguage().startsWith('ko')?'조감도 지도를 불러오지 못해 2D로 전환했습니다.':'Tilted map unavailable. Switched to 2D.');
             }});
@@ -1075,11 +1085,12 @@ document.addEventListener('DOMContentLoaded', () => {
             drivingViewWanted=!drivingView.active();drivingView.retry();
             try{localStorage.setItem('solarless_driving_3d',String(drivingViewWanted));}catch{}
             syncDrivingView();
-            if(drivingViewWanted&&(isBatterySaverActive||isPipMode||isSatelliteViewActive||isRasterMapFallbackActive))showApiNotice(I18n.getLanguage().startsWith('ko')
-                ?'현재는 2D로 표시합니다. 절전·PiP·위성 지도를 끄고 벡터 지도를 사용할 때 조감도로 전환합니다.'
-                :'Using 2D now. Tilt resumes with vector maps when battery saver, PiP and satellite view are off.');
+            if(drivingViewWanted&&(isBatterySaverActive||isPipMode||(!useImagery()&&isRasterMapFallbackActive)))showApiNotice(I18n.getLanguage().startsWith('ko')
+                ?'현재는 2D입니다. 절전·PiP가 꺼지고 조감도를 사용할 수 있으면 복귀합니다.'
+                :'Using 2D. Tilt resumes when supported and battery saver and PiP are off.');
         });
         document.addEventListener('visibilitychange',syncDrivingView);
+        navigator.connection?.addEventListener?.('change',syncDrivingView);
         window.addEventListener('resize',()=>{syncDrivingView();drivingView.resize();},{passive:true});
         setInterval(()=>{if(isLiveNavActive)syncDrivingView();},1000);
         syncDrivingView();
@@ -1109,8 +1120,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const [wrapper,banner,bottom]=drivingHudBounds;
         const landscape=window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches;
         if(!reliable){if(document.getElementById('banner-sign'))document.getElementById('banner-sign').hidden=true;JourneyUI.junction(null,null,false);document.getElementById('banner-road').hidden=true;document.getElementById('mobile-turn-banner').classList.remove('junction-close');}
+        const satellite=useImagery();
+        const tiltAvailable=!!roadLayerSet?.vectorSupported&&(satellite||!isRasterMapFallbackActive);
+        // During a pitched photo session Leaflet stays on the road fallback.
+        // Never attach the same imagery as both a rotating 2D grid and a GL source.
+        if (satelliteTileLayer && (currentTileLayer===satelliteTileLayer)!==useFlatImagery())
+            checkAndUpdateMapTileTheme();
         drivingView.update({live:isLiveNavActive,wanted:drivingViewWanted,saver:isBatterySaverActive,pip:isPipMode,
-            visible:document.visibilityState!=='hidden',satellite:isSatelliteViewActive,available:!!roadLayerSet?.vectorSupported&&!isRasterMapFallbackActive,
+            visible:document.visibilityState!=='hidden',satellite,available:tiltAvailable,
             position:[currentSmoothLng,currentSmoothLat],heading:currentSmoothHeading,bearing:compassMode==='heading-up'?currentSmoothHeading:0,
             reliable,segments:drivingSceneSegments||selectedRouteObj?.analyzed?.segments,index:navigationRouteProgress.segmentIndex||0,
             model:selectedRouteObj?.analyzed?.coordinates&&!isFreeDriveMode?NavigationGuidance.model(selectedRouteObj):null,
@@ -1124,7 +1141,7 @@ document.addEventListener('DOMContentLoaded', () => {
             autoZoom:autoZoomToggle.checked,panning:isUserMapPanning,reducedMotion:prefersReducedMotion(),
             top:landscape?62:banner.bottom-wrapper.top,left:landscape?banner.right-wrapper.left+12:32,
             bottom:Math.max(0,wrapper.bottom-bottom.top),
-            theme:currentTileLayer===darkTileLayer?MapProvider.OPENFREEMAP_STYLES.dark:MapProvider.OPENFREEMAP_STYLES.light});
+            theme:satellite?MapProvider.SATELLITE_STYLE:currentTileLayer===darkTileLayer?MapProvider.OPENFREEMAP_STYLES.dark:MapProvider.OPENFREEMAP_STYLES.light});
         updateDrivingViewButton();
     }
 
@@ -1567,8 +1584,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (chkSatellite) {
             chkSatellite.addEventListener('change', (e) => {
                 isSatelliteViewActive = e.target.checked;
+                drivingView?.retry();
                 checkAndUpdateMapTileTheme();
+                syncDrivingView();
                 const isKo = I18n.getLanguage().startsWith('ko');
+                if(isSatelliteViewActive&&!useImagery()){
+                    showApiNotice(isKo?'절전·데이터 절약·PiP 중에는 일반 지도를 사용합니다.':'Road map in use during battery saver, data saver or PiP.');
+                    return;
+                }
                 TTSVoice.speak(isSatelliteViewActive ?
                     (isKo ? "고화질 위성 사진 지도로 전환합니다." : "Switched to satellite photo view.") :
                     (isKo ? "일반 내비게이션 지도로 전환합니다." : "Switched to standard navigation map."));
@@ -1925,11 +1948,26 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function useImagery(){
+        return isSatelliteViewActive && !isBatterySaverActive && !isPipMode &&
+            !navigator.connection?.saveData && document.visibilityState!=='hidden';
+    }
+    function useFlatImagery(){
+        return useImagery() && !(isLiveNavActive && drivingViewWanted && roadLayerSet?.vectorSupported);
+    }
+    function fallbackFromImagery(){
+        if(!isSatelliteViewActive)return;
+        isSatelliteViewActive=false;
+        document.getElementById('toggle-satellite-view').checked=false;
+        checkAndUpdateMapTileTheme();
+        syncDrivingView();
+        showApiNotice(I18n.getLanguage().startsWith('ko')?'위성 사진을 불러오지 못해 일반 지도로 전환했습니다.':'Imagery unavailable. Switched to the road map.');
+    }
     function updateMapAttribution() {
         const attribution = document.getElementById('map-attribution-text');
         if (!attribution || !window.MapProvider) return;
         attribution.innerHTML = MapProvider.attributionFor({
-            satellite: isSatelliteViewActive,
+            satellite: drivingView?.active()?useImagery():currentTileLayer===satelliteTileLayer,
             terrain:NavigationMap.settings(localStorage).terrain&&drivingView?.active(),
             fallbackActive: isRasterMapFallbackActive,
             vectorSupported: !!(roadLayerSet && roadLayerSet.vectorSupported)
@@ -2010,7 +2048,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function checkAndUpdateMapTileTheme() {
         let targetTileLayer = null;
 
-        if (isSatelliteViewActive) {
+        if (useFlatImagery()) {
             targetTileLayer = satelliteTileLayer;
         } else {
             targetTileLayer = lightTileLayer;
@@ -3660,6 +3698,11 @@ document.addEventListener('DOMContentLoaded', () => {
         updateDrawerPrimaryActionButton();
     }
 
+    function sheetAction() {
+        if (isLiveNavActive || currentEnd || pendingStopRequest || pendingFavoriteRequest) return 'return';
+        if (autoFreeDriveStartPending || navigationTransitionPending || pendingRouteRequestKey) return null;
+        return 'start';
+    }
     async function startFreeDriveMode(options = {}) {
         if (isLiveNavActive) {
             if (isFreeDriveMode) await toggleLiveGpsNavigation();
@@ -3686,6 +3729,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
         }
+        // A GPS permission dialog can outlive the sheet or a manual destination choice.
+        if (isLiveNavActive || navigationTransitionPending) return;
+        if (options.fromSheet && (sheetAction()!=='start' ||
+            document.getElementById('start-search-modal').matches('.hidden,.editing-address') || document.hidden)) return;
         if (routeAbortController) routeAbortController.abort();
         if (sceneRefinementAbortController) sceneRefinementAbortController.abort();
         clearActiveNavigationSession();
@@ -3854,6 +3901,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderFavorites();
         renderRecentDestinationHistory();
         document.getElementById('start-search-modal').classList.remove('hidden');
+        document.querySelector('#start-search-modal .start-search-card').scrollTop=0;
         setSidebarOpen(false);
     }
 
@@ -5256,6 +5304,12 @@ document.addEventListener('DOMContentLoaded', () => {
     ['btn-start-free-drive'].forEach(id => {
         const button = document.getElementById(id);
         if (button) button.addEventListener('click', startFreeDriveMode);
+    });
+    NaviUI.bindPull(sheetAction, mode=>{
+        if (mode==='start') return startFreeDriveMode({fromSheet:true});
+        pendingStopRequest=false;
+        pendingFavoriteRequest=null;
+        document.getElementById('start-search-modal').classList.add('hidden');
     });
     document.getElementById('btn-open-search-modal').addEventListener('click', openSearchModal);
     document.getElementById('btn-top-bar-change').addEventListener('click', openSearchModal);

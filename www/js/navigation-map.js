@@ -152,7 +152,7 @@
                 }
             }
             if(!prefs.terrain)terrainFailed=false;
-            setTerrain(!!(prefs.terrain&&!reduced&&!terrainFailed&&s.reliable&&!close&&!lastArrival));
+            setTerrain(!!(!s.satellite&&prefs.terrain&&!reduced&&!terrainFailed&&s.reliable&&!close&&!lastArrival));
             lastStatus={arrival:lastArrival,confirmed:!!s.entranceConfirmed,gap:meters(s.end,s.destination),shade:!!prefs.shade,terrain:terrainOn,terrainFailed,reduced};options.onStatus?.(lastStatus);
         }
         return {update,arrival:()=>lastArrival,terrain:()=>terrainOn,dispose(){if(disposed)return;setTerrain(false);disposed=true;map.off('error',terrainError);}};

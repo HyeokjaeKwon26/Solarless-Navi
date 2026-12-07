@@ -60,7 +60,7 @@
     function create(options){
         const {container,library:gl,onActive=()=>{},onPan=()=>{},onFailure=()=>{}}=options;
         let map=null,vehicle=null,end=null,ready=false,failed=false,state=null,timer=null,theme='',generation=0;
-        let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20;
+        let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20,lastPoint=null;
         let active=false,viewSize=null,lastChunk=-1,lastJunctionKey='',roadLabels=[],labelAt=0,labelKey='';
         let performanceState={},appliedRatio=0,heldBearing=null,pendingRender=null,renderLatencies=[],lastSpeed=null,lastTurn='',cameraKey='',lastRenderAt=0,details=null;
         function markRender(){if(pendingRender===null)pendingRender=performance.now();}
@@ -78,7 +78,7 @@
             if(map){vehicle?.remove();end?.remove();map.remove();}
             map=null;vehicle=null;end=null;lastSegments=null;lastIndex=-1;lastChunk=-1;lastReliable=null;lastJunctionKey='';viewSize=null;lastDataAt=0;lastFrame=0;lastCameraAt=0;container.replaceChildren();
         }
-        function fail(){if(failed)return;failed=true;destroy();onFailure();}
+        function fail(){if(failed)return;failed=true;const satellite=state.satellite;destroy();onFailure(satellite);}
         function makeMarker(className,text){const el=document.createElement('div');el.className=className;el.textContent=text;el.setAttribute('aria-hidden','true');return el;}
         function start(){
             const token=++generation;
@@ -86,8 +86,8 @@
                 theme=state.theme;errors=[];
                 map=new gl.Map({container,style:theme,center:state.position,zoom:17,pitch:50,bearing:state.bearing||0,
                     attributionControl:false,maxPitch:60,minZoom:2,maxZoom:20,renderWorldCopies:false,
-                    maxTileCacheSize:48,transformRequest:window.MapCache?.transformRequest,
-                    pixelRatio:Math.min(1.5,window.devicePixelRatio||1),fadeDuration:0});
+                    maxTileCacheSize:state.satellite?32:48,transformRequest:window.MapCache?.transformRequest,
+                    pixelRatio:Math.min(state.satellite?1.25:1.5,window.devicePixelRatio||1),fadeDuration:0});
                 map.on('render',rendered);
                 map.touchZoomRotate.enable();map.touchPitch?.disable();
                 map.on('dragstart',onPan);map.on('drag',onPan);map.on('rotate',e=>{if(e.originalEvent)onPan();});
@@ -137,7 +137,7 @@
             const urgent=state.reliable!==lastReliable||turn!==lastTurn||lastSpeed<3&&state.speed>=3;
             if(!force&&!urgent&&now-lastFrame<interval)return;
             lastFrame=now;lastSpeed=state.speed;lastTurn=turn;
-            const ratio=Math.min(performanceState.pixelRatio,window.devicePixelRatio||1);
+            const ratio=Math.min(state.satellite?1.25:1.5,performanceState.pixelRatio,window.devicePixelRatio||1);
             if(ratio!==appliedRatio){markRender();map.setPixelRatio(ratio);appliedRatio=ratio;options.onQuality?.(performanceState.reduced);}
             vehicle.setLngLat(state.position).setRotation(Number.isFinite(state.heading)?state.heading:0);
             vehicle.getElement().classList.toggle('uncertain',!state.reliable);
@@ -152,10 +152,12 @@
                 lastChunk=chunk;
             }
             // Only this bounded near-car chunk moves; the far route stays in the worker.
-            if(force||changed||state.index!==lastIndex||state.reliable!==lastReliable||now-lastDataAt>=500){
+            // A stationary car need not re-upload unchanged geometry to the worker.
+            const moved=!lastPoint||lastPoint[0]!==state.position[0]||lastPoint[1]!==state.position[1];
+            if(force||changed||state.index!==lastIndex||state.reliable!==lastReliable||(moved&&now-lastDataAt>=500)){
                 markRender();
                 map.getSource('driving-route').setData(state.reliable?routeData(state.segments,state.index,state.position,options.color,options.uncertain,(chunk+1)*CHUNK_SIZE):empty());
-                lastSegments=state.segments;lastIndex=state.index;lastReliable=state.reliable;lastDataAt=now;
+                lastSegments=state.segments;lastIndex=state.index;lastReliable=state.reliable;lastDataAt=now;lastPoint=state.position.slice();
             }
             const junctionKey=JSON.stringify(p.points);
             if(junctionKey!==lastJunctionKey){
@@ -209,7 +211,7 @@
         }
         function update(next){
             state=next;
-            const allowed=next.live&&next.wanted&&!next.saver&&!next.pip&&next.visible&&!next.satellite&&next.available&&valid(next.position);
+            const allowed=next.live&&next.wanted&&!next.saver&&!next.pip&&next.visible&&next.available&&valid(next.position);
             if(!allowed){if(map)destroy();return;}
             if(failed)return;
             if(map&&theme!==next.theme)destroy();
