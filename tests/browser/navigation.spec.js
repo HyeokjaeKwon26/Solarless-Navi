@@ -2355,7 +2355,10 @@ test('tilted driving projects the route and vehicle together, explores and retur
 test('tilted junction camera fits consecutive turns and changes geometry colors on the live map',async({page})=>{
     const state=await startTilted(page,{chained:true,nearTurns:true});
     await page.evaluate(()=>testGps.emit({speed:0,heading:20}));
-    await expect(page.locator('#banner-road')).toContainText('Exit 7');await expect(page.locator('#banner-following')).toContainText('Second Street');
+    await expect(page.locator('#banner-sign')).toBeVisible();
+    await expect(page.locator('#banner-sign')).toHaveText('Exit 7');
+    await expect(page.locator('#banner-road')).toHaveText('Fixture Road');
+    await expect(page.locator('#banner-following')).toContainText('Second Street');
     await page.evaluate(()=>{
         // Supply deterministic analysis at the camera boundary. Mutating one
         // route's forecast races the worker's initial GPS route replacement,
