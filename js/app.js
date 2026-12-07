@@ -119,6 +119,14 @@ document.addEventListener('DOMContentLoaded', () => {
     let isPipMode = false;
     const etaLearning = EtaLearning.create(localStorage);
     const recentDelay = JourneyEvidence.delayTracker();
+    let recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
+    function previewAlternative(route){
+        alternativeLine?.remove();
+        alternativePoints=route?.analyzed?.coordinates||null;
+        alternativeLine=alternativePoints?L.polyline(alternativePoints.map(([x,y])=>[y,x]),
+            {className:'live-alternative-line',color:'#dc3d87',weight:6,dashArray:'12 8',interactive:false}).addTo(map).bringToBack():null;
+        syncDrivingView();
+    }
     let lastPerformanceRecordAt=0;
     const evidenceSunCache=new WeakMap();
     function evidenceSunAltitude(segment,lat,lng){
@@ -1092,7 +1100,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.addEventListener('visibilitychange',syncDrivingView);
         navigator.connection?.addEventListener?.('change',syncDrivingView);
         window.addEventListener('resize',()=>{syncDrivingView();drivingView.resize();},{passive:true});
-        setInterval(()=>{if(isLiveNavActive)syncDrivingView();},1000);
+        setInterval(()=>{if(isLiveNavActive){syncDrivingView();journeyControls?.alternatives.tick();}},1000);
         syncDrivingView();
     }
     let drivingButtonPresentation = null;
@@ -1127,7 +1135,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (satelliteTileLayer && (currentTileLayer===satelliteTileLayer)!==useFlatImagery())
             checkAndUpdateMapTileTheme();
         drivingView.update({live:isLiveNavActive,wanted:drivingViewWanted,saver:isBatterySaverActive,pip:isPipMode,
-            visible:document.visibilityState!=='hidden',satellite,available:tiltAvailable,
+            visible:document.visibilityState!=='hidden',satellite,available:tiltAvailable,alternative:alternativePoints,
             position:[currentSmoothLng,currentSmoothLat],heading:currentSmoothHeading,bearing:compassMode==='heading-up'?currentSmoothHeading:0,
             reliable,segments:drivingSceneSegments||selectedRouteObj?.analyzed?.segments,index:navigationRouteProgress.segmentIndex||0,
             model:selectedRouteObj?.analyzed?.coordinates&&!isFreeDriveMode?NavigationGuidance.model(selectedRouteObj):null,
@@ -1796,8 +1804,8 @@ document.addEventListener('DOMContentLoaded', () => {
         JourneyUI.junction(selectedRouteObj,nextManeuver,junction.phase==='prepare'&&camera.close&&isLiveNavActive&&!isFreeDriveMode&&!isPipMode);
         banner.classList.toggle('junction-close', camera.close);
         const roadElement=document.getElementById('banner-road');
-        roadElement.hidden=!camera.close;
-        roadElement.textContent=camera.close?NavigationGuidance.shortRoad(nextManeuver,isKo):'';
+        roadElement.textContent=camera.close?JunctionPresentation.road(nextManeuver,!sign.hidden,isKo):'';
+        roadElement.hidden=!roadElement.textContent;
         if (isLiveNavActive && !drivingView?.active() && !isUserMapPanning && !isPipMode && autoZoomToggle.checked && map && Date.now() - lastJunctionZoom >= 5000) {
             lastJunctionZoom = Date.now();
             if (map.getZoom() !== camera.zoom) map.setZoom(camera.zoom, { animate: false });
@@ -1843,7 +1851,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Turn instruction text
             const turnText = TTSVoice.getManeuverText(nextManeuver.type, nextManeuver.modifier);
-            const roadName = junction.sign?NavigationGuidance.shortRoad({...nextManeuver,exits:null,ref:null},isKo):NavigationGuidance.roadLabel(nextManeuver, isKo);
+            const roadName = !sign.hidden?JunctionPresentation.road(nextManeuver,true,isKo):NavigationGuidance.roadLabel(nextManeuver, isKo);
 
             let descText;
             if (isKo) {
@@ -4030,6 +4038,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const estimate=savedEstimate.remainingFactor?{...savedEstimate,factor:savedEstimate.remainingFactor(snap?.progressMeters||0,Number(remainingSec))}:savedEstimate;
         const delay=recentDelay.observe(selectedRouteObj?.analyzed?.coordinates,Date.now(),Number(remainingSec)*estimate.factor,remainingMeters,
             isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0));
+        recentDelaySeconds=delay;
         const seconds = Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
         JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,delay,!isFreeDriveMode&&!!selectedRouteObj);
         const badge=document.getElementById('eta-learning-badge');
@@ -4112,6 +4121,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const rerouteReason = String(routeOptions.reason || (isMidDrive ? 'off-route' : 'planning'));
         const recoverySelection=data=>{
+            if(routeOptions.acceptedId){
+                const chosen=data.routes.all.find(r=>r.id===routeOptions.acceptedId);
+                if(!chosen)throw new Error('Expired alternative');
+                return chosen;
+            }
             const preferred=data.routes[currentMode]||data.routes.fastest;
             if(!isMidDrive||rerouteReason!=='off-route')return preferred;
             const choice=RecoveryPolicy.choose(data,currentMode,routeBudget,ShadowRouter.glareMetrics,
@@ -6367,6 +6381,21 @@ document.addEventListener('DOMContentLoaded', () => {
             fixAt: lastGpsTimestamp || gpsLastFixAt, accuracy: currentStart?.accuracy, speed: lastNavigationSpeedKmh,
             snapped: navigationRouteProgress.result?.isSnapped === true, heading: hasValidGpsHeading ? currentHeading : null }),
         remaining: () => JourneyPolicy.remaining(selectedRouteObj, navigationRouteProgress.snap),
+        driving: () => {
+            const snap=navigationRouteProgress.snap;
+            const traffic=selectedRouteObj?.remainingForecast?.traffic||selectedRouteObj?.traffic;
+            return {session:navigationSessionStartedAt,progress:snap?.progressMeters,meters:snap?.remainingMeters,
+                turn:NavigationGuidance.next(selectedRouteObj,snap)?.distanceFromCar??Infinity,
+                delay:recentDelaySeconds,glare:lastTurnPresentation.glare,incident:!!traffic?.warnings?.length,
+                constrained:isPipMode||isBatterySaverActive||runtimeHealth?.thermalStatus>=3||drivingFixRejected||
+                    navigationRouteNeedsReliableOrigin||isUserMapPanning||isSpeedingWarningActive||!!traffic?.blocked||
+                    document.getElementById('map-perspective-wrapper').classList.contains('bottom-sheet-open')};
+        },
+        previewAlternative,
+        compare: (s,remaining,signal) => ShadowRouter.fetchAndAnalyzeRoutes(s.start,s.end,new Date(),s.toll,{
+            comparisonRoute:{geometry:{coordinates:remaining.coordinates},distance:s.meters,duration:remaining.duration,
+                legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:true,viaRequestBudget:0,directTimeoutMs:6500,
+            preferredRouteRole:s.mode,maxExtraSeconds:s.budget*60,startHeading:s.heading}),
         preference: async (mode, budget) => {
             if (!JourneyUpgrades.modes.includes(mode)) return;
             localStorage.setItem('solarless_route_budget', String(budget));
@@ -6384,7 +6413,8 @@ document.addEventListener('DOMContentLoaded', () => {
             { signal, sceneSignal: signal, reuseOsrmCache: false, viaRequestBudget: 4, preferredRouteRole: state.mode,
                 maxExtraSeconds: state.budget * 60,
                 startHeading: hasValidGpsHeading ? currentHeading : null }),
-        commit: data => updateRoute(true, { reason: 'closure-accepted', precomputed: data })
+        commit: (data,choice) => updateRoute(true, { reason: choice?'alternative-accepted':'closure-accepted',
+            acceptedId:choice?.id,precomputed: data })
     });
     journeyControls.render();
     const appUpdater = SolarlessUpdater.create({

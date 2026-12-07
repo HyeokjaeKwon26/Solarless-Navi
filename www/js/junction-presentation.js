@@ -11,5 +11,11 @@
         const sign=[turn.exits?(ko?`${turn.exits}번 출구`:`Exit ${turn.exits}`):'',turn.ref,phase==='approach'?turn.destinations:''].filter(Boolean).map(v=>String(v).slice(0,120)).join(' · ');
         return {phase,lanes:phase==='prepare'&&valid?l:null,following,sign,compact:phase==='execute'};
     }
-    return {present};
+    function road(turn,signVisible,ko){
+        if(!signVisible)return guidance.shortRoad(turn,ko);
+        const key=value=>String(value||'').normalize('NFKC').toUpperCase().replace(/[\s.\-]/g,'');
+        const name=String(turn.name||'').trim();
+        return [turn.ref,...String(turn.ref||'').split(/[;,/]/)].some(ref=>key(ref)===key(name))?'':name;
+    }
+    return {present,road};
 });

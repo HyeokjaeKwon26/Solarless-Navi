@@ -60,6 +60,7 @@
     function create(options){
         const {container,library:gl,onActive=()=>{},onPan=()=>{},onFailure=()=>{}}=options;
         let map=null,vehicle=null,end=null,ready=false,failed=false,state=null,timer=null,theme='',generation=0;
+        let lastAlternative=null;
         let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20,lastPoint=null;
         let active=false,viewSize=null,lastChunk=-1,lastJunctionKey='',roadLabels=[],labelAt=0,labelKey='';
         let performanceState={},appliedRatio=0,heldBearing=null,pendingRender=null,renderLatencies=[],lastSpeed=null,lastTurn='',cameraKey='',lastRenderAt=0,details=null;
@@ -101,6 +102,10 @@
                     clearTimeout(timer);
                     // Buildings can cover the route at shallow camera angles.
                     for(const layer of map.getStyle().layers||[])if(layer.type==='fill-extrusion')map.setLayoutProperty(layer.id,'visibility','none');
+                    lastAlternative=null;
+                    map.addSource('driving-alternative',{type:'geojson',data:empty()});
+                    map.addLayer({id:'driving-alternative',type:'line',source:'driving-alternative',
+                        paint:{'line-color':'#dc3d87','line-width':6,'line-dasharray':[2,1.4]}});
                     map.addSource('driving-route-ahead',{type:'geojson',data:empty()});
                     map.addLayer({id:'driving-ahead-casing',type:'line',source:'driving-route-ahead',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f172a','line-width':11,'line-opacity':.7}});
                     for(const dashed of [false,true])map.addLayer({id:dashed?'driving-ahead-uncertain':'driving-ahead-solid',type:'line',source:'driving-route-ahead',
@@ -121,6 +126,12 @@
         }
         function draw(force=false){
             if(!ready||!map||!state)return;
+            const alternative=state.alternative||null;
+            if(lastAlternative!==alternative){
+                map.getSource('driving-alternative').setData(alternative?
+                    {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:alternative}}:empty());
+                lastAlternative=alternative;
+            }
             const now=Date.now(),p=policy(state);
             const samples=renderLatencies.slice().sort((a,b)=>a-b);
             const latency=Math.max(samples.length>=4?samples[Math.floor((samples.length-1)*.9)]:0,pendingRender===null?0:performance.now()-pendingRender);

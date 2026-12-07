@@ -1668,7 +1668,7 @@ window.ShadowRouter = (function () {
         return results;
     }
 
-    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial) {
+    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null) {
         if (signal?.aborted) throw createAbortError();
         const baseDuration = Number(rawRoute.duration) || 0;
         const liveDuration = Math.round((rawRoute.traffic?.duration || baseDuration) * timeOfDayAdjustment);
@@ -1702,7 +1702,7 @@ window.ShadowRouter = (function () {
             (initial.routeSteps === routeSteps || (routeSteps && routeSteps.length === initial.routeSteps?.length &&
                 routeSteps.every((step, i) => step === initial.routeSteps[i])));
         const analyzed = reuse ? initial.analyzed :
-            await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, liveDuration, routeSteps, null, signal);
+            await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, liveDuration, routeSteps, null, signal, {weatherProfile});
         return {
             id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute,
             distanceMeters: Number(rawRoute.distance) || 0, durationSec: liveDuration,
@@ -1863,7 +1863,7 @@ window.ShadowRouter = (function () {
             // available. These are optional enrichment, not a prerequisite
             // for displaying or starting the verified direct route.
             const fastestRaw = rawCandidates.slice().sort((a, b) => a.duration - b.duration)[0];
-            const connected = fastestRaw?.offline || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{
+            const connected = options.comparisonRoute || fastestRaw?.offline || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{
                 const at=new Date(dateObj.getTime()+fraction*(fastestRaw.duration||0)*1000),sun=SunCalc.getPosition(at,a[1],a[0]);
                 return options.preferredRouteRole==='shade'?calculateSolarUvIntensity(sun.altitude):calculateSegmentGlare(window.RoadGraph.bearing(a,b),sun,window.SolarPhysics?.birdClearSky(sun,at,{}),null);
             },{tollFree:isTollFreeOnly});
@@ -1904,7 +1904,16 @@ window.ShadowRouter = (function () {
             });
         }
 
-        rawCandidates = await checkTraffic(rawCandidates);
+        // Keep the remaining leg out of the OSRM cache and candidate rankings.
+        // Both sides use the very same feed snapshot, departure time and sky model.
+        let reference=null;
+        if(options.comparisonRoute){
+            if(rawCandidates.some(r=>r.offline))return null;
+            const checked=await checkTraffic([options.comparisonRoute,...rawCandidates]);
+            reference=checked.shift();
+            if(reference.traffic?.blocked)return null;
+            rawCandidates=checked;
+        }else rawCandidates = await checkTraffic(rawCandidates);
         if (!progressEmitted && rawCandidates && rawCandidates.length && typeof options.onProgress === 'function') {
             await emitInitial(rawCandidates);
         }
@@ -1938,6 +1947,26 @@ window.ShadowRouter = (function () {
         }
 
         if (uniqueRoutes.length === 0) uniqueRoutes.push(filteredCandidates[0]);
+
+        if(reference){
+            const distinct=uniqueRoutes.filter(r=>!areRoutesGeometricallySimilar(
+                {geometry:reference.geometry},{geometry:r.geometry})).slice(0,3);
+            if(!distinct.length)return null;
+            const raws=[reference,...distinct];
+            let weather=null;
+            try{
+                const forecast=await window.WeatherRadiation?.fetchForecastForRoutes(
+                    raws.map(raw=>({geometry:raw.geometry,durationSec:raw.traffic?.duration||raw.duration})),
+                    dateObj,{signal:options.signal,timeoutMs:4000});
+                if(forecast?.available&&forecast.coverage>=.999)weather=forecast;
+            }catch(error){if(options.signal?.aborted)throw error;}
+            const analyze=profile=>Promise.all(raws.map((r,i)=>analyzeRawRoute(r,i-1,dateObj,timeOfDayAdjustment,options.signal,null,profile)));
+            let batch=await analyze(weather);
+            if(weather&&batch.some(r=>r.weatherMode!==batch[0].weatherMode))batch=await analyze(null);
+            const baseline=batch.shift();
+            const data=buildHeuristicProgressResult(batch,timeOfDayAdjustment,dateObj,start,maxExtraSeconds);
+            return {baseline,data:{...data,enrichmentPending:false}};
+        }
 
         // First analyse every candidate with the same lightweight model. Scene
         // data is selected only after these common scores are available.

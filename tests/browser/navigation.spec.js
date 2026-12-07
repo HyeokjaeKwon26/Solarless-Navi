@@ -723,7 +723,7 @@ const style = {
     ]
 };
 
-async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, nearTurns = false, everydaySettings = false } = {}) {
+async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, nearTurns = false, everydaySettings = false, coldHeading = false } = {}) {
     const state = { routes: [], errors: [], releaseBravo: null, bravoFinished: false };
     page.on('pageerror', error => state.errors.push(error.stack || error.message));
     page.on('dialog', dialog => dialog.accept().catch(error => {
@@ -731,7 +731,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
         // the page. Keep real dialog errors; ignore only a closed test target.
         if(!page.isClosed()&&!/Test ended|Target page, context or browser has been closed/.test(error.message))state.errors.push(error.message);
     }));
-    await page.addInitScript(({initialAccuracy, holdWatchFix,pitched,everydaySettings}) => {
+    await page.addInitScript(({initialAccuracy, holdWatchFix,pitched,everydaySettings,coldHeading}) => {
         // Legacy feature cases explicitly use the complete settings view.
         if(!everydaySettings && !localStorage.getItem('solarless_settings_view'))localStorage.setItem('solarless_settings_view','all');
         // Existing Leaflet interaction cases explicitly retain the 2D renderer.
@@ -741,7 +741,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
         const watchers = new Map();
         // Pitched-map fixtures hold one coordinate; report a stationary vehicle.
         // Moving guidance is exercised with changing fixes in separate cases.
-        let coords = { latitude: 42.36, longitude: -71.07, accuracy: initialAccuracy, heading: 45, speed: pitched ? 0 : 12,
+        let coords = { latitude: 42.36, longitude: -71.07, accuracy: initialAccuracy, heading: coldHeading?null:45, speed: pitched ? 0 : 12,
             altitude: 0, altitudeAccuracy: 5 };
         const fix = () => ({ coords: { ...coords }, timestamp: Date.now() });
         Object.defineProperty(navigator, 'geolocation', { value: {
@@ -760,7 +760,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
             snapshot: fix,
             watchers() { return watchers.size; }
         };
-    }, {initialAccuracy, holdWatchFix,pitched,everydaySettings});
+    }, {initialAccuracy, holdWatchFix,pitched,everydaySettings,coldHeading});
     // No public routing, geocoding, weather or tile service is contacted.
     await page.route('**/*', async route => {
         const url = new URL(route.request().url());
@@ -801,7 +801,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
                     { name: 'Fixture Road', distance: nearTurns ? 120 : 600, duration: 75, mode: 'driving',
                         geometry: { type: 'LineString', coordinates: coordinates.slice(0, 11) },
                         maneuver: { type: 'depart', location: start, bearing_after: 45 }, intersections: [] },
-                    { name: 'Fixture Road', exits: '7', destinations: 'Downtown', distance: chained ? (nearTurns ? 180 : 240) : 1800, duration: chained ? 30 : 225, mode: 'driving',
+                    { name: coldHeading?'Boylston Street':'Fixture Road', ref:coldHeading?'MA 9':'', exits: coldHeading?'':'7', destinations: 'Downtown', distance: chained ? (nearTurns ? 180 : 240) : 1800, duration: chained ? 30 : 225, mode: 'driving',
                         geometry: { type: 'LineString', coordinates: coordinates.slice(10) },
                         maneuver: { type: 'turn', modifier: 'slight right', location: coordinates[nearTurns ? 2 : 10], bearing_after: 45 },
                         intersections: [{ location: coordinates[10], lanes: [{ valid: false, indications:['left'] }, { valid: true, indications:['straight','slight right'] }, { valid: true, indications:['slight right'] }] }] },
@@ -3120,4 +3120,78 @@ test('refinement visual comparison groups identical geometry and closes without 
     await page.setViewportSize({width:320,height:740});const size=await page.locator('.map-review-card').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));expect(size.scroll).toBeLessThanOrEqual(size.client+1);
     await page.screenshot({path:test.info().outputPath('route-differences-320.png')});await page.keyboard.press('Escape');await expect(page.locator('#route-compare-modal')).toHaveCount(0);
     await page.locator('#btn-compare-routes').click();await page.evaluate(()=>window.dispatchEvent(new PopStateEvent('popstate')));await expect(page.locator('#route-compare-modal')).toHaveCount(0);await expect(page.locator('#btn-compare-routes')).toBeFocused();expect(state.errors).toEqual([]);
+});
+
+test('cold compass changes in 3D rebuild the 2D canvas and separate the sign from the road',async({page})=>{
+    test.setTimeout(60000);
+    await page.setViewportSize({width:390,height:844});
+    const state=await fixtures(page,{pitched:true,nearTurns:true,coldHeading:true});
+    await captureDrivingMap(page);await captureJourneyControls(page);
+    await page.goto('./');await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({speed:0,heading:null});return journeyTestApi.state().snapped;})).toBe(true);
+    await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    await expect(page.locator('#btn-toggle-compass')).not.toHaveClass(/heading-up/);
+    await page.evaluate(()=>testGps.emit({heading:20,speed:7,latitude:42.36007,longitude:-71.06997}));
+    await expect(page.locator('#btn-toggle-compass')).toHaveClass(/heading-up/);
+    await page.evaluate(()=>testGps.emit({heading:20,speed:0,latitude:42.36015,longitude:-71.06995}));
+    await page.evaluate(()=>document.getElementById('btn-driving-view').click());
+    await expect.poll(()=>page.evaluate(()=>{
+        const l=Object.values(drivingRoadLayers.primary).find(l=>l._map&&l._glMap);
+        if(!l?._glMap.loaded())return Infinity;
+        const b=l._glMap.getCanvas().getBoundingClientRect(),c=document.querySelector('#map-perspective-wrapper').getBoundingClientRect();
+        return Math.max(Math.abs(l._container.offsetWidth-l.getSize().x),Math.abs(l._container.offsetHeight-l.getSize().y),
+            Math.abs(b.x+b.width/2-c.x-c.width/2),Math.abs(b.y+b.height/2-c.y-c.height/2));
+    }),{timeout:12000}).toBeLessThan(2);
+    await expect(page.locator('#banner-sign')).toHaveText('MA 9');
+    await expect(page.locator('#banner-road')).toHaveText('Boylston Street');
+    expect(state.errors).toEqual([]);
+});
+
+test('live alternative compares the remaining leg, overlays both renderers and commits only on Switch',async({page})=>{
+    test.setTimeout(60000);
+    const state=await fixtures(page,{pitched:true});await captureDrivingMap(page);await captureJourneyControls(page);
+    await page.route('**/js/live-alternatives.js',async route=>{
+        const response=await route.fetch();
+        await route.fulfill({response,body:await response.text()+'\nconst realCreate=LiveAlternatives.create;LiveAlternatives.create=api=>realCreate({...api,now:()=>Date.now()+(window.probeTime||0)});'});
+    });
+    await page.goto('./');await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    await waitForClosureGuidance(page);
+    const report=await page.evaluate(async()=>{
+        const api=journeyTestApi,ctrl=journeyTestController.alternatives;
+        const get=api.state,driving=api.driving,original=get().route;
+        const raw=structuredClone(original.raw);
+        const coords=raw.geometry.coordinates;
+        for(let i=12;i<40;i++)coords[i][0]-=.003*Math.sin(Math.PI*(i-12)/28);
+        raw.duration=150;
+        raw.legs[0].steps.forEach((step,i)=>{step.geometry.coordinates=i?coords.slice(10):coords.slice(0,11);step.duration/=2;});
+        window.advisories=0;window.commits=0;
+        const commit=api.commit;
+        api.commit=(...args)=>{commits++;return commit(...args);};
+        TTSVoice.speak=()=>{advisories++;};
+        api.state=()=>({...get(),fixAt:Date.now()+(window.probeTime||0)});
+        api.driving=()=>({...driving(),turn:800});
+        await ctrl.tick();
+        window.probeTime=301000;
+        const fetch=ShadowRouter.fetchAndAnalyzeRoutes;
+        ShadowRouter.fetchAndAnalyzeRoutes=(a,b,c,d,options)=>fetch(a,b,c,d,{...options,candidates:[raw]});
+        await ctrl.tick();
+        ShadowRouter.fetchAndAnalyzeRoutes=fetch;
+        return {advisories,commits,unchanged:original===get().route,live:get().live};
+    });
+    expect(report).toEqual({advisories:1,commits:0,unchanged:true,live:true});
+    await expect(page.locator('#live-alternative')).toBeVisible();
+    await expect(page.locator('#alternative-gain')).toContainText('faster');
+    await expect(page.locator('#alternative-path')).toHaveAttribute('d',/^M.*L/);
+    await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('driving-alternative')?.getData())?.geometry?.coordinates?.length)).toBe(41);
+    await page.screenshot({path:test.info().outputPath('alternative-3d.png')});
+    await page.evaluate(()=>document.getElementById('btn-driving-view').click());
+    await expect(page.locator('#driving-map')).not.toHaveClass(/ready/);
+    await expect(page.locator('.live-alternative-line')).toHaveCount(1);
+    await expect(page.locator('#live-alternative')).toBeVisible();
+    await page.screenshot({path:test.info().outputPath('alternative-2d.png')});
+    await page.locator('#alternative-switch').click();
+    await expect(page.locator('#live-alternative')).toBeHidden();
+    await expect.poll(()=>page.evaluate(()=>[commits,journeyTestApi.state().route.durationSec])).toEqual([1,150]);
+    expect(state.errors).toEqual([]);
 });

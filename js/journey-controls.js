@@ -9,6 +9,69 @@ window.JourneyControls={create(api){
     const routeKey=route=>EtaLearning.routeKey(route),endKey=end=>JSON.stringify([end?.lat,end?.lng]);
     const distance=(a,b)=>ShadowRouter.calculateDistanceMeters(a.lat,a.lng,b.lat,b.lng);
     function snapshot(){const s=api.state();return {...s,routeKey:routeKey(s.route),destinationKey:endKey(s.end),position:s.start,now:Date.now()};}
+    // Both lines share a north-up frame. Never pan the driver's map to a remote fork.
+    function overview(current,other){
+        const [x,y]=current[0],cos=Math.cos(y*Math.PI/180);
+        const sample=coords=>{
+            const step=Math.max(1,Math.ceil((coords.length-1)/160)),points=[];
+            for(let i=0;i<coords.length-1;i+=step)points.push(coords[i]);
+            return [...points,coords.at(-1)].map(([lng,lat])=>[(lng-x)*cos,y-lat]);
+        };
+        const a=sample(current),b=sample(other),points=a.concat(b);
+        const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+        const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top;
+        const scale=Math.min(54/(w||1e-9),42/(h||1e-9));
+        const px=v=>(32+(v-left-w/2)*scale).toFixed(1),py=v=>(26+(v-top-h/2)*scale).toFixed(1);
+        const path=line=>'M'+line.map(([u,v])=>px(u)+','+py(v)).join('L');
+        $('alternative-current').setAttribute('d',path(a));
+        $('alternative-path').setAttribute('d',path(b));
+        $('alternative-origin').setAttribute('cx',px(0));$('alternative-origin').setAttribute('cy',py(0));
+    }
+    function showAlternative(choice,coordinates){
+        const card=$('live-alternative');
+        card.hidden=!choice;
+        api.previewAlternative(choice?.route);
+        if(!choice)return;
+        overview(coordinates,choice.route.analyzed.coordinates);
+        const {reason,saved,glare,sun}=choice;
+        const mins=seconds=>Math.round(Math.abs(seconds)/60);
+        const time=Math.abs(saved)<30?text('시간 비슷','Similar ETA'):
+            text(`약 ${mins(saved)}분 ${saved>0?'단축':'추가'}`,`~${mins(saved)} min ${saved>0?'faster':'longer'}`);
+        const gain=reason==='glare'?text(`강한 눈부심 약 ${mins(glare)}분 감소`,`~${mins(glare)} min less glare`):
+            reason==='sun'?text(`직사광 약 ${mins(sun)}분 감소`,`~${mins(sun)} min less sun`):time;
+        $('alternative-gain').textContent=gain;
+        $('alternative-context').textContent=reason==='time'?text('대안 경로','Alternative'):time;
+        $('alternative-keep').textContent=text('유지','Keep');
+        $('alternative-switch').textContent=text('변경','Switch');
+        TTSVoice.speak(text(`다른 경로가 있습니다. ${gain} 예상입니다. 현재 경로를 유지합니다.`,
+            `Alternative available. ${gain.replace('~','About ')}. Staying on this route.`),false,null,0);
+    }
+    const alternatives=LiveAlternatives.create({
+        now:()=>Date.now(),
+        state:()=>{
+            const driving=api.driving();
+            return {...api.state(),...driving,constrained:driving.constrained||document.hidden||
+                navigator.onLine===false||navigator.connection?.saveData||!$('closure-offer').classList.contains('hidden')};
+        },
+        remaining:()=>api.remaining(),search:(...args)=>api.compare(...args),metrics:a=>ShadowRouter.glareMetrics(a),
+        simple:(base,r)=>JourneyUpgrades.complexity(r).score<=JourneyUpgrades.complexity(base).score,
+        key:r=>{
+            // A moving start changes route IDs. Key the downstream turn sequence instead.
+            const turns=r.maneuvers.filter(m=>m.type!=='arrive').slice(-10);
+            return turns.length?JSON.stringify(turns.map(m=>[m.location,m.modifier])):routeKey(r);
+        },
+        aligned:(r,s,base)=>{
+            const snap=NavigationGuidance.match(r,{...s.start,timestamp:s.fixAt,accuracy:s.accuracy,heading:s.heading,speedKmh:s.speed});
+            if(!snap.isSnapped||snap.distMeters>25||Math.abs(snap.progressMeters-(s.progress-base.progress))>55)return false;
+            const turn=NavigationGuidance.next(r,snap);
+            return !!turn&&turn.distanceFromCar>Math.max(250,s.speed/3.6*16)&&turn.modifier!=='uturn';
+        },
+        display:showAlternative,commit:(data,r)=>api.commit(data,r),
+        failed:e=>window.DebugLogger?.log('alternative-unavailable',{code:e?.code||'unavailable'})
+    });
+    $('alternative-keep').addEventListener('click',alternatives.clear);
+    $('alternative-switch').addEventListener('click',alternatives.accept);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)alternatives.clear();});
     function matchingPlan(){const p=TripTools.get(),s=api.state();return p&&TripTools.same(p.current.coords,s.end||s.completedStop?.end)?p:null;}
     function render(){
         continuity?.render();
@@ -45,7 +108,7 @@ window.JourneyControls={create(api){
             }list.appendChild(row);
         });
     }
-    function invalidate(){tripGeneration++;tripController?.abort();proposalController?.abort();proposalController=null;proposal=null;$('closure-offer').classList.add('hidden');
+    function invalidate(){alternatives.clear();tripGeneration++;tripController?.abort();proposalController?.abort();proposalController=null;proposal=null;$('closure-offer').classList.add('hidden');
         if(!$('trip-preview-modal').classList.contains('hidden')){tripLayers?.clearLayers();$('trip-preview-legs').replaceChildren();$('trip-preview-status').textContent=text('경로가 변경되었습니다. 닫은 뒤 다시 조회하세요.','The route changed. Close this preview and request it again.');}}
     async function preferenceChanged(){
         const s=api.state(),mode=$('route-preference').value,budget=JourneyUpgrades.budget($('route-budget').value);
@@ -132,6 +195,7 @@ window.JourneyControls={create(api){
     $('btn-trip-preview').addEventListener('click',preview);
     function offer(message,enabled){$('closure-offer-text').textContent=message;$('closure-offer').classList.remove('hidden');$('btn-closure-accept').hidden=!enabled;$('btn-closure-accept').textContent=text('우회 경로 사용','Use detour');$('btn-closure-dismiss').textContent=text('나중에','Later');}
     async function considerClosure(traffic,remaining){
+        alternatives.clear();
         const s=snapshot(),key=JourneyUpgrades.closureKey(traffic);
         if(!key||!s.live||!s.realtime||!s.snapped||s.busy||s.free||navigator.onLine===false||s.now-s.fixAt>10000||!Number.isFinite(s.accuracy)||s.accuracy>35)return;
         if(`${key}:${s.routeKey}`===dismissedKey||s.now-lastProposalAt<300000)return;
@@ -161,5 +225,5 @@ window.JourneyControls={create(api){
         if(!JourneyUpgrades.proposalCurrent(p,snapshot(),distance)||!raw||JourneyUpgrades.closureKey(PublicTraffic.evaluate(raw,p.feeds))!==p.key||PublicTraffic.evaluate(p.candidate.raw,p.feeds).blocked){proposal=null;offer(text('위치·경로·통제 자료가 변경되어 제안이 만료됐습니다. 현재 위치에서 다시 탐색하세요.','Position, route or closure data changed; this proposal expired. Recalculate from your current position.'),false);return;}
         proposal=null;$('closure-offer').classList.add('hidden');await api.commit(p.data);
     });
-    return {render,invalidate,considerClosure,closePreview,arrival:()=>continuity?.arrival()};
+    return {render,invalidate,considerClosure,alternatives,closePreview,arrival:()=>continuity?.arrival()};
 }};

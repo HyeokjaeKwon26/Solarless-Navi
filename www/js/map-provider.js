@@ -67,7 +67,11 @@
             generation++;
             if(frame!==null)leaflet.Util.cancelAnimFrame(frame);
             frame=null;
-            return remove.call(this,map);
+            const result=remove.call(this,map);
+            // Leaflet can rotate/resize while detached in 3D. Recreate the padding
+            // and origin before the next GL map measures its canvas on add.
+            if(typeof this._initContainer==='function'&&!this._glMap&&!this._container?.isConnected)this._container=null;
+            return result;
         };
         layer._transitionEnd = function() {
             if(frame!==null)leaflet.Util.cancelAnimFrame(frame);

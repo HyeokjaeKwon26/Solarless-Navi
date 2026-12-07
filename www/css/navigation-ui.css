@@ -293,3 +293,17 @@ body:not(.pip-mode) .map-controls-group .map-floating-btn {width:46px;height:46p
 #sidebar-panel #route-preference-status {display:block;margin:6px 0 12px}
 #sidebar-panel .nav-btn.secondary {font-size:14px}
 #route-compare-modal .plan-card .plan-label {color:var(--blue)!important}
+#live-alternative:not([hidden]) {
+    display:flex;align-items:center;gap:6px;margin:0 6px;padding:8px;
+    color:#f8fafc;background:#102338;border:1px solid #45617a;border-radius:16px;
+    box-shadow:0 3px 12px #08152733;font:600 15px/1.25 var(--font-main);
+}
+#live-alternative div {flex:1;min-width:0;overflow-wrap:anywhere}
+#live-alternative svg {flex:none;background:#091b2c;border-radius:10px}
+#live-alternative strong {color:#fff}
+#live-alternative small::before {content:"";display:inline-block;width:17px;border-top:3px dashed #ff79b5;margin:0 5px 3px 0}
+@media(max-width:359px){#live-alternative svg{width:42px}}
+#live-alternative small {display:block;font-size:13px;font-weight:500;color:#cbd9e6;margin-top:3px}
+#live-alternative button {border:0;border-radius:12px;font:inherit;min-height:46px;min-width:48px;padding:0 11px;color:white;background:#28425a}
+#live-alternative #alternative-switch {color:#082934;background:#65edcc}
+@media(max-width:360px),(max-height:480px){#live-alternative:not([hidden]){font-size:13px;gap:4px}#live-alternative button{padding:0 7px}}

@@ -735,6 +735,16 @@
                     </div>
                 </div>
                 <div class="map-bottom-overlay-stack" id="map-bottom-overlay-stack" aria-live="polite">
+                    <section id="live-alternative" hidden aria-labelledby="alternative-gain">
+                        <svg viewBox="0 0 64 52" width="64" height="52" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                            <path id="alternative-current" stroke="#47bfff" stroke-width="3"/>
+                            <path id="alternative-path" stroke="#ff79b5" stroke-width="3.5" stroke-dasharray="4 5"/>
+                            <circle id="alternative-origin" r="3.5" fill="white"/>
+                        </svg>
+                        <div><strong id="alternative-gain"></strong><small id="alternative-context"></small></div>
+                        <button type="button" id="alternative-keep"></button>
+                        <button type="button" id="alternative-switch"></button>
+                    </section>
                     <div id="route-preview-status" class="route-preview-status" role="status" hidden></div>
                     <div id="cached-preview-status" class="route-preview-status" role="status" hidden></div>
                     <div class="map-attribution" id="map-attribution" aria-label="Map attribution">
@@ -912,6 +922,7 @@
     <script src="js/segment-eta.js"></script>
     <script src="js/eta-learning.js"></script>
     <script src="js/journey-upgrades.js"></script>
+    <script src="js/live-alternatives.js"></script>
     <script src="js/journey-controls.js"></script>
     <script src="js/journey-preparation.js"></script>
     <script src="js/parking-memory.js"></script>
