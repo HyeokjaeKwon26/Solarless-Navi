@@ -1,6 +1,6 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)**　·　[앱 소개와 화면 보기](https://hyeokjaekwon26.github.io/Solarless-Navi/)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
@@ -319,7 +319,7 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)** · [Project page](https://hyeokjaekwon26.github.io/Solarless-Navi/?lang=en) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)
+**[Download the signed Android APK · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
