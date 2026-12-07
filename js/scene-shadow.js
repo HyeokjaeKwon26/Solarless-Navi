@@ -1992,6 +1992,12 @@
         const direction = { x: Math.sin(Number(sunPosition.azimuth) * RAD), y: Math.cos(Number(sunPosition.azimuth) * RAD) };
         const segmentCoverage = getSegmentCoverage(scene, segmentIndex);
         const roadElevation = nearestTerrainElevation(point, scene);
+        // Relative to the local road DEM, never GPS altitude. A block must
+        // survive plausible seated eye heights and modest lane/snap offsets.
+        const eye = 1.5, lowEye = 1.1, highEye = 2.1;
+        const slope = Math.tan(Number(sunPosition.altitude) * RAD);
+        const lowSun = sunPosition.altitude > 0 && sunPosition.altitude <= 20;
+        const offset = lowSun ? 3 : 0;
         let tunnel = false;
         for (const tunnelData of segmentCoverage.tunnels ? (scene.tunnels || []) : []) {
             if (distanceToPolyline(point, tunnelData.line) < 14 || distanceToPolyline(projectPoint(Number(p2[0]), Number(p2[1]), origin), tunnelData.line) < 14) {
@@ -2021,7 +2027,7 @@
                 // a conservative local reference; never use an unrelated
                 // first sample or an implicit zero for fetched buildings.
                 const roadZ = finite(roadElevation) ? Number(roadElevation) : Number(building.ground);
-                const lineZ = roadZ + Math.tan(Number(sunPosition.altitude) * RAD) * hitDistance;
+                const lineZ = roadZ + eye + slope * hitDistance;
                 const heightLower = finite(building.heightLower) ? Number(building.heightLower) : Number(building.height || 0);
                 const heightUpper = finite(building.heightUpper) ? Number(building.heightUpper) : Number(building.height || 0);
                 const minHeightLower = finite(building.minHeightLower) ? Number(building.minHeightLower) : Number(building.minHeight || 0);
@@ -2039,17 +2045,25 @@
                 // height difference between road and building ground. Apply it
                 // once (not once per endpoint) to avoid double-counting the
                 // same relative-error specification.
-                const robustLowerMargin = lowerMargin - groundRelativeErrorM;
-                const possibleUpperMargin = upperMargin + groundRelativeErrorM;
+                const robustLowerMargin = lowerMargin - groundRelativeErrorM - (highEye - eye) - offset * slope;
+                const possibleUpperMargin = upperMargin + groundRelativeErrorM + (eye - lowEye) + offset * slope;
                 const robustBottom = Number(building.ground) + minHeightUpper + groundRelativeErrorM;
                 const possibleBottom = Number(building.ground) + minHeightLower - groundRelativeErrorM;
-                const rayAboveRobustBottom = lineZ >= robustBottom - 1.5;
-                const rayAbovePossibleBottom = lineZ >= possibleBottom - 1.5;
+                const rayAboveRobustBottom = lineZ - (eye - lowEye) - offset * slope >= robustBottom - 1.5;
+                const rayAbovePossibleBottom = lineZ + (highEye - eye) + offset * slope >= possibleBottom - 1.5;
                 buildingClearanceMarginM = buildingClearanceMarginM === null
                     ? robustLowerMargin : Math.max(buildingClearanceMarginM, robustLowerMargin);
                 // A robust block must survive both the lower-height envelope
                 // and the relative DEM ground-height error.
                 if (rayAboveRobustBottom && robustLowerMargin >= 1.5) {
+                    // A ray grazing the side of a building cannot certify a
+                    // shaded lane. Check both sides only for likely blocks.
+                    if (offset && ![-offset, offset].every(d => {
+                        const p = {x:point.x - direction.y*d, y:point.y + direction.x*d};
+                        const hit = intersectRayWithPolygon(p, direction, building.polygon, MAX_SHADOW_RAY_DISTANCE_METERS);
+                        return hit !== null && roadZ + highEye + slope*(hit + offset) + 1.5 <= Number(building.ground) + heightLower - groundRelativeErrorM
+                            && roadZ + lowEye + slope*(hit - offset) >= robustBottom - 1.5;
+                    })) { buildingUncertain = true; continue; }
                     buildingBlocked = true;
                     break;
                 }
@@ -2067,15 +2081,15 @@
             const terrainError = Number(scene.uncertaintyModel && scene.uncertaintyModel.terrain &&
                 scene.uncertaintyModel.terrain.relativeVerticalErrorM);
             const terrainDecision = classifyTerrainRayOcclusion(
-                Number(roadElevation), Number(sunPosition.altitude), profile.distances, profile.elevations,
-                Number.isFinite(terrainError) ? terrainError : 2
+                Number(roadElevation) + eye, Number(sunPosition.altitude), profile.distances, profile.elevations,
+                (Number.isFinite(terrainError) ? terrainError : 2) + (highEye - eye) + offset * slope
             );
             terrainBlocked = terrainDecision.blocked;
             terrainUncertain = terrainDecision.uncertain;
             terrainClearanceMarginM = terrainDecision.maxClearanceM;
         }
         const uncertainty = {
-            buildingUncertain, terrainUncertain,
+            eyeHeightM: eye, positionMarginM: offset, buildingUncertain, terrainUncertain,
             buildingClearanceMarginM, buildingGroundRelativeErrorM, terrainClearanceMarginM,
             model: scene.uncertaintyModel && scene.uncertaintyModel.version || 'legacy'
         };

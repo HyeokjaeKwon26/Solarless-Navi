@@ -32,6 +32,7 @@ window.SettingsLayout=(()=>{
         $('settings-voice-summary').textContent=ko?'안내 목소리 · 선택·미리 듣기':'Guidance voices · select and preview';
         for(const [id,a,b] of links)$('settings-go-'+id).textContent=ko?a:b;
         panel.dataset.settingsView=view;
+        window.NaviUI?.translate();
         for(const name of ['basic','all'])$('settings-'+name).setAttribute('aria-pressed',String(view===name));
     }
     function select(next){

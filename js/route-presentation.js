@@ -12,7 +12,7 @@
         const knownShade = typeof segment?.occlusionRatio === 'number' && Number.isFinite(segment.occlusionRatio);
         const forecast = segment?.irradiance?.model === 'OPEN_METEO_FORECAST';
         const high = risk > .45;
-        const uncertain = high && (!knownShade || !forecast);
+        const uncertain = high && (!knownShade || !forecast || !!segment.peripheralGlare || !!segment.shadeBoundary);
         return { risk, uncertain, warningRisk: high && !uncertain ? risk : 0 };
     }
     function segmentColor(segment) {
@@ -116,7 +116,7 @@
     function labels(language) {
         return String(language).startsWith('ko') ? {
             title: '경로 색상 범례', button: '범례', close: '닫기',
-            items: ['주황 · 기상·차폐 분석상 눈부심 가능성이 높은 구간', '노랑 점선 · 눈부심 가능성은 있으나 차폐 또는 기상 미확인', '보라 · 건물·지형 분석에서 그늘로 계산된 구간',
+            items: ['주황 · 기상·차폐 분석상 눈부심 가능성이 높은 구간', '노랑 점선 · 낮은 해의 측면 눈부심, 그늘 경계 또는 차폐·기상 미확인', '보라 · 건물·지형 분석에서 그늘로 계산된 구간',
                 '청록 · 간이 추정으로 그늘 가능성이 높은 구간', '파랑 · 기본 구간 (그늘·눈부심 없음의 보장은 아님)', '회색 점선 · 선택하지 않은 후보 경로'],
             note: '교통 정체 표시가 아닙니다. 예상 통과 시각과 지도·기상 데이터를 이용한 추정이며 현장 측정이 아닙니다. 나무·차량·실제 구름은 다를 수 있습니다. 노랑 점선은 눈부심이 없다는 뜻이 아닙니다.',
             saver: '절전모드에서는 지도가 흑백으로 표시됩니다.',
@@ -124,7 +124,7 @@
             previewAddress: '지정한 출발지의 미리보기 · 실제 안내는 현재 GPS에서 시작합니다.'
         } : {
             title: 'Route colors', button: 'Colors', close: 'Close',
-            items: ['Orange · Higher glare potential using weather and occlusion estimates', 'Yellow dashed · Possible glare; shade or weather unverified', 'Purple · Shade calculated from buildings or terrain',
+            items: ['Orange · Higher glare potential using weather and occlusion estimates', 'Yellow dashed · Possible glare from low side sun, shade edges or unverified shade/weather', 'Purple · Shade calculated from buildings or terrain',
                 'Teal · Shade suggested by a simpler estimate', 'Blue · Default segment (does not guarantee shade or no glare)', 'Gray dashed · Unselected alternative route'],
             note: 'These colors do not show traffic congestion. Estimates use expected passing time, map and weather data, not field-verified shade. Trees, vehicles and actual clouds may differ. Yellow dashed does not mean glare-free.',
             saver: 'Battery saver displays the map in grayscale.',

@@ -172,20 +172,29 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
         };
         setGlareFixture(600,0);
     });
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('banner-desc').textContent;})).toContain('Glare predicted');
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).toContain('Glare predicted');
     await expect(page.locator('#map path[stroke="#f59e0b"]').first()).toBeAttached();
     expect(await page.evaluate(()=>glareVoiceCalls)).toBeGreaterThan(0);
-    await page.evaluate(()=>setGlareFixture(0,0));
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('banner-desc').textContent;})).not.toContain('Glare predicted');
+    await expect(page.locator('#sun-warning')).toBeVisible();
+    await expect(page.locator('#banner-desc')).not.toContainText('Glare predicted');
+    await page.evaluate(()=>{
+        SunCalc.getPosition=()=>({azimuth:30,altitude:9});
+        setGlareFixture(500,0);
+    });
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).toContain('possible side glare');
+    await expect(page.locator('#map path[stroke="#eab308"][stroke-dasharray="7 7"]').first()).toBeAttached();
+    expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
+    await page.evaluate(()=>{SunCalc.getPosition=()=>({azimuth:0,altitude:10});setGlareFixture(0,0);});
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).not.toContain('Glare predicted');
     await expect(page.locator('#map path[stroke="#f59e0b"]')).toHaveCount(0);
     expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
     await page.evaluate(()=>setGlareFixture(600,null));
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('banner-desc').textContent;})).toContain('shade/weather unverified');
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).toContain('shade/weather unverified');
     await expect(page.locator('#map path[stroke="#eab308"][stroke-dasharray="7 7"]').first()).toBeAttached();
     expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
     await page.screenshot({path:test.info().outputPath('glare-uncertain.png')});
     await page.evaluate(()=>setGlareFixture(600,1));
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('banner-desc').textContent;})).not.toContain('Possible glare');
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).not.toContain('Possible glare');
     await expect(page.locator('#map path[stroke="#7c3aed"]').first()).toBeAttached();
     expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
     await expect.poll(()=>page.evaluate(()=>{
@@ -264,14 +273,16 @@ async function installClosureFixture(page){
 test('route preference and detour budget persist and remain usable on a narrow screen',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');
     await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#mobile-toggle-panel').click();
-    await page.locator('#route-preference').selectOption('simple');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
-    await page.locator('#route-budget').selectOption('2');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
-    await page.setViewportSize({width:320,height:740});await page.locator('#route-preference').scrollIntoViewIfNeeded();
-    const box=await page.locator('#route-preference').boundingBox();expect(box.x+box.width).toBeLessThanOrEqual(321);expect(box.height).toBeGreaterThanOrEqual(44);
+    await page.locator('#route-preference-simple').click();await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.locator('#route-budget-2').click();await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.setViewportSize({width:320,height:740});await page.locator('#route-preference-choices').scrollIntoViewIfNeeded();
+    const box=await page.locator('#route-preference-simple').boundingBox();expect(box.x+box.width).toBeLessThanOrEqual(321);expect(box.height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('#route-preference-status')).toContainText('turns');
     await page.screenshot({path:test.info().outputPath('route-preference-320.png')});
     await page.reload();await page.locator('#mobile-toggle-panel').click();
-    await expect(page.locator('#route-preference')).toHaveValue('simple');await expect(page.locator('#route-budget')).toHaveValue('2');expect(state.errors).toEqual([]);
+    await expect(page.locator('#route-preference')).toHaveValue('simple');await expect(page.locator('#route-budget')).toHaveValue('2');
+    await expect(page.locator('#route-preference-simple')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#route-budget-2')).toHaveAttribute('aria-pressed','true');expect(state.errors).toEqual([]);
 });
 
 test('entire journey shows every leg and total, supports reordering, and refuses moving leg transition',async({page})=>{
@@ -978,7 +989,7 @@ test('everyday settings group common controls and preserve all tools without sta
     const state=await fixtures(page,{brokenMap:true,everydaySettings:true});await page.goto('./');
     await page.locator('#mobile-toggle-panel').click();await expect(page.locator('#settings-basic')).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('#time-slider')).toBeHidden();await expect(page.locator('#btn-drive-record')).toBeHidden();
-    await page.locator('#settings-go-route').click();await expect(page.locator('#route-preference')).toBeVisible();
+    await page.locator('#settings-go-route').click();await expect(page.locator('#route-preference-choices')).toBeVisible();
     await expect(page.locator('#toggle-toll-free')).toBeAttached();
     await page.locator('#settings-go-voice').click();await expect(page.locator('#speech-voice-ko')).toBeVisible();
     await expect(page.locator('#speech-pitch')).toBeHidden();
@@ -1006,7 +1017,7 @@ test('everyday settings shortcuts fit narrow and landscape screens with usable t
 test('easier driving selection explains verified tradeoffs and the fastest fallback',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,everydaySettings:true});await captureJourneyControls(page);
     await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
-    await page.locator('#mobile-toggle-panel').click();await page.locator('#route-preference').selectOption('simple');
+    await page.locator('#mobile-toggle-panel').click();await page.locator('#route-preference-simple').click();
     await expect(page.locator('#route-preference-status')).toContainText('No sufficiently simpler');
     await expect(page.locator('#route-preference-status')).toContainText('20%');
     await page.evaluate(()=>{
@@ -2135,6 +2146,9 @@ test('arrival keeps the same GPS watch and screen lock until the driver stops fr
     })).toEqual([true,true,null,null,null,1,true,{requested:1,released:0},[true]]);
     await page.locator('#btn-arrival-summary').click();
     await expect(page.locator('#arrival-dest-name')).toContainText('Nearby');
+    await expect(page.locator('#arrival-val-mode')).not.toContainText('Glare-Free');
+    await expect(page.locator('#arrival-reason')).toContainText('Actual glare was not measured');
+    await expect(page.locator('#arrival-val-score')).toHaveText(/\d+ (s|min)/);
     await page.locator('#parking-stopped').check();
     await page.locator('#btn-save-parking').click();
     await expect(page.locator('#arrival-parking-status')).toContainText('Parking location saved');
@@ -2436,8 +2450,11 @@ test('reliability junction schematic fits a narrow phone and hides for uncertain
     await expect.poll(()=>page.evaluate(()=>{testGps.emit();return journeyTestApi.state().snapped;})).toBe(true);
     await expect(page.locator('#junction-schematic')).toBeVisible();await expect(page.locator('#junction-schematic svg polyline')).toHaveCount(1);
     const b=await page.locator('#mobile-turn-banner').boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(320);
-    await expect(page.locator('#btn-map-tools')).toBeVisible();
-    const topButton=await page.locator('#btn-map-tools').boundingBox();expect(topButton.y).toBeGreaterThanOrEqual(b.y+b.height);
+    // The shorter two-column banner may now leave room for the full rail.
+    const tools=page.locator('.map-controls-group .map-floating-btn:visible');
+    await expect(tools.first()).toBeVisible();
+    const firstY=await tools.evaluateAll(nodes=>Math.min(...nodes.map(el=>el.getBoundingClientRect().top)));
+    expect(firstY).toBeGreaterThanOrEqual(b.y+b.height);
     await expect(page.locator('#btn-recenter-gps')).toBeVisible();
     await page.screenshot({path:'.codex-remote-attachments/junction-1.3.24-'+test.info().project.name+'.png'});
     await expect.poll(()=>page.evaluate(()=>{testGps.emit({accuracy:200});return document.getElementById('junction-schematic').hidden;})).toBe(true);await expect(page.locator('#junction-schematic')).toBeHidden();expect(state.errors).toEqual([]);
@@ -2710,13 +2727,13 @@ test('Korean glare review switches between real Chicago itineraries without chan
     },require('../../docs/data/us-route-candidates.json').routes['MW-S']);
     await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
     await expect(page.locator('#route-compare-summary')).toContainText('+1분 26초');
-    await expect(page.locator('#glare-total')).toContainText('1분 28초');
-    await expect(page.locator('#glare-longest')).toContainText('1분 3초');
+    await expect(page.locator('#glare-total')).toContainText('1분 36초');
+    await expect(page.locator('#glare-longest')).toContainText('1분 4초');
     await page.screenshot({path:test.info().outputPath('chicago-detour-ko.png')});
     const fastest=await page.locator('#route-compare-select option').filter({hasText:'최단시간'}).getAttribute('value');
-    await page.locator('#route-compare-select').selectOption(fastest);
-    await expect(page.locator('#glare-total')).toContainText('8분 9초');
-    await expect(page.locator('#glare-longest')).toContainText('3분 24초');
+    await page.locator('#compare-cards button[value="'+fastest+'"]').click();
+    await expect(page.locator('#glare-total')).toContainText('8분 52초');
+    await expect(page.locator('#glare-longest')).toContainText('3분 36초');
     await page.locator('#glare-longest').click();
     await expect(page.locator('#glare-position')).toContainText('눈부심 가능');
     await page.locator('#route-compare-close').click();
@@ -2904,7 +2921,7 @@ test('departure window calculates offline, switches time and restores the origin
     await page.goto('./');
     await page.locator('#btn-toggle-lang').click();
     await page.evaluate(raw=>{
-        const analyzed=ShadowRouter.analyzeRouteSegments(raw.geometry.coordinates,new Date('2026-12-21T15:00:00Z'),
+        const analyzed=ShadowRouter.analyzeRouteSegments(raw.geometry.coordinates,new Date('2026-12-21T14:45:00Z'),
             Math.round(raw.duration),raw.legs.flatMap(l=>l.steps));
         const r=window.realTrip={id:'west',durationSec:Math.round(raw.duration),distanceMeters:raw.distance,
             analysisMode:'heuristic',analyzed,raw};
@@ -2918,19 +2935,19 @@ test('departure window calculates offline, switches time and restores the origin
     await expect(pick).toBeVisible({timeout:10000});
     await expect(page.locator('#departure-bars span')).toHaveCount(13);
     await expect(page.locator('#departure-method')).toContainText('맑은 하늘');
-    await expect(total).toContainText('2분 13초');
+    await expect(total).toContainText('2분 52초');
     await page.locator('#departure-suggest').click();
     await expect(pick).toHaveValue('2');
-    await expect(total).toContainText('1분 9초');
-    await expect(page.locator('#departure-time')).toContainText('15:10');
+    await expect(total).toContainText('2분 21초');
+    await expect(page.locator('#departure-time')).toContainText('오후 2:55');
     await page.screenshot({path:test.info().outputPath('departure-compare.png')});
     await page.setViewportSize({width:320,height:740});
     await page.locator('#departure-limit').selectOption('60');
     await pick.focus();
     await page.keyboard.press('End');
-    await expect(page.locator('#departure-time')).toContainText('16:00');
-    await expect(total).toContainText('2분 40초');
-    await expect(page.locator('#departure-arrival')).toContainText('17:47');
+    await expect(page.locator('#departure-time')).toContainText('오후 3:45');
+    await expect(total).toContainText('2분 46초');
+    await expect(page.locator('#departure-arrival')).toContainText('오후 5:32');
     await page.evaluate(()=>RouteCompareView.refresh([realTrip],realTrip,realTrip));
     await expect(pick).toHaveValue('12');
     await page.locator('#glare-longest').click();

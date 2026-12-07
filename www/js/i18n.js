@@ -119,8 +119,8 @@ window.I18n = (function () {
             arrivalLblTime: "주행 시간",
             arrivalLblDist: "주행 거리",
             arrivalLblMode: "선택 경로 모드",
-            arrivalLblScore: "쾌적도 보호",
-            arrivalScoreComfort: "태양 노출 추정 지표 ✨",
+            arrivalLblScore: "마지막 경로의 예상 눈부심",
+            arrivalScoreComfort: "자료 없음",
             arrivalBtnConfirm: "지도로 돌아가기",
             // Turn-by-turn maneuver keys
             turnLeft: "좌회전",
@@ -212,7 +212,7 @@ window.I18n = (function () {
             elevationLbl: "Sun Elevation Angle",
             trafficCardTitle: "OSRM Profile ETA Estimates",
             fastestTitle: "Fastest Route",
-            glareTitle: "Glare-Free Route",
+            glareTitle: "Less glare",
             shadeTitle: "Shade-Priority Route",
             fastestDesc: "OSRM baseline route",
             glareDesc: "Lower estimated glare possibility",
@@ -268,8 +268,8 @@ window.I18n = (function () {
             arrivalLblTime: "Trip Time",
             arrivalLblDist: "Distance",
             arrivalLblMode: "Selected Route",
-            arrivalLblScore: "Comfort Level",
-            arrivalScoreComfort: "Estimated solar exposure metric ✨",
+            arrivalLblScore: "Predicted glare · last route",
+            arrivalScoreComfort: "Unavailable",
             arrivalBtnConfirm: "Back to map",
             // Turn-by-turn maneuver keys
             turnLeft: "Turn left",
@@ -499,7 +499,7 @@ window.I18n = (function () {
         setElemText('arrival-lbl-dist', dict.arrivalLblDist);
         setElemText('arrival-lbl-mode', dict.arrivalLblMode);
         setElemText('arrival-lbl-score', dict.arrivalLblScore);
-        setElemText('arrival-val-score', dict.arrivalScoreComfort);
+        if (!document.getElementById('arrival-val-score')?.dataset.hasEstimate) setElemText('arrival-val-score', dict.arrivalScoreComfort);
         setElemText('arrival-btn-confirm-text', dict.arrivalBtnConfirm);
 
         const compassTag = document.getElementById('compass-mode-tag');

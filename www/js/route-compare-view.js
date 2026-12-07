@@ -4,6 +4,7 @@
     const t = (ko, en) => root.I18n.getLanguage().startsWith('ko') ? ko : en;
     const duration = seconds => root.RoutePresentation.elapsedLabel(seconds, root.I18n.getLanguage());
 
+    const timeLabel=date=>date.toLocaleTimeString(t('ko-KR','en-US'),{hour:'numeric',minute:'2-digit',hour12:true});
     function close() {
         if (!modal) return;
         cancelComparison?.();
@@ -46,7 +47,7 @@
         const clock=(start,seconds)=>{
             const date=new Date(start+seconds*1000);
             const day=date.toDateString()===new Date(start).toDateString()?'':t(' 다음 날',' +1 day');
-            return date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+day;
+            return timeLabel(date)+day;
         };
         function leave(choice) {
             cancel();
@@ -174,7 +175,7 @@
         const dialog=el('route-compare-select').closest('.map-review-card');
         const cache=new WeakMap();
         let analysis, worker, timeout, data, selected=0, frame, tripSeconds, tiles, preview, reference;
-        const clock=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+        const clock=ms=>timeLabel(new Date(ms));
         function cancel() {
             clearTimeout(timeout);
             cancelAnimationFrame(frame);
@@ -314,7 +315,8 @@
             const open=section.hidden;
             section.hidden=!open;
             toggle.setAttribute('aria-expanded',String(open));
-            toggle.textContent=open?t('경로 비교로','Back to routes'):t('출발 시각 비교','Compare departures');
+            toggle.setAttribute('aria-pressed',String(open));
+            el('route-tab').setAttribute('aria-pressed',String(!open));
             dialog.classList.toggle('comparing-departures',open);
             el('compare-details').hidden=open;
             if (open) start();
@@ -373,6 +375,8 @@
                     <p id="plan-method"></p>
                 </section>
                 <button id="flex-offer" type="button" hidden></button>
+                <div id="compare-tabs"><button id="route-tab" aria-pressed="true">${t('경로 비교','Routes')}</button></div>
+                <div id="compare-cards"></div>
                 <select id="route-compare-select" aria-labelledby="route-compare-title"></select>
                 <div class="compare-mode">
                     <p id="route-compare-summary"></p>
@@ -432,6 +436,11 @@
         document.body.append(modal);
         const el = id => modal.querySelector('#' + id);
         const select = el('route-compare-select'), slider = el('glare-scrubber');
+        const tab=el('route-tab'), timeTab=el('departure-toggle');
+        el('compare-tabs').append(timeTab);
+        el('compare-tabs').after(el('flex-offer'));
+        modal.querySelector('.map-review-card').append(el('comparison-action'));
+        tab.onclick=()=>{if(!el('departure-window').hidden)timeTab.click();};
         const longest = el('glare-longest'), overview = el('glare-overview');
         const panel = el('glare-review'), track = panel.querySelector('canvas');
         el('route-compare-close').onclick = close;
@@ -529,6 +538,7 @@
             const previousId = route?.id;
             const elapsed = Number(slider.value);
             route = groups[Number(select.value)]?.route;
+            for(const b of el('compare-cards').children)b.setAttribute('aria-pressed',String(b.value===select.value));
             if (!route) return;
             deadline=choice?.deadline;
             el('comparison-action').hidden=!actions;
@@ -635,6 +645,7 @@
                 }
             }
             select.replaceChildren();
+            el('compare-cards').replaceChildren();
             for (const [i, group] of groups.entries()) {
                 const option = document.createElement('option');
                 option.value = i;
@@ -645,6 +656,10 @@
                 option.textContent = [label, Math.round(group.route.durationSec/60) + t('분',' min'),
                     root.NavigationUnits.distance(group.route.distanceMeters,{long:true})].join(' · ');
                 select.append(option);
+                const b=document.createElement('button');
+                b.type='button'; b.value=i; b.textContent=option.textContent.split(' · ').join('\n');
+                b.onclick=()=>{select.value=b.value;select.onchange();};
+                el('compare-cards').append(b);
             }
             select.value = Math.max(0,groups.findIndex(g => g.members.some(r => r.id === id)));
             draw(true);
@@ -652,7 +667,7 @@
         select.onchange = () => { manualChoice = true; draw(); };
         refresh(routes,baseline,selected);
         if (compareTimes) el('departure-toggle').click();
-        select.focus();
+        (compareTimes ? timeTab : el('compare-cards').querySelector('[aria-pressed=true]') || tab).focus({preventScroll:true});
     }
     root.RouteCompareView = { show,close,refresh:(...args)=>refresh?.(...args) };
 })(window);

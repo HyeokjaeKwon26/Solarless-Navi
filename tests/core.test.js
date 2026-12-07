@@ -171,7 +171,11 @@ test('departure windows match full route recalculation at every offset on a wint
         assert.equal(row.longest,metric.longestSeconds);
         assert.ok(full.segments.every((s,i)=>row.high[i]===Number(s.segmentDurationSec>0 && s.glareRisk>.45)));
     }
-    assert.equal(result.rows[Departures.recommend(result.rows,15)].minutes,10);
+    // In this slot the added low-sun exposure leaves <30 s to save.
+    assert.ok(result.rows.slice(1,4).every(row=>result.rows[0].strong-row.strong<30));
+    assert.equal(result.rows[Departures.recommend(result.rows,15)].minutes,0);
+    const earlier=Departures.compare(Departures.prepare(at(-15)));
+    assert.equal(earlier.rows[Departures.recommend(earlier.rows,15)].minutes,10);
     assert.equal(Departures.recommend(result.rows,0),0);
 });
 
@@ -299,6 +303,56 @@ test('live glare preserves forecast and expires original shadow time without ren
         const unknown=ShadowRouter.refreshGlareSegments([{...base,occlusionRatio:null}],0,0,at,{dni:600})[0];
         assert.equal(unknown.occlusionRatio,null);
     } finally {sandbox.SunCalc.getPosition=originalSun;sandbox.WeatherRadiation.interpolateAt=originalForecast;}
+});
+
+test('low winter sun is screened as possible side glare, while dim, behind, high and blocked sun stay out', () => {
+    const p=require('../js/route-presentation.js');
+    const sun={azimuth:228,altitude:9}, light={model:'OPEN_METEO_FORECAST',dni:498};
+    const segment={...SolarPhysics.drivingGlare(254,sun,light,0),irradiance:light,occlusionRatio:0};
+    assert.ok(SolarPhysics.disabilityGlare(254,sun,light,0).normalizedPotential<.45);
+    assert.equal(segment.peripheralGlare,true);
+    assert.equal(p.segmentStyle(segment).dashArray,'7 7');
+    assert.equal(p.assessment(segment).warningRisk,0);
+    for(const [heading,altitude,dni,occlusion] of [[254,9,70,0],[80,9,498,0],[254,45,498,0],[254,9,498,1],[254,-3,498,0],[290,9,498,0]]) {
+        const s=SolarPhysics.drivingGlare(heading,{...sun,altitude},{dni},occlusion);
+        assert.equal(s.peripheralGlare,false);
+        assert.ok(s.glareRisk<.45);
+    }
+    const direct=SolarPhysics.drivingGlare(228,sun,light,0);
+    assert.equal(direct.peripheralGlare,false);
+    assert.ok(p.assessment({...segment,...direct}).warningRisk>.45);
+    const route=(id,heading)=>({id,durationSec:100,analyzed:{segments:[
+        {...SolarPhysics.drivingGlare(heading,sun,light,0),segmentDurationSec:100}
+    ]}});
+    assert.equal(ShadowRouter.selectRouteRoles([route('open',254),route('away',310)]).glareFree.id,'away');
+});
+
+test('a low sun shadow cannot outlive its original ray or survive a mixed road edge', () => {
+    const at=new Date('2026-12-07T20:06:00Z');
+    const s={heading:254,passTime:at,p1:[42.34,-71.14],p2:[42.34,-71.141],
+        lowSun:true,segmentDurationSec:20,occlusionRatio:1,confirmedShade:true,shadeSource:'building',irradiance:{dni:500}};
+    const live=delay=>ShadowRouter.refreshGlareSegments([s],0,0,new Date(+at+delay),null)[0];
+    assert.equal(live(30000).glareRisk,0);
+    assert.equal(live(30001).occlusionRatio,null);
+    assert.ok(live(30001).glareRisk>.45);
+    const mixed=ShadowRouter.mapPrecisionAnalysisToOriginalGeometry({segments:[{...s,occlusionRatio:0},s]},
+        {segments:[s]},[[-71.14,42.34],[-71.141,42.34]],{distances:[0,20,82],coordinates:[]}).segments[0];
+    assert.equal(mixed.confirmedShade,false);
+    assert.equal(mixed.shadeBoundary,true);
+    assert.equal(mixed.occlusionRatio,null);
+    assert.ok(mixed.glareRisk>.45);
+});
+
+test('position and eye-height envelope rejects a grazing building while retaining a wide barrier',()=>{
+    const scene={origin:{lat:0,lng:0},coverage:{buildings:true},buildings:[]};
+    const hit=(y,h)=>{
+        scene.buildings=[{ground:0,height:h,polygon:[{x:30,y:-y},{x:45,y:-y},{x:45,y},{x:30,y}]}];
+        return SceneShadow.getSegmentOcclusion([0,0],[0,.0001],{altitude:9,azimuth:90},scene,0);
+    };
+    assert.equal(hit(2,20).occlusionRatio,null);
+    assert.equal(hit(8,7).occlusionRatio,null);
+    assert.equal(hit(8,20).occlusionRatio,1);
+    assert.equal(hit(8,20).uncertainty.eyeHeightM,1.5);
 });
 
 test('precision remapping replaces heuristic glare with the refined occlusion', () => {
@@ -764,7 +818,11 @@ test('v3 building envelope never turns a marginal height into confirmed shade', 
     const robust = SceneShadow.getSegmentOcclusion(
         [0, 0], [0.00001, 0], { altitude: 2, azimuth: 90 }, scene, 0
     );
-    assert.equal(robust.shadeState, 'confirmed-shade');
+    // Only the pavement is robustly shaded under the 3 m lower bound.
+    assert.equal(robust.shadeState, 'uncertain');
+    scene.buildings[0].heightLower=6;
+    assert.equal(SceneShadow.getSegmentOcclusion([0,0],[.00001,0],
+        {altitude:2,azimuth:90},scene,0).shadeState, 'confirmed-shade');
 });
 
 test('v3 building shade remains uncertain when relative DEM ground error crosses the ray', () => {
@@ -3038,7 +3096,7 @@ test('heading-up gestures compensate CSS rotation and route preview frames both 
     assert.ok(appSource.includes("wrapper.classList.remove('user-map-panning', 'manual-rotation-gesture')"));
 });
 
-test('live navigation auto-recenters after map exploration and cycles two large summary values', () => {
+test('live navigation auto-recenters after map exploration and renders steady totals', () => {
     const appSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
@@ -3048,7 +3106,7 @@ test('live navigation auto-recenters after map exploration and cycles two large 
     assert.ok(appSource.includes("map.on('dragend'"));
     assert.ok(appSource.includes("map.on('zoomend'"));
     assert.ok(appSource.includes('setInterval(() =>'));
-    assert.ok(appSource.includes('const ROUTE_SUMMARY_CYCLE_MS = 6000'));
+    assert.ok(!appSource.includes('routeSummaryCycleTimer'));
     assert.ok(appSource.includes("isKo ? '분' : ' min'"));
     assert.equal((html.match(/data-summary-page="0"/g) || []).length, 3);
     assert.equal((html.match(/data-summary-page="1"/g) || []).length, 3);

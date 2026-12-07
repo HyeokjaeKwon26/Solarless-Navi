@@ -19,6 +19,7 @@ window.JourneyControls={create(api){
         for(const [i,label] of (ko()?['최단시간','운전하기 편한 경로','역광 회피','그늘 우선']:['Fastest','Easier driving','Avoid glare','Prefer shade']).entries())$('route-preference').options[i].textContent=label;
         $('route-preference').value=s.mode;$('route-budget').value=String(s.budget);
         for(const o of $('route-budget').options)o.textContent=`${o.value} ${ko()?'분':'min'}`;
+        window.NaviUI?.preferences();
         const choice=s.route&&s.data?.routes?.fastest?JourneyUpgrades.comfort(s.data.routes.fastest,s.route,s.budget):null;
         const comfort=s.mode==='simple'&&s.route ? (choice?.eligible
             ?text(`최단 대비 +${Math.max(0,choice.extraSeconds/60).toFixed(1)}분 · 회전 ${choice.turnsSaved>=0?'-':'+'}${Math.abs(choice.turnsSaved)}회 · 연속 회전 ${choice.rapidTurnsSaved>=0?'-':'+'}${Math.abs(choice.rapidTurnsSaved)}회 · 유턴 ${choice.uturnsSaved>=0?'-':'+'}${Math.abs(choice.uturnsSaved)}회 · 급회전 ${-choice.sharpTurnsSaved}회 · 분기 ${-choice.branchesSaved}회. `,

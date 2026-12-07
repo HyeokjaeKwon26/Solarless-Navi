@@ -34,8 +34,14 @@
     function status(next){state=next;if(!initialized)return;const note=$('map-detail-status'),parts=[];
         if(next.arrival)parts.push(next.confirmed?t('선택한 차량 입구','Selected vehicle entrance'):t('도착점 · 차량 입구 미확인','Arrival pin · entrance unverified'));
         if(next.arrival&&next.gap>10)parts.push(t('점선은 도착점과 경로 끝의 차이 · 주행 경로 아님','Dashed connector is the gap to the pin, not a driving route'));
-        if(next.shade&&!next.reduced)parts.push(t('그늘 띠: 보라 예상 그늘 · 노랑 노출 · 회색 자료 부족','Shade band: purple predicted shade · yellow exposed · gray unknown'));
-        if(next.terrain)parts.push(t('지형: Mapterhorn · 경사 과장 없음','Terrain: Mapterhorn · true-scale elevation'));
+        const key=$('legend-extras') || document.createElement('p');
+        if(!key.id){key.id='legend-extras';$('route-legend-note').before(key);}
+        const layers=[];
+        if(next.shade&&!next.reduced)layers.push(t('그늘 띠: 보라 예상 그늘 · 노랑 노출 · 회색 자료 부족','Shade band: purple predicted shade · yellow exposed · gray unknown'));
+        if(next.terrain)layers.push(t('지형: Mapterhorn · 경사 과장 없음','Terrain: Mapterhorn · true-scale elevation'));
+        const textKey=layers.join(' · ');
+        if(key.textContent!==textKey)key.textContent=textKey;
+        key.hidden=!textKey;
         if(next.terrainFailed)parts.push(t('지형 자료 없음 · 평면 지도 유지','Terrain unavailable · flat map retained'));
         if(next.reduced)parts.push(t('지도 추가 표현 자동 축소','Extra map detail reduced'));
         if(root.MapCache.status().offline)parts.push(t('저장 지도 사용 중 · 최신 도로 미확인','Using cached map · road freshness unverified'));

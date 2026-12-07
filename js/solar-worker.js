@@ -226,7 +226,8 @@ self.onmessage = function (e) {
         const confirmedOcclusion = sceneResult && Number.isFinite(sceneResult.occlusionRatio)
             ? Math.max(0, Math.min(1, Number(sceneResult.occlusionRatio)))
             : null;
-        const glareRisk = calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion);
+        const {glareRisk, peripheralGlare} = self.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
+            || {glareRisk:calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion)};
         const directSolarExposure = self.SolarPhysics && typeof self.SolarPhysics.normalizedDirectExposure === 'function'
             ? self.SolarPhysics.normalizedDirectExposure(irradiance, confirmedOcclusion)
             : calculateDirectSolarExposure(sunIntensity, confirmedOcclusion);
@@ -245,7 +246,7 @@ self.onmessage = function (e) {
             p2,
             passTime: new Date(passTimeMs),
             heading,
-            glareRisk,
+            glareRisk, peripheralGlare, lowSun:segSunPos.altitude>0 && segSunPos.altitude<=20,
             shadeScore,
             shadeState,
             confirmedShade: shadeState === 'confirmed-shade',

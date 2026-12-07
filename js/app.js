@@ -385,7 +385,6 @@ document.addEventListener('DOMContentLoaded', () => {
         DriveExperience.closeTools();
         document.body.classList.toggle('driving-focus', drivingFocus && isLiveNavActive && !isFreeDriveMode);
         document.getElementById('toggle-driving-focus').checked = drivingFocus;
-        if (isLiveNavActive && !isFreeDriveMode) ensureRouteSummaryCycling();
     }
     function clearCachedPreview() {
         if (cachedPreviewLayer && map) map.removeLayer(cachedPreviewLayer);
@@ -683,9 +682,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let recenterWaitTimer = null;
     let recenterCountdownInterval = null;
     let countdownSecLeft = 3;
-    let routeSummaryCycleTimer = null;
-    let routeSummaryCycleIndex = 0;
-    const ROUTE_SUMMARY_CYCLE_MS = 6000;
 
     let currentCountry = 'KR';
     let currentCountryCode = null;
@@ -812,7 +808,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (summary && summary.parentElement !== stack) stack.appendChild(summary);
         const update = () => {
             const height = Math.ceil(stack.getBoundingClientRect().height || 0);
-            wrapper.style.setProperty('--map-bottom-overlay-height', `${height}px`);
+            wrapper.style.setProperty('--map-bottom-overlay-height', height+'px');
+            const stop = document.getElementById('btn-map-start-nav').getBoundingClientRect();
+            // Align the tool row with Stop even when a status notice is stacked under it.
+            document.body.style.setProperty('--drive-tools-bottom', Math.max(0, window.innerHeight-stop.bottom)+'px');
             const turn=document.getElementById('mobile-turn-banner').getBoundingClientRect(),bounds=wrapper.getBoundingClientRect();
             const button=document.getElementById('btn-recenter-gps').getBoundingClientRect();
             const available=bounds.bottom-height-28-Math.max(bounds.top,turn.bottom);
@@ -1457,6 +1456,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-arrival-summary').textContent = ko ? '도착 요약' : 'Trip summary';
         VoiceSettings.render();
         DriveExperience.render();
+        NaviUI.translate();
         MapDetailSettings.render();
         selector.querySelector('[value="auto"]').textContent = ko ? '현재 위치에 따라 자동' : 'Automatic by current location';
         renderSpeedDisplay();
@@ -1760,6 +1760,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isKo = I18n.getLanguage().startsWith('ko');
         const bannerDist = document.getElementById('banner-dist');
+        NaviUI.warning(glareRisk,liveGlareAssessment,isFreeDriveMode);
         const bannerDesc = document.getElementById('banner-desc');
         const bannerIcon = document.getElementById('banner-turn-icon');
         const laneElement = document.getElementById('banner-lanes');
@@ -1834,6 +1835,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Glare overlay warning
             if((camera.close&&roadElement.textContent)||junction.compact)descText=turnText;
+            const instruction = descText;
             if (glareRisk > 0.45) {
                 descText += isKo ? ' ☀️ 눈부심 예상' : ' ☀️ Glare predicted';
                 banner.classList.add('hazard');
@@ -1842,7 +1844,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (liveGlareAssessment.uncertain&&AlertSettings.allows('glare','visual')) descText += isKo ? ' · 눈부심 가능 · 차폐/기상 미확인' : ' · Possible glare · shade/weather unverified';
-            if (bannerDesc) bannerDesc.innerText = descText;
+            if (bannerDesc) bannerDesc.innerText = instruction;
             if (bannerIcon) bannerIcon.innerHTML = getManeuverIcon(nextManeuver.type, nextManeuver.modifier);
             updatePipHud(
                 descText,
@@ -2043,6 +2045,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        document.body.classList.toggle('night-ui', !!darkTileLayer && targetTileLayer === darkTileLayer);
         if (currentTileLayer !== targetTileLayer) {
             if (currentTileLayer && map.hasLayer(currentTileLayer)) {
                 map.removeLayer(currentTileLayer);
@@ -2221,7 +2224,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const icon = document.createElement('i');
             icon.className = `fa-solid ${iconClass || 'fa-star'}`;
             const label = document.createElement('span');
-            label.textContent = displayName;
+            label.textContent = displayName.replace(/^(?:🏠|🏢|🛒)\s*/u, '');
             chip.append(icon, document.createTextNode(' '), label);
 
             chip.addEventListener('click', async (event) => {
@@ -2581,6 +2584,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function holdLiveGlare() {
         liveGlareAssessment = {risk:null,uncertain:false,warningRisk:0};
+        NaviUI.warning(0,liveGlareAssessment,isFreeDriveMode);
         renderGlareStatus(null,false,true);
     }
 
@@ -2594,9 +2598,9 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             const sun = SunCalc.getPosition(at, lat, lng);
             const irradiance = SolarPhysics.birdClearSky(sun, at, {});
-            segment = { glareRisk: ShadowRouter.calculateSegmentGlare(heading, sun, irradiance, null), irradiance, occlusionRatio: null };
+            segment = { ...SolarPhysics.drivingGlare(heading, sun, irradiance, null), irradiance, occlusionRatio: null };
         }
-        liveGlareAssessment = RoutePresentation.assessment(segment);
+        liveGlareAssessment = {...RoutePresentation.assessment(segment), side:segment.peripheralGlare, edge:segment.shadeBoundary};
         renderGlareStatus(liveGlareAssessment.risk, liveGlareAssessment.uncertain, true);
         return liveGlareAssessment.warningRisk;
     }
@@ -4016,32 +4020,6 @@ document.addEventListener('DOMContentLoaded', () => {
             destinationEl.innerText = destinationName || (isKo ? '목적지' : 'Destination');
             destinationEl.title = destinationName || '';
         }
-        if (isLiveNavActive) ensureRouteSummaryCycling();
-        else showRouteSummaryPage(0);
-    }
-
-    function showRouteSummaryPage(page) {
-        routeSummaryCycleIndex = page === 1 ? 1 : 0;
-        document.querySelectorAll('#route-summary-box [data-summary-page]').forEach(element => {
-            element.classList.toggle('summary-page-visible', Number(element.dataset.summaryPage) === routeSummaryCycleIndex);
-        });
-    }
-
-    function ensureRouteSummaryCycling() {
-        if (drivingFocus) { stopRouteSummaryCycling(); return; }
-        showRouteSummaryPage(routeSummaryCycleIndex);
-        if (routeSummaryCycleTimer !== null) return;
-        routeSummaryCycleTimer = setInterval(() => {
-            if (!isLiveNavActive) return;
-            showRouteSummaryPage(routeSummaryCycleIndex === 0 ? 1 : 0);
-        }, ROUTE_SUMMARY_CYCLE_MS);
-    }
-
-    function stopRouteSummaryCycling() {
-        if (routeSummaryCycleTimer !== null) clearInterval(routeSummaryCycleTimer);
-        routeSummaryCycleTimer = null;
-        routeSummaryCycleIndex = 0;
-        showRouteSummaryPage(0);
     }
 
     function getActiveRoadDestination() {
@@ -4333,7 +4311,6 @@ document.addEventListener('DOMContentLoaded', () => {
                                 if (leavingFreeDrive) beginTripTiming(Date.now());
                                 refreshDrivingFocus();
                                 setFreeDriveUi(false);
-                                ensureRouteSummaryCycling();
                                 saveActiveNavigationSession();
                             }
                             if (rerouteReason === 'gps-origin-refinement') {
@@ -4403,6 +4380,7 @@ document.addEventListener('DOMContentLoaded', () => {
             routeRefinementPending = false;
             verifiedRouteRequestKey = null;
             if (!hadPreviousRoute) {
+                NaviUI.preview(null);
                 routeData = null;
                 selectedRouteObj = null;
                 clearRouteFromMap(true);
@@ -4680,6 +4658,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (route !== fst) element.innerText += ` · ${PublicTraffic.label(route.traffic, isKo)}`;
         });
         DriveExperience.routeSummary(routeData);
+        NaviUI.preview(selectedRouteObj, routeData, currentMode, routeBudget);
     }
 
     function getRouteRequestKeyFor(start, end, mode, tollFree, dateObj) {
@@ -4885,12 +4864,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!keepDestination) {
-            stopRouteSummaryCycling();
             currentEnd = null;
             destinationName = '';
             const destinationInput = document.getElementById('destination-input');
             if (destinationInput) destinationInput.value = '';
         }
+        NaviUI.preview(null);
         routeData = null;
         selectedRouteObj = null;
         pendingRouteRequestKey = null;
@@ -4937,6 +4916,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateSummaryBox(selectedRouteObj) {
+        NaviUI.preview(selectedRouteObj, routeData, currentMode, routeBudget);
         journeyControls?.render();
         updateRemainingSummary(selectedRouteObj.durationSec, selectedRouteObj.distanceMeters);
     }
@@ -5591,7 +5571,6 @@ document.addEventListener('DOMContentLoaded', () => {
         clearActiveNavigationSession();
         NativeNavigation.clear(true);
         refreshDrivingFocus();
-        stopRouteSummaryCycling();
         const isKo = I18n.getLanguage().startsWith('ko');
 
         const durTotalMin = Math.max(1, Math.round((Date.now() - (navStartTime || Date.now())) / 60000));
@@ -5607,11 +5586,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const modeValEl = document.getElementById('arrival-val-mode');
         if (modeValEl) {
-            if (currentMode === 'glareFree') modeValEl.innerText = isKo ? "역광 회피 (눈부심 차단)" : "Glare-Free";
+            if (currentMode === 'glareFree') modeValEl.innerText = isKo ? "눈부심 최소화 우선" : "Less glare preferred";
             else if (currentMode === 'shade') modeValEl.innerText = isKo ? "그늘·구조물 우선" : "Shade Priority";
             else modeValEl.innerText = currentMode === 'simple' ? (isKo ? '회전·유턴 적게' : 'Fewer turns') : (isKo ? "최단 시간" : "Fastest");
         }
 
+        NaviUI.trip(selectedRouteObj, routeData, currentMode, routeBudget);
         navigationSessionRouteId = null;
         navigationSessionRouteGeometry = null;
         navigationRouteNeedsReliableOrigin = false;
@@ -5659,7 +5639,6 @@ document.addEventListener('DOMContentLoaded', () => {
             NativeNavigation.clear(true);
             isFreeDriveMode = false;
             refreshDrivingFocus();
-            stopRouteSummaryCycling();
             setLiveNavigationMapMode(false);
             setFreeDriveUi(false);
             if (window.PipController) window.PipController.setNavigationActive(false);
@@ -5731,7 +5710,6 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshDrivingFocus();
         if (isFreeDriveMode) NativeNavigation.clear(true);
         setFreeDriveUi(isFreeDriveMode);
-        if (!isFreeDriveMode) ensureRouteSummaryCycling();
         setLiveNavigationMapMode(true);
         // Planning/preview stays north-up. Once a valid movement heading is
         // available, guidance switches to heading-up; manual compass changes

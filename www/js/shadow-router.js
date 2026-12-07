@@ -315,9 +315,7 @@ window.ShadowRouter = (function () {
                 // Route analysis always supplies Bird DNI.
                 dni: 1000 * calculateSolarUvIntensity(Number(sunPosition.altitude))
             };
-            return window.SolarPhysics.disabilityGlare(
-                segmentHeading, sunPosition, clearSky, occlusionRatio
-            ).normalizedPotential;
+            return window.SolarPhysics.drivingGlare(segmentHeading, sunPosition, clearSky, occlusionRatio).glareRisk;
         }
         if (sunPosition.altitude <= 0) return 0;
         const angleDiff = Math.abs(((segmentHeading - sunPosition.azimuth) % 360 + 540) % 360 - 180);
@@ -599,7 +597,8 @@ window.ShadowRouter = (function () {
             const confirmedOcclusion = sceneResult && Number.isFinite(sceneResult.occlusionRatio)
                 ? Math.max(0, Math.min(1, Number(sceneResult.occlusionRatio)))
                 : null;
-            const glareRisk = calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion);
+            const {glareRisk, peripheralGlare} = window.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
+                || {glareRisk:calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion)};
             // Solar exposure is independent of windshield glare. Confirmed
             // building/terrain/tunnel occlusion removes direct exposure;
             // uncovered/unknown segments conservatively remain exposed.
@@ -627,7 +626,7 @@ window.ShadowRouter = (function () {
                 p2: p2,
                 heading: heading,
                 passTime: segmentPassTime,
-                glareRisk: glareRisk,
+                glareRisk, peripheralGlare, lowSun:segSunPos.altitude>0 && segSunPos.altitude<=20,
                 shadeScore: shadeScore,
                 shadeState,
                 confirmedShade: shadeState === 'confirmed-shade',
@@ -1021,20 +1020,35 @@ window.ShadowRouter = (function () {
         const precisionSegments = Array.isArray(refinedAnalyzed.segments) ? refinedAnalyzed.segments : [];
         const sampleDistances = sampling && Array.isArray(sampling.distances) ? sampling.distances : [];
         const originalSegments = Array.isArray(heuristicAnalyzed.segments) ? heuristicAnalyzed.segments : [];
-        let precisionIndex = 0;
+        let precisionIndex = 0, left = 0;
         let originalDistance = 0;
         const mappedSegments = originalSegments.map(segment => {
             const segmentMeters = calculateDistanceMeters(segment.p1[0], segment.p1[1], segment.p2[0], segment.p2[1]);
             const midpoint = originalDistance + segmentMeters / 2;
             while (precisionIndex < precisionSegments.length - 1 && Number(sampleDistances[precisionIndex + 1]) < midpoint) precisionIndex++;
             originalDistance += segmentMeters;
-            const precision = precisionSegments[precisionIndex];
+            let precision = precisionSegments[precisionIndex];
             if (!precision) return Object.assign({}, segment);
+            // A single midpoint used to certify shade for an entire OSRM
+            // edge. Include neighbouring samples within 5 m of either end.
+            const lower = originalDistance - segmentMeters - 5;
+            while (left + 1 < precisionSegments.length && sampleDistances[left+1] <= lower) left++;
+            let shadeBoundary = false;
+            if (precision.occlusionRatio === 1 && precision.shadeSource !== 'tunnel') {
+                for (let j=left; j<precisionSegments.length && sampleDistances[j]<originalDistance+5; j++) {
+                    if (precisionSegments[j].occlusionRatio !== 1) {
+                        shadeBoundary = true;
+                        precision = {...precision, occlusionRatio:null, confirmedShade:false,
+                            shadeScore:0, shadeState:'uncertain', shadeSource:'boundary', sceneOcclusion:null};
+                        break;
+                    }
+                }
+            }
             return Object.assign({}, segment, {
                 // Recompute with the original road heading and the refined
                 // irradiance/occlusion; retaining the heuristic glare here
                 // used to leave shaded roads orange after precision finished.
-                glareRisk: calculateSegmentGlare(segment.heading,
+                ...window.SolarPhysics.drivingGlare(segment.heading,
                     SunCalc.getPosition(new Date(segment.passTime), segment.p1[0], segment.p1[1], precision.atmosphereOptions || {}),
                     precision.irradiance, precision.occlusionRatio),
                 shadeScore: precision.shadeScore,
@@ -1042,7 +1056,7 @@ window.ShadowRouter = (function () {
                 confirmedShade: precision.confirmedShade,
                 estimatedShadePotential: precision.estimatedShadePotential,
                 occlusionRatio: precision.occlusionRatio,
-                occlusionAt: precision.passTime,
+                shadeBoundary, lowSun:precision.lowSun ?? segment.lowSun, occlusionAt: precision.passTime,
                 atmosphereOptions: precision.atmosphereOptions,
                 sunIntensity: precision.sunIntensity,
                 directSolarExposure: precision.directSolarExposure,
@@ -1446,13 +1460,20 @@ window.ShadowRouter = (function () {
         return 'no-improvement';
     }
 
+    function shadeLifetime(segment) {
+        // Low solar elevation makes shadow edges move quickly. Retain the
+        // original ray timestamp. Do not age a tunnel like a moving shadow.
+        return segment.occlusionRatio===1 && segment.shadeSource!=='tunnel'
+            && segment.lowSun ? 30000 : 120000;
+    }
+
     function canReuseGlareSnapshot(old, route, index, now, profile) {
         if (!old || old.analyzed !== route.analyzed || old.forecast !== route.remainingForecast || old.profile !== profile ||
             now < old.at || now-old.at >= 60000 || index < old.startIndex) return false;
         const forecast = old.segments[index], source = route.analyzed.segments[index];
         if (!forecast || !source || Math.abs(now-new Date(forecast.passTime).getTime()) >= 60000) return false;
         const shadeAt = new Date(source.occlusionAt || source.passTime).getTime();
-        const shadeFresh = Number.isFinite(source.occlusionRatio) && Math.abs(now-shadeAt)<=120000;
+        const shadeFresh = Number.isFinite(source.occlusionRatio) && Math.abs(now-shadeAt)<=shadeLifetime(source);
         return shadeFresh === Number.isFinite(forecast.occlusionRatio);
     }
 
@@ -1469,12 +1490,12 @@ window.ShadowRouter = (function () {
             // Do not extend the life of a shadow by repeatedly stamping it with
             // the refresh time. Its original ray time remains the reference.
             const shadeAt = new Date(segment.occlusionAt || segment.passTime).getTime();
-            const shadeFresh = Number.isFinite(shadeAt) && Math.abs(passTime.getTime() - shadeAt) <= 120000;
+            const shadeFresh = Number.isFinite(shadeAt) && Math.abs(passTime.getTime() - shadeAt) <= shadeLifetime(segment);
             const occlusion = shadeFresh && typeof segment.occlusionRatio === 'number' && Number.isFinite(segment.occlusionRatio) ? segment.occlusionRatio : null;
             const irradiance = forecast || clear;
             return { ...segment, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
                 confirmedShade: occlusion === 1, shadeState: occlusion === null ? 'uncertain' : segment.shadeState,
-                glareRisk: calculateSegmentGlare(segment.heading, sun, irradiance, occlusion) };
+                ...window.SolarPhysics.drivingGlare(segment.heading, sun, irradiance, occlusion) };
         });
     }
 

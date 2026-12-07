@@ -221,6 +221,24 @@
         return { thetaDeg: theta, eyeIlluminanceLux, veilingLuminanceCdM2, normalizedPotential, model: REFERENCES.glare };
     }
 
+    // Policy sensitivity band, separate from the straight-ahead photometric
+    // model. Test a glance toward low sun. Never promote the extra component
+    // to a confirmed warning, or override opaque shade or a dim forecast.
+    function drivingGlare(heading, sun, light, occlusion) {
+        const direct = disabilityGlare(heading, sun, light, occlusion).normalizedPotential;
+        const delta = ((Number(sun.azimuth) - heading) % 360 + 540) % 360 - 180;
+        const sweep = 12 * clamp((20 - sun.altitude) / 10, 0, 1)
+            * clamp((light?.dni - 150) / 200, 0, 1);
+        if (!(direct > 0 && sweep > 0 && Math.abs(delta) < 55))
+            return { glareRisk: direct, peripheralGlare: false };
+        const gaze = Number(heading) + Math.sign(delta) * Math.min(Math.abs(delta), sweep);
+        const potential = disabilityGlare(gaze, sun, light, occlusion).normalizedPotential;
+        // A glance is only a sensitivity test. Bound its contribution to
+        // route ranking so a possible side exposure never outweighs direct sun.
+        const glareRisk = Math.max(direct, Math.min(.60, potential));
+        return { glareRisk, peripheralGlare: direct <= .45 && glareRisk > .45 };
+    }
+
     function normalizedDirectExposure(irradiance, occlusionRatio = 0) {
         const direct = irradiance && finite(irradiance.directHorizontal) ? Number(irradiance.directHorizontal) : 0;
         const occlusion = finite(occlusionRatio) ? clamp(occlusionRatio, 0, 1) : 0;
@@ -239,6 +257,7 @@
         birdClearSky,
         sunViewAngleDegrees,
         disabilityGlare,
+        drivingGlare,
         normalizedDirectExposure,
         extraterrestrialDni
     };

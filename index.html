@@ -16,6 +16,7 @@
 
     <!-- Application Custom CSS -->
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="css/navigation-ui.css">
 </head>
 <body>
     <div id="app-container">
@@ -810,13 +811,6 @@
                 <!-- Floating Route Summary Card with Direct One-Tap Map Start Button -->
                 <div class="route-summary-floating" id="route-summary-box">
                     <div class="summary-stats-wrapper">
-                        <div class="summary-stat summary-page-visible" data-summary-page="0">
-                            <span class="stat-icon"><i class="fa-solid fa-clock"></i></span>
-                            <div>
-                                <div class="stat-val" id="sum-time">--:--</div>
-                                <div class="stat-lbl" id="sum-time-lbl">도착 예정</div>
-                            </div>
-                        </div>
                         <div class="summary-divider summary-page-visible" data-summary-page="0"></div>
                         <div class="summary-stat summary-page-visible" data-summary-page="0">
                             <span class="stat-icon"><i class="fa-solid fa-location-dot"></i></span>
@@ -840,6 +834,13 @@
                             <div>
                                 <div class="stat-val" id="sum-dist">-- km</div>
                                 <div class="stat-lbl" id="sum-dist-lbl">남은 거리</div>
+                            </div>
+                        </div>
+                        <div class="summary-stat summary-page-visible" data-summary-page="0">
+                            <span class="stat-icon"><i class="fa-solid fa-clock"></i></span>
+                            <div>
+                                <div class="stat-val" id="sum-time">--:--</div>
+                                <div class="stat-lbl" id="sum-time-lbl">도착 예정</div>
                             </div>
                         </div>
                     </div>
@@ -939,6 +940,7 @@
     <script src="js/drive-lab.js"></script>
     <script src="js/drive-experience.js"></script>
     <script src="js/settings-layout.js"></script>
+    <script src="js/navigation-ui.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

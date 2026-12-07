@@ -134,7 +134,7 @@
                 const light = forecast ? root.WeatherRadiation.interpolateAt(weatherProfile,s.lat,s.lng,time)
                     : physics.birdClearSky(sun,time,s.air);
                 if (!light || !Number.isFinite(light.dni)) return null;
-                const risk = physics.disabilityGlare(s.heading,sun,light,0).normalizedPotential;
+                const risk = physics.drivingGlare(s.heading,sun,light,0).glareRisk;
                 weighted += risk*s.seconds;
                 if (risk>.45) {
                     high[i]=1;
