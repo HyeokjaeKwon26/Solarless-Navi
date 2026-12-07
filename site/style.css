@@ -1,0 +1,102 @@
+* { box-sizing: border-box }
+:root { --ink:#102f38; --cream:#fcfaf4; --green:#006e58; --line:#cbd6cc }
+html { scroll-behavior:smooth; scroll-padding-top:16px }
+body { margin:0; background:var(--cream); color:var(--ink); font:16px/1.65 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; word-break:keep-all; overflow-wrap:break-word }
+a { color:inherit; text-underline-offset:4px }
+a:hover { text-decoration:underline }
+button { font:inherit; cursor:pointer; color:inherit; background:none; border:0 }
+:focus-visible { outline:3px solid #e67e20; outline-offset:4px }
+.wrap { width:min(1120px,90%); margin:auto }
+header,nav,.brand,.actions,.download { display:flex; align-items:center }
+header { height:84px; border-bottom:1px solid var(--line); justify-content:space-between }
+header a,.actions a,.link { text-decoration:none; font-weight:650 }
+.brand { gap:11px; letter-spacing:-.8px; font-size:22px; font-weight:800 }
+nav { gap:30px; font-size:15px }
+#language { font-size:13px; font-weight:700; padding:6px 12px; border:1px solid #94a9a3; border-radius:24px; min-height:38px }
+.hero,.gallery,.install { display:grid; grid-template-columns:1.04fr 1fr; align-items:center }
+.hero { min-height:660px; padding:44px 0 54px }
+.eyebrow { display:flex; align-items:center; gap:10px; font-size:13px; font-weight:750; letter-spacing:1.3px; color:var(--green) }
+.eyebrow i { width:10px; height:10px; border-radius:50%; background:#f39036 }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(40px,4.74vw,63px); line-height:1.23; letter-spacing:-.065em; margin:22px 0 24px }
+h1 span:last-child { color:var(--green) }
+:lang(en) h1 { font-size:clamp(36px,4.3vw,60px); line-height:1.1 }
+.lead { font-size:19px; line-height:1.75; color:#425962; max-width:445px; letter-spacing:-.03em }
+.actions { margin:34px 0 15px; gap:26px; flex-wrap:wrap }
+.download { gap:10px; padding:16px 25px; border-radius:13px; background:var(--green); color:white; font-size:17px }
+.download:hover { background:#005344; text-decoration:none }
+.link { color:var(--green); font-weight:700 }
+.meta { color:#5c706e; font-size:14px }
+.scene { position:relative; display:grid; place-items:center; isolation:isolate }
+.sun { position:absolute; width:100%; max-width:548px; z-index:-1 }
+.phone,#example img { width:min(256px,55%); height:auto; display:block; border:6px solid #10232c; border-radius:30px; box-shadow:0 18px 36px -12px #0b263a56,0 3px 4px #0b263a22 }
+#screens { background:var(--ink); color:#fff }
+.gallery { padding:82px 0 52px; grid-template-columns:.87fr 1.13fr; gap:36px 6% }
+#screens .eyebrow { color:#8be8cd }
+h2 { font-size:clamp(29px,3vw,40px); letter-spacing:-.05em; line-height:1.28; margin:14px 0 30px }
+.choices { display:grid }
+.choices button { display:flex; align-items:center; gap:20px; padding:15px 20px; text-align:left; border-bottom:1px solid #ffffff2b }
+.choices button span { font-size:13px; font-variant-numeric:tabular-nums; opacity:.78 }
+.choices button span:last-child { margin-left:auto; font-size:19px; visibility:hidden }
+.choices button b { font-size:18px; letter-spacing:-.02em }
+.choices button:hover { background:#ffffff0d }
+.choices [aria-pressed=true] { background:#acf2d7; color:#123731; border-radius:10px }
+.choices [aria-pressed=true]:hover { background:#c4f7e4 }
+.choices [aria-pressed=true] span:last-child { visibility:visible }
+#example { display:flex; align-items:center; gap:7%; margin:0 }
+#example a { flex:none; width:48% }
+#example img { width:100%; border-color:#34515c; box-shadow:0 16px 36px #00101255 }
+figcaption { color:#d9e7e9; font-size:17px; line-height:1.8 }
+figcaption strong { color:#ffcb78; display:block; font-size:22px; margin-bottom:12px; letter-spacing:-.04em }
+.note { color:#bdced1; border-top:1px solid #ffffff31; padding-top:20px; font-size:14px; grid-column:1/-1 }
+.install { padding:86px 0; align-items:start; grid-template-columns:42% 58% }
+ol { margin:0 0 16px; padding:0; list-style:none; counter-reset:steps }
+li { position:relative; padding:0 0 24px 50px; counter-increment:steps }
+li::before { content:counter(steps); position:absolute; left:0; width:34px; line-height:34px; background:#e0efe5; border-radius:50%; font-weight:700; text-align:center; color:var(--green) }
+li strong { font-size:19px }
+li p,details p { color:#445d62; margin-top:6px }
+details { border-block:1px solid var(--line); padding:15px 0 }
+summary { cursor:pointer; font-weight:700 }
+footer { border-top:1px solid var(--line); padding:32px 0 42px; font-size:14px; color:#4c6263 }
+footer p { margin-bottom:9px }
+@media(max-width:960px) {
+  .hero { min-height:0; grid-template-columns:1.12fr 1fr; gap:16px }
+  .lead { font-size:17px }
+  .actions { gap:15px }
+  .download { padding:13px 18px }
+  .gallery { grid-template-columns:1fr 1fr }
+  #example { flex-direction:column; gap:24px }
+  #example a { width:215px }
+  figcaption { font-size:16px }
+  figcaption strong { font-size:19px; margin-bottom:4px }
+  .phone { width:63% }
+}
+@media(max-width:740px) {
+  header { height:68px }
+  .brand { font-size:18px; gap:7px }
+  .brand img { width:31px; height:31px }
+  nav { gap:16px; font-size:14px }
+  nav a:first-child,nav a:nth-child(2) { display:none }
+  .hero,.install,.gallery { grid-template-columns:1fr; gap:32px }
+  .hero { padding:44px 0 32px }
+  h1,:lang(en) h1 { font-size:clamp(32px,9.6vw,48px); margin:14px 0 18px }
+  .lead { max-width:100%; font-size:16px }
+  .actions { margin:22px 0 12px; font-size:14px }
+  .download { font-size:15px; gap:6px }
+  .meta { font-size:13px }
+  .phone { width:min(61%,235px) }
+  .sun { width:min(100%,440px) }
+  .gallery,.install { padding:48px 0 }
+  .choices { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
+  .choices button { padding:10px 6px; gap:6px; justify-content:center; min-height:46px }
+  .choices button b { font-size:14px }
+  .choices button span { display:none }
+  #example { flex-direction:column-reverse; gap:18px }
+  #example a { width:min(72%,265px) }
+  figcaption { min-height:122px; align-self:stretch }
+  h2 { margin:10px 0 20px }
+  li { padding-left:43px }
+  .note { font-size:13px }
+}
+@media(max-width:370px) { .brand { font-size:16px } nav { gap:8px } .actions { gap:10px } .download { padding:12px } }
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto } }

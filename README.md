@@ -1,53 +1,89 @@
-# ☀️ SolarLess Navi
+# SolarLess Navi
 
-태양 위치, 도로 진행 방향, 건물·터널·지형을 함께 분석해 **빠른 경로**, **눈부심 회피 경로**, **그늘 우선 경로**를 비교하는 Android 중심의 실험적 내비게이션입니다.
+**[Android APK 다운로드 · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)**　·　[앱 소개와 화면 보기](https://hyeokjaekwon26.github.io/Solarless-Navi/)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)　·　[English](#english)
 
-[![Platform](https://img.shields.io/badge/Platform-Android-blue.svg?style=for-the-badge&logo=android)](https://developer.android.com)
-[![Scene Data](https://img.shields.io/badge/Scene%20Data-USA%20%2B%20Korea-2ea44f.svg?style=for-the-badge)](#사전계산-장면-데이터)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg?style=for-the-badge)](https://www.gnu.org/licenses/agpl-3.0)
+같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-> 이 앱의 일사·그늘·눈부심 수치는 공개 데이터와 수학 모델로 계산한 **실험용 추정값**입니다. 실제 자외선 선량, 차량 실내온도, 냉방 에너지, 의학적 보호효과 또는 안전을 측정하거나 보장하지 않습니다. 현장 표지, 교통법규, 기상·도로 상황과 운전자의 판단을 항상 우선하세요.
-
-## 주요 기능
-
-- **빠른 경로**: OSRM 후보 중 기본 예상시간이 가장 짧은 실제 도로 경로입니다.
-- **눈부심 회피 경로**: 예상 통과시각의 태양 방향·고도, 차량 진행방향, 직접 일사와 차광을 이용해 전방 눈부심을 비교하며, 낮은 태양(≤ 20°)에서는 측면 시선 민감도와 운전자 눈높이(1.5 m 기준)·위치 오차를 함께 반영해 경계 구간을 보수적으로 표시합니다.
-- **그늘 우선 경로**: OSM 건물·터널과 SRTM/DEM 지형 단면이 태양 광선을 차단하는지 2.5D로 계산하고, 직사광선 노출 예상시간이 가장 짧은 유의미한 대안을 우선합니다.
-- **빠른 초기 결과**: 공통 휴리스틱 결과를 먼저 표시한 뒤, 필요한 장면 타일이 준비되면 같은 분석 등급끼리 다시 비교합니다.
-- **자동차용 안내**: 주소 우선 검색(아래로 끌어 자유 주행 시작·복귀 지원), 자동차 도로에 맞춘 목적지, 중복 번호를 가린 회전 표지·음성 회전 안내, 이탈 재탐색, 경량 3D 틸트 위성 조감도(절전·PiP·오류 시 일반 지도 자동 전환), 자동 재중앙 정렬, 선택형 PiP와 저장된 경유지·안내 이어가기, 평행도로 방향·연속 위치 검사를 제공합니다. 도착 후에는 자유 주행으로 자동 이어지며 주행 중 화면 꺼짐 방지, 3D 차량 중앙 정렬, 하단 도착 요약(주행 정보·주차 저장·다음 경유지 안내)을 지원합니다.
-- **출발시각·지속 눈부심·주행 중 대안 비교 (1.3.40–1.3.49)**: 사전계산 건물·지형 차광을 반영해 출발 시각별 눈부심을 다시 계산하고 허용 도착 시간 안에서 경로와 출발 시각을 함께 비교하며, 연속 눈부심 회피 우회 탐색(주행 전 최대 +2분 후보 추가 확인), 안내 중 동의 기반 대안 경로 제안(최대 3회·25초 응답 후 미선택 시 기존 경로 유지)과 주행 복기 눈부심 평가·음성/GPS 지연 진단을 지원합니다.
-- **부분 실패 보존**: 장면 API나 타일 일부가 실패해도 OSRM 도로 경로는 유지하며, 정밀값과 휴리스틱값을 조용히 섞지 않습니다.
-
-## 앱 화면 / App screenshots
-
-아래 화면은 최신 `main` 웹 런타임을 Android 화면 크기로 실행하고, 개인 위치가 아닌 합성 GPS와 공개 장소를 사용해 캡처한 예시입니다. 실제 경로·태양·기상·장면 결과는 위치와 시각, 데이터 가용성에 따라 달라집니다.
-
-These examples were captured from the latest `main` web runtime at an Android-sized viewport, using synthetic GPS and a public destination rather than a private location. Actual routes and solar, weather and scene results vary with location, time and data availability.
+## 앱 화면
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/01-destination-search.png" width="300" alt="SolarLess Navi destination search screen"><br>
-      <strong>목적지 검색 / Destination search</strong><br>
-      주소·장소 검색과 목적지 없는 자유 주행<br>
-      <sub>Address/place search and destination-free driving</sub>
+    <td width="33%" align="center" valign="top">
+      <a href="docs/screenshots/04-live-guidance.png"><img src="docs/screenshots/04-live-guidance.png" width="280" alt="교차로 안내 · Turn guidance"></a><br>
+      <strong>교차로 안내</strong><br><sub>Turn guidance</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/screenshots/03-route-comparison.png" width="300" alt="SolarLess Navi route comparison with weather and scene analysis"><br>
-      <strong>경로 비교 / Route comparison</strong><br>
-      빠른·눈부심 회피·그늘 우선 경로의 같은 등급 분석<br>
-      <sub>Same-tier analysis for fastest, glare-avoidance and shade-priority routes</sub>
+    <td width="33%" align="center" valign="top">
+      <a href="docs/screenshots/06-satellite.png"><img src="docs/screenshots/06-satellite.png" width="280" alt="위성사진 조감도 · Satellite view"></a><br>
+      <strong>위성사진 조감도</strong><br><sub>Satellite view</sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2">
-      <img src="docs/screenshots/04-live-guidance.png" width="300" alt="SolarLess Navi live turn-by-turn guidance screen"><br>
-      <strong>실시간 안내 / Live guidance</strong><br>
-      회전 안내, 남은 시간·거리, heading-up 지도<br>
-      <sub>Turn guidance, remaining time/distance and a heading-up map</sub>
+    <td width="33%" align="center" valign="top">
+      <a href="docs/screenshots/07-live-alternative.png"><img src="docs/screenshots/07-live-alternative.png" width="280" alt="주행 중 대안 · Alternative route"></a><br>
+      <strong>주행 중 대안</strong><br><sub>Alternative route</sub>
     </td>
   </tr>
 </table>
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top">
+      <a href="docs/screenshots/01-destination-search.png"><img src="docs/screenshots/01-destination-search.png" width="280" alt="목적지 검색 · Destination search"></a><br>
+      <strong>목적지 검색</strong><br><sub>Destination search</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <a href="docs/screenshots/03-route-comparison.png"><img src="docs/screenshots/03-route-comparison.png" width="280" alt="경로별 눈부심 · Route comparison"></a><br>
+      <strong>경로별 눈부심</strong><br><sub>Route comparison</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <a href="docs/screenshots/05-departure-time.png"><img src="docs/screenshots/05-departure-time.png" width="280" alt="출발 시각 비교 · Departure time"></a><br>
+      <strong>출발 시각 비교</strong><br><sub>Departure time</sub>
+    </td>
+  </tr>
+</table>
+
+이미지를 누르면 원본이 열립니다. 1.3.49의 앱 화면을 휴대폰 크기의 브라우저에서 캡처했습니다. 보스턴과 케임브리지의 공개 장소, OSRM 도로 경로와 모의 GPS를 사용했습니다. 야간 화면의 **약 3분 단축**은 대안 제안을 재현하기 위해 기존 경로의 예상시간을 늘린 시험 예시입니다. 실제 주행에서 측정한 절약 시간은 없습니다.
+
+## 설치와 업데이트
+
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면의 손잡이를 아래로 내려 자유 주행을 시작합니다.
+3. 이후에는 앱 시작 시 새 버전을 확인합니다. 설정의 **업데이트 확인**에서도 직접 확인할 수 있습니다. 정차 후 안내를 종료하고 Android 설치 화면에서 승인하세요.
+
+같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
+
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+
+## 경로를 고르는 방법
+
+| 우선순위 | 비교하는 항목 |
+| --- | --- |
+| 최단시간 | 도로별 예상시간과 이용 가능한 공개 교통 정보 |
+| 운전하기 편한 경로 | 회전, 연속 회전, 유턴과 복잡한 분기 |
+| 역광 회피 | 진행 방향과 태양의 각도, 강한 눈부심의 총시간과 가장 긴 연속 구간 |
+| 그늘 우선 | 예상 직사광선 노출시간과 누적 직접 일사 에너지 |
+
+허용할 우회 시간을 먼저 정하세요. 기준을 충족하는 다른 길이 없으면 여러 선택지에 같은 경로가 표시될 수 있습니다. **경로 비교 → 출발 시각 비교**에서는 더 늦게 출발하면 강한 눈부심이 줄어드는지도 확인할 수 있습니다. 출발 전에는 연속 눈부심을 줄일 가능성이 있는 후보를 설정한 우회 한도보다 최대 2분 더 넓게 검토할 수 있습니다.
+
+### 주행 중 달라지는 것
+
+- **교차로와 지도**　도로번호와 이름을 구분하고, 연속 회전이 가까우면 다음 회전까지 표시합니다. 일반 지도와 위성사진에서 2D와 3D 조감도를 전환할 수 있습니다. 1.3.49에서는 주행 방향을 처음 인식한 뒤 2D로 복귀할 때 배경 지도가 밀리는 문제를 고쳤습니다.
+- **대안 제안**　최근 지연과 공개 교통 자료 등을 참고해 남은 길을 다시 비교합니다. 후보가 있으면 분홍 점선과 작은 경로 그림으로 차이를 보여주고 음성으로 알립니다. **변경**을 눌러야 전환합니다. **유지**를 누르거나 25초가 지나면 기존 안내가 이어집니다.
+- **탐색 제한**　일반 대안 탐색은 안내 세션당 최대 3회이며 간격은 최소 5분입니다. 회전까지 500m 이하로 남았거나 GPS가 불안정할 때, 절전·데이터 절약·PiP 상태에서는 제안을 보류합니다. 통제 우회와 경로 이탈 재탐색은 별도로 동작합니다.
+- **도착 후**　안내가 끝나면 자유 주행이 이어집니다. 안전하게 정차한 뒤 주차 위치를 저장하거나 다음 경유지로 출발할 수 있습니다. 자유 주행을 종료하면 휴대폰의 화면 꺼짐 설정이 다시 적용됩니다.
+
+> 눈부심과 그늘은 모델 추정치입니다. 공개 교통 정보는 지역과 시점에 따라 제한됩니다. 주행 중 빠른 대안 비교에서는 두 경로에 같은 시각과 기상 조건을 적용하며 건물·지형 차폐를 새로 계산하지 않습니다. 운전 중에는 도로 상황과 현장 표지를 우선하세요.
+
+## 1.3.49 검증
+
+[서명 APK 배포 기록](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/47940230598)에서 단위 시험 451건, 브라우저 시험 두 묶음 각 145건, 합성 주행 회귀 시험 2건과 Android 빌드·린트가 통과했습니다. 두 브라우저 묶음은 같은 시나리오를 웹 소스와 APK용 `www`에서 각각 실행합니다.
+
+| 모의 시험 | 1.3.48 | 1.3.49 |
+| --- | --- | --- |
+| 390 × 844 화면에서 3D → 2D 복귀 후 배경의 가로 중심 오차 | 509 CSS px | 1 CSS px |
+| 도로번호와 도로명이 모두 있는 회전 안내 | MA 9 / MA 9 | MA 9 / Boylston Street |
+
+세로 5종과 가로 1종에서 방향 정보 없이 출발한 뒤 3D에서 주행 방향을 인식시키고, 정차 상태로 2D에 복귀했습니다. 각 크기에서 한 번씩 측정한 새 버전의 가로·세로 중심 오차는 모두 1 CSS px 이내였습니다. 이 값은 화면 정렬 오차입니다. 실제 GPS 정확도, 배터리 소모, 경로 단축 및 눈부심 감소 효과는 실기기와 도로에서 별도로 검증해야 합니다.
+
+[경로 비교 모델](#과학-모델과-수식) · [장면 데이터](#사전계산-장면-데이터) · [개인정보](#외부-서비스와-개인정보) · [개발 환경](#개발과-검증) · [AGPL-3.0](LICENSE)
 
 ## 계산 흐름
 
@@ -60,7 +96,7 @@ OSRM 도로 후보
   → 같은 분석 등급 안에서 직사광선 노출시간·총 직접 일사 에너지·눈부심 비교
 ```
 
-OSRM의 `duration`은 교통 프로필 기반 기본 예상시간이며 실시간 교통정보가 아닙니다. 앱은 근거가 없던 임의의 시간대 배율을 더 이상 적용하지 않습니다.
+OSRM의 `duration`은 도로별 속도 프로필로 계산한 기본 예상시간입니다. 공개 센서 속도나 통제 정보는 해당 자료를 확보한 지역과 구간에 한해 별도로 반영합니다.
 
 ## 과학 모델과 수식
 
@@ -111,7 +147,7 @@ $$I_{dir,i}=DNI_i\max(0,\cos z_i)$$
 
 $$O_i=\begin{cases}1,&\text{오차 하한에서도 직달광 차단}\cr0,&\text{오차 상한에서도 차단 없음}\cr?,&\text{오차 범위에 따라 결론이 바뀜}\end{cases}$$
 
-건물 높이는 OSM `height`를 우선합니다. `building:levels`만 있으면 층당 3.2m를 중심값으로 사용하되 3.0–4.5m/층 범위를 함께 검사합니다. 두 태그가 모두 없으면 6m를 중심값으로 두고 3–12m 민감도 범위를 검사합니다. `min_height` 또는 `building:min_level`이 있는 떠 있는 `building:part`는 그 아래 열린 공간을 차광물로 채우지 않고, 태양 광선이 가능한 하단과 상단 사이를 통과할 때만 차광 후보로 봅니다. 이 범위는 통계적 신뢰구간이 아니라 건물 용도·층고 차이를 보수적으로 드러내는 설계 범위입니다. OSM 자체에 건물이 없거나 way가 아닌 복잡한 multipolygon relation으로만 존재하면 현재 전처리에서 누락될 수 있습니다.
+건물 높이는 OSM `height`를 우선합니다. `building:levels`만 있으면 층당 3.2m를 중심값으로 사용하되 3.0–4.5m/층 범위를 함께 검사합니다. 두 태그가 모두 없으면 6m를 중심값으로 두고 3–12m 민감도 범위를 검사합니다. `min_height` 또는 `building:min_level`이 있는 떠 있는 `building:part`는 그 아래 열린 공간을 차광물로 채우지 않고, 태양 광선이 가능한 하단과 상단 사이를 통과할 때만 차광 후보로 봅니다. 이 범위는 통계적 신뢰구간이 아니라 건물 용도·층고 차이를 보수적으로 드러내는 설계 범위입니다. OSM에 등록되지 않은 건물이나 외곽선을 복원하지 못한 복잡한 다중 폴리곤은 누락될 수 있습니다.
 
 지형은 SRTM 1 arc-second 기반 표본과 방향별 지평선 프로필을 사용합니다. 한국의 2026년 OSM 갱신에서 기존 지형 격자는 유지했고, 신규 타일과 신규·형상 변경 건물의 지면 고도에는 Mapzen Terrain Tiles Skadi를 사용했습니다. NASADEM/SRTM의 상대 수직오차 지침을 참고해 v3 장면에서는 ±10m 범위를 검사합니다. 한국 갱신본에 보충한 혼합 출처 Skadi 고도에는 90% 수준이 확인되지 않아 ±10m를 민감도 가정으로만 표시합니다. 지형 광선 여유가 +10m보다 크면 확정 차광, -10m보다 작으면 확정 맑음, 그 사이는 불확실로 표시합니다. 수목, 공사, 교량, 옥상 형상, DEM 수평 해상도와 OSM 태그 정확도는 여전히 모델 밖 불확실성입니다.
 
@@ -140,6 +176,8 @@ $$R=100\left(1-\frac{H_{candidate}}{H_{fastest}}\right)$$
 
 ### 6. 눈부심
 
+태양 고도가 20° 이하로 낮을 때는 측면을 바라볼 때의 눈부심과 차광 경계의 불확실성도 살핍니다. 운전자의 기준 눈높이는 1.5m이며, 실제 차종과 좌석 위치에 따라 보이는 햇빛은 달라집니다.
+
 진행방향과 태양방향의 각도차를 `θ_i`라 하고, 운전자 눈 위치에서의 조도를 `E_eye`로 근사해 CIE/Stiles–Holladay disability-glare 등가 휘도를 계산합니다.
 
 $$L_{veil}=\frac{10E_{eye}}{\theta_i^2}$$
@@ -148,7 +186,7 @@ $$L_{veil}=\frac{10E_{eye}}{\theta_i^2}$$
 
 - CIE, [CIE 146:2002 Collection on Glare](https://www.cie.co.at/publications/cie-collection-glare-2002)
 
-### 7. UV와 냉방 에너지에 관한 정직한 범위
+### 7. UV와 냉방 에너지 추정의 한계
 
 현재 Bird 계산은 광대역 맑은하늘 일사이며 **UV Index나 홍반가중 UV 선량이 아닙니다**. 실제 UV 선량에는 파장별 복사량, 홍반 작용스펙트럼, 구름·에어로졸, 차량 유리 투과율과 피부 노출형상이 필요합니다. 그늘에서도 산란 UV가 남습니다.
 
@@ -217,16 +255,19 @@ CSV, JSON과 SVG 그래프도 보고서와 함께 저장됩니다. 재현 명령
 | 지도 데이터 | © OpenStreetMap contributors |
 | 사전계산 장면 | GitHub Releases |
 | 기상예보·직접일사 | Open-Meteo |
+| 지도·지형·위성사진 | OpenFreeMap, OpenMapTiles, OpenStreetMap, Mapterhorn, Esri World Imagery |
+| 지원 지역의 공개 교통 정보 | 뉴욕시 공개 속도 자료, 매사추세츠주 MassDOT 공사·통제 자료 |
 
-공개 서비스는 장애·속도제한·정책 변경이 있을 수 있습니다. 다운로드한 장면은 재사용하지만 새 도로 경로의 오프라인 계산은 지원하지 않습니다.
+인터넷 연결이 불안정한 곳에서는 미리 저장한 안내와 도로 자료를 사용할 수 있습니다. 저장한 도로망 안에서는 제한적인 오프라인 재탐색이 가능합니다. 도로 자료의 유효기간은 7일이며 배경 지도 타일은 포함되지 않습니다. 공개 서비스의 장애·요청 제한이나 자료 누락으로 일부 기능을 사용할 수 없을 수 있습니다.
 
-## 개발·검증·빌드
+## 개발과 검증
 
 Node.js 24 LTS (`.nvmrc`), JDK 17, Android SDK/Android Studio와 저장소의 Gradle Wrapper가 필요합니다.
 
 ```bash
 npm ci
 npm test
+npm run test:drive-regression
 npm run check:mirrors
 npx playwright install chromium
 npm run test:browser
@@ -244,7 +285,7 @@ Capacitor는 보안 패치된 6.2.2를 사용합니다. 개발 도구의 `tar`�
 CLI 버전이 바뀌면 이 호환 수정을 재검토하도록 설치가 중단되며, 단위 테스트에서 실제 Android
 플러그인 템플릿 압축 해제를 검증합니다. CI는 개발 의존성까지 보안 검사합니다.
 
-Debug APK:
+Windows에서 디버그 APK를 빌드하려면 다음 명령을 실행합니다.
 
 ```cmd
 cd android
@@ -263,9 +304,10 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 - 앱: AGPL-3.0-only
 - Android: Capacitor 6
 - 지도 데이터: © OpenStreetMap contributors
+- 지도 화면과 위성사진 제공처는 OpenFreeMap, OpenMapTiles, Esri, Maxar, Earthstar Geographics 및 GIS User Community입니다. [지도 데이터 저작권과 이용 조건](https://www.openstreetmap.org/copyright)을 참고하세요.
 - 도로·건물·터널: OpenStreetMap ODbL
 - 태양 위치: `nrel-spa`와 NREL SPA — 자세한 조건은 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-- 지형: SRTM, 한국 갱신 타일 일부의 Mapzen Terrain Tiles Skadi 및 fallback ASTER30m
+- 지형: SRTM, 한국·미국 갱신 타일 일부의 Mapzen Terrain Tiles Skadi 및 fallback ASTER30m
 - 기상예보: Open-Meteo Forecast API — 공급자 표시와 이용 조건은 해당 서비스 정책을 따름
 
 ## 개발자
@@ -275,19 +317,27 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ---
 
+## English
+
+**[Download the signed Android APK · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)** · [Project page](https://hyeokjaekwon26.github.io/Solarless-Navi/?lang=en) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)
+
+SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
+
+Open the APK on Android and approve installation. Future releases appear at startup or under **Check for updates** in settings. To drive without a destination, pull down the search sheet. After arrival, free drive keeps the display awake until you end it.
+
+Version 1.3.49 fixes the shifted map after returning from 3D to 2D and separates road numbers from street names. During guidance a dashed pink line marks a possible alternative. Only **Switch** changes your route. **Keep** or 25 seconds without a response leaves guidance unchanged. The app checks for regular alternatives at most three times per session, at least five minutes apart. It pauses proposals near turns, during weak GPS reception and in power-saving or picture-in-picture mode.
+
+The [screenshots](#앱-화면) use the release web bundle, simulated GPS and public places in the Boston area. The night example uses a simulated delay. Public traffic coverage varies. In-trip comparisons use the same time and weather assumptions for both routes and skip new building and terrain analysis.
+
 <details>
-<summary><strong>English documentation</strong></summary>
-
-## SolarLess Navi
-
-SolarLess Navi is an experimental Android-focused navigation app that compares the fastest, glare-avoidance and shade-priority routes using road geometry, solar position, buildings, tunnels and terrain. Latest releases through **1.3.49** add combined departure-time & detour budget comparison with cached building/terrain re-scoring, sustained-glare detour filtering (plus optional +2 min pre-drive glare candidates), seated driver eye-height (1.5 m) & low-sun side-glance occlusion/glare sensitivity, parallel-road heading inspection, pull-down free-drive entry, lightweight 3D tilted satellite view with automatic vector fallback, opt-in in-trip alternative route proposals (accept required, max 3/session), centered follow camera, automatic post-arrival free drive with screen wake-lock & arrival summary, and post-drive glare recall with voice-latency, battery, thermal, and GPS diagnostics.
+<summary><strong>English technical notes, limitations and build instructions</strong></summary>
 
 ### Scientific calculation
 
 1. **Time mapping:** OSRM step durations are scaled to the route duration to estimate each segment pass time.
 2. **Solar position:** NREL SPA computes zenith and azimuth ([Reda & Andreas](https://doi.org/10.2172/15003974)).
 3. **Clear-sky irradiance and weather:** the Bird model provides the immediate clear-sky baseline ([Bird & Hulstrom](https://doi.org/10.2172/6510849)). Background refinement samples the route at approximately 10 km or 15-minute intervals and obtains 15-minute DNI/direct/diffuse/shortwave radiation plus hourly cloud cover from the [Open-Meteo Forecast API](https://open-meteo.com/en/docs). Overlapping route cells share requests. Forecast values are interpolated to segment pass times. Forecasts are predictions rather than observations and may miss smoke, fog, rapid cloud changes and street-scale microclimate.
-4. **Occlusion and uncertainty:** a sun ray is tested against 2.5D OSM buildings, tunnels and SRTM terrain profiles. A v3 scene confirms shade only when the obstruction remains under the lower height/elevation bound. `building:levels` uses 3.2 m/storey with a 3.0–4.5 m sensitivity envelope; missing heights use 6 m with a 3–12 m envelope. `min_height` and `building:min_level` preserve the open space below floating building parts. Terrain uses a ±10 m sensitivity test informed by NASADEM/SRTM 90% guidance; that confidence level is not established for the mixed-source Skadi elevations added in the Korea refresh. DEM elevation also supplies the pressure correction used by SPA/Bird when a nearby sample exists. A marginal result is marked uncertain and receives no shade credit. These envelopes are sensitivity bounds, not statistical confidence intervals. Missing buildings, way-only preprocessing of complex multipolygon relations, trees and finite horizontal resolution remain limitations ([NASADEM guide](https://lpdaac.usgs.gov/documents/592/NASADEM_User_Guide_V1.pdf), [Usui](https://doi.org/10.1177/23998083221116117), [GeoClimate](https://doi.org/10.5194/gmd-15-7505-2022)).
+4. **Occlusion and uncertainty:** a sun ray is tested against 2.5D OSM buildings, tunnels and SRTM terrain profiles. A v3 scene confirms shade only when the obstruction remains under the lower height/elevation bound. `building:levels` uses 3.2 m/storey with a 3.0–4.5 m sensitivity envelope; missing heights use 6 m with a 3–12 m envelope. `min_height` and `building:min_level` preserve the open space below floating building parts. Terrain uses a ±10 m sensitivity test informed by NASADEM/SRTM 90% guidance; that confidence level is not established for the mixed-source Skadi elevations added in the Korea refresh. DEM elevation also supplies the pressure correction used by SPA/Bird when a nearby sample exists. A marginal result is marked uncertain and receives no shade credit. These envelopes are sensitivity bounds, not statistical confidence intervals. Missing buildings, unresolved multipolygon geometry, trees and finite horizontal resolution remain limitations ([NASADEM guide](https://lpdaac.usgs.gov/documents/592/NASADEM_User_Guide_V1.pdf), [Usui](https://doi.org/10.1177/23998083221116117), [GeoClimate](https://doi.org/10.5194/gmd-15-7505-2022)).
 5. **Direct-sun duration and energy integration:** a segment contributes to expected direct-sun duration when the sun is above the horizon, forecast or Bird DNI is at least 120 W/m², and scene data does not confirm occlusion. Missing or uncertain occlusion is conservatively counted as exposed:
 
 $$T_{sun}=\sum_i \mathbf{1}[\alpha_i>0\land DNI_i\ge120\land O_i\ne1]\Delta t_i.$$
@@ -322,7 +372,7 @@ Map data: © OpenStreetMap contributors.
 
 Use Node.js 24 LTS (`.nvmrc`), JDK 17 and the Android SDK. Run `npm ci`, `npm test`, then `npx @capacitor/cli sync android`. Release credentials must remain outside the repository.
 
-Run `npm run check:mirrors`, `npx playwright install chromium`, and `npm run test:browser`
+Run `npm run test:drive-regression`, `npm run check:mirrors`, `npx playwright install chromium`, and `npm run test:browser`
 to check both web asset copies and browser behavior with mocked GPS and external services.
 These tests do not replace Android device tests for GPS, phone interruptions, or PiP.
 Development overrides select patched `tar` and `compression` versions; postinstall adapts

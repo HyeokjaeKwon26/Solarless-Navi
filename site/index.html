@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SolarLess Navi · 햇빛을 고려하는 Android 내비게이션</title>
+  <meta name="description" content="보스턴의 실제 지도 위에서 경로와 출발 시각별 눈부심을 비교하고, SolarLess Navi Android 앱을 설치하세요.">
+  <meta name="theme-color" content="#fcfaf4">
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+<header class="wrap">
+  <a class="brand" href="#top"><img src="icon.svg" width="36" height="36" alt="">SolarLess Navi</a>
+  <nav aria-label="Menu">
+    <a href="#screens" data-en="Screens">앱 화면</a>
+    <a href="#install" data-en="Install">설치 방법</a>
+    <a href="https://github.com/HyeokjaeKwon26/Solarless-Navi">GitHub ↗</a>
+    <button type="button" id="language" aria-label="English">EN</button>
+  </nav>
+</header>
+<main>
+  <section class="hero wrap">
+    <div class="intro">
+      <p class="eyebrow"><i></i> ANDROID　 /　 v1.3.49</p>
+      <h1><span data-en="Choose your route">길을 고를 때,</span><br><span data-en="with the sun in mind.">햇빛까지 생각해요.</span></h1>
+      <p class="lead" data-en="See when the sun may be in your eyes. Compare routes and departure times by estimated glare, direct sun and driving time.">어느 길에서, 몇 분 동안 해를 마주 보게 될까요? 예상 눈부심과 직사광선 노출시간을 비교하고, 출발 시각과 경로를 함께 골라보세요.</p>
+      <div class="actions">
+        <a class="download" href="https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          <span data-en="Download APK">APK 다운로드</span>
+        </a>
+        <a class="link" href="#screens" data-en="Explore the app ↓">화면 둘러보기 ↓</a>
+      </div>
+      <p class="meta" data-en="Signed Android app · 4.61 MB · Korean and English">Android 정식 서명 · 4.61 MB · 한국어와 영어 지원</p>
+    </div>
+    <div class="scene">
+      <svg class="sun" aria-hidden="true" viewBox="0 0 560 580" fill="none">
+        <defs><linearGradient id="horizon" x2="0" y2="1"><stop stop-color="#ffd575"/><stop offset="1" stop-color="#ff914c"/></linearGradient></defs>
+        <circle cx="284" cy="287" r="240" fill="url(#horizon)"/>
+        <g stroke="#b25922" stroke-width="1" opacity=".47">
+          <path d="M20 317a269 269 0 0 1 527-95" stroke-dasharray="4 7"/>
+          <path d="M36 367h488M57 388h453M74 409h419M95 430h375M109 451h342M136 472h292M163 493h240M207 514h155"/>
+        </g>
+        <circle cx="46" cy="169" r="8" fill="#e47731" stroke="#fcfaf4" stroke-width="3"/>
+        <circle cx="527" cy="167" r="5" fill="#133b3a"/>
+      </svg>
+      <img class="phone" src="screenshots/04-live-guidance.png" width="618" height="1326" alt="Clarendon Street 우회전과 다음 교차로 안내" data-alt="Turn guidance on Clarendon Street" fetchpriority="high">
+    </div>
+  </section>
+  <section id="screens">
+    <div class="wrap gallery">
+      <div class="picker">
+        <span class="eyebrow">01　/　IN THE APP</span>
+        <h2 data-en="From search to the next turn">검색부터 다음 회전까지</h2>
+        <div class="choices">
+          <button type="button" data-file="01-destination-search" aria-pressed="false" aria-controls="example"><span>01</span><b data-en="Destination search">목적지 검색</b><span aria-hidden="true">↗</span></button>
+          <button type="button" data-file="03-route-comparison" aria-pressed="true" aria-controls="example"><span>02</span><b data-en="Route comparison">경로별 눈부심</b><span aria-hidden="true">↗</span></button>
+          <button type="button" data-file="05-departure-time" aria-pressed="false" aria-controls="example"><span>03</span><b data-en="Departure time">출발 시각 비교</b><span aria-hidden="true">↗</span></button>
+          <button type="button" data-file="04-live-guidance" aria-pressed="false" aria-controls="example"><span>04</span><b data-en="Turn guidance">교차로 안내</b><span aria-hidden="true">↗</span></button>
+          <button type="button" data-file="06-satellite" aria-pressed="false" aria-controls="example"><span>05</span><b data-en="Satellite view">위성사진 조감도</b><span aria-hidden="true">↗</span></button>
+          <button type="button" data-file="07-live-alternative" aria-pressed="false" aria-controls="example"><span>06</span><b data-en="Alternative route">주행 중 대안</b><span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+      <figure id="example">
+        <a href="screenshots/03-route-comparison.png" target="_blank" rel="noopener">
+          <img src="screenshots/03-route-comparison.png" alt="경로별 눈부심" width="618" height="1326">
+        </a>
+        <figcaption aria-live="polite"><strong></strong><p>경로별로 강한 눈부심이 예상되는 시간과 가장 긴 연속 구간을 비교합니다.</p></figcaption>
+      </figure>
+      <p class="note" data-en="These are app screenshots using simulated GPS on public roads around Boston. The night example includes a simulated delay. Estimated glare and journey times vary with weather and data coverage.">보스턴 일대의 도로 경로와 모의 GPS로 캡처한 앱 화면입니다. 야간 대안 예시에는 가상의 지연을 적용했습니다. 눈부심과 소요시간은 날씨와 자료 범위에 따라 달라지는 추정치입니다.</p>
+    </div>
+  </section>
+  <section id="install" class="wrap install">
+    <div>
+      <span class="eyebrow">02　/　ANDROID</span>
+      <h2 data-en="Install and update">설치와 업데이트</h2>
+      <a class="link" data-en="Release notes ↗" href="https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49">1.3.49 변경 내역 ↗</a>
+    </div>
+    <div>
+      <ol>
+        <li><strong data-en="Open the signed APK">휴대폰에서 APK 열기</strong>
+          <p><a href="https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk" data-en="Download the Android app">Android 앱 다운로드</a><span data-en=". Open the file and approve installation. If prompted, allow this installer temporarily."> 후 파일을 열고 설치를 승인합니다. Android가 요청하면 해당 출처의 설치 권한을 잠시 허용하세요.</span></p></li>
+        <li><strong data-en="Choose a destination or start free drive">목적지를 고르거나 자유 주행 시작</strong>
+          <p data-en="Allow location access. Search for a place or pull down the search sheet to start free drive.">위치 권한을 허용한 다음 목적지를 검색하세요. 목적지 없이 주행하려면 검색창 위 손잡이를 아래로 당기세요.</p></li>
+        <li><strong data-en="Update while parked">정차한 뒤 업데이트</strong>
+          <p data-en="Check for updates at startup or in Settings. End navigation and approve the installation in Android.">앱을 열거나 설정에서 ‘업데이트 확인’을 누르세요. 안내를 종료한 뒤 Android 설치 화면에서 승인하면 됩니다.</p></li>
+      </ol>
+      <details><summary data-en="Signature and file verification">서명 및 파일 확인</summary>
+        <p data-en="Older builds signed with another key may require reinstallation. Save important data before uninstalling.">서명키가 다른 초기 버전이나 디버그 빌드는 재설치가 필요할 수 있습니다. 기존 앱을 삭제하기 전에 필요한 정보를 따로 보관하세요.</p>
+        <a class="link" href="https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SHA256SUMS.txt">APK SHA-256 ↗</a>
+      </details>
+    </div>
+  </section>
+</main>
+<footer class="wrap">
+  <p data-en="Experimental navigation. Follow traffic signs and road conditions. Use the controls only when safely stopped.">실험용 내비게이션입니다. 도로 상황과 교통 표지를 우선하고, 안전하게 정차한 후에만 화면을 조작하세요.</p>
+  <p><a data-en="Model and limitations" href="https://github.com/HyeokjaeKwon26/Solarless-Navi#과학-모델과-수식">계산 원리와 한계</a> · <a data-en="Privacy" href="https://github.com/HyeokjaeKwon26/Solarless-Navi#외부-서비스와-개인정보">개인정보</a> · <a href="https://github.com/HyeokjaeKwon26/Solarless-Navi/blob/main/LICENSE">AGPL-3.0</a> · <a href="https://hyeokjaekwon26.github.io/">Hyeokjae Kwon</a></p>
+  <small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · OpenFreeMap · OpenMapTiles · OSRM · Imagery © Esri, Maxar, Earthstar Geographics &amp; GIS User Community</small>
+</footer>
+</body>
+</html>
