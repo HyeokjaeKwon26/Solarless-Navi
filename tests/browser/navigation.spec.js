@@ -2505,8 +2505,9 @@ test('tilted junction camera fits consecutive turns and changes geometry colors 
     for(const size of [{width:320,height:740},{width:640,height:320}]){
         await page.setViewportSize(size);
         if(size.width===320){
-            // A tall junction banner leaves too little room for the full tool
-            // stack. The automatic fold must keep 3D reachable through More.
+            // A narrow, chained maneuver must keep the road clear even with
+            // no road-data banner. 3D remains reachable through More.
+            await expect(page.locator('#api-status-banner').filter({hasText:/road-rule data/i})).toHaveCount(0);
             await expect(page.locator('#btn-map-tools')).toBeVisible();
             await page.locator('#btn-map-tools').click();
             await expect(page.locator('#btn-map-tools')).toHaveAttribute('aria-expanded','true');

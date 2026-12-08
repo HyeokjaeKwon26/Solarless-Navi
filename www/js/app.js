@@ -845,7 +845,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const available=bounds.bottom-height-28-Math.max(bounds.top,turn.bottom);
             const landscape=window.matchMedia('(orientation:landscape) and (max-height:540px)').matches;
             wrapper.style.setProperty('--map-tools-height', Math.max(112,available)+'px');
-            DriveExperience.setConstrained(!!(isLiveNavActive&&!isPipMode&&!landscape&&available<6*(button.height||48)+30));
+            // On narrow phones keep consecutive turns clear of the tool rail,
+            // even when a transient notice disappears and frees vertical space.
+            const narrowJunction = bounds.width <= 360 && document.getElementById('banner-following')?.offsetHeight > 0;
+            DriveExperience.setConstrained(!!(isLiveNavActive && !isPipMode && !landscape &&
+                (narrowJunction || available < 6 * (button.height || 48) + 30)));
             validateMapOverlayLayout();
         };
         if (typeof ResizeObserver !== 'undefined') {
