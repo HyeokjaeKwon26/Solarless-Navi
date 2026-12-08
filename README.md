@@ -1,6 +1,6 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.50](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SolarLessNavi-1.3.50.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.50)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.51](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.51/SolarLessNavi-1.3.51.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.51)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
@@ -42,17 +42,28 @@
 
 이미지를 누르면 원본이 열립니다. 1.3.49의 앱 화면을 휴대폰 크기의 브라우저에서 캡처했습니다. 보스턴과 케임브리지의 공개 장소, OSRM 도로 경로와 모의 GPS를 사용했습니다. 야간 화면의 **약 3분 단축**은 대안 제안을 재현하기 위해 기존 경로의 예상시간을 늘린 시험 예시입니다. 실제 주행에서 측정한 절약 시간은 없습니다.
 
+### 주소·상호 검색
+
+출발지나 목적지에 상호명과 도시를 입력하세요. 최근에 선택한 곳과 즐겨찾기를 먼저 보여주고 검색 서비스에서 후보가 도착하면 목록을 보강합니다. **비슷한 철자** 표시가 있으면 번지와 도시를 확인하세요. 번지와 우편번호는 자동으로 고치지 않습니다.
+
+<p>
+  <a href="docs/screenshots/10-search-suggestions.jpg"><img src="docs/screenshots/10-search-suggestions.jpg" width="260" alt="상호와 도시를 입력한 직후 검색 후보"></a>
+  <a href="docs/screenshots/11-similar-spelling.jpg"><img src="docs/screenshots/11-similar-spelling.jpg" width="260" alt="Brighma 입력에 Brigham 후보와 비슷한 철자 표시"></a>
+</p>
+
+1.3.51의 모바일 크기 브라우저 화면입니다. 왼쪽은 공개 검색 결과이고 오른쪽은 같은 장소를 한 번 찾은 후 `Brighma`로 다시 입력한 예입니다.
+
 ## 설치와 업데이트
 
-1.3.50에서는 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
+1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SolarLessNavi-1.3.50.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.51/SolarLessNavi-1.3.51.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면의 손잡이를 아래로 내려 자유 주행을 시작합니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.51/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.51/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -73,6 +84,29 @@
 - **도착 후**　안내가 끝나면 자유 주행이 이어집니다. 안전하게 정차한 뒤 주차 위치를 저장하거나 다음 경유지로 출발할 수 있습니다. 자유 주행을 종료하면 휴대폰의 화면 꺼짐 설정이 다시 적용됩니다.
 
 > 눈부심과 그늘은 모델 추정치입니다. 공개 교통 정보는 지역과 시점에 따라 제한됩니다. 주행 중 빠른 대안 비교에서는 두 경로에 같은 시각과 기상 조건을 적용하며 건물·지형 차폐를 새로 계산하지 않습니다. 운전 중에는 도로 상황과 현장 표지를 우선하세요.
+
+## 1.3.51 검색 검증
+
+[개선 프롬프트](docs/SEARCH_IMPROVEMENT_PROMPT.md) · [검색 시험 코드](tests/address-search.test.js) · [배포 검증 기록](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/48169757547)
+
+단위 시험 456건과 합성 주행 회귀 시험 2건, Android 단위 시험·빌드·린트가 통과했습니다. 웹 소스와 APK용 웹 파일에서 브라우저 시험 152건을 각각 실행해 모두 통과했습니다.
+
+공개 APK를 내려받아 SHA-256과 기존 서명 인증서를 대조했고, APK 안의 웹 파일 101개가 배포 태그와 일치했습니다. 1.3.49와 1.3.50의 업데이트 검사 코드는 1.3.51을 새 버전으로 인식했습니다.
+
+같은 모의 GPS와 고정 응답으로 `Mass general Brigham somerville`을 검색했습니다. 버전별로 각 조건을 5회씩 실행했습니다. 아래 시간은 입력 이벤트부터 선택 가능한 첫 항목이 웹 화면의 문서 구조에 생길 때까지의 중앙값입니다. 기기 화면에 그려지는 시간과 실제 통신 지연은 다를 수 있습니다.
+
+| 조건 | 1.3.50 | 1.3.51 |
+| --- | ---: | ---: |
+| 최근 선택 기록 있음 | 841 ms | 1 ms |
+| 새 검색어 자동완성, 응답 지연 220 ms | 845 ms | 453 ms |
+| 직접 검색, 두 서비스 응답 지연 120 ms와 1,500 ms | 1,656 ms | 140 ms |
+| 더 가까운 가상의 동명 지점을 넣었을 때 Somerville 지점 순위 | 2위 | 1위 |
+
+최근 선택 기록이 있을 때 첫 후보가 뜨기 전까지의 외부 요청은 1회에서 0회로 줄었습니다. 자동완성은 1회, 직접 검색은 2회로 이전과 같습니다. 직접 검색에서 일치하는 장소가 없으면 숫자가 없는 세 단어 이상의 검색어에 한해 단어를 하나씩 뺀 요청을 최대 두 차례 더 보냅니다. 실제 외부 서비스에 검색 기록 없이 `Mass General Brighma Somerville`을 보냈을 때는 399 Revolution Drive가 약 6.75초 만에 1위로 표시됐습니다. 실제 응답 시간은 한 번 측정한 값입니다.
+
+`node tools/check-search-typos.cjs`로 정답과 가까운 동명 지점이 후보에 있는 상황을 재현했습니다. 상호 오타 247건과 도로명 오타 296건 모두 정답이 첫 번째였고 번지·우편번호가 다른 80건은 모두 제외됐습니다. 이 시험은 기기에 있는 후보의 순위를 평가합니다. 공개 지도에 빠진 장소나 검색 서비스가 반환하지 않은 후보의 검색 성공률은 알 수 없습니다.
+
+출발지·목적지, 한국어·영어, 주간·야간, 화면 크기 4종을 조합한 32개 화면에서 첫 후보의 위치와 선택 가능 여부를 확인했습니다. 실기기에서는 삼성 키보드나 Gboard를 연 상태의 목록 위치, 약한 통신 환경의 첫 검색, 업데이트 설치 후 즐겨찾기와 최근 기록 유지를 확인하세요.
 
 ## 1.3.50 검증
 
@@ -285,6 +319,7 @@ Node.js 24 LTS (`.nvmrc`), JDK 17, Android SDK/Android Studio와 저장소의 Gr
 ```bash
 npm ci
 npm test
+node tools/check-search-typos.cjs
 npm run test:drive-regression
 npm run check:mirrors
 npx playwright install chromium
@@ -337,9 +372,11 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.50](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SolarLessNavi-1.3.50.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.50)
+**[Download the signed Android APK · 1.3.51](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.51/SolarLessNavi-1.3.51.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.51)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
+
+Type a business and city in either search field. Check the address when a suggestion is marked **Similar spelling**. House numbers and postal codes stay unchanged.
 
 Open the APK on Android and approve installation. New versions appear at startup or under **Settings → Updates**. From 1.3.50, once parked and stationary for 10 seconds with a GPS fix, you can download while guidance continues. Confirm separately to end guidance and install. On older builds, end free drive first or install the signed APK over your existing app. To drive without a destination, pull down the search sheet. After arrival, free drive keeps the display awake until you end it.
 
