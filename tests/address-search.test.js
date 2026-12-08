@@ -195,3 +195,48 @@ test('fast results are usable while a shared slow suggestion is outstanding; can
     assert.equal((await submission).length,1);
     assert.equal(photonCalls,1);
 });
+
+test('submitted POI search recovers a typo before a slow autocomplete finishes; no wrong branch or double retry',async()=>{
+    const queries=[];
+    let release;
+    const api=geocoder(async url=>{
+        const q=new URL(url).searchParams.get('q');
+        queries.push([q,Date.now()]);
+        if(url.includes('photon'))return new Promise(resolve=>release=()=>resolve(reply({features:[office]})));
+        return reply(q==='mass general, somerville'?[nomOffice,{...nomOffice,osm_id:2,display_name:'Mass General Brigham, Newton'}]:[]);
+    });
+    let early;
+    const result=api.searchPlaces('Mass General Brighma Somerville',null,{onResults:items=>{early??=items;}});
+    try{
+        for(let n=0;!early&&n<60;n++)await new Promise(resolve=>setTimeout(resolve,40));
+        assert.equal(early?.length,1);
+        assert.equal(early[0].correction,'brigham');
+        assert.ok(queries[2][1]-queries[0][1]>=990);
+    }finally{release();}
+    assert.equal((await result).length,1);
+    assert.equal(queries.length,3);
+});
+
+test('editing while waiting for the rescue slot prevents the extra request',async()=>{
+    const controller=new AbortController();
+    const requests=[];
+    const api=geocoder(async (url,{signal})=>{
+        requests.push(url);
+        if(url.includes('photon'))return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('aborted'))));
+        return reply([]);
+    });
+    const result=api.searchPlaces(query,null,{signal:controller.signal});
+    await new Promise(resolve=>setImmediate(resolve));
+    controller.abort();
+    await assert.rejects(result,{code:'ABORTED'});
+    assert.equal(requests.length,2);
+});
+test('query normalization keeps postal codes, multiword localities and numbered roads distinct',()=>{
+    const api=geocoder();
+    assert.equal(api.queryInfo('９４,   Gerry Rd., Brookline MA 02467').clean,'94 Gerry road, Brookline MA 02467');
+    assert.equal(api.queryInfo('02145 Somerville').numbered,false);
+    assert.equal(api.queryInfo('12345 Jackson St').numbered,true);
+    assert.equal(api.rescueQuery(api.queryInfo('Columbia University, New York, NY')),'columbia, new york ny');
+    assert.equal(api.rescueQuery(api.queryInfo('Mass General Brighma Somerville MA')),'mass general, somerville ma');
+    for(const q of ['399 Revolution Drive', 'Museum New York 10001', 'Harvard Street Boston','Bank'])assert.equal(api.rescueQuery(api.queryInfo(q)),'');
+});

@@ -2186,13 +2186,20 @@ async function startTilted(page,options={}){
     await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);return state;
 }
 
-async function expectCenteredVehicle(page, selector) {
+async function expectFollowVehicle(page, selector) {
     await expect.poll(() => page.evaluate(sel => {
         const car = document.querySelector(sel)?.getBoundingClientRect();
         const map = document.getElementById('map-perspective-wrapper').getBoundingClientRect();
         if (!car?.width) return Infinity;
+        const landscape=matchMedia('(orientation:landscape) and (max-height:540px)').matches;
+        const banner=document.querySelector('#mobile-turn-banner').getBoundingClientRect();
+        const top=Math.min(map.height*.48,Math.max(0,landscape?62:banner.bottom-map.top));
+        const bottom=Math.min(map.height,document.querySelector('#map-bottom-overlay-stack').getBoundingClientRect().top-map.top);
+        const turn=window.drivingTestState?.maneuver?.distanceFromCar;
+        const ratio=Number.isFinite(turn)&&turn>=0&&turn<150 ? .61 : .65;
+        const expected=top+(bottom-top)*ratio;
         return Math.max(Math.abs(car.left + car.width / 2 - map.left - map.width / 2),
-            Math.abs(car.top + car.height / 2 - map.top - map.height / 2));
+            Math.abs(car.top + car.height / 2 - map.top - expected));
     }, selector)).toBeLessThan(3);
 }
 
@@ -2223,7 +2230,7 @@ test('3D arrival clears the old route and accepts a new destination in the same 
     await expect(page.locator('#driving-map')).toHaveClass(/ready/);
     await driveToNearbyStop(page);
     await expect(page.locator('#btn-arrival-summary')).toBeVisible();
-    await expectCenteredVehicle(page,'.driving-vehicle');
+    await expectFollowVehicle(page,'.driving-vehicle');
     await expect.poll(()=>page.evaluate(async()=> (await drivingTestMap.getSource('driving-route').getData()).features.length)).toBe(0);
     await expect(page.locator('.driving-end')).toBeHidden();
     await changeDestination(page,'Bravo');
@@ -2259,7 +2266,7 @@ test('arrival keeps the same GPS watch and screen lock until the driver stops fr
     await expect(page.locator('#arrival-modal')).toBeHidden();
     await expect(page.locator('#btn-map-start-nav')).toContainText('Stop free drive');
     await expect(page.locator('#arrival-pin-note')).toBeHidden();
-    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await expectFollowVehicle(page,'.vehicle-marker-core');
     expect(await page.evaluate(()=>{
         const s=journeyTestApi.state();
         return [s.live,s.free,s.end,s.route,localStorage.getItem('solarless_active_navigation_session'),
@@ -2292,11 +2299,11 @@ test('arrival keeps the same GPS watch and screen lock until the driver stops fr
     await page.locator('#btn-close-arrival-modal').click();
     await page.evaluate(()=>moveToFix(1.25,7));
     await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().start.lat)).toBeCloseTo(42.36075,5);
-    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await expectFollowVehicle(page,'.vehicle-marker-core');
     await page.setViewportSize({width:740,height:360});
-    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await expectFollowVehicle(page,'.vehicle-marker-core');
     await page.setViewportSize({width:360,height:780});
-    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await expectFollowVehicle(page,'.vehicle-marker-core');
     await page.screenshot({path:test.info().outputPath('arrival-free-drive.png'),animations:'disabled'});
     await page.locator('#btn-map-start-nav').click();
     await expect(page.locator('body')).not.toHaveClass(/live-driving/);
@@ -2385,7 +2392,7 @@ async function expectPhoto(page){
 test('satellite guidance uses a single bounded raster source and keeps route, position and GPS through 2D and PiP',async({page})=>{
     test.setTimeout(60000);
     const state=await startTilted(page);const requests=await imageryFixture(page);
-    await expectPhoto(page);await expectCenteredVehicle(page,'.driving-vehicle');
+    await expectPhoto(page);await expectFollowVehicle(page,'.driving-vehicle');
     expect(requests.length).toBeGreaterThan(0);
     expect(requests.every(u=>Number(u.split('/').at(-3))<=17)).toBe(true);
     expect(await page.evaluate(()=>[!!drivingTestMap.getSource('nav-dem'),drivingTestMap.getPixelRatio()<=1.25,testGps.watchers()])).toEqual([false,true,1]);
@@ -2459,7 +2466,7 @@ test('tilted driving projects the route and vehicle together, explores and retur
         return {pitch:map.getPitch(),dx:Math.abs(vehicle.x+vehicle.width/2-canvas.x-p.x),dy:Math.abs(vehicle.y+vehicle.height/2-canvas.y-p.y),count:(await map.getSource('driving-route').getData()).features.length,centerY:p.y,height:canvas.height};
     });
     expect(result.pitch).toBeGreaterThan(30);expect(result.count).toBeGreaterThan(0);expect(result.dx).toBeLessThan(5);expect(result.dy).toBeLessThan(8);
-    await expectCenteredVehicle(page,'.driving-vehicle');
+    await expectFollowVehicle(page,'.driving-vehicle');
     await page.screenshot({path:test.info().outputPath('tilted-drive.png')});
     const rect=await page.locator('#driving-map').boundingBox();await page.mouse.move(rect.x+100,rect.y+rect.height*.5);await page.mouse.down();await page.mouse.move(rect.x+170,rect.y+rect.height*.5,{steps:10});await page.mouse.up();
     await expect(page.locator('#btn-recenter-gps')).toHaveClass(/panned/);
@@ -2467,9 +2474,9 @@ test('tilted driving projects the route and vehicle together, explores and retur
     const explored=await page.evaluate(()=>drivingTestMap.getCenter().toArray());await page.evaluate(()=>testGps.emit({heading:30}));
     expect(await page.evaluate(()=>drivingTestMap.getCenter().toArray())).toEqual(explored);
     await page.locator('#btn-recenter-gps').click();await expect(page.locator('#btn-recenter-gps')).not.toHaveClass(/panned/);
-    await expectCenteredVehicle(page,'.driving-vehicle');
+    await expectFollowVehicle(page,'.driving-vehicle');
     await page.locator('#btn-driving-view').click();await expect(page.locator('#driving-map')).not.toHaveClass(/ready/);await expect(page.locator('#map')).toBeVisible();
-    await expectCenteredVehicle(page,'.vehicle-marker-core');
+    await expectFollowVehicle(page,'.vehicle-marker-core');
     expect(await page.evaluate(()=>localStorage.getItem('solarless_driving_3d'))).toBe('false');
     await page.reload();expect(await page.evaluate(()=>localStorage.getItem('solarless_driving_3d'))).toBe('false');expect(state.errors).toEqual([]);
 });
@@ -2518,7 +2525,7 @@ test('tilted junction camera fits consecutive turns and changes geometry colors 
         expect(await page.evaluate(()=>[scrollX,scrollY])).toEqual([0,0]);
         const box=await page.locator('#btn-driving-view').boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(size.width);expect(box.height).toBeGreaterThanOrEqual(44);
         if(size.width===640){
-            await expectCenteredVehicle(page,'.driving-vehicle');
+            await expectFollowVehicle(page,'.driving-vehicle');
             const boxes=await page.locator('#mobile-turn-banner,#route-summary-box').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};}));
             expect(boxes[0].right).toBeLessThan(boxes[1].left);
             for(const rect of boxes){expect(rect.top).toBeGreaterThanOrEqual(44);expect(rect.bottom).toBeLessThanOrEqual(size.height);}
@@ -3392,5 +3399,103 @@ test('place suggestions wait for IME, ignore stale replies and close on Escape i
     await expect(list).not.toBeVisible();
     await expect(input).toHaveAttribute('aria-expanded','false');
     expect(calls).toEqual(['서울시청','남산공원']);
+    expect(state.errors).toEqual([]);
+});
+
+test('search-only area is opt-in, usable offline after restart, and independent of the road pack',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    let sent=0;
+    await page.route('https://overpass.private.coffee/api/interpreter',route=>{
+        sent++;
+        const query=new URLSearchParams(route.request().postData()).get('data');
+        expect(query).toContain('out center;');
+        expect(query).not.toContain('way[highway]');
+        const box=query.match(/\(([-\d.,]+)\)/)[1].split(',').map(Number);
+        return route.fulfill({json:{elements:[{type:'way',id:88,center:{lat:(box[0]+box[2])/2,lon:(box[1]+box[3])/2},
+            tags:{name:'Lantern Bakery','addr:housenumber':'36','addr:street':'Lake Road','addr:city':'Salem'}}]}});
+    });
+    await page.goto('./');
+    await page.locator('#mobile-toggle-panel').click();
+    expect(sent).toBe(0);
+    await page.locator('#save-places').click();
+    await expect(page.locator('#place-status')).toContainText('places · 1');
+    await page.locator('#btn-road-pack-clear').click();
+    await page.reload();
+    await page.evaluate(async()=>{await RoadPack.init();Object.defineProperty(navigator,'onLine',{value:false,configurable:true});});
+    expect(await page.evaluate(()=>!!RoadPack.graph)).toBe(false);
+    await page.locator('#destination-input').fill('Lantern Bakrey Salem');
+    await expect(page.locator('#destination-results [role=option]')).toContainText('36 Lake Road');
+    await page.locator('#destination-input').press('Escape');
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#delete-places').click();
+    await expect(page.locator('#place-status')).toContainText('places · 0');
+    expect(sent).toBe(1);
+    expect(state.errors).toEqual([]);
+});
+
+test('submitted results are instantly reusable after reload and disabling the cache removes them',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    const input=page.locator('#destination-input');
+    await input.fill('Alpha');
+    await input.press('Enter');
+    await expect.poll(()=>page.evaluate(()=>PlaceLibrary.stats().cached)).toBeGreaterThan(0);
+    await page.reload();
+    await input.fill('Alph');
+    await expect(page.locator('#destination-results [role=option]').first()).toContainText('Saved result');
+    await input.press('Escape');
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#remember-places').uncheck();
+    await page.reload();
+    expect(await page.evaluate(()=>[PlaceLibrary.enabled(),PlaceLibrary.stats().cached,Geocoder.instantPlaces('Alph').length])).toEqual([false,0,0]);
+    expect(state.errors).toEqual([]);
+});
+
+test('heading-up follows below center in both renderers and north-up restores the midpoint',async({page})=>{
+    const state=await startTilted(page);
+    const compass=page.locator('#btn-toggle-compass');
+    for(const mode of ['3D','2D']){
+        const sel=mode==='3D'?'.driving-vehicle':'.vehicle-marker-core';
+        if(mode==='2D'){
+            await page.locator('#btn-driving-view').evaluate(b=>b.click());
+            await expect(page.locator('#driving-map')).not.toHaveClass(/ready/);
+        }
+        await expectFollowVehicle(page,sel);
+        await compass.evaluate(b=>b.click());
+        await expect.poll(()=>page.evaluate(sel=>{
+            const car=document.querySelector(sel).getBoundingClientRect();
+            const map=document.querySelector('#map-perspective-wrapper').getBoundingClientRect();
+            return Math.hypot(car.left+car.width/2-map.left-map.width/2,car.top+car.height/2-map.top-map.height/2);
+        },sel)).toBeLessThan(3);
+        await compass.evaluate(b=>b.click());
+        await expectFollowVehicle(page,sel);
+    }
+    expect(state.errors).toEqual([]);
+});
+
+test('loaded map names survive a provider outage without silent replacement or invented addresses',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    let downloads=0;
+    await page.route('https://overpass.private.coffee/api/interpreter',route=>{
+        downloads++;
+        return route.fulfill({contentType:'text/html',body:'<html>Service temporarily unavailable</html>'});
+    });
+    await page.goto('./');
+    const saved=await page.evaluate(async()=>{
+        const features=()=>[{properties:{name:'Harbor Library'},geometry:{type:'Point',coordinates:[-71.07,42.36]}}];
+        await RoadPack.savePlaces({lat:42.36,lng:-71.07},1,features);
+        const stats=PlaceLibrary.stats();
+        const local=await RoadPack.savePlaces({lat:42.36,lng:-71.07},'loaded',features);
+        return {stats,local};
+    });
+    expect(saved.stats.partial).toBe(true);
+    expect(saved.local).toBe(1);
+    expect(downloads).toBe(1);
+    await page.reload();
+    await page.evaluate(async()=>{await RoadPack.init();Object.defineProperty(navigator,'onLine',{value:false,configurable:true});});
+    await page.locator('#destination-input').fill('Harbor Libray Boston');
+    await expect(page.locator('#destination-results [role=option]')).toContainText('verify address');
+    await page.locator('#destination-input').fill('123 Harbor Road');
+    await expect(page.locator('#destination-results [role=option]')).toHaveCount(0);
     expect(state.errors).toEqual([]);
 });

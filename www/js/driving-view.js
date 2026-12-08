@@ -16,6 +16,29 @@
         const reduced=thermal>=2||(pressure&&now-badSince>=3000)||!!previous.reduced&&!(healthy&&now-goodSince>=15000);
         return {reduced,badSince,goodSince,interval:reduced?66:33,pixelRatio:reduced?1:1.5};
     }
+    // Keep the actual GPS point on the route. Move the camera, never the icon.
+    function followFrame(s,height,previous,now){
+        if(!s.live || !height)return null;
+        if(s.panning)return previous;
+        const top=Math.min(height*.48,Math.max(0,s.top||0));
+        const bottom=Math.max(top+1,height-Math.max(0,s.bottom||0));
+        const visible=bottom-top,margin=Math.min(48,visible*.4);
+        const speed=Math.max(0,Number(s.speed)||0);
+        const distance=s.maneuver?.distanceFromCar;
+        const junction=s.reliable && Number.isFinite(distance) && distance>=0 &&
+            distance<Math.max(150, speed/3.6*12);
+        // A continuous speed ramp avoids a jump at a single threshold.
+        const ratio=junction ? .61 : .65+.05*Math.min(1,Math.max(0,(speed-65)/30));
+        const center=height/2;
+        const limit=y=>Math.max(top+margin,Math.min(bottom-margin,y));
+        const middle=!s.headingUp || s.pip || !s.reliable;
+        const target=middle ? center : limit(top+visible*ratio);
+        const snap=middle || !previous || previous.height!==height || s.reducedMotion ||
+            previous.middle || now-previous.at>1500;
+        const factor=snap?1:1-Math.exp(-Math.max(0,now-previous.at)/270);
+        const y=snap?target:limit(previous.y+(target-previous.y)*factor);
+        return {height,at:now,middle,y:Math.abs(target-y)<.75?target:y};
+    }
     function curve(s){
         const items=(s.segments||[]).slice(s.index||0,(s.index||0)+5);
         const bearings=items.map(e=>{
@@ -179,13 +202,11 @@
             if(state.panning)return;
             const size=viewSize||(viewSize=container.getBoundingClientRect());
             if(size.width<64||size.height<64)return;
-            // HUD margins constrain turn fitting and labels only. Asymmetric
-            // camera padding would shift the vehicle toward the opposite edge.
+            // The shared follow frame is in screen pixels, independent of pitch.
             const top=Math.min(size.height*.4,Math.max(20,state.top||0)),bottom=Math.min(Math.max(20,size.height-top-60),Math.max(20,state.bottom||0));
             const left=Math.min(size.width*.48,Math.max(24,state.left||32)),right=state.left>32?24:Math.min(88,size.width*.2);
-            // Only leave the vertical midpoint if the HUD would cover the marker.
             const margin=Math.min(26,(size.height-top-bottom)/2);
-            const y=Math.max(top+margin,Math.min(size.height/2,size.height-bottom-margin));
+            const y=Math.max(top+margin,Math.min(Math.round(state.frame?.y??size.height/2),size.height-bottom-margin));
             const padding={top:Math.max(0,2*y-size.height),bottom:Math.max(0,size.height-2*y),left:0,right:0};
             const desired=state.bearing||0;
             if(heldBearing===null||state.speed>=3||state.bearing===0)heldBearing=desired;
@@ -195,7 +216,7 @@
             // easeTo animations on every GPS interpolation frame.
             const dt=Math.min(1,(now-lastCameraAt)/500);lastCameraAt=now;
             const pitch=force||state.reducedMotion?p.pitch:map.getPitch()+(p.pitch-map.getPitch())*dt;
-            const key=JSON.stringify([p.points,details?.arrival()?[state.end,state.destination]:null,size.width,size.height,top,bottom,left]);
+            const key=JSON.stringify([p.points,details?.arrival()?[state.end,state.destination]:null,size.width,size.height,top,bottom,left,Math.round(y/16)]);
             if(key!==fitKey){fitKey=key;fitCeiling=20;}
             const targetZoom=Math.min(details?.arrival()?18:p.zoom,fitCeiling);
             const zoom=state.autoZoom?(force||state.reducedMotion?targetZoom:map.getZoom()+(targetZoom-map.getZoom())*dt):map.getZoom();
@@ -233,5 +254,5 @@
         return {update,resize,recenter:()=>{if(state){state.panning=false;draw(true);}},retry:()=>{failed=false;},
             metrics:()=>({samples:renderLatencies.length,renderLatencyMs:active&&Date.now()-lastRenderAt<=5000&&renderLatencies.length?renderLatencies.at(-1):null,reduced:!!performanceState.reduced,interval:state?cadence(state,performanceState):null}),active:()=>active,failed:()=>failed,dispose:()=>{observer.disconnect();destroy();}};
     }
-    return {policy,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};
+    return {followFrame,policy,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};
 });

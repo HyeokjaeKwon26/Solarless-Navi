@@ -521,12 +521,27 @@ window.Geocoder = (function () {
             (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2));
     }
     function queryInfo(value) {
-        const raw = String(value||'').trim().replace(/\s+/g,' ');
+        const raw = String(value||'').normalize('NFKC').trim().replace(/\s+/g,' ')
+            .replace(/\s*[,，]+\s*/g,', ').replace(/(?:,\s*)+$/,'');
         const words=tokens(raw);
-        const numbered=/^\d+[a-z]?$/i.test(words[0]||'') && words.length>1;
-        const clean = numbered ? raw.replace(/^(\d+[a-z]?\s+\S+(?:\s+\S+)*?)\s+(rd|st|ave|av|blvd|dr|ln|ct|pkwy|hwy|pl|ter|cir)\b\.?/i,
+        // "02145 Somerville" is a postal query, but "12345 Main St" is a house.
+        const postal=/^\d{5}$/.test(words[0]) && !words.slice(2).some(w=>suffixes.has(w)||[...suffixes.values()].includes(w));
+        const numbered=!postal && /^\d+[a-z]?$/i.test(words[0]||'') && words.length>1;
+        const clean = numbered ? raw.replace(/^(\d+[a-z]?),\s*/i,'$1 ').replace(/^(\d+[a-z]?\s+\S+(?:\s+\S+)*?)\s+(rd|st|ave|av|blvd|dr|ln|ct|pkwy|hwy|pl|ter|cir)\b\.?/i,
             (_,street,suffix)=>street+' '+suffixes.get(suffix.toLowerCase())) : raw;
-        return {words,numbered,clean,street:streetWords(clean).slice(1)};
+        return {words,numbered,clean,street:streetWords(clean).slice(1),postal};
+    }
+    function rescueQuery(info) {
+        const {words,clean,numbered}=info;
+        if (numbered || words.length<3 || words.some(w=>/\d/.test(w)) ||
+            words.some(w=>suffixes.has(w)||[...suffixes.values()].includes(w))) return '';
+        const parts=clean.split(',').map(tokens).filter(p=>p.length);
+        // Keep explicit city/state boundaries, including multi-word cities.
+        let split=parts.length>1 ? parts[0].length : words.length-1;
+        if(parts.length===1 && /^[a-z]{2}$/.test(words.at(-1))) split--;
+        if(parts.length===1 && split>2 && /^(new|north|south|east|west|san|santa|los|fort|mount|saint)$/.test(words[split-1])) split--;
+        if(split<2 || split>=words.length) return '';
+        return words.slice(0,split-1).join(' ')+', '+words.slice(split).join(' ');
     }
     function match(info, item, partial, strict) {
         const {words,numbered,street}=info;
@@ -565,7 +580,12 @@ window.Geocoder = (function () {
                 else missed++;
             }
         }
-        if (missed && strict) return null;
+        if (missed && strict) {
+            // A vector label with no city can only be a provisional match.
+            // Require the full multi-word name in order, with at most one typo.
+            if(item.source!=='map-place'||title.length<2||words.length<=title.length||
+                title.some((w,i)=>words[i]!==w && !oneEdit(words[i],w)))return null;
+        }
         if (missed && words.length>=3 && missed===words.length) return null;
         if (name===words.join(' ')) score+=50;
         if (name && words.join(' ').startsWith(name+' ')) score+=22;
@@ -586,7 +606,7 @@ window.Geocoder = (function () {
             item.correction=m.correction || '';
             item.unconfirmed=!!m.unconfirmed;
             item.distKm=hasOrigin(origin)?getDistanceKm(origin.lat,origin.lng,item.lat,item.lng):null;
-            const score=m.score+(item.saved?3:0);
+            const score=m.score+(item.saved?3:0)-(item.source==='map-place'?12:0);
             ranked.push({item,score});
         }
         if (info.words.length) ranked.sort((a,b)=>b.score-a.score || (a.item.distKm??0)-(b.item.distKm??0));
@@ -606,6 +626,8 @@ window.Geocoder = (function () {
     function instantPlaces(query,origin,saved=[]) {
         const items=saved.slice();
         if (query.trim().length>=2) {
+            const info=queryInfo(query);
+            if (window.PlaceLibrary) items.push(...PlaceLibrary.candidates(info));
             for (const entry of searchCache.values()) {
                 if (entry.expiresAt>Date.now()) items.push(...entry.results);
             }
@@ -632,6 +654,7 @@ window.Geocoder = (function () {
             const item={lat:Number(point[1]),lng:Number(point[0]),displayName,houseNumber,road,
                 shortTitle:String((numbered && address)||name||address||displayName.split(',')[0]),
                 source:service, regionCode:p['ISO3166-2-lvl4']||p.statecode||'',
+                alias:[p.district,p.locality,p.suburb,p.town,p.postcode].filter(Boolean).join(' '),
                 placeId:osmType&&osmId?osmType+'/'+osmId:null};
             if (validPoint(item)) results.push(item);
         }
@@ -641,6 +664,7 @@ window.Geocoder = (function () {
     // Coalesce the same Photon query when Enter follows a typing request.
     // Cancel the underlying transfer when the final subscriber leaves.
     const pendingSearch = new Map();
+    let memoryEpoch=0;
     function provider(service,info,origin,options) {
         const photon=service==='photon', hasCoords=hasOrigin(origin);
         const key=[service,info.clean.toLowerCase(),hasCoords?origin.lat.toFixed(3)+','+origin.lng.toFixed(3):'-'].join('|');
@@ -654,11 +678,11 @@ window.Geocoder = (function () {
             if (hasCoords) url+=photon?'&lat='+origin.lat+'&lon='+origin.lng:
                 '&viewbox='+[origin.lng-1.5,origin.lat+1.5,origin.lng+1.5,origin.lat-1.5].join(',')+'&bounded=0';
             const controller=new AbortController();
-            task={controller,users:0};
+            task={controller,users:0,epoch:memoryEpoch};
             const request={signal:controller.signal,timeoutMs:options.timeoutMs||(photon?10500:API_TIMEOUT_MS),messageKey:'searchNetworkError'};
             task.promise=(photon?fetchJsonWithTimeout(url,request):nominatimJson(url,request)).then(data=>{
                 const results=parseProvider(data,service,info.numbered);
-                if (results.length && task.users && !controller.signal.aborted) cacheSearchResults(key,results);
+                if (task.epoch===memoryEpoch && results.length && task.users && !controller.signal.aborted) cacheSearchResults(key,results);
                 return results;
             }).finally(()=>{if(pendingSearch.get(key)===task)pendingSearch.delete(key);});
             pendingSearch.set(key,task);
@@ -682,10 +706,18 @@ window.Geocoder = (function () {
         check();
         if (window.RoadPack?.graph) collected.push(...window.RoadPack.search(query,origin));
         if (offline) {
-            if (!window.RoadPack?.graph) throw createApiError('NO_OFFLINE_ROAD_PACK','offlineSearchUnavailable','offline');
+            collected.push(...instantPlaces(query,origin));
+            if (!window.RoadPack?.graph && !collected.length && !window.PlaceLibrary?.stats().count) throw createApiError('NO_OFFLINE_ROAD_PACK','offlineSearchUnavailable','offline');
             return ranked();
         }
-        const publish=()=>{const list=ranked();if(list.length)options.onResults?.(list);};
+        const cacheEpoch=window.PlaceLibrary?.epoch();
+        const publish=()=>{
+            const list=ranked();
+            if(list.length) {
+                options.onResults?.(list);
+                if(submitted && !options.signal?.aborted) window.PlaceLibrary?.remember(list,cacheEpoch);
+            }
+        };
         if (collected.length) publish();
         const load=async(service,requestInfo=info,recoveryBudget=0)=>{
             let items;
@@ -697,7 +729,33 @@ window.Geocoder = (function () {
             collected.push(...items);
             if (items.length) publish();
         };
-        if (submitted) await Promise.all([load('nominatim'),load('photon')]);
+        let rescued=false;
+        if (submitted) {
+            const reduced=rescueQuery(info);
+            let photonDone=false;
+            const direct=load('nominatim');
+            const photon=load('photon').finally(()=>{photonDone=true;});
+            const backup=direct.then(async()=>{
+                check();
+                const needsHelp=()=>!failed && !photonDone && !ranked().some(r=>!r.unconfirmed);
+                if(reduced && needsHelp() && Date.now()-startedAt<3000) {
+                    // Wait for the shared reverse/forward slot. A fast Photon hit,
+                    // edited query or selection cancels the extra lookup.
+                    let timer;
+                    try {
+                        await Promise.race([photon,new Promise(resolve=>{
+                            timer=setTimeout(resolve,Math.max(0,nextNominatimAt-Date.now()+10));
+                        })]);
+                    } finally { clearTimeout(timer); }
+                    check();
+                    if(needsHelp() && Date.now()>=nextNominatimAt){
+                        rescued=true;
+                        await load('nominatim',queryInfo(reduced),2300);
+                    }
+                }
+            });
+            await Promise.all([photon,backup]);
+        }
         else {
             await load('photon');
             if (options.fallbackNominatim && (!ranked().length || info.numbered)) await load('nominatim');
@@ -705,7 +763,7 @@ window.Geocoder = (function () {
         check();
         // On explicit searches only, try the name alone, then omit the
         // last name token but keep the city. Verify against the full query.
-        if (submitted && info.words.length>=3 && !info.words.some(w=>/\d/.test(w))) {
+        if (submitted && !rescued && rescueQuery(info)) {
             const deadline=Math.min(startedAt+5000,Date.now()+2500);
             for (const skip of [info.words.length-1,info.words.length-2]) {
                 check();
@@ -734,7 +792,8 @@ window.Geocoder = (function () {
     }
 
     return {
-        searchPlaces, rankPlaces, instantPlaces,
+        searchPlaces, rankPlaces, instantPlaces, queryInfo, rescueQuery, tokens,
+        clearSearchCache(){memoryEpoch++;searchCache.clear();},
         reverseGeocode: reverseGeocode,
         detectCountry: detectCountry,
         getCachedCountryCode: getCachedCountryCode,

@@ -650,6 +650,15 @@
                                 <button type="button" id="btn-road-pack-clear" class="nav-btn secondary"><i class="fa-solid fa-trash-can" aria-hidden="true"></i><span id="road-delete-label">저장 도로 삭제</span></button>
                                 <small id="road-pack-status" role="status"></small>
                                 <small id="road-pack-help">7일 유효 · 저장 지역에서만 재탐색 · 지도 타일 미포함</small>
+                                <h4 id="local-place-title">주소와 장소 빠른 검색</h4>
+                                <label for="place-side" id="place-side-label">지도 중심 주변 · 기존 검색 지역 교체</label>
+                                <select id="place-side"><option value="1">1 × 1 km</option><option value="2">2 × 2 km</option><option value="loaded">화면에 불러온 장소만</option></select>
+                                <button type="button" class="nav-btn" id="save-places">검색 지역 저장</button>
+                                <button type="button" class="nav-btn secondary" id="delete-places">검색 지역 삭제</button>
+                                <small id="place-help"></small>
+                                <small id="place-status" role="status"></small>
+                                <label class="arrival-check"><input type="checkbox" id="remember-places"><span id="remember-places-label"></span></label>
+                                <button type="button" class="nav-btn secondary" id="clear-place-cache">검색 캐시 비우기</button>
                                 <small class="settings-attribution">© OpenStreetMap contributors (ODbL)</small>
                             </section>
                             <section class="settings-section" aria-labelledby="eta-learning-title">
@@ -901,6 +910,7 @@
     <script src="js/app-updater.js"></script>
     <script src="js/shadow-router.js"></script>
     <script src="js/geocoder.js"></script>
+    <script src="js/place-library.js"></script>
     <script src="js/search-evidence.js"></script>
     <script src="js/navigation-guidance.js"></script>
     <script src="js/journey-policy.js"></script>

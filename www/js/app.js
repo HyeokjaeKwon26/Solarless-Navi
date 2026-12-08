@@ -250,7 +250,51 @@ document.addEventListener('DOMContentLoaded', () => {
     const autoZoomToggle = document.getElementById('junction-auto-zoom');
     autoZoomToggle.checked = localStorage.getItem('solarless_junction_zoom') !== 'false';
     autoZoomToggle.addEventListener('change', () => localStorage.setItem('solarless_junction_zoom', String(autoZoomToggle.checked)));
-    RoadPack.init().then(()=>{if(navigator.onLine===false)RoadPack.draw(map);}).catch(() => { document.getElementById('road-pack-status').textContent = '오프라인 저장소 사용 불가 / Offline storage unavailable'; });
+    function placeSettings(note=''){
+        const ko=I18n.getLanguage().startsWith('ko'),stats=PlaceLibrary.stats();
+        const label=(id,a,b)=>{document.getElementById(id).textContent=ko?a:b;};
+        label('local-place-title','주소와 장소 빠른 검색','Quick address and place search');
+        label('place-side-label','지도 중심 주변 · 이전 검색 지역 교체','Around map center · replaces previous search area');
+        for(const option of document.getElementById('place-side').options){
+            if(option.value==='loaded'){option.textContent=ko?'지도에 불러온 장소명만 · 추가 통신 없음':'Loaded map names only · no download';continue;}
+            const side=NavigationUnits.distance(Number(option.value)*1000,{long:true});option.textContent=side+' × '+side;
+        }
+        label('save-places','검색 지역 저장','Save search area');
+        label('delete-places','검색 지역 삭제','Remove search area');
+        label('place-help','최대 2 MiB · 7일 유효 · 첫 다운로드 실패 시 불러온 지도에서 장소명만 저장','Up to 2 MiB for 7 days. If the first download fails, only names from the loaded map are saved.');
+        label('remember-places-label','직접 검색한 결과 기기에 보관 · 최대 40개, 7일','Keep submitted results on this device · up to 40 for 7 days');
+        label('clear-place-cache','검색 캐시 비우기','Clear search cache');
+        document.getElementById('remember-places').checked=PlaceLibrary.enabled();
+        document.getElementById('place-status').textContent=note || (stats.expired?(ko?'검색 지역 만료 · 다시 저장하세요':'Search area expired. Save again.')
+            :stats.partial?(ko?'지도 장소명만 저장 · '+stats.count+'개 · 주소 미확인':'Map names only · '+stats.count+' · addresses unverified')
+            :ko?'저장한 주소·장소 '+stats.count+'개':'Saved addresses and places · '+stats.count);
+    }
+    RoadPack.init().then(()=>{placeSettings();if(navigator.onLine===false)RoadPack.draw(map);}).catch(() => { document.getElementById('road-pack-status').textContent = '오프라인 저장소 사용 불가 / Offline storage unavailable'; });
+    document.getElementById('remember-places').addEventListener('change',e=>{PlaceLibrary.setEnabled(e.target.checked);placeSettings();});
+    document.getElementById('clear-place-cache').addEventListener('click',()=>{
+        PlaceLibrary.clear();placeSettings(I18n.getLanguage().startsWith('ko')?'검색 캐시를 비웠습니다.':'Search cache cleared.');
+    });
+    for(const id of ['save-places','delete-places'])document.getElementById(id).addEventListener('click',async event=>{
+        const ko=I18n.getLanguage().startsWith('ko'),button=event.currentTarget;
+        if(isLiveNavActive||StorageBudget.protected())return placeSettings(ko?'안내를 종료한 뒤 시도하세요.':'End guidance before changing the search area.');
+        button.disabled=true;
+        try{
+            if(id==='save-places'){
+                placeSettings(ko?'주소와 장소를 저장하는 중…':'Saving addresses and places…');
+                await RoadPack.savePlaces(map.getCenter(),document.getElementById('place-side').value,()=>{
+                    const gl=Object.values(roadLayerSet?.primary||{}).find(layer=>layer?._glMap)?._glMap;
+                    return gl?.getSource('openmaptiles')?gl.querySourceFeatures('openmaptiles',{sourceLayer:'poi'}):[];
+                });
+            }else await RoadPack.clearPlaces();
+            placeSettings();
+        }catch(e){
+            if(e.message==='DOWNLOAD_CANCELLED')placeSettings();
+            else if(e.message==='ROAD_PROVIDER_BUSY')placeSettings(ko?'지역 서버가 응답하지 않습니다. 지도에 불러온 장소명만 저장할 수 있습니다.':'Area service unavailable. Try saving loaded map names only.');
+            else if(e.message==='DOWNLOAD_COOLDOWN')placeSettings(ko?'1분 후 다시 시도하세요.':'Wait a minute before retrying.');
+            else if(e.message==='ROAD_PACK_TOO_LARGE')placeSettings(ko?'저장 한도 초과 · 더 작은 영역을 선택하세요.':'Storage limit reached. Select a smaller area.');
+            else placeSettings(ko?'검색 지역을 변경하지 못했습니다. 기존 자료를 유지합니다.':'Could not update the search area. Previous data kept.');
+        }finally{button.disabled=false;}
+    });
     window.addEventListener('offline',()=>RoadPack.draw(map));
     document.getElementById('offline-simpler').checked=localStorage.getItem('solarless_offline_simpler')==='true';
     document.getElementById('offline-simpler').addEventListener('change',event=>localStorage.setItem('solarless_offline_simpler',String(event.target.checked)));
@@ -275,7 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         finally { document.getElementById('btn-road-pack').disabled = false; }
     });
-    document.getElementById('btn-road-pack-clear').addEventListener('click', () => RoadPack.clear().then(ok=>{if(ok===false)showApiNotice('안내 종료 후 삭제하세요 / End guidance before deleting');}).catch(() => showApiNotice('삭제 실패 / Delete failed')));
+    document.getElementById('btn-road-pack-clear').addEventListener('click', () => RoadPack.clear(false).then(ok=>{if(ok===false)showApiNotice('안내 종료 후 삭제하세요 / End guidance before deleting');}).catch(() => showApiNotice('삭제 실패 / Delete failed')));
     let lastSolarStaleNotice = 0;
 
     DriveArchive.init().then(active => { if (active) { driveRecorder.start(); setDriveRecordLabel(true); } }).catch(() => {});
@@ -1137,12 +1181,12 @@ document.addEventListener('DOMContentLoaded', () => {
         button.title=active?(ko?'조감도 · 눌러 2D 전환':'Tilted view · switch to 2D'):(ko?'2D · 눌러 조감도 전환':'2D · switch to tilted view');
         button.setAttribute('aria-label',button.title);
     }
-    let drivingHudBounds = null;
+    let drivingHudBounds = null, followFrame = null;
     function invalidateDrivingHud(){drivingHudBounds=null;}
     const drivingHudObserver=new ResizeObserver(invalidateDrivingHud);
     for(const id of ['map-perspective-wrapper','mobile-turn-banner','map-bottom-overlay-stack'])drivingHudObserver.observe(document.getElementById(id));
     window.addEventListener('resize',invalidateDrivingHud,{passive:true});
-    function syncDrivingView(){
+    function syncDrivingView(renderingFlat=false){
         syncGpsControl();
         if(isLiveNavActive&&!document.getElementById('drive-lab-modal').classList.contains('hidden'))DriveLab.close();
         if(isLiveNavActive&&document.getElementById('route-compare-modal'))RouteCompareView.close();
@@ -1159,7 +1203,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Never attach the same imagery as both a rotating 2D grid and a GL source.
         if (satelliteTileLayer && (currentTileLayer===satelliteTileLayer)!==useFlatImagery())
             checkAndUpdateMapTileTheme();
-        drivingView.update({live:isLiveNavActive,wanted:drivingViewWanted,saver:isBatterySaverActive,pip:isPipMode,
+        const view={live:isLiveNavActive,wanted:drivingViewWanted,saver:isBatterySaverActive,pip:isPipMode,
+            headingUp:compassMode==='heading-up',
             visible:document.visibilityState!=='hidden',satellite,available:tiltAvailable,alternative:alternativePoints,
             position:[currentSmoothLng,currentSmoothLat],heading:currentSmoothHeading,bearing:compassMode==='heading-up'?currentSmoothHeading:0,
             reliable,segments:drivingSceneSegments||selectedRouteObj?.analyzed?.segments,index:navigationRouteProgress.segmentIndex||0,
@@ -1174,7 +1219,13 @@ document.addEventListener('DOMContentLoaded', () => {
             autoZoom:autoZoomToggle.checked,panning:isUserMapPanning,reducedMotion:prefersReducedMotion(),
             top:landscape?62:banner.bottom-wrapper.top,left:landscape?banner.right-wrapper.left+12:32,
             bottom:Math.max(0,wrapper.bottom-bottom.top),
-            theme:satellite?MapProvider.SATELLITE_STYLE:currentTileLayer===darkTileLayer?MapProvider.OPENFREEMAP_STYLES.dark:MapProvider.OPENFREEMAP_STYLES.light});
+            theme:satellite?MapProvider.SATELLITE_STYLE:currentTileLayer===darkTileLayer?MapProvider.OPENFREEMAP_STYLES.dark:MapProvider.OPENFREEMAP_STYLES.light};
+        const prior=followFrame;
+        if(view.visible) followFrame=DrivingView.followFrame(view,wrapper.height,prior,performance.now());
+        view.frame=followFrame;
+        drivingView.update(view);
+        if(renderingFlat!==true && !drivingView.active() && !view.panning && view.visible && view.live && currentSmoothLat!==null &&
+            (prior?.height!==followFrame?.height || Math.round(prior?.y)!==Math.round(followFrame?.y))) followFlatMap();
         updateDrivingViewButton();
     }
 
@@ -1448,6 +1499,7 @@ document.addEventListener('DOMContentLoaded', () => {
             applyMapRotation(compassMode === 'heading-up' ? currentHeading : 0);
         }
         syncDrivingView();drivingView?.recenter();
+        if(isLiveNavActive&&!drivingView?.active()&&currentSmoothLat!==null)followFlatMap();
     }
 
     function hideRecenterToast() {
@@ -1514,6 +1566,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const summary = document.getElementById('sum-dist');
         if (!summary.dataset.distanceMeters) summary.textContent = `-- ${NavigationUnits.system() === 'imperial' ? 'mi' : 'km'}`;
         document.getElementById('road-save-label').textContent = ko ? '선택 영역 저장/갱신' : 'Save / update selected area';
+        placeSettings();
         for(const option of document.getElementById('offline-area-size').options){const side=NavigationUnits.distance(Number(option.value)*1000,{long:true});option.textContent=`${side} × ${side}`;}
         if (routeData) updateRouteOptionButtons(routeData);
         if (isLiveNavActive) {
@@ -2416,6 +2469,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function clearDestinationHistory() {
+        PlaceLibrary.clear();
         try {
             localStorage.removeItem('solaris_dest_history');
         } catch (e) {}
@@ -3370,6 +3424,21 @@ document.addEventListener('DOMContentLoaded', () => {
         return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
 
+    function followFlatMap() {
+        if(!map || !isLiveNavActive || isUserMapPanning || currentSmoothLat===null || currentSmoothLng===null)return;
+        applyMapRotation(currentSmoothHeading);
+        const offset=followFrame ? Math.round(followFrame.y-followFrame.height/2) : 0;
+        if(!offset || compassMode!=='heading-up'){
+            map.panTo([currentSmoothLat, currentSmoothLng], { animate: false, noMoveStart: true });
+            return;
+        }
+        // Convert screen-down to Leaflet's unrotated pixel space before panning.
+        // The tile canvas, gesture origin and marker coordinates stay untouched.
+        const delta=RouteState.inverseRotateScreenDelta(0,offset,lastAppliedMapRotation||0);
+        const target=map.project([currentSmoothLat,currentSmoothLng]).subtract(L.point(delta.x,delta.y));
+        map.panTo(map.unproject(target),{animate:false,noMoveStart:true});
+    }
+
     function renderVehicleMarker(finalFrame = false) {
         if(drivingView?.active()){syncDrivingView();if(drivingView?.active())return;}
         if (!map || currentSmoothLat === null || currentSmoothLng === null) return;
@@ -3401,11 +3470,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const carArrow = document.getElementById('car-heading-arrow');
         if (carArrow) carArrow.style.transform = `translate(-50%, -50%) rotate(${currentSmoothHeading}deg)`;
-        syncDrivingView();
+        syncDrivingView(true);
         if (following && !drivingView?.active()) {
             lastVehicleMapPanAt = now;
-            map.panTo([currentSmoothLat, currentSmoothLng], { animate: false, noMoveStart: true });
-            applyMapRotation(currentSmoothHeading);
+            followFlatMap();
         }
     }
 
@@ -5125,11 +5193,14 @@ document.addEventListener('DOMContentLoaded', () => {
             address.textContent=res.displayName;
             const evidence=document.createElement('small');
             evidence.className='search-match-evidence';
-            evidence.textContent=res.correction ? t('비슷한 철자 · ','Similar spelling · ')+res.correction
+            evidence.textContent=res.source==='map-place' ? (res.correction?t('비슷한 철자 · ','Similar spelling · ')+res.correction+' · ':'')+t('지도 장소명 · 주소 확인 필요','Map name · verify address')
+                :res.correction ? t('비슷한 철자 · ','Similar spelling · ')+res.correction
                 :res.saved==='favorite'?t('즐겨찾기','Favorite'):res.saved?t('최근 선택','Recent')
+                :res.source==='local-places'?t('저장한 지역','Saved area')
+                :res.source==='device-search'?t('기기에 저장된 결과','Saved result')
                 :res.unconfirmed?t('일부 단어만 일치 · 지역 확인','Partial match · check location')
                 :SearchEvidence.label(SearchEvidence.assess(val,res),ko());
-            if (res.correction || res.unconfirmed) evidence.classList.add('check-spelling');
+            if (res.correction || res.unconfirmed || res.source==='map-place') evidence.classList.add('check-spelling');
             content.append(titleRow,address,evidence);
             item.append(icon,content);
             item.addEventListener('click',()=>{
@@ -5203,10 +5274,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const results=local(val);
             if (val.length<2 && !results.length) { close();return; }
             paint(val,results,{pending:val.length>=2});
-            if (val.length>=2 && !composing) {
+            if (val.length>=2 && !composing && navigator.onLine!==false &&
+                !results.some(r=>!r.correction && (r.source==='device-search'||r.source==='local-places') &&
+                    r.displayName.toLowerCase()===val.toLowerCase())) {
                 const delay=Math.max(val.length<4?300:200,650-(Date.now()-lastAuto));
                 timer=setTimeout(()=>runSearch(false),delay);
-            }
+            } else if (!composing && navigator.onLine===false && val.length>=2 && !results.length) {
+                timer=setTimeout(()=>runSearch(false),0);
+            } else dropdown.setAttribute('aria-busy','false');
         }
         input.addEventListener('pointerdown', markRecentRouteEditing,{passive:true});
         input.addEventListener('focus',()=>{

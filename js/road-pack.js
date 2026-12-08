@@ -9,17 +9,84 @@
     const status=text=>{const el=document.getElementById('road-pack-status');if(el)el.textContent=text;};
     const localized=(ko,en)=>root.I18n?.getLanguage().startsWith('ko')?ko:en;
     function show(){status(pack?localized(`OSM 지역 저장됨 · ${(bytes(pack).length/1048576).toFixed(1)} MB · 장소/주소 ${catalog.length}개 · ${new Date(pack.savedAt).toLocaleString()} · 7일 유효`,`Saved OSM area · ${(bytes(pack).length/1048576).toFixed(1)} MB · ${catalog.length} places/addresses · ${new Date(pack.savedAt).toLocaleString()} · valid 7 days`):localized('저장된 도로 없음','No offline road pack'));}
-    let initialLoad;
+    let initialLoad,placeBytes=0;
     function init(){
         if (!initialLoad) initialLoad = loadStoredPacks().catch(error => { initialLoad=null; throw error; });
         return initialLoad;
     }
     async function loadStoredPacks(){
         const r=indexedDB.open('solarless-road-pack',1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');db=await req(r);
+        const places=await req(db.transaction('packs').objectStore('packs').get('places'));
+        if(places && window.PlaceLibrary) {
+            try{
+                const length=bytes(places).length;
+                if(length<=2*1048576 && Array.isArray(places.elements) && places.sha256===await digest(places)){
+                    placeBytes=length;PlaceLibrary.attach(places);
+                }
+            }catch{}
+        }
         const saved=await req(db.transaction('packs').objectStore('packs').get('local'));
         const trip=await req(db.transaction('packs').objectStore('packs').get('journey'));
         try{if(trip&&bytes(trip).length<=1048576&&trip.sha256===await digest({bounds:[trip.destination,trip.at,trip.avoidTolls],elements:trip.raw}))journey=trip;}catch{journey=null;}
         if(saved){try{if(bytes(saved).length>MAX_BYTES||saved.sha256&&saved.sha256!==await digest(saved))throw Error('CORRUPT_PACK');graph=RoadGraph.build(saved);catalog=OfflineCatalog.build(saved);pack=saved;}catch(e){status(localized('도로 자료 만료 또는 손상 · 다시 저장하세요','Road pack expired or damaged. Save it again.'));return;}}show();
+    }
+    async function download(query,limit,timeout=30000){
+        const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(timeout)});
+        if(response.status===429)throw Error('ROAD_PROVIDER_BUSY');
+        if(!response.ok)throw Error('ROAD_DOWNLOAD_FAILED');
+        if(Number(response.headers.get('content-length'))>limit)throw Error('ROAD_PACK_TOO_LARGE');
+        const reader=response.body?.getReader();let text;
+        if(reader){const chunks=[];let length=0;while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>limit){await reader.cancel();throw Error('ROAD_PACK_TOO_LARGE');}chunks.push(value);}const data=new Uint8Array(length);let at=0;for(const chunk of chunks){data.set(chunk,at);at+=chunk.length;}text=new TextDecoder().decode(data);}
+        else {text=await response.text();if(new TextEncoder().encode(text).length>limit)throw Error('ROAD_PACK_TOO_LARGE');}
+        if(text.trimStart().startsWith('<'))throw Error('ROAD_PROVIDER_BUSY');
+        const data=JSON.parse(text);if(data.remark)throw Error('INCOMPLETE_ROAD_PACK');
+        return data;
+    }
+    async function storePlaces(next,token){
+        if(token!==generation || root.StorageBudget?.protected())throw Error('DOWNLOAD_CANCELLED');
+        await new Promise((resolve,reject)=>{
+            const tx=db.transaction('packs','readwrite'),store=tx.objectStore('packs');
+            if(next)store.put(next,'places');else store.delete('places');
+            tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);
+        });
+        placeBytes=next?bytes(next).length:0;
+        root.PlaceLibrary.attach(next);
+    }
+    async function clearPlaces(){
+        await init();
+        return storePlaces(null,++generation);
+    }
+    async function savePlaces(center,side=1,loadedFeatures=()=>[]){
+        await init();
+        if(root.StorageBudget?.protected())throw Error('STORAGE_IN_USE');
+        if(!Number.isFinite(center?.lat)||!Number.isFinite(center?.lng)||Math.abs(center.lat)>75||Math.abs(center.lng)>179.95)throw Error('LOCATION_UNAVAILABLE');
+        const localOnly=side==='loaded';
+        if(!localOnly && Date.now()-lastDownload<60000)throw Error('DOWNLOAD_COOLDOWN');
+        if(!localOnly)lastDownload=Date.now();
+        const token=++generation,lat=(Number(side)===2?1:.5)/111.195,lng=lat/Math.cos(center.lat*Math.PI/180);
+        const bounds=[center.lat-lat,center.lng-lng,center.lat+lat,center.lng+lng];
+        const box=bounds.join(',');
+        // No route graph, geometry recursion, imagery, or background refresh.
+        const query='[out:json][timeout:20];(nwr["name"][~"^(shop|amenity|office|tourism|leisure|healthcare|craft|public_transport|railway)$"~"."]('+box+');nwr["addr:housenumber"]["addr:street"]('+box+'););out center;';
+        const local=()=>root.PlaceLibrary.fromMap(loadedFeatures(),bounds);
+        let elements;
+        if(localOnly)elements=local();
+        else try{
+            const data=await download(query,4*1048576,18000);
+            elements=root.PlaceLibrary.compile(data.elements,bounds);
+        }catch(error){
+            // Never replace a previous download with partial data by surprise.
+            if(placeBytes || token!==generation || error.message==='ROAD_PACK_TOO_LARGE')throw error;
+            elements=local();
+            if(!elements.length)throw error;
+        }
+        if(!elements.length)throw Error('NO_PLACES');
+        const next={bounds,elements,savedAt:Date.now(),source:'© OpenStreetMap contributors · ODbL'};
+        next.sha256=await digest(next);
+        const size=bytes(next).length;
+        if(size>2*1048576 || size+(pack?bytes(pack).length:0)+(journey?bytes(journey).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
+        await storePlaces(next,token);
+        return elements.length;
     }
     async function save(center,diameterKm=3,routeCoords=null,isCurrent=()=>true){
         if(root.StorageBudget?.protected())throw Error('STORAGE_IN_USE');
@@ -34,24 +101,17 @@
         // Ways, their nodes, and all turn restrictions involving those ways. No map tiles are downloaded.
         const box=bounds.join(',');
         const query=corridor?`[out:json][timeout:25];(${corridor.boxes.map(b=>`way[highway](${b.join(',')});`).join('')})->.roads;(.roads;rel(bw.roads)[type~"^restriction"];);(._;>;);out body;`:`[out:json][timeout:25];way[highway](${box})->.roads;(.roads;rel(bw.roads)[type~"^restriction"];node["addr:housenumber"](${box});way["addr:housenumber"](${box});nwr[amenity~"^(fuel|parking|charging_station)$"](${box}););(._;>;);out body;`;
-        const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(30000)});
-        if(response.status===429)throw Error('ROAD_PROVIDER_BUSY');
-        if(!response.ok)throw Error('ROAD_DOWNLOAD_FAILED');
-        if(Number(response.headers.get('content-length'))>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
-        const reader=response.body?.getReader();let text;
-        if(reader){const chunks=[];let length=0;while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>MAX_BYTES){await reader.cancel();throw Error('ROAD_PACK_TOO_LARGE');}chunks.push(value);}const data=new Uint8Array(length);let at=0;for(const chunk of chunks){data.set(chunk,at);at+=chunk.length;}text=new TextDecoder().decode(data);}
-        else {text=await response.text();if(new TextEncoder().encode(text).length>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');}
-        const data=JSON.parse(text);if(data.remark)throw Error('INCOMPLETE_ROAD_PACK');
+        const data=await download(query,MAX_BYTES);
         const next={version:1,savedAt:Date.now(),bounds,source:'© OpenStreetMap contributors · ODbL',elements:data.elements};
         const built=RoadGraph.build(next);
         const nextCatalog=OfflineCatalog.build(next);next.sha256=await digest(next);
-        if(bytes(next).length+(journey?bytes(journey).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
+        if(placeBytes+bytes(next).length+(journey?bytes(journey).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
         if(token!==generation||!isCurrent()||root.StorageBudget?.protected())throw Error('DOWNLOAD_CANCELLED');
         await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(next,'local');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
         if(token!==generation)throw Error('DOWNLOAD_CANCELLED');
         pack=next;graph=built;catalog=nextCatalog;show();return graph;
     }
-    async function clear(){if(root.StorageBudget?.protected())return false;generation++;if(db)await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').clear();tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});pack=graph=null;catalog=[];if(layer){layer.remove();layer=null;}show();}
+    async function clear(all=true){if(root.StorageBudget?.protected())return false;generation++;if(db)await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');const store=tx.objectStore('packs');if(all)store.clear();else{store.delete('local');store.delete('journey');}tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});if(all){placeBytes=0;root.PlaceLibrary?.attach(null);}pack=graph=null;catalog=[];if(layer){layer.remove();layer=null;}show();}
     function route(start,end,options={}){
         if(!valid())return Promise.reject(Error('NO_OFFLINE_ROAD_PACK'));
         options={simpler:localStorage.getItem('solarless_offline_simpler')==='true',...options};
@@ -73,12 +133,12 @@
         root.JourneyPreparation.samples(raw.geometry.coordinates);
         const next={at:Date.now(),destination:[destination.lng,destination.lat],avoidTolls:!!avoidTolls,raw:JSON.parse(JSON.stringify(raw))};
         next.sha256=await digest({bounds:[next.destination,next.at,next.avoidTolls],elements:next.raw});
-        if(bytes(next).length>1048576||bytes(next).length+(pack?bytes(pack).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
+        if(bytes(next).length>1048576||placeBytes+bytes(next).length+(pack?bytes(pack).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
         if(token!==generation||!isCurrent()||root.StorageBudget?.protected())throw Error('DOWNLOAD_CANCELLED');
         await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(next,'journey');tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
         if(token===generation)journey=next;
     }
-    root.RoadPack={init,save,saveJourney,clear:async()=>{const result=await clear();if(result!==false)journey=null;return result;},
+    root.RoadPack={init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{const result=await clear(all);if(result!==false)journey=null;return result;},
         savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,{...options,graph:valid()?graph:null}),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
-        storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:(saved?bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
+        storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:placeBytes+(saved?bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(placeBytes?1:0)+(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
 })(window);
