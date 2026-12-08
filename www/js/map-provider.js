@@ -60,6 +60,18 @@
         const add = layer.onAdd, remove = layer.onRemove;
         layer.onAdd = function(map) {
             generation++;this._zooming=false;const result=add.call(this,map),gl=this._glMap;
+            // Above the source's native zoom MapLibre slices only layers its
+            // style references. Retain POIs for an explicit local save even
+            // when the night style has no POI labels. This layer never draws
+            // (the map stops at zoom 20) and uses the existing vector source.
+            if(gl?.getSource && gl?.addLayer){
+                const retainPlaces=()=>{
+                    if(this._glMap!==gl || !gl.getSource('openmaptiles') || gl.getLayer('local-place-index'))return;
+                    gl.addLayer({id:'local-place-index',type:'circle',source:'openmaptiles',
+                        'source-layer':'poi',minzoom:22,paint:{'circle-radius':0,'circle-opacity':0}});
+                };
+                if(gl.isStyleLoaded())retainPlaces();else gl.once('style.load',retainPlaces);
+            }
             if(globalThis.NavigationMap&&gl){const apply=()=>{if(this._glMap===gl)globalThis.NavigationMap.style(gl,dark,globalThis.NavigationMap.settings(globalThis.localStorage).style);};if(gl.isStyleLoaded())apply();else gl.once('load',apply);}
             return result;
         };

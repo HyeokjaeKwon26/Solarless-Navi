@@ -124,3 +124,28 @@ test('browser bundles and third-party licenses are packaged locally', () => {
     assert.match(buildScript, /LICENSES_DIR/);
     assert.match(buildScript, /PUBLIC_DIR%\\licenses/);
 });
+
+test('overzoomed night maps keep POIs available for local search without adding a visible layer or source', () => {
+    const leaflet = leafletStub(), definitions = [];
+    let loaded;
+    const gl = {
+        getSource: id => id === 'openmaptiles',
+        getLayer: id => definitions.find(layer => layer.id === id),
+        addLayer: layer => definitions.push(layer),
+        isStyleLoaded: () => false,
+        once(event, callback) { if (event === 'style.load') loaded = callback; }
+    };
+    leaflet.maplibreGL = options => ({
+        options, _transitionEnd() {}, onAdd() {}, onRemove() {}, _glMap: gl
+    });
+    const { primary } = provider.createRoadLayers(leaflet, { supported: () => true });
+    primary.dark.onAdd({});
+    assert.equal(definitions.length, 0);
+    loaded();
+    loaded();
+    assert.equal(definitions.length, 1);
+    assert.equal(definitions[0].source, 'openmaptiles');
+    assert.equal(definitions[0]['source-layer'], 'poi');
+    assert.ok(definitions[0].minzoom > 20);
+    assert.equal(definitions[0].paint['circle-opacity'], 0);
+});
