@@ -321,7 +321,7 @@ test('entire journey shows every leg and total, pins the final destination, and 
     });
     await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-add-stop').click();await selectDestination(page,'Bravo');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
-    await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-trip-preview').click();
+    await page.locator('#trip-pill').click();await page.locator('#btn-trip-preview').click();
     await expect(page.locator('#trip-preview-legs li')).toHaveCount(2);await expect(page.locator('#trip-preview-status')).toContainText('Total driving ~7 min');
     await expect(page.locator('#trip-preview-map path.leaflet-interactive')).toHaveCount(2);
     await page.screenshot({path:test.info().outputPath('entire-journey.png')});await page.locator('#btn-close-trip-preview').click();
@@ -3543,7 +3543,7 @@ for(const language of ['en','ko'])test('itinerary editor 360 '+language+' saves,
     expect((await page.evaluate(()=>TripTools.get())).pending.at(-1).name).toContain('Alpha');
     expect(state.errors).toEqual([]);
 });
-test('live stop stays pending until Insert, cancel keeps route, then confirmed stop retains final',async({page},testInfo)=>{
+for(const rollback of [false,true])test(rollback?'failed live stop restores previous directions and keeps one GPS watch':'live stop stays pending until Insert, cancel keeps route, then confirmed stop retains final',async({page},testInfo)=>{
     test.setTimeout(50000);
     const state=await fixtures(page,{brokenMap:true});
     await page.setViewportSize({width:360,height:640});
@@ -3564,7 +3564,8 @@ test('live stop stays pending until Insert, cancel keeps route, then confirmed s
         await page.locator('#drive-mic').click();
         await expect.poll(()=>page.evaluate(()=>TTSVoice.isMuted())).toBe(expected);
     }
-    for(const action of ['keep','insert']){
+    let failures=0;
+    for(const action of rollback?['insert']:['keep','insert']){
         await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-add-stop').click();
         await page.locator('#destination-input').fill('Bravo');await page.locator('#destination-results [role=option]').first().click();
         await page.locator('#btn-review-confirm').click();await page.evaluate(()=>testGps.emit({speed:0}));
@@ -3572,7 +3573,19 @@ test('live stop stays pending until Insert, cancel keeps route, then confirmed s
         expect(await page.evaluate(()=>TripTools.get())).toBeNull();
         await expect(page.locator('#bar-dest-text')).toContainText('Alpha');
         await page.screenshot({path:testInfo.outputPath('en-detour.png')});
+        if(rollback)await page.route('https://router.project-osrm.org/**',r=>{
+            failures++;return r.fulfill({status:503,json:{code:'ServerError'}});
+        });
         await page.locator('#stop-'+action).click();
+    }
+    if(rollback){
+        await expect.poll(()=>failures).toBeGreaterThan(0);
+        await expect(page.locator('#bar-dest-text')).toContainText('Alpha',{timeout:16000});
+        await expect(page.locator('#live-gps-nav-btn')).toHaveClass(/active/);
+        expect(await page.evaluate(()=>TripTools.get())).toBeNull();
+        expect(await page.evaluate(()=>testGps.watchers())).toBe(1);
+        expect(state.errors).toEqual([]);
+        return;
     }
     await expect.poll(()=>page.evaluate(()=>TripTools.get()?.pending[0].name),{timeout:8000}).toContain('Alpha');
     await expect(page.locator('#bar-dest-text')).toContainText('Bravo');
@@ -3592,4 +3605,20 @@ test('glare profile requires opt-in and persists locally until reset',async({pag
     await page.locator('#glare-profile button').last().evaluate(b=>b.click());
     expect(await page.evaluate(()=>DriverProfile.get())).toMatchObject({on:false,eye:1.5});
     expect(state.errors).toEqual([]);
+});
+
+test('previous parking only appears for the correct destination and requires review',async({page})=>{
+ const state=await fixtures(page,{brokenMap:true});
+ await page.goto('./');
+ await page.evaluate(()=>ParkingMemory.save(localStorage,{lat:42.3703,lng:-71.0651,timestamp:Date.now(),accuracy:10,speed:0,stationaryConfirmed:true},{lat:42.37,lng:-71.065},'Alpha'));
+ await page.locator('#destination-input').fill('Alpha');
+ await page.locator('#destination-results [role=option]').first().click();
+ await page.locator('#use-previous-parking').click();
+ await expect(page.locator('#destination-entrance-confirmed')).not.toBeChecked();
+ await page.reload();
+ await page.locator('#destination-input').fill('Bravo');
+ await page.locator('#destination-results [role=option]').first().click();
+ await expect(page.locator('#destination-review-modal')).toBeVisible();
+ await expect(page.locator('#use-previous-parking')).toHaveCount(0);
+ expect(state.errors).toEqual([]);
 });
