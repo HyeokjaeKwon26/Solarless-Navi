@@ -253,6 +253,18 @@ window.Geocoder = (function () {
         return 'INT'; // International / European Default
     }
 
+    // Forward submissions and reverse lookups share the public endpoint budget.
+    let nextNominatimAt=0;
+    async function nominatimJson(url,options) {
+        while (nextNominatimAt>Date.now()) {
+            if (options.signal?.aborted) throw createApiError('ABORTED','searchNetworkError','cancelled');
+            await new Promise(resolve=>setTimeout(resolve,Math.min(1000,nextNominatimAt-Date.now())));
+        }
+        if (options.signal?.aborted) throw createApiError('ABORTED','searchNetworkError','cancelled');
+        nextNominatimAt=Date.now()+1000;
+        return fetchJsonWithTimeout(url,options);
+    }
+
     async function fetchReverseGeocodeData(lat, lng, options = {}) {
         const key = countryCacheKey(lat, lng);
         const cached = getReverseCache(key);
@@ -264,7 +276,7 @@ window.Geocoder = (function () {
             // AbortSignal only detaches that caller and cannot cancel a
             // request another caller is already waiting for.
             const requestController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            request = fetchJsonWithTimeout(url, {
+            request = nominatimJson(url, {
                 signal: requestController ? requestController.signal : null,
                 timeoutMs: options.timeoutMs || API_TIMEOUT_MS,
                 headers: { 'User-Agent': 'SolarisNav-MobileApp/1.0' },
@@ -489,232 +501,223 @@ window.Geocoder = (function () {
         };
     }
 
-    async function searchPlaces(query, userCoords = null, options = {}) {
-        if (!query || query.trim().length === 0) return [];
-        if(typeof navigator!=='undefined'&&navigator.onLine===false){
-            if(!window.RoadPack?.graph)throw createApiError('NO_OFFLINE_ROAD_PACK','offlineSearchUnavailable',query);
-            return window.RoadPack.search(query,userCoords);
+    // Provider-independent ranking. Keep numbers exact, including ZIP codes.
+    const suffixes = new Map(Object.entries({rd:'road',st:'street',ave:'avenue',av:'avenue',blvd:'boulevard',dr:'drive',
+        ln:'lane',ct:'court',pkwy:'parkway',hwy:'highway',pl:'place',ter:'terrace',cir:'circle'}));
+    const normalize = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu,'').normalize('NFC')
+        .toLowerCase().replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const tokens = value => normalize(value).split(' ').filter(Boolean);
+    const streetWords = value => tokens(value).map(w=>suffixes.get(w)||w);
+    const hasOrigin = p => Number.isFinite(p?.lat) && Number.isFinite(p?.lng);
+    const validPoint = p => hasOrigin(p) && Math.abs(p.lat)<=90 && Math.abs(p.lng)<=180;
+    function oneEdit(a,b) {
+        if (Math.min(a.length,b.length)<4 || Math.abs(a.length-b.length)>1 ||
+            !/^\p{L}+$/u.test(a) || !/^\p{L}+$/u.test(b) || a===b) return false;
+        if (a.length>b.length) [a,b]=[b,a];
+        let i=0;
+        while (i<a.length && a[i]===b[i]) i++;
+        if (a.length!==b.length) return a.slice(i)===b.slice(i+1);
+        return a.slice(i+1)===b.slice(i+1) ||
+            (a[i]===b[i+1] && a[i+1]===b[i] && a.slice(i+2)===b.slice(i+2));
+    }
+    function queryInfo(value) {
+        const raw = String(value||'').trim().replace(/\s+/g,' ');
+        const words=tokens(raw);
+        const numbered=/^\d+[a-z]?$/i.test(words[0]||'') && words.length>1;
+        const clean = numbered ? raw.replace(/^(\d+[a-z]?\s+\S+(?:\s+\S+)*?)\s+(rd|st|ave|av|blvd|dr|ln|ct|pkwy|hwy|pl|ter|cir)\b\.?/i,
+            (_,street,suffix)=>street+' '+suffixes.get(suffix.toLowerCase())) : raw;
+        return {words,numbered,clean,street:streetWords(clean).slice(1)};
+    }
+    function match(info, item, partial, strict) {
+        const {words,numbered,street}=info;
+        const name = normalize(item.shortTitle), title = tokens(name);
+        const full = tokens([item.displayName,item.regionCode,item.alias].filter(Boolean).join(' '));
+        const road = streetWords(item.road);
+        let score=0, correction='';
+        if (!words.length) return {score};
+        if (numbered) {
+            if (normalize(item.houseNumber)!==words[0] || !road.length) return null;
+            // Never correct a number, reorder street words, or borrow the
+            // missing part of a street from the city or a business name.
+            for (let i=0;i<street.length;i++) {
+                const word=i<road.length?street[i]:words[i+1];
+                const possible=i<road.length ? [road[i]] : full;
+                if (possible.includes(word)) { score+=15; continue; }
+                if (partial && i===street.length-1 && !/\d/.test(word) && possible.some(t=>t.startsWith(word))) continue;
+                if (correction || i>=road.length || !oneEdit(word,road[i]) || suffixes.has(words[i+1]) ||
+                    [...suffixes.values()].includes(word)) return null;
+                correction=road[i];
+            }
+            return {score:score+(correction?-100:0),correction};
         }
-        // Expand common road suffixes before querying: Photon treats "rd" as
-        // fuzzy place text and can ignore a house number altogether.
-        const suffixes = { rd: 'road', st: 'street', ave: 'avenue', blvd: 'boulevard', dr: 'drive', ln: 'lane', ct: 'court', pkwy: 'parkway', hwy: 'highway' };
-        const normalizeAddress = value => String(value || '').toLowerCase()
-            .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/)
-            .map(word => suffixes[word] || word).join(' ');
-        const numberedAddress = /^\s*\d+[A-Za-z]?\s+\S+/.test(query);
-        const cleanQ = numberedAddress ? query.trim().replace(/^(\d+[A-Za-z]?\s+\S+(?:\s+\S+)*?)\s+(rd|st|ave|blvd|dr|ln|ct|pkwy|hwy)\b\.?/i,
-            (_, street, suffix) => `${street} ${suffixes[suffix.toLowerCase()]}`) : query.trim();
-        const includeNominatim = options.includeNominatim !== false;
-        const hasCoords = !!(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lng));
-        const cacheKey = `${cleanQ.toLowerCase()}|${hasCoords ? `${userCoords.lat.toFixed(3)},${userCoords.lng.toFixed(3)}` : 'none'}|${includeNominatim ? 'all' : (options.fallbackNominatim ? 'photon-address' : 'photon')}`;
-        const cached = searchCache.get(cacheKey);
-        if (cached && cached.expiresAt > Date.now()) return cached.results.map(item => ({ ...item }));
-        if (cached) searchCache.delete(cacheKey);
+        const initials=title.map(w=>w[0]).join('');
+        const fields=[...new Set([...title,...full,...road])];
+        let missed=0;
+        for (const [i,word] of words.entries()) {
+            if (title.includes(word)) score+=32;
+            else if (full.includes(word) || road.includes(suffixes.get(word)||word)) score+=24;
+            else if (word.length>=3 && initials===word) score+=26;
+            else if (i===words.length-1 && !/\d/.test(word) && fields.some(t=>t.startsWith(word))) score+=16;
+            else if (/\d/.test(word)) return null;
+            else {
+                const near=!correction && fields.find(t=>oneEdit(word,t));
+                if (near) { correction=near; score+=8; }
+                else missed++;
+            }
+        }
+        if (missed && strict) return null;
+        if (missed && words.length>=3 && missed===words.length) return null;
+        if (name===words.join(' ')) score+=50;
+        if (name && words.join(' ').startsWith(name+' ')) score+=22;
+        return {score:score-90*missed-(correction?42:0),correction,unconfirmed:missed>0};
+    }
 
-        const results = [];
-        let attemptedServices = 0;
-        let failedServices = 0;
-        const normalizedQuery = cleanQ.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-        const queryParts = normalizedQuery.split(/\s+/).filter(Boolean);
-        const queryHouseNumber = /^\d+[a-z]?$/i.test(queryParts[0] || '') ? queryParts[0] : null;
-        const looksLikeStreetAddress = /^\s*\d+[A-Za-z]?\s+\S+/.test(cleanQ);
-        const addressMatchScore = result => {
-            const normalizedText = [result.shortTitle, result.displayName, result.houseNumber, result.road]
-                .filter(Boolean).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-            if (!normalizedText) return 0;
-            const words = normalizedText.split(/\s+/);
-            let score = normalizedQuery && normalizedText.includes(normalizedQuery) ? 100 : 0;
-            score += queryParts.length ? queryParts.filter(token => words.includes(token)).length / queryParts.length * 40 : 0;
-            if (queryHouseNumber && String(result.houseNumber || '').toLowerCase() === queryHouseNumber) score += 80;
-            if (queryHouseNumber && !words.includes(queryHouseNumber)) score -= 100;
-            return score + Math.max(0, Number(result.importance) || 0);
+    function rankPlaces(query, origin, items, {partial=false, strict=false}={}) {
+        const info=queryInfo(query), ranked=[];
+        for (const raw of items) {
+            if (!validPoint(raw) || !raw.displayName) continue;
+            const item={...raw};
+            if (info.numbered && (!item.houseNumber || !item.road)) {
+                const parsed=String(item.displayName).match(/(?:^|,\s*)(\d+[a-z]?)\s*,?\s+([^,]+)/i);
+                if (parsed) { item.houseNumber ||= parsed[1]; item.road ||= parsed[2]; }
+            }
+            const m=match(info,item,partial,strict || !!item.saved);
+            if (!m) continue;
+            item.correction=m.correction || '';
+            item.unconfirmed=!!m.unconfirmed;
+            item.distKm=hasOrigin(origin)?getDistanceKm(origin.lat,origin.lng,item.lat,item.lng):null;
+            const score=m.score+(item.saved?3:0);
+            ranked.push({item,score});
+        }
+        if (info.words.length) ranked.sort((a,b)=>b.score-a.score || (a.item.distKm??0)-(b.item.distKm??0));
+        const results=[];
+        for (const {item} of ranked) {
+            if (results.some(r=>(r.placeId && r.placeId===item.placeId) ||
+                (Math.abs(r.lat-item.lat)<0.0005 && Math.abs(r.lng-item.lng)<0.0005 &&
+                (info.numbered || normalize(r.shortTitle)===normalize(item.shortTitle)) &&
+                (!r.houseNumber || !item.houseNumber || normalize(r.houseNumber)===normalize(item.houseNumber)) &&
+                (!r.road || !item.road || streetWords(r.road).join(' ')===streetWords(item.road).join(' '))))) continue;
+            results.push(item);
+            if (results.length===7) break;
+        }
+        return results;
+    }
+
+    function instantPlaces(query,origin,saved=[]) {
+        const items=saved.slice();
+        if (query.trim().length>=2) {
+            for (const entry of searchCache.values()) {
+                if (entry.expiresAt>Date.now()) items.push(...entry.results);
+            }
+        }
+        return rankPlaces(query,origin,items,{partial:true,strict:true});
+    }
+    function parseProvider(data,service,numbered) {
+        const photon=service==='photon', rows=photon?data?.features:data;
+        if (!Array.isArray(rows)) throw createApiError('INVALID_RESPONSE','searchNetworkError',service);
+        const results=[];
+        for (const row of rows) {
+            if (!row) continue;
+            const p=photon?row.properties:row.address||{};
+            const point=photon?row.geometry?.coordinates:[row.lon,row.lat];
+            if (!p || !Array.isArray(point) || point.length<2 ||
+                !point.slice(0,2).every(v=>(typeof v==='number'||typeof v==='string') && String(v).trim() && Number.isFinite(Number(v)))) continue;
+            const houseNumber=String(p.housenumber||p.house_number||''),road=String(p.street||p.road||'');
+            const address=[houseNumber,road].filter(Boolean).join(' ');
+            const name=photon?p.name:row.name;
+            const displayName=String(photon?[name,address,p.city||p.town||p.district||p.locality,p.state,p.postcode,p.country]
+                .filter(Boolean).join(', '):row.display_name||'').trim();
+            if (!displayName) continue;
+            const osmType=String((photon?p:row).osm_type||'').toLowerCase()[0], osmId=(photon?p:row).osm_id;
+            const item={lat:Number(point[1]),lng:Number(point[0]),displayName,houseNumber,road,
+                shortTitle:String((numbered && address)||name||address||displayName.split(',')[0]),
+                source:service, regionCode:p['ISO3166-2-lvl4']||p.statecode||'',
+                placeId:osmType&&osmId?osmType+'/'+osmId:null};
+            if (validPoint(item)) results.push(item);
+        }
+        return results;
+    }
+
+    // Coalesce the same Photon query when Enter follows a typing request.
+    // Cancel the underlying transfer when the final subscriber leaves.
+    const pendingSearch = new Map();
+    function provider(service,info,origin,options) {
+        const photon=service==='photon', hasCoords=hasOrigin(origin);
+        const key=[service,info.clean.toLowerCase(),hasCoords?origin.lat.toFixed(3)+','+origin.lng.toFixed(3):'-'].join('|');
+        const cached=searchCache.get(key);
+        if (cached && cached.expiresAt>Date.now()) return Promise.resolve(cached.results);
+        let task=pendingSearch.get(key);
+        if (!task || task.controller.signal.aborted) {
+            const q=encodeURIComponent(info.clean);
+            let url=photon?'https://photon.komoot.io/api/?q='+q+'&limit=10':
+                'https://nominatim.openstreetmap.org/search?format=json&q='+q+'&limit=10&addressdetails=1';
+            if (hasCoords) url+=photon?'&lat='+origin.lat+'&lon='+origin.lng:
+                '&viewbox='+[origin.lng-1.5,origin.lat+1.5,origin.lng+1.5,origin.lat-1.5].join(',')+'&bounded=0';
+            const controller=new AbortController();
+            task={controller,users:0};
+            const request={signal:controller.signal,timeoutMs:options.timeoutMs||(photon?10500:API_TIMEOUT_MS),messageKey:'searchNetworkError'};
+            task.promise=(photon?fetchJsonWithTimeout(url,request):nominatimJson(url,request)).then(data=>{
+                const results=parseProvider(data,service,info.numbered);
+                if (results.length && task.users && !controller.signal.aborted) cacheSearchResults(key,results);
+                return results;
+            }).finally(()=>{if(pendingSearch.get(key)===task)pendingSearch.delete(key);});
+            pendingSearch.set(key,task);
+        }
+        task.users++;
+        const release=()=>{
+            if (--task.users===0) Promise.resolve().then(()=>{if(!task.users)task.controller.abort();});
         };
-        const addResult = (result) => {
-            if (!Number.isFinite(result.lat) || !Number.isFinite(result.lng) || Math.abs(result.lat) > 90 || Math.abs(result.lng) > 180) return;
-            if (looksLikeStreetAddress) {
-                // Never present a bus stop, another house number, or a road
-                // containing the query only in its locality as this address.
-                const house = normalizeAddress(result.houseNumber || (result.displayName.match(/^\s*(\d+[a-z]?)\b/i) || [])[1]);
-                const road = normalizeAddress(result.road || result.displayName.split(',').slice(1, 2).join(''));
-                const requestedRoad = normalizeAddress(cleanQ).split(' ').slice(1);
-                const roadWords = road.split(' ');
-                if (house !== queryHouseNumber || !road || !requestedRoad.length) return;
-                // Road tokens must be a prefix of the requested street; any
-                // trailing city/state is checked against the full address.
-                const prefixLength = Math.min(roadWords.length, requestedRoad.length);
-                if (!roadWords.slice(0, prefixLength).every((word, i) => word === requestedRoad[i] ||
-                    (!includeNominatim && i === requestedRoad.length - 1 && word.startsWith(requestedRoad[i])))) return;
-                const fullWords = normalizeAddress(`${result.displayName} ${result.regionCode || ''}`).split(' ');
-                if (!requestedRoad.slice(prefixLength).every(word => fullWords.includes(word))) return;
-            }
-            const duplicateIndex = results.findIndex(existing =>
-                Math.abs(existing.lat - result.lat) < 0.0005 && Math.abs(existing.lng - result.lng) < 0.0005 &&
-                normalizeAddress(existing.houseNumber) === normalizeAddress(result.houseNumber) &&
-                normalizeAddress(existing.road) === normalizeAddress(result.road) &&
-                (looksLikeStreetAddress || normalizeAddress(existing.shortTitle) === normalizeAddress(result.shortTitle)));
-            if (duplicateIndex < 0) results.push(result);
-            else if (looksLikeStreetAddress && addressMatchScore(result) > addressMatchScore(results[duplicateIndex])) {
-                results[duplicateIndex] = result;
-            }
+        return abortablePromise(task.promise,options.signal).finally(release);
+    }
+
+    async function searchPlaces(query,origin=null,options={}) {
+        const info=queryInfo(query), startedAt=Date.now();
+        if (!info.clean) return [];
+        const submitted=options.includeNominatim!==false;
+        const offline=typeof navigator!=='undefined' && navigator.onLine===false;
+        const collected=[];
+        let failed=0;
+        const ranked=()=>rankPlaces(query,origin,collected,{partial:!submitted});
+        const check=()=>{if(options.signal?.aborted)throw createApiError('ABORTED','searchNetworkError','cancelled');};
+        check();
+        if (window.RoadPack?.graph) collected.push(...window.RoadPack.search(query,origin));
+        if (offline) {
+            if (!window.RoadPack?.graph) throw createApiError('NO_OFFLINE_ROAD_PACK','offlineSearchUnavailable','offline');
+            return ranked();
+        }
+        const publish=()=>{const list=ranked();if(list.length)options.onResults?.(list);};
+        if (collected.length) publish();
+        const load=async(service,requestInfo=info,recoveryBudget=0)=>{
+            let items;
+            const limits=recoveryBudget ? {...options,timeoutMs:Math.min(options.timeoutMs || 2500,recoveryBudget)} : options;
+            try { items=await provider(service,requestInfo,origin,limits); }
+            catch (error) { check();failed++;return; }
+            check();
+            if (recoveryBudget) items=rankPlaces(query,origin,items,{strict:true});
+            collected.push(...items);
+            if (items.length) publish();
         };
-
-        // Nominatim is deliberately opt-in for submitted searches. Autocomplete
-        // uses Photon only so every keystroke does not hit Nominatim.
-        if (includeNominatim) {
-            attemptedServices++;
-            try {
-                let nomUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cleanQ)}&limit=10&addressdetails=1`;
-                if (hasCoords) {
-                    const minLat = userCoords.lat - 1.5;
-                    const maxLat = userCoords.lat + 1.5;
-                    const minLng = userCoords.lng - 1.5;
-                    const maxLng = userCoords.lng + 1.5;
-                    nomUrl += `&viewbox=${minLng},${maxLat},${maxLng},${minLat}&bounded=0`;
-                }
-                const nomData = await fetchJsonWithTimeout(nomUrl, {
-                    signal: options.signal,
-                    timeoutMs: options.timeoutMs || API_TIMEOUT_MS,
-                    headers: { 'User-Agent': 'SolarisNav-MobileApp/1.0' },
-                    messageKey: 'searchNetworkError'
-                });
-                if (Array.isArray(nomData)) {
-                    nomData.forEach(item => {
-                        const itemLat = parseFloat(item.lat);
-                        const itemLng = parseFloat(item.lon);
-                        const displayName = String(item.display_name || '').trim();
-                        if (!displayName) return;
-                        const addressLabel = item.address
-                            ? [item.address.house_number, item.address.road].filter(Boolean).join(' ')
-                            : '';
-                        addResult({
-                            displayName,
-                            shortTitle: String(addressLabel || item.name || displayName.split(',')[0]),
-                            lat: itemLat,
-                            lng: itemLng,
-                            distKm: hasCoords ? getDistanceKm(userCoords.lat, userCoords.lng, itemLat, itemLng) : null,
-                            source: 'nominatim',
-                            houseNumber: String(item.address && item.address.house_number || ''),
-                            road: String(item.address && item.address.road || ''),
-                            regionCode: String(item.address && item.address['ISO3166-2-lvl4'] || ''),
-                            importance: Number(item.importance) || 0
-                        });
-                    });
-                }
-            } catch (e) {
-                failedServices++;
-                console.warn("Nominatim search warning:", e);
+        if (submitted) await Promise.all([load('nominatim'),load('photon')]);
+        else {
+            await load('photon');
+            if (options.fallbackNominatim && (!ranked().length || info.numbered)) await load('nominatim');
+        }
+        check();
+        // On explicit searches only, try the name alone, then omit the
+        // last name token but keep the city. Verify against the full query.
+        if (submitted && info.words.length>=3 && !info.words.some(w=>/\d/.test(w))) {
+            const deadline=Math.min(startedAt+5000,Date.now()+2500);
+            for (const skip of [info.words.length-1,info.words.length-2]) {
+                check();
+                const remaining=deadline-Date.now();
+                if (remaining<300 || failed || ranked().some(r=>!r.unconfirmed)) break;
+                const reduced=info.words.filter((_,i)=>i!==skip).join(' ');
+                await load('photon',queryInfo(reduced),remaining);
             }
         }
-
-        // Photon supplies the lightweight autocomplete path and fuzzy matching.
-        attemptedServices++;
-        try {
-            let photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(cleanQ)}&limit=10`;
-            if (hasCoords) photonUrl += `&lat=${userCoords.lat}&lon=${userCoords.lng}`;
-            const photonData = await fetchJsonWithTimeout(photonUrl, {
-                signal: options.signal,
-                timeoutMs: options.timeoutMs || API_TIMEOUT_MS,
-                messageKey: 'searchNetworkError'
-            });
-            if (photonData && Array.isArray(photonData.features)) {
-                photonData.features.forEach(feature => {
-                    const props = feature && feature.properties ? feature.properties : {};
-                    const coords = feature && feature.geometry && feature.geometry.coordinates;
-                    if (!Array.isArray(coords) || coords.length < 2) return;
-                    const itemLat = Number(coords[1]);
-                    const itemLng = Number(coords[0]);
-                    const addressLabel = [props.housenumber, props.street].filter(Boolean).join(' ');
-                    const nameParts = [props.name, addressLabel, props.city || props.town || props.district, props.state, props.postcode, props.country]
-                        .filter(Boolean).map(String);
-                    const fullAddress = nameParts.join(', ');
-                    if (!fullAddress) return;
-                    addResult({
-                        displayName: fullAddress,
-                        shortTitle: String(looksLikeStreetAddress ? addressLabel || props.name || nameParts[0] : props.name || addressLabel || nameParts[0]),
-                        lat: itemLat,
-                        lng: itemLng,
-                        distKm: hasCoords ? getDistanceKm(userCoords.lat, userCoords.lng, itemLat, itemLng) : null,
-                        source: 'photon',
-                        houseNumber: String(props.housenumber || ''),
-                        road: String(props.street || ''),
-                        importance: Number(props.importance) || 0
-                    });
-                });
-            }
-        } catch (e) {
-            failedServices++;
-            console.warn("Photon search warning:", e);
-        }
-
-        // Legacy explicit fallback callers must opt in. The UI never uses
-        // this path for autocomplete; Nominatim requires an explicit search.
-        const shouldFallbackToNominatim = options.fallbackNominatim === true &&
-            (results.length === 0 || looksLikeStreetAddress);
-        if (!includeNominatim && shouldFallbackToNominatim) {
-            attemptedServices++;
-            try {
-                const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cleanQ)}&limit=10&addressdetails=1`;
-                const nomData = await fetchJsonWithTimeout(nomUrl, {
-                    signal: options.signal,
-                    timeoutMs: options.timeoutMs || API_TIMEOUT_MS,
-                    headers: { 'User-Agent': 'SolarisNav-MobileApp/1.0' },
-                    messageKey: 'searchNetworkError'
-                });
-                if (Array.isArray(nomData)) {
-                    // Exact street-address results should win over Photon's
-                    // fuzzy nearby-road result.  Preserve the latter as a
-                    // secondary choice instead of discarding it.
-                    const photonResults = results.splice(0, results.length);
-                    nomData.forEach(item => {
-                        const itemLat = parseFloat(item.lat);
-                        const itemLng = parseFloat(item.lon);
-                        const displayName = String(item.display_name || '').trim();
-                        if (!displayName) return;
-                        const addressLabel = item.address
-                            ? [item.address.house_number, item.address.road].filter(Boolean).join(' ')
-                            : '';
-                        addResult({
-                            displayName,
-                            shortTitle: String(addressLabel || item.name || displayName.split(',')[0]),
-                            lat: itemLat,
-                            lng: itemLng,
-                            distKm: hasCoords ? getDistanceKm(userCoords.lat, userCoords.lng, itemLat, itemLng) : null,
-                            source: 'nominatim',
-                            houseNumber: String(item.address && item.address.house_number || ''),
-                            road: String(item.address && item.address.road || ''),
-                            regionCode: String(item.address && item.address['ISO3166-2-lvl4'] || ''),
-                            importance: Number(item.importance) || 0
-                        });
-                    });
-                    photonResults.forEach(addResult);
-                }
-            } catch (e) {
-                failedServices++;
-                console.warn("Nominatim fallback search warning:", e);
-            }
-        }
-
-        if (options.signal && options.signal.aborted) throw createApiError('ABORTED', 'searchNetworkError', cleanQ);
-        // A partial outage cannot establish that an address does not exist.
-        // In particular, Photon may have no match when Nominatim is offline.
-        if(results.length===0&&window.RoadPack?.graph)results.push(...window.RoadPack.search(query,userCoords));
-        if (failedServices > 0 && results.length === 0) {
-            throw createApiError('SEARCH_UNAVAILABLE', 'searchNetworkError', cleanQ);
-        }
-
-        if (hasCoords) {
-            results.sort((a, b) => {
-                // All numbered-address candidates have passed the same check.
-                // Rank duplicate street addresses by proximity, not provider.
-                if (a.distKm !== null && b.distKm !== null) return a.distKm - b.distKm;
-                return 0;
-            });
-        } else if (looksLikeStreetAddress) results.sort((a, b) => addressMatchScore(b) - addressMatchScore(a));
-
-        const finalResults = results.slice(0, 7);
-        // Do not retain a transient empty/partial response for the whole session.
-        if (finalResults.length > 0 && failedServices === 0) cacheSearchResults(cacheKey, finalResults);
-        return finalResults.map(item => ({ ...item }));
+        const results=ranked();
+        if (failed && !results.length) throw createApiError('SEARCH_UNAVAILABLE','searchNetworkError','providers unavailable');
+        return results;
     }
 
     async function reverseGeocode(lat, lng, options = {}) {
@@ -731,7 +734,7 @@ window.Geocoder = (function () {
     }
 
     return {
-        searchPlaces: searchPlaces,
+        searchPlaces, rankPlaces, instantPlaces,
         reverseGeocode: reverseGeocode,
         detectCountry: detectCountry,
         getCachedCountryCode: getCachedCountryCode,

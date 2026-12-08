@@ -5022,206 +5022,233 @@ document.addEventListener('DOMContentLoaded', () => {
         else renderGlareStatus(analyzed?.avgGlareRisk || 0, (analyzed?.segments || []).some(s => RoutePresentation.assessment(s).uncertain), false);
     }
 
+    function savedSearchPlaces() {
+        const places=[];
+        const add=(coords,name,address,saved,alias)=>{
+            if (!coords || !name || typeof name!=='string') return;
+            const displayName=address || name;
+            places.push({lat:coords.lat,lng:coords.lng,source:coords.source,entranceConfirmed:coords.entranceConfirmed,
+                shortTitle:name.replace(/^(\d+[a-z]?),\s*/i,'$1 ').split(',')[0],displayName,saved,alias});
+        };
+        const favs=getFavorites(), history=getDestinationHistory();
+        if (Array.isArray(favs)) for (const fav of favs) {
+            if (fav?.coords && typeof fav.name==='string') add(fav.coords,getLocalizedFavName(fav),fav.address,'favorite',fav.name);
+        }
+        if (Array.isArray(history)) for (const entry of history) add(entry?.coords,entry?.name,null,'recent');
+        return places;
+    }
+
     function setupAutocomplete(inputId, dropdownId, onSelect) {
-        const input = document.getElementById(inputId);
-        const dropdown = document.getElementById(dropdownId);
-        let debounceTimer = null;
-        let requestGeneration = 0;
-        let requestController = null;
-        let activeIndex = -1;
-        let recoveryActions=null;
+        const input=document.getElementById(inputId),dropdown=document.getElementById(dropdownId);
         if (!input || !dropdown) return;
-        input.setAttribute('role', 'combobox');
-        input.setAttribute('aria-controls', dropdownId);
-        input.setAttribute('aria-autocomplete', 'list');
-        dropdown.setAttribute('role', 'listbox');
+        const isDestination=inputId==='destination-input';
+        const ko=()=>I18n.getLanguage().startsWith('ko');
+        const t=(a,b)=>ko()?a:b;
+        const searchButton=document.getElementById(inputId+'-search');
+        const sheet=document.getElementById('start-search-modal');
+        let timer, controller, generation=0, active=-1, recovery=null;
+        let composing=false, lastAuto=0, touching=false, lastView='';
+        input.setAttribute('role','combobox');
+        input.setAttribute('aria-controls',dropdownId);
+        input.setAttribute('aria-autocomplete','list');
+        input.setAttribute('aria-expanded','false');
+        input.setAttribute('enterkeyhint','search');
+        dropdown.setAttribute('role','listbox');
 
-        const markRecentRouteEditing = () => {
-            lastDestinationEditingAt = Date.now();
-            autoFreeDriveMotionState = {};
-        };
-        input.addEventListener('pointerdown', markRecentRouteEditing, { passive: true });
-        input.addEventListener('focus', markRecentRouteEditing);
-
-        const cancel = () => {
-            recoveryActions?.remove();recoveryActions=null;dropdown.parentElement.classList.remove('search-recovery-active');
-            clearTimeout(debounceTimer);
-            requestGeneration += 1;
-            if (requestController) requestController.abort();
-            activeIndex = -1;
+        function markRecentRouteEditing() {
+            lastDestinationEditingAt=Date.now();
+            autoFreeDriveMotionState={};
+        }
+        function cancel() {
+            clearTimeout(timer);
+            generation++;
+            controller?.abort();
+            recovery?.remove(); recovery=null;
+            dropdown.parentElement.classList.remove('search-recovery-active');
+            active=-1; touching=false; lastView='';
             input.removeAttribute('aria-activedescendant');
-        };
-        const status = (message) => {
-            dropdown.replaceChildren();
-            const item = document.createElement('div');
-            item.className = 'search-result-status';
-            item.setAttribute('role', 'status');
-            item.textContent = message;
-            dropdown.appendChild(item);
-            dropdown.classList.add('active');
-            input.setAttribute('aria-expanded', 'true');
-        };
-        const offerAddressSearch = () => {
-            const item = document.createElement('button');
-            item.type = 'button';
-            item.className = 'result-item search-address-action';
-            item.textContent = I18n.getLanguage().startsWith('ko')
-                ? `입력한 주소 검색: ${input.value.trim()}`
-                : `Search this address: ${input.value.trim()}`;
-            item.addEventListener('click', event => {
-                // runSearch replaces this button; do not let the outside-click
-                // handler mistake the detached target for dismissing the search.
-                event.stopPropagation();
-                runSearch(true);
-            });
-            dropdown.prepend(item);
-            dropdown.classList.add('active');
-            input.setAttribute('aria-expanded', 'true');
-        };
-        const showRecovery=()=>{recoveryActions=JourneyUI.searchRecovery(dropdown,input,{
-            submit:()=>runSearch(true),
-            recent:()=>{dropdown.classList.remove('active');recoveryActions?.remove();document.getElementById('recent-history-group')?.scrollIntoView({block:'nearest'});document.querySelector('#recent-history-list button')?.focus();},
-            pin:inputId==='destination-input'&&!isLiveNavActive?async()=>{
-                const center=map.getCenter(),name=I18n.getLanguage().startsWith('ko')?'지도에서 선택한 도착점':'Arrival pin selected on map';
-                await applyDestinationSelection({lat:center.lat,lng:center.lng,source:'user-pin'},name);
-            }:null
-        });};
-        const runSearch = async (submitted = false) => {
-            cancel();
-            const generation = requestGeneration;
-            const val = input.value.trim();
-            const isKo = I18n.getLanguage().startsWith('ko');
-            if (val.length < 2) { dropdown.classList.remove('active'); return; }
-            if (submitted) status(isKo ? '주소를 검색하고 있습니다…' : 'Searching addresses…');
-            let results = [];
-            requestController = new AbortController();
-            try {
-                results = await Geocoder.searchPlaces(val, currentStart, {
-                    includeNominatim: submitted,
-                    fallbackNominatim: false,
-                    signal: requestController.signal
-                });
-            } catch (e) {
-                if (generation !== requestGeneration || (e && e.name === 'AbortError')) return;
-                console.warn('Autocomplete search unavailable:', e);
-                status(e?.messageKey==='offlineSearchUnavailable' ? I18n.getText('offlineSearchUnavailable') : (isKo ? '검색 서비스에 연결하지 못했습니다. 다시 검색해 주세요.' : 'Search unavailable. Please try again.'));
-                offerAddressSearch();
-                if(submitted)showRecovery();
-                return;
-            }
-            if (generation !== requestGeneration) return;
-            dropdown.innerHTML = '';
-            activeIndex = -1;
-            if (!results || results.length === 0) {
-                status(submitted
-                    ? (isKo ? '일치하는 주소가 없습니다. 도시·주 또는 우편번호를 추가해 주세요.' : 'No matching address. Add a city, state or postal code.')
-                    : (isKo ? '추천 목록에 없어도 주소를 검색할 수 있습니다. 위 버튼을 눌러 확인해 주세요.' : 'This address may still be available. Tap above to run a full address search.'));
-                if (!submitted) offerAddressSearch();
-                else showRecovery();
-                return;
-            }
-
-            results.forEach(res => {
-                const item = document.createElement('button');
-                item.type = 'button';
-                item.className = 'result-item';
-                item.setAttribute('role', 'option');
-                item.id = `${dropdownId}-option-${dropdown.children.length}`;
-                item.setAttribute('aria-selected', 'false');
-                const icon = document.createElement('i');
-                icon.className = 'fa-solid fa-location-dot';
-                icon.style.color = 'var(--accent-cyan)';
-                const content = document.createElement('div');
-                content.style.cssText = 'flex:1; min-width:0;';
-                const titleRow = document.createElement('div');
-                titleRow.style.cssText = 'font-weight:700; color:#fff; display:flex; align-items:center; justify-content:space-between; gap:6px;';
-                const title = document.createElement('span');
-                title.style.cssText = 'overflow-wrap:anywhere;';
-                title.textContent = res.shortTitle || res.displayName;
-                titleRow.appendChild(title);
-                if (res.distKm !== null && Number.isFinite(res.distKm)) {
-                    const distTag = document.createElement('span');
-                    distTag.className = 'dist-tag';
-                    distTag.style.cssText = 'color:#fbbf24; font-size:11px; font-weight:700;';
-                    setDistanceLabel(distTag, res.distKm * 1000, false, isKo?'직선 ':'Direct ');
-                    titleRow.appendChild(distTag);
-                }
-                const address = document.createElement('div');
-                address.className='search-full-address';
-                address.textContent = res.displayName;
-                content.append(titleRow, address);
-                const evidence=document.createElement('small');evidence.className='search-match-evidence';
-                evidence.textContent=SearchEvidence.label(SearchEvidence.assess(val,res),isKo);content.append(evidence);
-                item.append(icon, content);
-                item.addEventListener('click', () => {
-                    cancel();
-                    input.value = res.displayName;
-                    input.setAttribute('aria-expanded', 'false');
-                    dropdown.classList.remove('active');
-                    onSelect({ lat: res.lat, lng: res.lng, source: res.source }, res.displayName);
-                });
-                dropdown.appendChild(item);
-            });
-
-            dropdown.classList.add('active');
-            input.setAttribute('aria-expanded', 'true');
-            if (!submitted) offerAddressSearch();
-        };
-        document.getElementById(`${inputId}-search`).addEventListener('click', () => runSearch(true));
-        input.addEventListener('input', () => {
-            if (inputId === 'destination-input') pendingFavoriteRequest = null;
-            markRecentRouteEditing();
+            dropdown.removeAttribute('aria-busy');
+        }
+        function close() {
             cancel();
             dropdown.replaceChildren();
             dropdown.classList.remove('active');
-            input.setAttribute('aria-expanded', 'false');
-            if (inputId === 'destination-input') document.getElementById('btn-confirm-destination').disabled = !input.value.trim();
-            if (input.value.trim().length >= 2) debounceTimer = setTimeout(() => runSearch(false), 600);
-        });
-
-        input.addEventListener('keydown', (e) => {
-            markRecentRouteEditing();
-            const options = Array.from(dropdown.querySelectorAll('[role="option"]'));
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                if (!options.length) return;
-                activeIndex = (activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
-                options.forEach((option, index) => {
-                    const active = index === activeIndex;
-                    option.setAttribute('aria-selected', active ? 'true' : 'false');
-                    option.classList.toggle('keyboard-active', active);
+            input.setAttribute('aria-expanded','false');
+        }
+        function reveal() {
+            dropdown.classList.add('active');
+            input.setAttribute('aria-expanded','true');
+        }
+        function showRecovery() {
+            recovery=JourneyUI.searchRecovery(dropdown,input,{
+                submit:()=>runSearch(true),
+                recent:()=>{close();document.getElementById('recent-history-group')?.scrollIntoView({block:'nearest'});document.querySelector('#recent-history-list button')?.focus();},
+                pin:isDestination&&!isLiveNavActive?async()=>{
+                    const center=map.getCenter(),name=t('지도에서 선택한 도착점','Arrival pin selected on map');
+                    await applyDestinationSelection({lat:center.lat,lng:center.lng,source:'user-pin'},name);
+                }:null
+            });
+        }
+        function action(val) {
+            const item=document.createElement('button');
+            item.type='button';item.className='result-item search-address-action';
+            const numbered=/^\d+[a-z]?\s/i.test(val);
+            item.textContent=(numbered?t('입력한 주소 검색: ','Search this address: '):t('전체 검색: ','Search for '))+val;
+            item.setAttribute('aria-label',item.textContent);
+            item.addEventListener('click',event=>{ event.stopPropagation();runSearch(true); });
+            return item;
+        }
+        function option(res,val,index) {
+            const item=document.createElement('button');
+            item.type='button';item.className='result-item place-option';
+            item.setAttribute('role','option');
+            item.id=dropdownId+'-option-'+index;
+            item.setAttribute('aria-selected','false');
+            const icon=document.createElement('i');
+            icon.className='fa-solid '+(res.saved==='favorite'?'fa-star':res.saved?'fa-clock-rotate-left':'fa-location-dot');
+            icon.setAttribute('aria-hidden','true');
+            const content=document.createElement('span');
+            content.className='place-content';
+            const titleRow=document.createElement('span');
+            titleRow.className='place-heading';
+            const title=document.createElement('strong');
+            title.textContent=res.shortTitle || res.displayName;
+            titleRow.append(title);
+            if (Number.isFinite(res.distKm)) {
+                const distance=document.createElement('span');
+                distance.className='dist-tag';
+                setDistanceLabel(distance,res.distKm*1000,false,t('직선 ','Direct '));
+                titleRow.append(distance);
+            }
+            const address=document.createElement('span');
+            address.className='search-full-address';
+            address.textContent=res.displayName;
+            const evidence=document.createElement('small');
+            evidence.className='search-match-evidence';
+            evidence.textContent=res.correction ? t('비슷한 철자 · ','Similar spelling · ')+res.correction
+                :res.saved==='favorite'?t('즐겨찾기','Favorite'):res.saved?t('최근 선택','Recent')
+                :res.unconfirmed?t('일부 단어만 일치 · 지역 확인','Partial match · check location')
+                :SearchEvidence.label(SearchEvidence.assess(val,res),ko());
+            if (res.correction || res.unconfirmed) evidence.classList.add('check-spelling');
+            content.append(titleRow,address,evidence);
+            item.append(icon,content);
+            item.addEventListener('click',()=>{
+                close();
+                input.value=res.displayName;
+                if (isDestination) document.getElementById('btn-confirm-destination').disabled=false;
+                onSelect({lat:res.lat,lng:res.lng,source:res.source,entranceConfirmed:res.entranceConfirmed===true},res.displayName);
+            });
+            return item;
+        }
+        function paint(val,items,{pending=false,submitted=false,error=null}={}) {
+            const results=val?items:items.slice(0,5);
+            if (!val && !results.length) { close();return; }
+            dropdown.setAttribute('aria-busy',String(pending));
+            // Keep a user's chosen row stable while a second service responds.
+            if (active>=0 || touching || (dropdown.contains(document.activeElement) && document.activeElement.matches('[role=option]'))) return;
+            const key=JSON.stringify([val,submitted,!!error,results.map(r=>[r.lat,r.lng,r.displayName,r.shortTitle,r.correction,r.saved]),!results.length&&pending]);
+            if (key===lastView) return;
+            lastView=key;
+            const fragment=document.createDocumentFragment();
+            for (const [i,res] of results.entries()) fragment.append(option(res,val,i));
+            if (!results.length) {
+                const status=document.createElement('div');
+                status.className='search-result-status';
+                status.setAttribute('role','status');
+                status.textContent=error ? (error.messageKey==='offlineSearchUnavailable'?I18n.getText('offlineSearchUnavailable')
+                    :t('검색 서비스에 연결하지 못했습니다. 다시 시도하세요.','Search unavailable. Please try again.'))
+                    :pending?t('주소와 장소를 찾고 있습니다…','Finding addresses and places…')
+                    :submitted?t('일치하는 주소나 장소가 없습니다. 도시나 우편번호를 추가하세요.','No matching address or place. Add a city or postal code.')
+                    :t('추천 결과가 없습니다. 아래에서 직접 검색하세요.','This address may still be available. Try a full search below.');
+                fragment.append(status);
+            }
+            if (val.length>=2 && (!submitted || error)) fragment.append(action(val));
+            dropdown.replaceChildren(fragment);
+            dropdown.scrollTop=0;
+            reveal();
+            if (submitted && !pending && !results.length) showRecovery();
+        }
+        function local(val) {
+            return Geocoder.instantPlaces(val,currentStart,savedSearchPlaces());
+        }
+        async function runSearch(submitted) {
+            if (composing) return;
+            const val=input.value.trim();
+            if (val.length<2) { close();return; }
+            if (submitted) cancel();
+            const token=generation, initial=local(val);
+            const current=()=>token===generation && val===input.value.trim() && !sheet.classList.contains('hidden');
+            const combine=items=>Geocoder.rankPlaces(val,currentStart,[...initial,...items],{partial:!submitted});
+            controller=new AbortController();
+            if (!submitted) lastAuto=Date.now();
+            paint(val,initial,{submitted,pending:true});
+            try {
+                const results=await Geocoder.searchPlaces(val,currentStart,{
+                    includeNominatim:submitted,signal:controller.signal,
+                    onResults:items=>{if(current())paint(val,combine(items),{submitted,pending:true});}
                 });
-                input.setAttribute('aria-activedescendant', options[activeIndex].id);
+                if (current()) paint(val,combine(results),{submitted});
+            } catch (error) {
+                if (current() && error.code!=='ABORTED') paint(val,initial,{submitted,error});
+            }
+        }
+        function typed() {
+            markRecentRouteEditing();
+            if (isDestination) {
+                pendingFavoriteRequest=null;
+                document.getElementById('btn-confirm-destination').disabled=!input.value.trim();
+            }
+            cancel();
+            const val=input.value.trim();
+            const results=local(val);
+            if (val.length<2 && !results.length) { close();return; }
+            paint(val,results,{pending:val.length>=2});
+            if (val.length>=2 && !composing) {
+                const delay=Math.max(val.length<4?300:200,650-(Date.now()-lastAuto));
+                timer=setTimeout(()=>runSearch(false),delay);
+            }
+        }
+        input.addEventListener('pointerdown', markRecentRouteEditing,{passive:true});
+        input.addEventListener('focus',()=>{
+            markRecentRouteEditing();
+            if (!input.value.trim()) paint('',local(''));
+        });
+        input.addEventListener('compositionstart',()=>{composing=true;cancel();});
+        input.addEventListener('compositionend',()=>{composing=false;typed();});
+        input.addEventListener('input',typed);
+        searchButton.addEventListener('click',()=>runSearch(true));
+        dropdown.addEventListener('pointerdown',()=>{touching=true;},{passive:true});
+        dropdown.addEventListener('pointercancel',()=>{touching=false;});
+        document.addEventListener('pointerup',()=>{touching=false;},{passive:true});
+        input.addEventListener('keydown',e=>{
+            if (e.isComposing || composing || e.keyCode===229) return;
+            markRecentRouteEditing();
+            if (e.key==='Escape') { e.preventDefault();close();return; }
+            if (!['ArrowDown','ArrowUp','Enter'].includes(e.key)) return;
+            const choices=Array.from(dropdown.querySelectorAll('[role="option"]'));
+            e.preventDefault();
+            if (e.key==='Enter') {
+                if (active>=0 && choices[active]) choices[active].click();
+                else runSearch(true);
                 return;
             }
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                cancel();
-                input.setAttribute('aria-expanded', 'false');
-                dropdown.classList.remove('active');
-                input.removeAttribute('aria-activedescendant');
-                return;
-            }
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                if (activeIndex >= 0 && options[activeIndex]) {
-                    options[activeIndex].click();
-                    return;
-                }
-                dropdown.classList.remove('active');
-                runSearch(true);
-            }
+            if (!choices.length) return;
+            active=active<0?(e.key==='ArrowDown'?0:choices.length-1):(active+(e.key==='ArrowDown'?1:-1)+choices.length)%choices.length;
+            choices.forEach((choice,i)=>{
+                choice.setAttribute('aria-selected',String(i===active));
+                choice.classList.toggle('keyboard-active',i===active);
+            });
+            input.setAttribute('aria-activedescendant',choices[active].id);
+            choices[active].scrollIntoView({block:'nearest'});
         });
-
-        document.addEventListener('click', (e) => {
-            if (!input.contains(e.target) && !dropdown.contains(e.target) && !recoveryActions?.contains(e.target)) {
-                if (e.target.closest(`#${inputId}-search, #btn-confirm-destination`)) return;
-                cancel();
-                input.setAttribute('aria-expanded', 'false');
-                dropdown.classList.remove('active');
-            }
+        document.addEventListener('click',e=>{
+            if (input.contains(e.target)||dropdown.contains(e.target)||recovery?.contains(e.target)||searchButton.contains(e.target)) return;
+            if (isDestination && e.target.closest('#btn-confirm-destination')) return;
+            close();
         });
-        return { submit: () => runSearch(true) };
+        new MutationObserver(()=>{if(sheet.classList.contains('hidden'))close();})
+            .observe(sheet,{attributes:true,attributeFilter:['class']});
+        return {submit:()=>runSearch(true)};
     }
 
     setupAutocomplete('origin-input', 'origin-results', (coords, name) => {

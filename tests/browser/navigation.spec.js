@@ -3320,3 +3320,77 @@ test('live alternative compares the remaining leg, overlays both renderers and c
     await expect.poll(()=>page.evaluate(()=>[commits,journeyTestApi.state().route.durationSec])).toEqual([1,150]);
     expect(state.errors).toEqual([]);
 });
+
+test('instant place suggestions handle a typo before network, keep keyboard choice and require destination review',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,everydaySettings:true});
+    await page.addInitScript(()=>localStorage.setItem('solaris_dest_history',JSON.stringify([{
+        name:'Mass General Brigham, 399 Revolution Drive, Somerville, MA',coords:{lat:42.39153,lng:-71.07888}
+    }])));
+    let calls=0,submitted=0;
+    await page.route('https://photon.komoot.io/**',r=>{
+        calls++;
+        return r.fulfill({json:{features:[{geometry:{coordinates:[-71.06,42.36]},
+            properties:{name:'Mass General Brighma',street:'Another Street',city:'Somerville'}}]}});
+    });
+    await page.route('https://nominatim.openstreetmap.org/search?**',r=>{submitted++;return r.fulfill({json:[]});});
+    await page.setViewportSize({width:320,height:680});
+    await page.goto('./');
+    const input=page.locator('#destination-input'),list=page.locator('#destination-results');
+    await input.focus();
+    await expect(list.getByRole('option').first()).toContainText('Recent');
+    const local=await input.evaluate(el=>{
+        el.value='Mass general Brighma somerville';
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+        const text=document.querySelector('#destination-results').textContent;
+        el.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+        return text;
+    });
+    expect(local).toContain('Similar spelling');
+    await expect.poll(()=>calls).toBe(1);
+    await expect(list).toHaveAttribute('aria-busy','false');
+    const chosen=list.locator('[aria-selected=true]');
+    await expect(chosen).toContainText('399 Revolution Drive');
+    expect(submitted).toBe(0);
+    const rect=await chosen.boundingBox(), field=await input.boundingBox();
+    expect(rect.y).toBeGreaterThanOrEqual(field.y+field.height-2);
+    expect(rect.x+rect.width).toBeLessThanOrEqual(320);
+    await input.press('Enter');
+    await expect(page.locator('#destination-review-address')).toContainText('399 Revolution Drive');
+    expect(state.routes).toEqual([]);
+    expect(state.errors).toEqual([]);
+});
+
+test('place suggestions wait for IME, ignore stale replies and close on Escape in landscape',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,everydaySettings:true});
+    const calls=[];
+    let release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    await page.route('https://photon.komoot.io/**',async r=>{
+        const name=new URL(r.request().url()).searchParams.get('q');
+        calls.push(name);
+        if(name==='서울시청')await gate;
+        await r.fulfill({json:{features:[{geometry:{coordinates:[127,37.56]},properties:{name,city:'서울'}}]}});
+    });
+    await page.setViewportSize({width:740,height:360});
+    await page.goto('./');
+    await page.evaluate(()=>document.body.classList.add('night-ui'));
+    const input=page.locator('#destination-input'),list=page.locator('#destination-results');
+    await input.focus();
+    await input.dispatchEvent('compositionstart');
+    await input.fill('서울시청');
+    await page.waitForTimeout(400);
+    expect(calls).toEqual([]);
+    await input.dispatchEvent('compositionend');
+    await expect.poll(()=>calls.length).toBe(1);
+    await input.fill('남산공원');
+    await expect(list.getByRole('option')).toContainText('남산공원');
+    release();
+    await page.waitForTimeout(100);
+    await expect(list).not.toContainText('서울시청');
+    await expect(list.getByRole('option')).toBeInViewport();
+    await input.press('Escape');
+    await expect(list).not.toBeVisible();
+    await expect(input).toHaveAttribute('aria-expanded','false');
+    expect(calls).toEqual(['서울시청','남산공원']);
+    expect(state.errors).toEqual([]);
+});
