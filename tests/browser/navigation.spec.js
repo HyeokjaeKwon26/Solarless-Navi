@@ -3514,10 +3514,12 @@ for(const language of ['en','ko'])test('itinerary editor 360 '+language+' saves,
     await page.goto('./');
     if(language==='ko')await page.locator('#btn-toggle-lang').click();
     await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
-    expect(await page.locator('#btn-top-bar-change').evaluate(b=>{
-        const r=b.getBoundingClientRect();
-        return b.contains(document.elementFromPoint(r.right-8,r.top+r.height/2));
-    })).toBe(true);
+    // The route can be ready before the review sheet's fade has completed.
+    // Exercise both the middle and the right edge, where the tool rail used to overlap.
+    const change=page.locator('#btn-top-bar-change');
+    await change.click({trial:true});
+    const bounds=await change.boundingBox();
+    await change.click({trial:true,position:{x:bounds.width-8,y:bounds.height/2}});
     await page.screenshot({path:testInfo.outputPath(language+'-route.png')});
     await page.locator('#quick-trip').click();await selectDestination(page,'Bravo');
     await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
