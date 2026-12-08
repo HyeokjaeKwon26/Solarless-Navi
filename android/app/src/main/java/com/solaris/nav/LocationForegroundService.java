@@ -32,6 +32,11 @@ public final class LocationForegroundService extends Service implements Location
     private static final String CHANNEL_ID = "navigation_location";
     private static final int NOTIFICATION_ID = 1206;
     private static Location latestLocation;
+    private static final UpdateMotion updateMotion = new UpdateMotion();
+
+    static boolean blocksUpdate() {
+        return updateMotion.blocked(android.os.SystemClock.elapsedRealtime(), isRunning());
+    }
     private static final CheckpointGate checkpoint = new CheckpointGate();
     private LocationManager locationManager;
     private boolean providerRegistered;
@@ -163,6 +168,9 @@ public final class LocationForegroundService extends Service implements Location
         long timestamp = location.getTime() > 0 ? location.getTime() : System.currentTimeMillis();
         synchronized (LocationForegroundService.class) {
             if (latestLocation != null && timestamp < latestLocation.getTime()) return;
+            if (location.hasSpeed() && (!location.hasAccuracy() || location.getAccuracy() <= 50)) {
+                updateMotion.observe(location.getElapsedRealtimeNanos() / 1000000L, location.getSpeed());
+            }
             latestLocation = new Location(location);
             latestLocation.setTime(timestamp);
             if (checkpoint.due(android.os.SystemClock.elapsedRealtime())) flushLastLocation(this);

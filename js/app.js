@@ -180,6 +180,26 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastGpsPosition = null;
     let lastGpsTimestamp = null;
     let lastNavigationSpeedKmh = 0;
+    // A running service can represent a parked car. Reuse accepted fixes and
+    // keep an unknown speed distinct from a reported zero.
+    let updateFixAt = 0, stoppedSince = 0, lastUpdateMotionAt = 0;
+    function observeUpdateMotion(position) {
+        const { speed, accuracy } = position.coords;
+        const at = Number(position.timestamp);
+        if (!Number.isFinite(at) || at <= updateFixAt || at > Date.now() + 1000 ||
+            !Number.isFinite(speed) || speed < 0 || accuracy > 50) return;
+        if (speed > 0.5) { stoppedSince = 0; lastUpdateMotionAt = at; }
+        else if (!stoppedSince || at - updateFixAt > 15000) stoppedSince = at;
+        updateFixAt = at;
+    }
+    function updateMotionBlocked() {
+        if (navigationTransitionPending || liveDestinationBackup) return true;
+        const now = Date.now();
+        if (isLiveNavActive && (drivingFixRejected || !lastReliableFixAt)) return true;
+        if (!updateFixAt || now - updateFixAt > 15000) return isLiveNavActive;
+        if (!isLiveNavActive && now - lastUpdateMotionAt >= 15000) return false;
+        return !stoppedSince || now - stoppedSince < 10000;
+    }
     let lastRerouteTime = 0;
     let navigationSessionRouteId = null;
     let navigationSessionRouteGeometry = null;
@@ -494,7 +514,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 savedAt: Date.now()
             }));
             lastSessionCheckpointAt = Date.now();
-        } catch (e) {}
+            return true;
+        } catch (e) { return false; }
     }
 
     function captureLiveDestinationBackup() {
@@ -570,7 +591,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try { localStorage.removeItem(ACTIVE_NAVIGATION_SESSION_KEY); } catch (e) {}
     }
 
-    function offerActiveNavigationSessionRestore() {
+    function offerActiveNavigationSessionRestore(confirmed = false) {
         if (isLiveNavActive || currentEnd) return;
         if (!document.getElementById('update-modal').classList.contains('hidden')) { setTimeout(offerActiveNavigationSessionRestore, 1000); return; }
         let saved = null;
@@ -581,7 +602,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const isKo = I18n.getLanguage().startsWith('ko');
-        const resume = confirm(isKo
+        const resume = confirmed || confirm(isKo
             ? `이전에 안내하던 ${saved.name || '목적지'} 경로를 다시 계산하시겠습니까?`
             : `Recalculate guidance to ${saved.name || 'the previous destination'}?`);
         if (!resume) {
@@ -698,7 +719,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastTurnPresentation = { maneuver: null, glare: 0.05 };
     let currentSpeedLimit = null; // null if no road speed limit data exists
     let lastSpeedLimitFetchTime = 0;
-    let lastRoadDataErrorNotice = 0;
     let speedLimitRequestGeneration = 0;
     let speedLimitAbortController = null;
     let speedLimitRequestStartedAt = 0;
@@ -983,6 +1003,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setupPipUi();
         applyBatterySaverState();
         if (window.DebugLogger) window.DebugLogger.init();
+        window.SettingsLayout.mount();
 
         setTimeout(offerActiveNavigationSessionRestore, 700);
     }
@@ -2518,6 +2539,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const coords = position && position.coords;
             if (!coords || !window.RouteState || typeof window.RouteState.evaluateAutoFreeDriveSample !== 'function') return;
+            observeUpdateMotion(position);
             const userIsEditing = Date.now() - lastDestinationEditingAt < AUTO_FREE_DRIVE_EDITING_GRACE_MS;
             const sidebar = document.getElementById('sidebar-panel');
             const blockingModal = document.querySelector(
@@ -5477,7 +5499,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Do not leave a previous road's limit visible after a lookup
                 // failure; an unknown limit is safer than a stale one.
                 clearRoadRules();
-                showApiNotice(I18n.getText('roadDataUnavailable'));
+                DriveExperience.roadRuleAvailability(true);
             }
             return;
         } finally {
@@ -5486,9 +5508,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (requestGeneration !== speedLimitRequestGeneration || requestController.signal.aborted) return;
         currentCountry = roadData.country;
         currentCountryCode = roadData.countryCode || cachedCountryCode || currentCountryCode;
-        if (roadData.errorCode && now - lastRoadDataErrorNotice > 60000) {
-            lastRoadDataErrorNotice = now;
-            showApiNotice(I18n.getText('roadDataUnavailable'));
+        DriveExperience.roadRuleAvailability(!!roadData.errorCode);
+        if (roadData.errorCode) {
+            clearRoadRules();
+            NavigationUnits.setCountry(currentCountry);
+            renderSpeedDisplay();
+            return;
         }
 
         // Nearby OSM road-tunnel tag and automatic theme refresh
@@ -5709,7 +5734,7 @@ document.addEventListener('DOMContentLoaded', () => {
             refreshDrivingFocus();
             setLiveNavigationMapMode(false);
             setFreeDriveUi(false);
-            if (window.PipController) window.PipController.setNavigationActive(false);
+            const serviceStop = window.PipController?.setNavigationActive(false);
             recenterMapToVehicle();
 
             // Completely clear route lines, destination markers, and turn banner from map
@@ -5726,7 +5751,8 @@ document.addEventListener('DOMContentLoaded', () => {
             updateDrawerPrimaryActionButton();
             disableKeepAwake();
             navigationSessionArrived = true;
-            clearActiveNavigationSession();
+            if (!options.preserveTrip) clearActiveNavigationSession();
+            else { JourneyUI.junction(null,null,false); recentDelay.reset(); }
             liveDestinationBackup = null;
             navigationSessionRouteId = null;
             navigationSessionRouteGeometry = null;
@@ -5741,6 +5767,7 @@ document.addEventListener('DOMContentLoaded', () => {
             TTSVoice.speak(wasFreeDrive
                 ? (isKo ? '자유 주행을 종료합니다.' : 'Ending free drive.')
                 : (isKo ? '안내를 종료합니다.' : 'Ending navigation guidance.'));
+            if (options.forUpdate) await serviceStop;
             return;
         }
 
@@ -5989,6 +6016,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const hasHwHeading = coords.heading !== null && coords.heading !== undefined && Number.isFinite(Number(coords.heading)) && Number(coords.heading) >= 0;
             lastReliableFixAt = timestamp;
+            observeUpdateMotion(normalized);
             drivingFixRejected=false;
             if (hasHwHeading) hasValidGpsHeading = true;
             if (hasHwHeading && !compassModeUserOverride && compassMode === 'north-up') setCompassMode('heading-up');
@@ -6417,9 +6445,25 @@ document.addEventListener('DOMContentLoaded', () => {
             acceptedId:choice?.id,precomputed: data })
     });
     journeyControls.render();
+    const updateSession = () => isLiveNavActive ? (isFreeDriveMode ? 'free' : 'route') : null;
     const appUpdater = SolarlessUpdater.create({
         language: () => I18n.getLanguage(),
-        isDriving: () => isLiveNavActive || (lastNavigationSpeedKmh > 3.5 && Date.now() - gpsLastFixAt < 15000)
+        isMoving: updateMotionBlocked,
+        session: updateSession,
+        noSignal: () => isLiveNavActive && (drivingFixRejected || !updateFixAt || Date.now()-updateFixAt > 15000),
+        resumeTrip: kind => {
+            if (isLiveNavActive || currentEnd || navigationTransitionPending) return;
+            setSidebarOpen(false);
+            if (kind === 'free') startFreeDriveMode();
+            else offerActiveNavigationSessionRestore(true);
+        },
+        stopForInstall: async kind => {
+            if (kind !== updateSession() || updateMotionBlocked()) throw new Error('DRIVING');
+            const preserveTrip = kind === 'route';
+            // TripTools already persists pending stops separately.
+            if (preserveTrip && !saveActiveNavigationSession()) throw new Error('SAVE_FAILED');
+            await toggleLiveGpsNavigation({forUpdate:true, preserveTrip});
+        }
     });
     // Check once per fresh app launch, independently of map or GPS readiness.
     appUpdater.check(false);

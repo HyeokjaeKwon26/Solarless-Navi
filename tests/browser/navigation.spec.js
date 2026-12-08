@@ -69,7 +69,7 @@ test('an opened map tool menu stays open across automatic layout constraint chan
 });
 
 test('truth reviewer labels a selected fix and exports the same evidence for version comparisons',async({page})=>{
-    const state=await fixtures(page,{brokenMap:true});await page.setViewportSize({width:320,height:740});await page.goto('./');await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-drive-replay').click();
+    const state=await fixtures(page,{brokenMap:true});await page.setViewportSize({width:320,height:740});await page.goto('./');await page.locator('#mobile-toggle-panel').click();await openDiagnostics(page);await page.locator('#btn-drive-replay').click();
     const at=Date.now(),recording={version:2,samples:[0,1,2].map(i=>({timestamp:at+i*1000,receivedAt:at+i*1000,lat:42.36,lng:-71.07+i*.00005,accuracy:5,heading:90,speedKmh:20})),events:[{type:'route',recordedAt:at-1000,data:{coordinates:[[-71.07,42.36],[-71.06,42.36]],maneuvers:[]}}]};
     await page.locator('#replay-import').setInputFiles({name:'drive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(recording))});
     await page.locator('#drive-truth-editor summary').click();await page.locator('#truth-progress').fill('0');await page.locator('#truth-on-route').click();
@@ -110,7 +110,7 @@ test('junction presentation moves from exit sign to lanes to immediate arrow on 
 
 test('drive replay imports locally, selects a point and persists explicit glare observations',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await page.locator('#mobile-toggle-panel').click();
-    await page.locator('#btn-drive-replay').click();await expect(page.locator('#drive-lab-modal')).toBeVisible();
+    await openDiagnostics(page);await page.locator('#btn-drive-replay').click();await expect(page.locator('#drive-lab-modal')).toBeVisible();
     const at=Date.now(),recording={version:2,samples:[0,1,2].map(i=>({lat:42.36,lng:-71.07+i*.00005,accuracy:5,heading:90,reportedSpeedKmh:20,timestamp:at+i*1000,receivedAt:at+i*1000,
         glarePrediction:{risk:.8,uncertain:false,computedAt:at,weatherModel:'OPEN_METEO_FORECAST',occlusionRatio:0}})),events:[{type:'route',recordedAt:at-1000,data:{coordinates:[[-71.07,42.36],[-71.06,42.36]],maneuvers:[]}},
         {type:'native-location',recordedAt:at,data:{timestamp:at,lat:42.36,lng:-71.07,accuracy68:3,heading:90,speedMps:5}}]};
@@ -134,7 +134,7 @@ test('drive replay imports locally, selects a point and persists explicit glare 
 test('scene repair presents source age and repairs only the selected tile',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await page.locator('#mobile-toggle-panel').click();
     await page.evaluate(()=>{window.repairs=[];SceneShadow.statusAt=async()=>[{region:'us-northeast',tileKey:'160:96',cacheState:'not-downloaded',source:'OSM fixture',extractTimestamp:'2026-10-27T21:23:59Z',releaseTag:'scene-fixture',pack:'one',downloadBytes:5242880,manifestCheckedAt:Date.now(),manifestStale:false}];SceneShadow.repairTile=async(...args)=>repairs.push(args);});
-    await page.locator('#btn-scene-status').click();await expect(page.locator('#scene-repair-list')).toContainText('2026-10-27');
+    await openDiagnostics(page);await page.locator('#btn-scene-status').click();await expect(page.locator('#scene-repair-list')).toContainText('2026-10-27');
     await page.locator('#scene-repair-list button').click();await expect(page.locator('#drive-lab-message')).toContainText('Repair complete');
     expect(await page.evaluate(()=>repairs)).toEqual([['us-northeast','160:96']]);expect(state.errors).toEqual([]);
 });
@@ -202,6 +202,33 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
         return document.getElementById('glare-pct-val').textContent;
     })).toBe('—');
     await expect(page.locator('#glare-risk-badge')).toHaveText('CHECKING POSITION');
+    expect(state.errors).toEqual([]);
+});
+
+test('road-data outages stay in diagnostics and clear stale signs until recovery', async ({page})=>{
+    const state = await fixtures(page,{brokenMap:true,holdWatchFix:true});
+    await page.goto('./');
+    await page.locator('#btn-start-free-drive').click();
+    await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBeGreaterThan(0);
+    await page.evaluate(()=>{
+        const now=Date.now;
+        window.shift=0; Date.now=()=>now()+shift;
+        Geocoder.fetchCurrentRoadSpeedLimitAndRules=async()=>{
+            if (window.outage==='throw') throw Error('offline');
+            return {country:'US',countryCode:'us',speedLimitKmh:48,isStopSignAhead:true,errorCode:window.outage};
+        };
+    });
+    for (const error of [null,'NETWORK',null,'throw',null]) {
+        await page.evaluate(code=>{window.outage=code;window.shift+=31000;testGps.emit({speed:0});},error);
+        const note=page.locator('#road-rule-status');
+        await expect(note).toHaveJSProperty('hidden',!error);
+        if(error) await expect(note).toContainText('Road data unavailable');
+        for (const id of ['speed-limit-badge-us','us-stop-sign-badge']) {
+            if (error) await expect(page.locator('#'+id)).toHaveClass(/hidden/);
+            else await expect(page.locator('#'+id)).not.toHaveClass(/hidden/);
+        }
+        await expect(page.locator('#api-status-banner').filter({hasText:/road-rule data/i})).toHaveCount(0);
+    }
     expect(state.errors).toEqual([]);
 });
 
@@ -397,6 +424,7 @@ test('fresh start opens settings without free drive on narrow phones and actions
         await expect(page.locator('#start-search-modal')).toHaveClass(/hidden/);
         await expect(page.locator('#sidebar-panel')).toHaveClass(/active/);
         await expect(page.locator('#live-gps-nav-btn')).not.toHaveClass(/active/);
+        await openDiagnostics(page);
         for (const id of ['btn-check-update','btn-road-pack','btn-road-pack-clear','btn-drive-record','btn-drive-clear','btn-drive-export','btn-arrival-preview']) {
             const button=page.locator('#'+id);
             await button.scrollIntoViewIfNeeded();
@@ -416,8 +444,12 @@ test('fresh start opens settings without free drive on narrow phones and actions
     expect(state.errors).toEqual([]);
 });
 
-test('real app launch offers update before free drive and Continue returns to destination entry', async ({ page }) => {
-    const state = await fixtures(page, {brokenMap:true});
+async function openDiagnostics(page) {
+    const group = page.locator('#settings-diagnostics');
+    if (!await group.evaluate(el => el.open)) await group.locator('summary').click();
+}
+
+async function mockAvailableUpdate(page) {
     const config = require('../../app-release.json');
     const prefix='https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v9.0.0/';
     await page.addInitScript(config=>{
@@ -425,12 +457,73 @@ test('real app launch offers update before free drive and Continue returns to de
         window.updateCalls={info:0,download:0,install:0};
         window.Capacitor={isNativePlatform:()=>true,Plugins:{App:{addListener:async(name,callback)=>{if(name==='backButton')window.androidBack=callback;return {remove:async()=>{}};}},AppUpdate:{
             getInstalledInfo:async()=>{window.updateCalls.info++;return {...config,sdkInt:34};},
+            addListener:async()=>({remove:async()=>{}}),
             downloadUpdate:async()=>{window.updateCalls.download++;return {verified:true};},
             installUpdate:async()=>{window.updateCalls.install++;return {installerOpened:true};}
         }}};
     },config);
     await page.route('https://api.github.com/repos/**',route=>route.fulfill({json:route.request().url().includes('/git/matching-refs/') ? [{ref:'refs/tags/app-v9.0.0'}] : {tag_name:'app-v9.0.0',assets:[{name:'update.json',browser_download_url:prefix+'update.json'}]}}));
     await page.route(prefix+'update.json',route=>route.fulfill({json:{...config,versionName:'9.0.0',versionCode:900,schemaVersion:1,sizeBytes:400,sha256:'a'.repeat(64),apkUrl:prefix+'SolarLessNavi-9.0.0.apk',releaseNotes:'Address search and settings improvements.'}}));
+}
+
+for (const kind of ['free','route']) test('parked update keeps '+kind+' guidance until explicit install confirmation', async ({page})=>{
+    const state=await fixtures(page,{brokenMap:true,everydaySettings:true,holdWatchFix:true});
+    await mockAvailableUpdate(page);
+    await page.goto('./');
+    await expect(page.locator('#update-info-msg')).toContainText('9.0.0');
+    await page.locator('#btn-close-update-modal').click();
+    if (kind==='free') await page.locator('#btn-start-free-drive').click();
+    else { await selectDestination(page,'Alpha'); await page.locator('#btn-map-start-nav').click(); }
+    await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBeGreaterThan(0);
+    await page.evaluate(()=>{
+        const now=Date.now;
+        window.shift=0; Date.now=()=>now()+shift;
+        window.tick=(s,speed)=>{window.shift+=s*1000;testGps.emit({speed,accuracy:5});};
+        tick(2,12);
+    });
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#settings-go-update').click();
+    await page.locator('#btn-check-update').click();
+    const button=page.locator('#btn-download-update');
+    await expect(button).toBeVisible();
+    await expect(button).toBeDisabled();
+    await page.evaluate(()=>{tick(2,0);tick(6,0);});
+    await expect(button).toBeDisabled();
+    await page.evaluate(()=>tick(5,0));
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(page.locator('#update-modal')).toHaveAttribute('data-update-state','ready');
+    await expect(page.locator('body')).toHaveClass(/live-driving/);
+    await button.click();
+    await expect(button).toContainText(kind==='free'?'End free drive':'Save trip');
+    await page.locator('#btn-close-update-modal').click();
+    await expect(page.locator('body')).toHaveClass(/live-driving/);
+    await page.locator('#btn-check-update').click();
+    await expect(button).toContainText('Install update');
+    await page.evaluate(()=>tick(2,1)); // Creeping traffic is not a stop.
+    await expect(button).toBeDisabled();
+    expect(await page.evaluate(()=>updateCalls.install)).toBe(0);
+    await page.evaluate(()=>{tick(2,0);tick(11,0);});
+    await expect(button).toBeEnabled();
+    await button.click();
+    await button.click();
+    await expect(page.locator('#update-status')).toContainText('Android installer');
+    await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+    expect(await page.evaluate(()=>[updateCalls.download,updateCalls.install])).toEqual([1,1]);
+    if (kind==='route') expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('solarless_active_navigation_session')).name)).toContain('Alpha');
+    await page.locator('#btn-resume-after-update').click();
+    await expect(page.locator('#update-modal')).toBeHidden();
+    if (kind==='free') await expect(page.locator('body')).toHaveClass(/live-driving/);
+    else {
+        await expect(page.locator('#bar-dest-text')).toContainText('Alpha');
+        await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    }
+    expect(state.errors).toEqual([]);
+});
+
+test('real app launch offers update before free drive and Continue returns to destination entry', async ({ page }) => {
+    const state = await fixtures(page, {brokenMap:true});
+    await mockAvailableUpdate(page);
     await page.goto('./');
     await expect(page.locator('#update-modal')).not.toHaveClass(/hidden/);
     await expect(page.locator('#update-info-msg')).toContainText('9.0.0');
@@ -999,7 +1092,35 @@ test('everyday settings group common controls and preserve all tools without sta
     await page.reload();await page.locator('#mobile-toggle-panel').click();await expect(page.locator('#settings-all')).toHaveAttribute('aria-pressed','true');
     await page.locator('#settings-basic').click();await expect(page.locator('#settings-basic')).toBeFocused();
     await page.reload();await page.locator('#mobile-toggle-panel').click();await expect(page.locator('#time-slider')).toBeHidden();
-    await page.locator('#btn-toggle-lang').click();await expect(page.locator('#settings-basic')).toHaveText('자주 쓰는 설정');
+    await page.locator('#btn-toggle-lang').click();await expect(page.locator('#settings-basic')).toHaveText('기본');
+    expect(state.errors).toEqual([]);
+});
+
+test('settings categories navigate the same controls and reset advanced selection on Basic',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,everydaySettings:true});
+    await page.setViewportSize({width:320,height:740});
+    await page.goto('./'); await page.locator('#mobile-toggle-panel').click();
+    const chips=page.locator('.settings-shortcut:visible');
+    await expect(chips).toHaveCount(5);
+    await page.locator('#settings-go-alerts').click();
+    await expect(page.locator('#settings-alerts')).toBeFocused();
+    await page.locator('#settings-alerts #alert-mode-glare').selectOption({index:1});
+    await page.locator('#settings-all').click();
+    await expect(chips).toHaveCount(7);
+    for(const id of ['data','tools']){
+        const button=page.locator('#settings-go-'+id);
+        await button.click();
+        await expect(button).toHaveAttribute('aria-current','location');
+        const section=page.locator('#'+await button.getAttribute('aria-controls'));
+        await expect(section).toBeFocused();
+        expect((await section.boundingBox()).y).toBeGreaterThanOrEqual(await page.locator('#settings-navigation').evaluate(el=>el.getBoundingClientRect().bottom-1));
+    }
+    await expect(page.locator('#settings-diagnostics')).toHaveJSProperty('open',false);
+    await page.locator('#settings-basic').click();
+    await expect(chips).toHaveCount(5);
+    await expect(page.locator('#settings-go-route')).toHaveAttribute('aria-current','location');
+    await expect(page.locator('#alert-mode-glare')).toHaveJSProperty('selectedIndex',1);
+    await expect(page.locator('#settings-version')).toContainText(require('../../app-release.json').versionName);
     expect(state.errors).toEqual([]);
 });
 
@@ -1007,7 +1128,7 @@ test('everyday settings shortcuts fit narrow and landscape screens with usable t
     const state=await fixtures(page,{brokenMap:true,everydaySettings:true});await page.goto('./');await page.locator('#mobile-toggle-panel').click();
     for(const size of [{width:320,height:740},{width:640,height:320}]){
         await page.setViewportSize(size);await page.locator('#settings-basic').scrollIntoViewIfNeeded();
-        const bounds=await page.locator('#settings-navigation button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height};}));
+        const bounds=await page.locator('#settings-navigation button:visible').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height};}));
         for(const b of bounds){expect(b.left).toBeGreaterThanOrEqual(0);expect(b.right).toBeLessThanOrEqual(size.width);expect(b.height).toBeGreaterThanOrEqual(44);}
         await page.screenshot({path:test.info().outputPath(`everyday-${size.width}.png`)});
     }
@@ -1470,7 +1591,7 @@ test('drive report and export include recorded journey events without claiming m
     const state=await fixtures(page,{brokenMap:true});
     await page.goto('./');
     await page.locator('#mobile-toggle-panel').click();
-    await page.locator('#btn-drive-record').click();
+    await openDiagnostics(page);await page.locator('#btn-drive-record').click();
     await page.locator('#btn-open-search-modal').click();
     await selectDestination(page,'Alpha');
     await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
@@ -1521,10 +1642,11 @@ test('diagnostic opt-in survives reload, exports persisted events and deletes th
     const state = await fixtures(page, { brokenMap: true });
     await page.goto('./');
     await page.locator('#mobile-toggle-panel').click();
-    await page.locator('#btn-drive-record').click();
+    await openDiagnostics(page);await page.locator('#btn-drive-record').click();
     await page.evaluate(() => DriveArchive.record('sample', { lat: 42.36, lng: -71.07, timestamp: 123, accuracy: 5 }));
     await page.reload();
     await page.locator('#mobile-toggle-panel').click();
+    await openDiagnostics(page);
     await expect(page.locator('#btn-drive-record')).toContainText('Stop recording');
     const saved = await page.evaluate(async () => JSON.parse(await DriveArchive.exportRecording({ samples: [] })));
     expect(saved.version).toBe(2);
@@ -1654,7 +1776,7 @@ test('uncertain GPS preserves guidance and local recording exports the sample', 
     // later rejected fix starts any new routing request.
     await establishReliableGuidance(page);
     await page.locator('#mobile-toggle-panel').click();
-    await page.locator('#btn-drive-record').click();
+    await openDiagnostics(page);await page.locator('#btn-drive-record').click();
     await page.waitForTimeout(300);
     await expect.poll(()=>page.evaluate(()=>drivingTestState.reliable)).toBe(true);
     // Fast guidance can be ready while optional alternatives are still loading.
@@ -1662,8 +1784,7 @@ test('uncertain GPS preserves guidance and local recording exports the sample', 
     await expect(page.locator('#route-summary-box')).toHaveAttribute('aria-busy', 'false');
     const before = state.routes.length;
     await page.evaluate(() => window.testGps.emit({ latitude: 42.365, longitude: -71.06, accuracy: 180 }));
-    // The generic notice is rate-limited and can be replaced by road-data
-    // status. Assert the rejected guidance state rather than transient copy.
+    // Assert the rejected guidance state independently of transient notices.
     await expect.poll(()=>page.evaluate(()=>drivingTestState.reliable)).toBe(false);
     expect(state.routes.length).toBe(before);
     await expect(page.locator('#btn-map-start-nav')).toHaveClass(/active/);
@@ -2617,7 +2738,7 @@ test('reliability junction schematic fits a narrow phone and hides for uncertain
 });
 
 test('reliability evidence review reports missing calibration and rejects charged performance comparison',async({page})=>{
-    const state=await fixtures(page,{brokenMap:true});await page.goto('./');await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-drive-replay').click();
+    const state=await fixtures(page,{brokenMap:true});await page.goto('./');await page.locator('#mobile-toggle-panel').click();await openDiagnostics(page);await page.locator('#btn-drive-replay').click();
     const at=Date.now(),recording={version:2,samples:[],events:Array.from({length:61},(_,i)=>({type:'performance-sample',recordedAt:at+i*30000,data:{version:'1.3.24',device:'test-phone',brightness:100,brightnessMode:0,visible:true,pip:false,map3d:true,live:true,saver:false,charging:false,externalPowerConnected:false,batteryPercent:80-i/10,batteryTemperatureC:32,renderLatencyMs:12}}))};
     await page.locator('#replay-import').setInputFiles({name:'drive.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(recording))});
     await page.locator('#drive-evidence-details summary').click();await expect(page.locator('#drive-evidence-report')).toContainText('12.0');
@@ -2801,7 +2922,7 @@ test('refinement presets and managed budget persist without changing guidance pr
     await page.locator('#storage-limit').selectOption('160');await expect(page.locator('#storage-message')).toContainText('Done');
     await page.reload();await page.locator('#mobile-toggle-panel').click();await expect(page.locator('#map-detail-preset')).toHaveValue('low');await expect(page.locator('#storage-limit')).toHaveValue('160');
     await page.locator('#storage-refresh').click();await expect(page.locator('#storage-summary')).toContainText('Known total');
-    await page.locator('#btn-drive-record').click();await expect(page.locator('#btn-drive-record')).toHaveAttribute('data-recording','true');
+    await openDiagnostics(page);await page.locator('#btn-drive-record').click();await expect(page.locator('#btn-drive-record')).toHaveAttribute('data-recording','true');
     await page.locator('#storage-clear-recordings').click();await expect(page.locator('#btn-drive-record')).toHaveAttribute('data-recording','false');
     const box=await page.locator('#storage-settings').evaluate(e=>({width:e.clientWidth,scroll:e.scrollWidth}));expect(box.scroll).toBeLessThanOrEqual(box.width+1);
     await page.screenshot({path:test.info().outputPath('storage-presets-320.png')});expect(state.errors).toEqual([]);

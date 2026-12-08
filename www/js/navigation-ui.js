@@ -38,20 +38,6 @@ window.NaviUI = (() => {
     $('arrival-val-score').parentElement.parentElement.after(reason);
     const home=proxy('home-rest','btn-find-shaded-rest');
     $('recent-history-group').before(home);
-    const panel=$('sidebar-panel');
-    panel.prepend($('settings-navigation'));
-    const switcher=panel.querySelector('.settings-view-switch');
-    const title=make('strong','settings-title');
-    switcher.prepend(title);
-    switcher.append($('btn-close-drawer'));
-    const alerts=make('button','settings-go-alerts');
-    alerts.className='settings-shortcut';
-    $('settings-go-display').after(alerts);
-    alerts.onclick=()=>$('alert-settings-title')?.scrollIntoView({block:'start'});
-    panel.querySelector('.settings-shortcuts').addEventListener('click',event=>{
-        for(const tab of panel.querySelectorAll('.settings-shortcut'))
-            tab.setAttribute('aria-pressed',String(event.target===tab));
-    });
     const back=make('button','search-return');
     back.type='button';
     $('search-modal-title').before(back);
@@ -181,13 +167,6 @@ window.NaviUI = (() => {
     function translate(){
         updateGrip();
         banner.dataset.freeLabel=t('자유 주행 · 현재 위치','Free drive · Current location');
-        title.textContent=t('설정','Settings');
-        $('settings-basic').textContent=t('자주 쓰는 설정','Basic');
-        $('settings-all').textContent=t('전체','All');
-        $('settings-go-display').textContent=t('화면·지도','Display');
-        alerts.textContent=t('알림','Alerts');
-        $('settings-go-update').textContent=t('앱','App');
-        $('btn-close-drawer').setAttribute('aria-label',t('설정 닫기','Close settings'));
         $('quick-compare').textContent=t('경로 비교','Compare');
         $('quick-time').textContent=t('출발 시각','Departure');
         $('quick-rest').textContent=t('그늘 쉼터','Shaded rest');

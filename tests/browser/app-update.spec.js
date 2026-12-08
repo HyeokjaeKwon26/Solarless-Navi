@@ -52,7 +52,7 @@ async function updater(page, options = {}) {
         <button id="btn-download-update"><span id="update-download-btn-text"></span></button>
         <button id="btn-close-update-modal"><span id="update-later-btn-text">Later</span></button></div>
         <script src="js/app-version.js"></script><script src="js/app-updater.js"></script>
-        <script>window.updater=SolarlessUpdater.create({language:()=> 'en',isDriving:()=>window.driving,timeoutMs:${options.timeoutMs || 15000}});${options.autoCheck ? 'window.updater.check(false);' : ''}</script>` }));
+        <script>window.updater=SolarlessUpdater.create({language:()=> 'en',isMoving:()=>window.driving,session:()=>window.activeSession,timeoutMs:${options.timeoutMs || 15000}});${options.autoCheck ? 'window.updater.check(false);' : ''}</script>` }));
     await page.goto('__update_test__');
     if (!options.autoCheck) await page.locator('#btn-check-update').click();
 }
@@ -96,15 +96,30 @@ test('corrupt download cannot enter install state and can be retried', async ({ 
     await expect.poll(() => page.evaluate(() => window.calls.download)).toBe(2);
     expect(await page.evaluate(() => window.calls.install)).toBe(0);
 });
-test('manual version check works during free drive but download waits for navigation to end', async ({ page }) => {
+test('manual version check works in motion but download waits for a confirmed stop', async ({ page }) => {
     await updater(page, { driving: true });
     await expect(page.locator('#update-modal')).toBeVisible();
     await expect(page.locator('#update-info-msg')).toContainText('9.0.0');
-    await expect(page.locator('#update-driving-status')).toContainText('End navigation');
+    await expect(page.locator('#update-driving-status')).toContainText('10-second stop');
     await expect(page.locator('#btn-download-update')).toBeDisabled();
     expect(await page.evaluate(() => window.calls.download)).toBe(0);
     await page.evaluate(() => { window.driving = false; });
     await expect(page.locator('#btn-download-update')).toBeEnabled();
+});
+
+test('resuming motion dismisses a pending download without cancelling it or starting an install', async ({page})=>{
+    await updater(page,{pendingDownload:true});
+    await page.locator('#btn-download-update').click();
+    await expect(page.locator('#update-progress')).toHaveJSProperty('value',50);
+    await page.evaluate(()=>{window.driving=true;});
+    await expect(page.locator('#update-modal')).toBeHidden();
+    await page.evaluate(()=>window.finishDownload());
+    await expect(page.locator('#update-modal')).toHaveAttribute('data-update-state','ready');
+    await expect(page.locator('#update-modal')).toBeHidden();
+    await page.evaluate(()=>{window.driving=false;});
+    await page.locator('#btn-check-update').click();
+    await expect(page.locator('#btn-download-update')).toContainText('Install update');
+    expect(await page.evaluate(()=>window.calls)).toEqual({download:1,install:0,cancel:0,removed:1});
 });
 
 test('automatic available update waits until navigation ends', async ({ page }) => {

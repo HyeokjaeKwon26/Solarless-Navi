@@ -13,17 +13,46 @@
         let startupChecked = false;
         const ko = () => options.language().startsWith('ko');
         const text = (kr, en) => ko() ? kr : en;
+        const moving = () => options.isMoving();
+        const session = () => options.session();
+        const deferPrompt = () => moving() || !!session();
+        let confirmation = null, pausedTrip = null;
+        const resume = byId('btn-resume-after-update');
         function message(value) {
             status.textContent = value;
             byId('update-check-status').textContent = value;
         }
         function refreshActions() {
+            const blocked = moving(), active = session(), ready = phase === 'ready';
+            if (resume) {
+                resume.hidden = !pausedTrip || !!active || busy;
+                if (!resume.hidden) resume.textContent = pausedTrip === 'free'
+                    ? text('자유 주행 재개', 'Resume free drive') : text('저장한 경로 다시 계산', 'Recalculate saved trip');
+            }
+            if (blocked || !ready || active !== confirmation) confirmation = null;
             button.hidden = !candidate;
-            button.disabled = busy || !candidate || options.isDriving();
+            button.disabled = busy || !candidate || blocked;
+            const free = active === 'free';
+            const label = !ready ? text('업데이트 다운로드', 'Download update')
+                : !confirmation ? text('업데이트 설치', 'Install update')
+                : free ? text('자유 주행 종료 후 설치', 'End free drive & install')
+                : text('여정 저장 후 설치', 'Save trip & install');
+            const action = byId('update-download-btn-text');
+            if (action.textContent !== label) action.textContent = label;
+            const later = byId('update-later-btn-text');
+            const laterText = ready ? text('나중에 설치', 'Install later') : text('일단 계속 사용', 'Continue for now');
+            if (later.textContent !== laterText) later.textContent = laterText;
             const restriction = byId('update-driving-status');
             if (restriction) {
-                restriction.hidden = !candidate || !options.isDriving();
-                restriction.textContent = text('버전 확인은 완료했습니다. 주행 안내를 종료한 뒤 다운로드·설치할 수 있습니다.', 'Version checked. End navigation before downloading or installing.');
+                restriction.hidden = !candidate || busy || (!blocked && !active);
+                const reason = blocked && options.noSignal?.()
+                    ? text('GPS 신호가 약합니다. 주차 후 신호를 기다리거나 안내를 종료하고 다시 확인하세요.', 'Weak GPS. Once parked, wait for a fix or end guidance and check again.')
+                    : blocked
+                    ? text('안전한 곳에 주차하세요. GPS로 10초간 정차가 확인되면 버튼이 켜집니다.', 'Park safely. The button unlocks after GPS confirms a 10-second stop.')
+                    : !ready ? text('다운로드 중에도 안내는 계속됩니다.', 'Guidance continues during download.')
+                    : free ? text('설치하면 자유 주행이 종료됩니다.', 'Installing ends free drive.')
+                    : text('설치 전에 여정을 저장하고 안내를 종료합니다. 앱을 다시 열면 경로를 복원할 수 있습니다.', 'Installing saves your trip and ends guidance. Reopen the app to resume your route.');
+                if (!restriction.hidden && restriction.textContent !== reason) restriction.textContent = reason;
             }
             const retry = byId('btn-retry-update');
             if (retry) { retry.hidden = phase !== 'error'; retry.disabled = busy; retry.textContent = text('다시 확인', 'Try again'); }
@@ -34,8 +63,6 @@
             refreshActions();
             byId('btn-cancel-update').hidden = value !== 'downloading';
             byId('update-progress').hidden = value !== 'downloading';
-            byId('update-download-btn-text').textContent = value === 'ready'
-                ? text('업데이트 설치', 'Install update') : text('업데이트 다운로드', 'Download update');
         }
         function failure(error) {
             const code = String(error && error.message || error);
@@ -43,7 +70,9 @@
                 SIGNATURE_MISMATCH: text('설치된 앱과 업데이트의 서명이 다릅니다. 기존 앱을 삭제하지 말고 원래 서명키로 만든 업데이트를 사용하세요.', 'The signing certificates differ. Keep the installed app and use an update signed with its original key.'),
                 CANCELLED: text('다운로드를 취소했습니다.', 'Download cancelled.'),
                 ANDROID_TOO_OLD: text('이 업데이트는 더 최신 Android가 필요합니다.', 'This update requires a newer Android version.'),
-                DRIVING: text('주행 안내를 종료한 뒤 업데이트할 수 있습니다.', 'End navigation before updating.'),
+                DRIVING: text('정차를 확인하고 있습니다. 잠시 후 다시 시도하세요.', 'Checking for a safe stop. Try again shortly.'),
+                SAVE_FAILED: text('여정을 저장하지 못해 안내를 유지합니다.', 'Could not save the trip. Guidance continues.'),
+                SIZE_MISMATCH: text('파일 크기가 다릅니다. 다시 다운로드하세요.', 'File size mismatch. Download again.'),
                 HASH_MISMATCH: text('파일 검증에 실패했습니다. 다시 다운로드해 주세요.', 'File verification failed. Download again.'),
                 VERSION_MISMATCH: text('APK 버전이 일치하지 않아 설치를 중단했습니다.', 'The APK version did not match; installation was stopped.'),
                 INVALID_UPDATE: text('업데이트 정보가 올바르지 않습니다.', 'Invalid update information.'),
@@ -72,7 +101,7 @@
         }
         function show(manual = false) {
             if (dismissed) return;
-            if (document.visibilityState === 'hidden' || (!manual && options.isDriving())) { deferred = true; return; }
+            if (document.visibilityState === 'hidden' || (!manual && deferPrompt())) { deferred = true; return; }
             if (!candidate && !manual) return;
             deferred = false;
             manualDisplay = manual;
@@ -90,6 +119,8 @@
             byId('btn-close-update-modal').focus({ preventScroll: true });
         }
         function close() {
+            confirmation = null;
+            pausedTrip = null;
             dismissed = true; deferred = false; manualDisplay = false;
             modal.classList.add('hidden');
             if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
@@ -150,17 +181,38 @@
             finally { busy = false; refreshActions(); byId('btn-check-update').removeAttribute('aria-busy'); }
         }
         async function install() {
-            if (options.isDriving()) { failure(new Error('DRIVING')); return; }
+            if (moving()) { refreshActions(); return; }
+            const active = session();
+            if (active && confirmation !== active) {
+                confirmation = active;
+                refreshActions();
+                byId('btn-close-update-modal').focus({preventScroll:true});
+                return;
+            }
+            confirmation = null;
             busy = true; button.disabled = true;
             try {
-                const result = await plugin.installUpdate();
+                if (active) {
+                    await bounded(options.stopForInstall(active));
+                    pausedTrip = active;
+                }
+                let result;
+                // Android may deliver Service.onDestroy after the stop callback.
+                for (let attempt = 0; ; attempt++) {
+                    if (moving() || session() || dismissed || document.hidden) throw new Error('DRIVING');
+                    try { result = await plugin.installUpdate(); break; }
+                    catch (error) {
+                        if (!active || error.message !== 'DRIVING' || attempt >= 4) throw error;
+                        await new Promise(resolve => setTimeout(resolve, 250));
+                    }
+                }
                 message(result.installerOpened
                     ? text('Android 설치 화면에서 업데이트를 확인해 주세요.', 'Confirm the update in the Android installer.')
                     : result.permissionGranted
                         ? text('설치가 허용되었습니다. 업데이트 설치를 다시 눌러 주세요.', 'Installation is allowed. Tap Install update again.')
                         : text('설치 권한이 허용되지 않았습니다. 기존 앱은 유지됩니다.', 'Installation permission was not granted. Your existing app is unchanged.'));
             } catch (error) {
-                if (['DOWNLOAD_REQUIRED', 'HASH_MISMATCH', 'VERSION_MISMATCH', 'SIGNATURE_MISMATCH'].includes(error.message)) setPhase('available');
+                if (['DOWNLOAD_REQUIRED', 'SIZE_MISMATCH', 'HASH_MISMATCH', 'VERSION_MISMATCH', 'SIGNATURE_MISMATCH'].includes(error.message)) setPhase('available');
                 failure(error);
             }
             finally { busy = false; refreshActions(); }
@@ -168,7 +220,7 @@
         button.addEventListener('click', async event => {
             event.preventDefault();
             if (busy || !candidate || !native) return;
-            if (options.isDriving()) { failure(new Error('DRIVING')); return; }
+            if (moving()) { refreshActions(); return; }
             if (phase === 'ready') return install();
             busy = true; cancelled = false; setPhase('downloading');
             byId('update-progress').value = 0;
@@ -179,6 +231,8 @@
                     const total = Number(progress.totalBytes), received = Number(progress.receivedBytes);
                     if (total > 0 && Number.isFinite(received)) byId('update-progress').value = Math.min(100, Math.round(received / total * 100));
                 });
+                if (cancelled) throw new Error('CANCELLED');
+                if (moving()) throw new Error('DRIVING');
                 const result = await plugin.downloadUpdate({ url: candidate.apkUrl, sha256: candidate.sha256,
                     sizeBytes: candidate.sizeBytes, versionCode: candidate.versionCode });
                 if (cancelled) throw new Error('CANCELLED');
@@ -193,6 +247,12 @@
         byId('btn-check-update').addEventListener('click', () => check(true));
         byId('btn-cancel-update').addEventListener('click', () => { cancelled = true; plugin.cancelDownload().catch(failure); });
         byId('btn-close-update-modal').addEventListener('click', close);
+        resume?.addEventListener('click', () => {
+            if (!pausedTrip || busy || session()) return;
+            const kind = pausedTrip;
+            close();
+            options.resumeTrip(kind);
+        });
         byId('btn-retry-update')?.addEventListener('click', () => check(true));
         modal.addEventListener('keydown', event => {
             if (event.key === 'Escape') { event.preventDefault(); close(); }
@@ -204,8 +264,9 @@
             }
         });
         const timer = setInterval(() => {
-            refreshActions();
-            if (options.isDriving()) {
+            if (!modal.classList.contains('hidden')) refreshActions();
+            if (moving() && phase === 'downloading' && !modal.classList.contains('hidden')) close();
+            if (deferPrompt()) {
                 if (!manualDisplay && !modal.classList.contains('hidden')) { modal.classList.add('hidden'); deferred = !dismissed; }
                 return;
             }

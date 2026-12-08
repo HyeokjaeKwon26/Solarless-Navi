@@ -37,6 +37,7 @@ public class AppUpdatePlugin extends Plugin {
     private File readyFile;
     private String readyHash;
     private long readyVersion;
+    private long readySize;
 
     private static String hex(byte[] bytes) {
         StringBuilder result = new StringBuilder();
@@ -129,7 +130,7 @@ public class AppUpdatePlugin extends Plugin {
             File partial = null;
             File target = null;
             try {
-                if (LocationForegroundService.isRunning()) throw new Exception("DRIVING");
+                if (LocationForegroundService.blocksUpdate()) throw new Exception("DRIVING");
                 UpdateRequest metadata = UpdateRequest.fromCall(call);
                 String address = metadata.url;
                 String hash = metadata.sha256;
@@ -175,6 +176,7 @@ public class AppUpdatePlugin extends Plugin {
                 readyFile = target;
                 readyHash = hash;
                 readyVersion = code;
+                readySize = size;
                 JSObject result = new JSObject(); result.put("verified", true); call.resolve(result);
             } catch (Exception error) {
                 if (target != null) target.delete();
@@ -198,14 +200,15 @@ public class AppUpdatePlugin extends Plugin {
     @PluginMethod
     public void installUpdate(PluginCall call) {
         if (!busy.compareAndSet(false, true)) { call.reject("BUSY"); return; }
-        if (LocationForegroundService.isRunning()) { busy.set(false); call.reject("DRIVING"); return; }
+        if (LocationForegroundService.isRunning() || LocationForegroundService.blocksUpdate()) { busy.set(false); call.reject("DRIVING"); return; }
         if (readyFile == null || !readyFile.isFile()) { busy.set(false); call.reject("DOWNLOAD_REQUIRED"); return; }
         executor.execute(() -> {
             try {
+                if (readyFile.length() != readySize) throw new Exception("SIZE_MISMATCH");
                 verify(readyFile, readyHash, readyVersion);
                 getActivity().runOnUiThread(() -> {
                     try {
-                        if (LocationForegroundService.isRunning()) throw new Exception("DRIVING");
+                        if (LocationForegroundService.isRunning() || LocationForegroundService.blocksUpdate()) throw new Exception("DRIVING");
                         if (Build.VERSION.SDK_INT >= 26 && !getContext().getPackageManager().canRequestPackageInstalls()) {
                             Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                 Uri.parse("package:" + getContext().getPackageName()));

@@ -29,6 +29,9 @@
         if(initialized)return;initialized=true;
         const section=root.document.createElement('section');section.className='settings-section';section.id='experience-settings';
         section.innerHTML='<h4 id="experience-title"></h4><div class="option-row settings-option"><div class="option-label-group"><span class="option-title" id="compact-controls-label"></span></div><label class="toggle-switch"><input type="checkbox" id="toggle-compact-controls" aria-labelledby="compact-controls-label"><span class="slider"></span></label></div><small id="compact-controls-note"></small><h4 id="alert-settings-title"></h4><div id="alert-settings-options"></div><small id="alert-settings-note"></small><button type="button" class="nav-btn secondary" id="btn-clear-entrances"></button><small id="experience-status" role="status"></small>';
+        const roadStatus=root.document.createElement('small');
+        roadStatus.id='road-rule-status';roadStatus.hidden=true;
+        section.querySelector('#alert-settings-note').after(roadStatus);
         $('toggle-driving-focus').closest('.card-body').append(section);
         for(const type of ['glare','speeding','road']){
             const row=root.document.createElement('label');row.className='alert-setting-row';
@@ -51,6 +54,15 @@
         const about=root.document.createElement('details');about.id='search-model-details';const heading=root.document.createElement('summary');heading.id='search-model-heading';about.append(heading,$('search-modal-sub'));$('search-modal-title').after(about);
         render();
     }
+    let roadErrorAt = null;
+    function roadRuleAvailability(unavailable, at = Date.now()) {
+        roadErrorAt = unavailable ? at : null;
+        const note = $('road-rule-status');
+        if (!note) return;
+        note.hidden = !unavailable;
+        note.textContent = unavailable ? t('도로 정보 수신 불가 · ','Road data unavailable · ') +
+            new Date(at).toLocaleTimeString(ko()?'ko-KR':'en-US',{hour:'2-digit',minute:'2-digit'}) : '';
+    }
     function render(){
         if(!initialized)return;
         $('experience-title').textContent=t('주행 화면과 알림','Driving display and alerts');
@@ -60,6 +72,7 @@
         const labels=ko()?['눈부심 예상','과속','고속도로·유료도로']:['Predicted glare','Speeding','Highways and toll roads'];
         ['glare','speeding','road'].forEach((type,i)=>{$('alert-label-'+type).textContent=labels[i];const select=$('alert-mode-'+type);select.value=root.AlertSettings.get()[type];[...select.options].forEach((o,j)=>o.textContent=(ko()?['음성 + 화면','화면만','끔']:['Voice + display','Display only','Off'])[j]);});
         $('alert-settings-note').textContent=t('회전·도착 안내와 경로 색상은 유지됩니다. 회전 안내 중에는 일반 경고 음성을 보류합니다.','Turn/arrival guidance and route colors stay enabled. General alert speech waits while turn guidance is protected.');
+        roadRuleAvailability(!!roadErrorAt, roadErrorAt);
         $('btn-clear-entrances').textContent=t('기억한 차량 입구 삭제','Delete remembered vehicle entrances');
         $('search-model-heading').textContent=t('햇빛 경로는 어떻게 계산하나요?','How are sun-aware routes estimated?');controls();
     }
@@ -110,5 +123,5 @@
     // Layout measurements may cross the folding threshold during resize or
     // junction refinement. Preserve an explicit user opening across those
     // measurements; outside taps / Escape / the toggle still close it.
-    return {init,render,routeSummary,arrival,groups,same,setConstrained(value){if(constrained!==value){constrained=value;controls();}},closeTools(){open=false;controls();}};
+    return {init,render,roadRuleAvailability,routeSummary,arrival,groups,same,setConstrained(value){if(constrained!==value){constrained=value;controls();}},closeTools(){open=false;controls();}};
 });

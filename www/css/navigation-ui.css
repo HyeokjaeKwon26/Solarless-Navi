@@ -307,3 +307,47 @@ body:not(.pip-mode) .map-controls-group .map-floating-btn {width:46px;height:46p
 #live-alternative button {border:0;border-radius:12px;font:inherit;min-height:46px;min-width:48px;padding:0 11px;color:white;background:#28425a}
 #live-alternative #alternative-switch {color:#082934;background:#65edcc}
 @media(max-width:360px),(max-height:480px){#live-alternative:not([hidden]){font-size:13px;gap:4px}#live-alternative button{padding:0 7px}}
+
+/* Settings: one segmented header and a single scroll surface. */
+#sidebar-panel [hidden] {display:none!important}
+#sidebar-panel .settings-segment {display:flex;background:var(--soft);padding:3px;border-radius:13px}
+#sidebar-panel .settings-segment button.nav-btn {margin:0;min-width:58px;background:transparent;border:0;color:var(--secondary)}
+#sidebar-panel .settings-segment .nav-btn[aria-pressed=true] {color:var(--ink)!important;background:var(--paper)!important;box-shadow:0 1px 4px #061e3824}
+#sidebar-panel .settings-shortcuts {scroll-snap-type:x proximity;scrollbar-width:none;gap:3px;overscroll-behavior-x:contain;margin-top:5px}
+#sidebar-panel .settings-shortcuts::-webkit-scrollbar {display:none}
+#sidebar-panel .settings-shortcuts button {scroll-snap-align:center;flex:1 0 auto;font-size:13px;white-space:nowrap;padding:4px 7px;min-width:44px;border:0;border-radius:22px;color:var(--secondary)}
+#sidebar-panel .settings-shortcuts [aria-current=location] {color:var(--paper);background:var(--ink)}
+#sidebar-panel .settings-common-card,#sidebar-panel .settings-group {min-width:0}
+#sidebar-panel .settings-common-card>.settings-section:first-child {padding:0;border:0;margin:0 0 10px}
+#sidebar-panel .settings-group>h3 {margin:18px 4px 10px;font-size:18px}
+#sidebar-panel .settings-group>.settings-section {padding:15px;background:var(--paper);border:1px solid var(--line);border-radius:16px;margin:0 0 12px}
+#sidebar-panel :is(.settings-section h4,.card-header h3,#alert-settings-title,#settings-voice-summary,#diagnostics-section-title) {font-size:16px;font-weight:700;line-height:1.35;margin:0}
+#sidebar-panel :is(.settings-section,.settings-group) :is(p,label,small),#sidebar-panel #alert-settings-note {font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#sidebar-panel .settings-section :is(select,input,button),#sidebar-panel .settings-group .card {max-width:100%;min-width:0}
+body #sidebar-panel .card .option-row {background:transparent!important;padding:12px 0;margin:0;border:0!important;border-radius:0}
+body #sidebar-panel .card .option-row+.option-row {border-top:1px solid var(--line)!important}
+#sidebar-panel .option-row .option-desc {margin-top:3px}
+#sidebar-panel .toggle-switch {flex-shrink:0}
+#sidebar-panel :is(#settings-route,#settings-voice,#settings-tools) summary {min-height:44px;cursor:pointer;padding:11px 0;line-height:1.45;font-size:14px;font-weight:650}
+#sidebar-panel :is(#settings-voice,#settings-diagnostics)>summary {list-style:none;position:relative;padding:3px 32px 3px 0;display:flex;flex-direction:column;justify-content:center}
+#sidebar-panel :is(#settings-voice,#settings-diagnostics)>summary::after {content:'';position:absolute;right:6px;top:40%;width:8px;height:8px;border:solid var(--secondary);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#sidebar-panel :is(#settings-voice,#settings-diagnostics)[open]>summary::after {transform:rotate(225deg)}
+#sidebar-panel :is(#settings-voice,#settings-diagnostics) {padding-block:11px}
+#sidebar-panel #speech-settings-title,#sidebar-panel #experience-title {display:none}
+#sidebar-panel #settings-update #btn-check-update {width:100%;background:var(--blue);color:var(--paper);border:0;font-size:15px}
+#sidebar-panel #settings-version {margin-top:-6px}
+#sidebar-panel #btn-about-app {background:transparent;border:0;font-size:13px!important;color:var(--secondary)!important}
+#sidebar-panel #road-rule-status {color:var(--brown)!important;background:var(--warn);padding:4px 8px;border-radius:8px;margin-top:6px;align-self:flex-start}
+#sidebar-panel :focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+#sidebar-panel .settings-common-card:focus,#sidebar-panel .settings-group:focus {outline:none}
+#update-modal #update-driving-status {color:var(--secondary)!important;background:var(--soft);font-size:14px}
+#update-modal #update-driving-status[hidden] {display:none}
+#update-modal .nav-btn {height:auto;white-space:normal;min-height:46px}
+@media(max-width:370px) {
+    #sidebar-panel .settings-shortcuts button {padding-inline:4px;font-size:12px}
+}
+@media(max-height:540px) {
+    #sidebar-panel .settings-navigation {position:sticky;padding-block:4px}
+    body #sidebar-panel {scroll-padding-top:108px}
+    #sidebar-panel .settings-shortcuts {margin-top:1px}
+}
