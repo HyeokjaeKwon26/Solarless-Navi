@@ -3,7 +3,7 @@
     'use strict';
     const $=id=>root.document.getElementById(id),ko=()=>root.I18n.getLanguage().startsWith('ko');
     const t=(a,b)=>ko()?a:b;
-    let initialized=false,compact=false,constrained=false,open=false;
+    let initialized=false,compact=false,constrained=false,open=false,retract=null;
     try{compact=root.localStorage?.getItem('solarless_compact_controls')==='true';}catch{}
     function same(a,b){
         const x=a?.analyzed?.coordinates,y=b?.analyzed?.coordinates;
@@ -16,7 +16,7 @@
     }
     function controls(){
         if(!initialized)return;
-        const effective=compact||constrained;
+        const effective=compact||constrained||root.document.body.classList.contains('assist-moving');
         root.document.body.classList.toggle('constrained-controls',constrained);
         root.document.body.classList.toggle('compact-controls',effective);
         root.document.body.classList.toggle('map-tools-open',open&&effective);
@@ -46,7 +46,9 @@
         $('btn-clear-entrances').addEventListener('click',()=>{$('experience-status').textContent=root.EntranceMemory.clear(root.localStorage)?t('기억한 입구를 삭제했습니다. 즐겨찾기는 유지됩니다.','Remembered entrances deleted. Favorites are unchanged.'):t('삭제하지 못했습니다.','Could not delete entrances.');});
         $('toggle-compact-controls').addEventListener('change',e=>{try{root.localStorage.setItem('solarless_compact_controls',String(e.target.checked));compact=e.target.checked;open=false;controls();}catch{e.target.checked=compact;$('experience-status').textContent=t('설정을 저장하지 못했습니다.','Could not save settings.');}});
         const button=root.document.createElement('button');button.type='button';button.id='btn-map-tools';button.className='map-floating-btn';button.setAttribute('aria-controls','btn-driving-view btn-route-legend btn-toggle-battery-saver btn-toggle-compass');
-        $('btn-recenter-gps').before(button);button.addEventListener('click',()=>{open=!open;controls();});
+        $('btn-recenter-gps').before(button);button.addEventListener('click',()=>{open=!open;controls();clearTimeout(retract);
+            if(open&&root.document.body.classList.contains('assist-moving'))retract=setTimeout(()=>{open=false;controls();},6000);
+        });
         for(const id of ['btn-driving-view','btn-route-legend','btn-toggle-battery-saver','btn-toggle-compass'])$(id).classList.add('map-aux-tool');
         root.document.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=false;controls();button.focus();}});
         root.document.addEventListener('pointerdown',e=>{if(open&&!e.target.closest('.map-controls-group')){open=false;controls();}});
@@ -118,10 +120,16 @@
         const el=$('arrival-pin-note');el.hidden=!(live&&Number.isFinite(remaining)&&remaining<=500&&end);
         if(el.hidden)return;
         const endpoint=root.ShadowRouter.getRouteEndpoint(route),gap=endpoint?root.ShadowRouter.calculateDistanceMeters(end.lat,end.lng,endpoint.lat,endpoint.lng):null;
-        el.textContent=(end.entranceConfirmed?t('선택한 차량 입구로 접근 중 · 현장 진입 방향 확인','Approaching your confirmed entrance · check access direction on site'):t('선택한 도착점으로 접근 중 · 차량 입구 미확인','Approaching your arrival pin · vehicle entrance unverified'))+(gap>25?' · '+t(`경로 끝과 핀 ${root.NavigationUnits.distance(gap)} 차이`,`Route ends ${root.NavigationUnits.distance(gap)} from pin`):'');
+        const side=remaining<=300?root.DriveAssist?.side(route?.analyzed?.coordinates,end):'';
+        const prefix=side==='left'?t('핀은 왼쪽 · ','Pin on left · '):side==='right'?t('핀은 오른쪽 · ','Pin on right · '):'';
+        el.textContent=prefix+(end.entranceConfirmed?t('선택한 차량 입구로 접근 중 · 현장 진입 방향 확인','Approaching your confirmed entrance · check access direction on site'):t('선택한 도착점으로 접근 중 · 차량 입구 미확인','Approaching your arrival pin · vehicle entrance unverified'))+(gap>25?' · '+t(`경로 끝과 핀 ${root.NavigationUnits.distance(gap)} 차이`,`Route ends ${root.NavigationUnits.distance(gap)} from pin`):'');
     }
     // Layout measurements may cross the folding threshold during resize or
     // junction refinement. Preserve an explicit user opening across those
     // measurements; outside taps / Escape / the toggle still close it.
-    return {init,render,roadRuleAvailability,routeSummary,arrival,groups,same,setConstrained(value){if(constrained!==value){constrained=value;controls();}},closeTools(){open=false;controls();}};
+    return {init,render,roadRuleAvailability,routeSummary,arrival,groups,same,moving(value){
+        if(root.document.body.classList.contains('assist-moving')!==value){
+            root.document.body.classList.toggle('assist-moving',value);controls();
+        }
+    },setConstrained(value){if(constrained!==value){constrained=value;controls();}},closeTools(){open=false;controls();}};
 });

@@ -50,6 +50,10 @@
     function policy(s){
         const m=s.maneuver, distance=m?.distanceFromCar;
         const close=!!(s.reliable&&s.autoZoom&&m&&m.type!=='arrive'&&Number.isFinite(distance)&&distance>=0&&distance<=Math.max(150,Math.min(500,(s.speed||0)/3.6*12)));
+        if(!close&&s.band&&!curve(s)&&s.speed>=3){
+            const fast=s.band==='fast',city=s.band==='city';
+            return {pitch:fast?54:city?44:49,zoom:fast?16:city?17.3:16.8,close,points:[]};
+        }
         const bending=s.reliable&&curve(s),stopped=s.reliable&&Number.isFinite(s.speed)&&s.speed<3;
         return {pitch:close?32:bending||stopped?42:50,zoom:close?(s.speed>=80?16.7:17.8):(s.speed>=80?16:bending?16.7:stopped?17.2:17),close,
             points:close?[m.location,m.following?.distanceAfter<=180?m.following.location:null].filter(valid):[]};
@@ -82,6 +86,7 @@
     }
     function create(options){
         const {container,library:gl,onActive=()=>{},onPan=()=>{},onFailure=()=>{}}=options;
+        let zoomBias=0;
         let map=null,vehicle=null,end=null,ready=false,failed=false,state=null,timer=null,theme='',generation=0;
         let lastAlternative=null;
         let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20,lastPoint=null;
@@ -218,7 +223,7 @@
             const pitch=force||state.reducedMotion?p.pitch:map.getPitch()+(p.pitch-map.getPitch())*dt;
             const key=JSON.stringify([p.points,details?.arrival()?[state.end,state.destination]:null,size.width,size.height,top,bottom,left,Math.round(y/16)]);
             if(key!==fitKey){fitKey=key;fitCeiling=20;}
-            const targetZoom=Math.min(details?.arrival()?18:p.zoom,fitCeiling);
+            const targetZoom=Math.min(details?.arrival()?18:Math.min(18.5,Math.max(14,p.zoom+zoomBias)),fitCeiling);
             const zoom=state.autoZoom?(force||state.reducedMotion?targetZoom:map.getZoom()+(targetZoom-map.getZoom())*dt):map.getZoom();
             const nextCameraKey=JSON.stringify([camera.center.map(v=>v.toFixed(7)),camera.bearing.toFixed(1),pitch.toFixed(1),zoom.toFixed(2),padding]);
             if(force||nextCameraKey!==cameraKey){cameraKey=nextCameraKey;markRender();map.jumpTo({...camera,pitch,zoom});}
@@ -251,7 +256,7 @@
         }
         const resize=()=>{viewSize=null;if(map){map.resize();draw(true);}};
         const observer=new ResizeObserver(resize);observer.observe(container);
-        return {update,resize,recenter:()=>{if(state){state.panning=false;draw(true);}},retry:()=>{failed=false;},
+        return {update,resize,zoom:delta=>{if(map&&ready){if(state?.autoZoom){zoomBias=Math.max(-2,Math.min(2,zoomBias+delta));draw(true);}else map.setZoom(map.getZoom()+delta);}},recenter:()=>{zoomBias=0;if(state){state.panning=false;draw(true);}},retry:()=>{failed=false;},
             metrics:()=>({samples:renderLatencies.length,renderLatencyMs:active&&Date.now()-lastRenderAt<=5000&&renderLatencies.length?renderLatencies.at(-1):null,reduced:!!performanceState.reduced,interval:state?cadence(state,performanceState):null}),active:()=>active,failed:()=>failed,dispose:()=>{observer.disconnect();destroy();}};
     }
     return {followFrame,policy,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};

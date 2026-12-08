@@ -42,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let destinationName = "";
     let pendingFavoriteRequest = null;
     let cachedPreview = null, cachedPreviewLayer = null;
+    let driveBand='road';
     let drivingFocus = true;
     try { drivingFocus = localStorage.getItem('solarless_driving_focus') !== 'false'; } catch (e) {}
     const SAVED_ROUTE_MODE_KEY = 'solarless_last_route_mode';
@@ -265,6 +266,23 @@ document.addEventListener('DOMContentLoaded', () => {
         label('remember-places-label','직접 검색한 결과 기기에 보관 · 최대 40개, 7일','Keep submitted results on this device · up to 40 for 7 days');
         label('clear-place-cache','검색 캐시 비우기','Clear search cache');
         document.getElementById('remember-places').checked=PlaceLibrary.enabled();
+        let report=document.getElementById('service-report');
+        if(!report){
+            report=document.createElement('details');report.id='service-report';
+            report.append(document.createElement('summary'),document.createElement('div'));
+            document.getElementById('place-status').after(report);
+            report.ontoggle=()=>{
+                if(!report.open)return;
+                const ko=I18n.getLanguage().startsWith('ko');
+                report.lastChild.textContent=[['Photon','geocode:photon.komoot.io'],['Nominatim','geocode:nominatim.openstreetmap.org'],
+                    [ko?'길 찾기':'Directions','routing'],[ko?'주변 장소':'Nearby places','place-area']].map(([name,key])=>{
+                    const s=ServiceHealth.shared.status(key);
+                    const perf=s.samples?s.successes+'/'+s.samples+' · '+s.latency+' ms':ko?'기록 없음':'No requests';
+                    return name+' · '+perf+(s.remainingMs?' · '+Math.ceil(s.remainingMs/1000)+(ko?'초 대기':' s cooldown'):'');
+                }).join('\n');
+            };
+        }
+        report.firstChild.textContent=ko?'이번 실행의 서비스 상태 · 성공/요청 및 응답 시간':'This session · successes/requests and latency';
         document.getElementById('place-status').textContent=note || (stats.expired?(ko?'검색 지역 만료 · 다시 저장하세요':'Search area expired. Save again.')
             :stats.partial?(ko?'지도 장소명만 저장 · '+stats.count+'개 · 주소 미확인':'Map names only · '+stats.count+' · addresses unverified')
             :ko?'저장한 주소·장소 '+stats.count+'개':'Saved addresses and places · '+stats.count);
@@ -455,6 +473,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastSessionCheckpointAt = 0;
     function refreshDrivingFocus() {
         DriveExperience.closeTools();
+        DriveExperience.moving(false);
         document.body.classList.toggle('driving-focus', drivingFocus && isLiveNavActive && !isFreeDriveMode);
         document.getElementById('toggle-driving-focus').checked = drivingFocus;
     }
@@ -731,6 +750,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setSidebarOpen(open) {
+        if(!open)document.getElementById('sidebar-panel').classList.remove('trip-focus');
         const sidebar = document.getElementById('sidebar-panel');
         const mapWrapper = document.getElementById('map-perspective-wrapper');
         const toggle = document.getElementById('mobile-toggle-panel');
@@ -1215,6 +1235,7 @@ document.addEventListener('DOMContentLoaded', () => {
             destination:currentEnd&&!isFreeDriveMode?[currentEnd.lng,currentEnd.lat]:null,entranceConfirmed:currentEnd?.entranceConfirmed===true,
             end:selectedRouteObj&&!isFreeDriveMode?selectedRouteObj.analyzed?.coordinates?.at(-1):null,
             maneuver:!isFreeDriveMode&&reliable?lastTurnPresentation.maneuver:null,speed:lastNavigationSpeedKmh,
+            band:drivingFocus&&reliable&&autoZoomToggle.checked?driveBand:null,
             thermalStatus:runtimeHealth?.thermalStatus,
             autoZoom:autoZoomToggle.checked,panning:isUserMapPanning,reducedMotion:prefersReducedMotion(),
             top:landscape?62:banner.bottom-wrapper.top,left:landscape?banner.right-wrapper.left+12:32,
@@ -1684,12 +1705,6 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Shaded Rest Spot Search Button
-        const btnRest = document.getElementById('btn-find-shaded-rest');
-        if (btnRest) {
-            btnRest.addEventListener('click', searchNearbyShadedRestSpots);
-        }
-
         // About App Modal Listeners (Front-Most Z-Index 9000 Layer)
         const btnAbout = document.getElementById('btn-about-app');
         const modalAbout = document.getElementById('about-app-modal');
@@ -1874,6 +1889,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const bannerIcon = document.getElementById('banner-turn-icon');
         const laneElement = document.getElementById('banner-lanes');
         const camera = JourneyPolicy.camera(nextManeuver, lastNavigationSpeedKmh);
+        if(!camera.close&&drivingFocus&&autoZoomToggle.checked)camera.zoom=driveBand==='fast'?15:driveBand==='city'?17:16;
         const junction=JunctionPresentation.present(nextManeuver,lastNavigationSpeedKmh,isKo);
         banner.dataset.junctionPhase=junction.phase;
         let sign=document.getElementById('banner-sign');
@@ -1889,6 +1905,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (map.getZoom() !== camera.zoom) map.setZoom(camera.zoom, { animate: false });
         }
         const lanes = junction.lanes;
+        const laneHint=lanes&&DriveAssist.laneAdvice(nextManeuver);
         let followingElement = document.getElementById('banner-following');
         if (!followingElement) {
             followingElement = document.createElement('div');
@@ -1897,7 +1914,7 @@ document.addEventListener('DOMContentLoaded', () => {
             laneElement.after(followingElement);
         }
         const following = junction.following;
-        followingElement.hidden = !following || following.distanceAfter > 180;
+        followingElement.hidden = !following || following.distanceAfter > 300;
         followingElement.textContent = followingElement.hidden ? '' : (isKo
             ? `이어서 ${NavigationUnits.distance(following.distanceAfter)} 후 ${TTSVoice.getManeuverText(following.type, following.modifier)} · ${NavigationGuidance.shortRoad(following, true)}`
             : `Then in ${NavigationUnits.distance(following.distanceAfter)}, ${TTSVoice.getManeuverText(following.type, following.modifier)} · ${NavigationGuidance.shortRoad(following, false)}`);
@@ -1911,11 +1928,13 @@ document.addEventListener('DOMContentLoaded', () => {
             ? `왼쪽부터 ${lanes.valid.join(', ')}번 차로 이용 · 총 ${lanes.total}차로 · 지도 정보, 현재 차로 미감지`
             : `Use lane ${lanes.valid.join(', ')} from left · ${lanes.total} lanes · Map guidance, current lane not detected`) : '';
 
-        if (lanes && lanes.total <= 12) {
+        if(laneHint?.preferred)laneElement.textContent+=isKo?' · 다음 회전은 '+laneHint.toward.replace('left','왼쪽').replace('right','오른쪽'):' · Then '+laneHint.toward;
+        if (lanes && lanes.total <= 6) {
             const chips = document.createElement('div'); chips.className = 'lane-chips'; chips.setAttribute('aria-hidden', 'true');
             for (let i = 1; i <= lanes.total; i++) {
                 const chip = document.createElement('span'); chip.className = lanes.valid.includes(i) ? 'lane-valid' : 'lane-other';
                 const arrow = NavigationGuidance.laneArrows(lanes.indications?.[i-1]);
+                if(i===laneHint?.preferred)chip.classList.add('lane-preferred');
                 chip.textContent = arrow || String(i); chips.appendChild(chip);
             }
             laneElement.appendChild(chips);
@@ -2254,44 +2273,6 @@ document.addEventListener('DOMContentLoaded', () => {
             runtimeHealthListener?.remove().catch(() => {});
         });
         refreshRuntimeHealth(true);
-    }
-
-    /* SHADED REST SPOT & PARKING WAYPOINT SEARCH */
-    async function searchNearbyShadedRestSpots() {
-        const btn = document.getElementById('btn-find-shaded-rest');
-        if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${I18n.getText('shadedRestBtn')}</span>`;
-
-        const restQuery = "parking garage rest stop shelter 쉼터 주차장";
-        let results = [];
-        try {
-            results = await Geocoder.searchPlaces(restQuery, currentStart, { includeNominatim: true });
-        } catch (e) {
-            if (btn) btn.innerHTML = `<i class="fa-solid fa-umbrella"></i> <span>${I18n.getText('shadedRestBtn')}</span>`;
-            alert(I18n.getText(e && e.messageKey ? e.messageKey : 'searchNetworkError'));
-            return;
-        }
-
-        if (btn) btn.innerHTML = `<i class="fa-solid fa-umbrella"></i> <span>${I18n.getText('shadedRestBtn')}</span>`;
-
-        const isKo = I18n.getLanguage().startsWith('ko');
-
-        if (results && results.length > 0) {
-            const nearest = results[0];
-            const distanceText = NavigationUnits.distance(Number.isFinite(nearest.distKm) ? nearest.distKm * 1000 : 500);
-            const confirmMsg = isKo ?
-                `☕ 근처 그늘 쉼터 발견!\n\n장소: ${nearest.shortTitle || nearest.displayName}\n거리: 약 ${distanceText}\n\n이 그늘 쉼터를 경유지로 지정하시겠습니까?` :
-                `☕ Nearby Shaded Rest Area Found!\n\nPlace: ${nearest.shortTitle || nearest.displayName}\nDistance: ~${distanceText}\n\nSet this shaded spot as your waypoint?`;
-
-            const confirmWaypoint = confirm(confirmMsg);
-
-            if (confirmWaypoint) {
-                const restName = `☕ ${isKo ? '그늘 쉼터' : 'Shaded Rest'}: ${nearest.shortTitle || nearest.displayName}`;
-                applyDestinationSelection({ lat: nearest.lat, lng: nearest.lng }, restName, { confirmLive: false });
-                TTSVoice.speak(isKo ? "근처 그늘 쉼터 경로를 계산합니다." : "Calculating a route to the nearby shaded rest area.");
-            }
-        } else {
-            alert(isKo ? `현재 위치 주변 ${NavigationUnits.distance(2000)} 이내에 등록된 그늘 쉼터/주차장을 찾을 수 없습니다.` : `No shaded rest spots found within ${NavigationUnits.distance(2000)}.`);
-        }
     }
 
     /* DYNAMIC FAVORITE DESTINATIONS MODULE (localStorage) */
@@ -2726,8 +2707,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const irradiance = SolarPhysics.birdClearSky(sun, at, {});
             segment = { ...SolarPhysics.drivingGlare(heading, sun, irradiance, null), irradiance, occlusionRatio: null };
         }
+        if(DriverProfile.get().on)segment=DriverProfile.adjust(segment,segment.sunAltitude??SunCalc.getPosition(at,lat,lng).altitude);
         liveGlareAssessment = {...RoutePresentation.assessment(segment), side:segment.peripheralGlare, edge:segment.shadeBoundary};
         renderGlareStatus(liveGlareAssessment.risk, liveGlareAssessment.uncertain, true);
+        if(DriverProfile.get().on)document.getElementById('hazard-advice-text').textContent+=' · '+(I18n.getLanguage().startsWith('ko')?'개인 설정 추정':'Personal estimate');
         return liveGlareAssessment.warningRisk;
     }
 
@@ -3100,6 +3083,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleHardwareBackButton() {
+        if(stopQuoteCancel){stopQuoteCancel();return true;}
         if(document.getElementById('route-compare-modal')){RouteCompareView.close();return;}
         if (!document.getElementById('trip-preview-modal').classList.contains('hidden')) { journeyControls?.closePreview(); return; }
         const isKo = I18n.getLanguage().startsWith('ko');
@@ -3881,7 +3865,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        if(!options.keepTrip){TripTools.clear();pendingStopRequest=false;renderTripPlan();}
+        if(!options.keepTrip&&!previousLiveDestination){TripTools.clear();pendingStopRequest=false;renderTripPlan();}
         currentEnd = nextEnd;
         destinationName = nextName;
         const input = document.getElementById('destination-input');
@@ -3892,6 +3876,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (destinationBar) destinationBar.innerText = destinationName;
 
         if (isLiveNavActive && previousLiveDestination) {
+            previousLiveDestination.nextPlan=options.nextPlan??null;
             liveDestinationBackup = previousLiveDestination;
             showLiveDestinationReroutePending();
             document.getElementById('start-search-modal').classList.add('hidden');
@@ -3998,7 +3983,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function openSearchModal() {
+        stopQuoteCancel?.();
         pendingStopRequest = false;
+        document.getElementById('search-modal-title').textContent=I18n.getLanguage().startsWith('ko')?'어디로 가시나요?':'Where to go?';
+        journeyControls?.render();
         pendingFavoriteRequest = null;
         renderFavorites();
         renderRecentDestinationHistory();
@@ -4130,6 +4118,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const savedEstimate=etaEstimate(selectedRouteObj);
         const estimate=savedEstimate.remainingFactor?{...savedEstimate,factor:savedEstimate.remainingFactor(snap?.progressMeters||0,Number(remainingSec))}:savedEstimate;
+        if(estimate.remainingRange)estimate.range=estimate.remainingRange(snap?.progressMeters||0,Number(remainingSec));
         const delay=recentDelay.observe(selectedRouteObj?.analyzed?.coordinates,Date.now(),Number(remainingSec)*estimate.factor,remainingMeters,
             isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0));
         recentDelaySeconds=delay;
@@ -4142,13 +4131,26 @@ document.addEventListener('DOMContentLoaded', () => {
         const durationEl = document.getElementById('sum-duration');
         const distanceEl = document.getElementById('sum-dist');
         const destinationEl = document.getElementById('sum-destination');
-        if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds);
-        setDistanceLabel(distanceEl, remainingMeters, true);
+        const itinerary=remainingItinerary&&JSON.stringify(TripTools.get())===remainingItinerary.plan?remainingItinerary:null;
+        const extra=itinerary?.extra||0;
+        if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
+        if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
+        setDistanceLabel(distanceEl, remainingMeters+(itinerary?.meters||0), true);
         // Avoid the ambiguous single-letter "m", which is normally read as
         // metres in a driving HUD. Korean uses its full minute unit as well.
         if (durationEl) durationEl.innerText = window.RouteState && typeof RouteState.formatRemainingDuration === 'function'
-            ? RouteState.formatRemainingDuration(seconds, isKo)
-            : `${Math.max(1, Math.round(seconds / 60))}${isKo ? '분' : ' min'}`;
+            ? RouteState.formatRemainingDuration(seconds+extra, isKo)
+            : `${Math.max(1, Math.round((seconds+extra) / 60))}${isKo ? '분' : ' min'}`;
+        if(durationEl&&estimate.range){
+            const low=Math.floor((remainingSec*estimate.range.lowFactor+extra)/60),high=Math.ceil((remainingSec*estimate.range.highFactor+extra)/60);
+            if(high-low>=2)durationEl.innerText=Math.max(1,low)+'–'+high+(isKo?'분':' min');
+        }
+        if(badge&&!badge.hidden){
+            badge.setAttribute('role','button');badge.tabIndex=0;
+            badge.onclick=()=>showJourneyDetail(isKo?'예상 시간 근거':'Arrival estimate',
+                badge.textContent+' · '+(isKo?'같은 요일과 시간대의 기기 내 기록입니다. 최근 두 번의 주행에서 오차가 감소한 경우에만 보정합니다.':'Device history for this weekday and time. Applied only when it reduced error on the last two trips.'));
+            badge.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();badge.click();}};
+        }
         const etaUncertainty = window.RouteState && typeof RouteState.estimateGpsEtaUncertainty === 'function'
             ? RouteState.estimateGpsEtaUncertainty(currentStart && currentStart.accuracy, remainingMeters, seconds, {
                 confidenceLevel: currentStart && currentStart.accuracyConfidenceLevel,
@@ -4205,6 +4207,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function updateRoute(isMidDrive = false, routeOptions = {}) {
+        stopQuoteCancel?.();
         journeyControls?.invalidate();
         if (!currentEnd || !currentStart) {
             pendingRouteRequestKey = null;
@@ -4462,7 +4465,12 @@ document.addEventListener('DOMContentLoaded', () => {
                                     clearTimeout(liveDestinationWatchdog);
                                     liveDestinationWatchdog = null;
                                 }
+                                try{
+                                    if(destinationBackup?.nextPlan)TripTools.set(destinationBackup.nextPlan);else TripTools.clear();
+                                }catch{showApiNotice(I18n.getLanguage().startsWith('ko')?'남은 여정 저장 실패':'Could not save remaining itinerary');}
                                 liveDestinationBackup = null;
+                                remainingItinerary=null;
+                                renderTripPlan();
                                 isFreeDriveMode = false;
                                 if (leavingFreeDrive) beginTripTiming(Date.now());
                                 refreshDrivingFocus();
@@ -5355,21 +5363,90 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-clear-stops').hidden=!plan;
         journeyControls?.render();
     }
-    async function addTripStop(coords,name){
-        const ko=I18n.getLanguage().startsWith('ko');
-        if(isLiveNavActive||!currentEnd){showApiNotice(ko?'목적지를 먼저 정하고 주행 전에 경유지를 추가하세요.':'Set a destination and add stops before driving.');return;}
-        const reviewed=await DestinationReview.show(coords,name,currentStart);if(!reviewed)return;
-        try{
-            const plan=TripTools.insert({coords:{...currentEnd},name:destinationName},{coords:reviewed,name:String(name).slice(0,300)},TripTools.get());
-            if(await applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true})){TripTools.set(plan);renderTripPlan();return true;}
-        }catch{showApiNotice(ko?'중복 지점 또는 경유 개수 상한입니다. 최대 3개 지점을 남겨 둘 수 있습니다.':'Duplicate stop or limit reached. Up to three remaining destinations are supported.');}
+    let stopQuoteEpoch=0,stopQuoteCancel=null,remainingItinerary=null;
+    function openTripEditor(){
+        document.getElementById('start-search-modal').classList.add('hidden');
+        setSidebarOpen(true);
+        document.getElementById('sidebar-panel').classList.add('trip-focus');
+        document.getElementById('settings-all').click();
+        journeyControls.render();
+        requestAnimationFrame(()=>document.getElementById('trip-tools-title').scrollIntoView({block:'center'}));
     }
-    document.getElementById('btn-add-stop').addEventListener('click',()=>{
-        if(isLiveNavActive||!currentEnd){showApiNotice(I18n.getLanguage().startsWith('ko')?'목적지를 정하고 주행 전에 추가하세요.':'Set a destination before driving first.');return;}
+    function requestStop(query=''){
+        const ko=I18n.getLanguage().startsWith('ko');
+        if(!currentEnd||isFreeDriveMode||liveDestinationBackup||TripTools.get()?.pending.length>=8){
+            showApiNotice(ko?'목적지 또는 경유지 개수를 확인하세요.':'Check destination and stop limit.');return;
+        }
         openSearchModal();pendingStopRequest=true;
-        document.getElementById('destination-input').value='';document.getElementById('destination-input').focus();
-    });
-    document.getElementById('btn-clear-stops').addEventListener('click',()=>{TripTools.clear();pendingStopRequest=false;renderTripPlan();});
+        const input=document.getElementById('destination-input');
+        input.value=query;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();
+        document.getElementById('search-modal-title').textContent=ko?'경유지 검색':'Find a stop';
+        document.getElementById('search-trip').hidden=true;
+    }
+    document.getElementById('btn-add-stop').addEventListener('click',()=>requestStop());
+    async function liveStopReview(stop,name,baseEnd){
+        const ko=I18n.getLanguage().startsWith('ko'),snap=navigationRouteProgress.snap;
+        if(!snap||!navigationRouteProgress.result?.isSnapped||navigator.onLine===false||drivingFixRejected)return false;
+        stopQuoteCancel?.();
+        const epoch=++stopQuoteEpoch,controller=new AbortController(),route=EtaLearning.routeKey(selectedRouteObj),toll=isTollFreeOnly;
+        const start={lat:snap.lat,lng:snap.lng},at=Date.now(),session=navigationSessionStartedAt;
+        const valid=()=>epoch===stopQuoteEpoch&&session===navigationSessionStartedAt&&isLiveNavActive&&!isFreeDriveMode&&
+            !liveDestinationBackup&&!drivingFixRejected&&navigationRouteProgress.result?.isSnapped&&Date.now()-lastReliableFixAt<10000&&
+            route===EtaLearning.routeKey(selectedRouteObj)&&toll===isTollFreeOnly&&TripTools.same(baseEnd,currentEnd)&&Date.now()-at<45000&&
+            ShadowRouter.calculateDistanceMeters(start.lat,start.lng,navigationRouteProgress.snap.lat,navigationRouteProgress.snap.lng)<180;
+        const box=document.getElementById('stop-offer'),accept=document.getElementById('stop-insert'),keep=document.getElementById('stop-keep'),label=document.getElementById('stop-gain');
+        document.getElementById('start-search-modal').classList.add('hidden');setSidebarOpen(false);
+        journeyControls.alternatives.clear();
+        document.getElementById('api-status-banner')?.classList.remove('active');
+        label.textContent=ko?'추가 시간 계산 중…':'Checking extra driving time…';box.hidden=false;
+        accept.disabled=true;accept.textContent=ko?'경유지 추가':'Insert stop';keep.textContent=ko?'기존 경로 유지':'Keep route';
+        return new Promise(resolve=>{
+            let line=false,ended=false;
+            const finish=ok=>{
+                if(ended)return;
+                ended=true;clearTimeout(timer);controller.abort();box.hidden=true;
+                if(line)previewAlternative(null);
+                keep.onclick=accept.onclick=null;stopQuoteCancel=null;
+                resolve(ok);
+            };
+            const timer=setTimeout(()=>finish(false),45000);
+            stopQuoteCancel=keep.onclick=()=>finish(false);
+            (async()=>{
+                const opts={signal:controller.signal,tollFree:toll};
+                const base=await RouteDetours.request(start,baseEnd,null,opts);
+                if(!valid())return finish(false);
+                const via=await RouteDetours.request(start,baseEnd,stop,opts);
+                const feeds=await PublicTraffic.load(via.geometry.coordinates);
+                if(!valid()||ended||PublicTraffic.evaluate(via,feeds).blocked)throw Error('STALE');
+                const q=RouteDetours.quote(base,via);
+                const delta=document.createElement('span'),note=document.createElement('small');
+                delta.textContent='+'+Math.ceil(q.extraSeconds/60)+(ko?'분':' min')+' · +'+NavigationUnits.distance(q.extraMeters)+
+                    (q.uturns?' · '+(ko?'유턴 ':'U-turns ')+q.uturns:'');
+                note.textContent=ko?'정차 제외 · 그늘 미확인':'No dwell · shade unknown';
+                label.replaceChildren(name,delta,note);
+                line=true;previewAlternative({analyzed:{coordinates:via.geometry.coordinates}});
+                accept.disabled=false;accept.onclick=()=>finish(valid()&&navigator.onLine!==false);
+            })().catch(()=>{if(!ended){finish(false);showApiNotice(ko?'우회 경로 미확인 · 기존 안내 유지':'Detour unavailable. Original route kept.');}});
+        });
+    }
+    async function addTripStop(coords,name){
+        const ko=I18n.getLanguage().startsWith('ko'),end=currentEnd&&{...currentEnd},live=isLiveNavActive;
+        if(!end||isFreeDriveMode||liveDestinationBackup)return;
+        const old=TripTools.get(),original=JSON.stringify(old);
+        const reviewed=await DestinationReview.show(coords,name,currentStart,{stop:true});
+        if(!reviewed||live!==isLiveNavActive||!TripTools.same(end,currentEnd))return;
+        try{
+            const plan=TripTools.insert({coords:end,name:destinationName},{coords:reviewed,name:String(name).slice(0,300)},old);
+            if(live){
+                if(!await liveStopReview(reviewed,name,end)||original!==JSON.stringify(TripTools.get())){
+                    showApiNotice(ko?'기존 안내를 유지합니다.':'Original guidance kept.');return;
+                }
+                return applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true,confirmLive:false,nextPlan:plan});
+            }
+            if(await applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true})){TripTools.set(plan);renderTripPlan();return true;}
+        }catch{showApiNotice(ko?'중복 지점, 저장 공간 또는 경유지 8개 한도를 확인하세요.':'Check for duplicates, storage or the eight-stop limit.');}
+    }
+
     document.getElementById('btn-voice-destination').addEventListener('click',async event=>{
         event.stopPropagation();
         const button=event.currentTarget,ko=I18n.getLanguage().startsWith('ko'),status=document.getElementById('voice-search-status');
@@ -5385,7 +5462,36 @@ document.addEventListener('DOMContentLoaded', () => {
         }catch{status.textContent=ko?'음성 입력을 사용할 수 없습니다. 시스템 음성 앱을 확인하거나 직접 입력하세요.':'Voice input unavailable. Check the system recognizer or type the address.';}
         finally{button.disabled=false;}
     });
-    let lastPlaceSearch=0,placeSearchGeneration=0,placeSearchAbort=null;
+    const mic=document.getElementById('drive-mic');
+    mic.addEventListener('click',async()=>{
+        const plugin=window.Capacitor?.Plugins?.VoiceInput,ko=I18n.getLanguage().startsWith('ko');
+        const message=(a,b)=>showApiNotice(ko?a:b);
+        if(!plugin?.recognize){message('기기 음성 인식을 사용할 수 없습니다.','System speech recognition unavailable.');return;}
+        const session=navigationSessionStartedAt;
+        mic.disabled=true;mic.setAttribute('aria-busy','true');
+        try{
+            const r=await plugin.recognize({language:document.getElementById('voice-search-language').value,command:true});
+            if(r.cancelled||!r.text||!isLiveNavActive||session!==navigationSessionStartedAt)return;
+            const c=DriveAssist.command(r.text);
+            if(!c){message('명령 미확인 · 내 위치, 안내 다시, 근처 주유소','Try “recenter”, “repeat” or “gas station”.');return;}
+            showApiNotice(String(r.text).slice(0,80));
+            switch(c.type){
+                case 'nearby':openTripEditor();await findAlongRoute(c.kind);break;
+                case 'stop':requestStop(c.query);break;
+                case 'cancel':stopQuoteCancel?.();journeyControls.alternatives.clear();break;
+                case 'skip':if(TripTools.get()?.pending.length)document.getElementById('btn-next-stop').click();else message('경유지가 없습니다.','No stops to skip.');break;
+                case 'repeat':TTSVoice.speak(['banner-dist','banner-desc','banner-road'].map(id=>document.getElementById(id).innerText).filter(Boolean).join(' '),true);break;
+                case 'mute':if(c.value!==TTSVoice.isMuted())document.getElementById('btn-toggle-voice').click();break;
+                case 'recenter':document.getElementById('btn-recenter-gps').click();break;
+                case 'zoom':if(drivingView?.active())drivingView.zoom(c.delta);else map.setZoom(Math.min(20,Math.max(3,map.getZoom()+c.delta)));break;
+                case 'eta':if(!isFreeDriveMode)TTSVoice.speak((ko?'도착 예정 ':'Estimated arrival ')+document.getElementById('sum-time').innerText,true);break;
+                case 'alternatives':if(!isFreeDriveMode)document.getElementById('btn-compare-routes').click();break;
+                case 'glare':if(!isFreeDriveMode){const select=document.getElementById('route-preference');select.value='glareFree';select.dispatchEvent(new Event('change'));}break;
+            }
+        }catch{message('음성 인식에 실패했습니다.','Could not recognize speech.');}
+        finally{mic.disabled=false;mic.removeAttribute('aria-busy');}
+    });
+    let lastPlaceQuote=0,lastPlaceSearch=0,placeSearchGeneration=0,placeSearchAbort=null;
     async function findAlongRoute(kind){
         const generation=++placeSearchGeneration;
         placeSearchAbort?.abort();placeSearchAbort=new AbortController();
@@ -5402,13 +5508,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!route||!currentEnd||isLiveNavActive&&!navigationRouteProgress.result?.isSnapped){container.textContent=ko?'경로와 현재 위치를 먼저 확인하세요.':'Confirm a route and your position first.';return;}
         const progress=isLiveNavActive?navigationRouteProgress.snap.progressMeters:0,coords=route.analyzed.coordinates;
         let items=RoadPack.along(coords,kind,progress),liveSearchFailed=false;
-        if(navigator.onLine!==false){
-            if(Date.now()-lastPlaceSearch<60000){container.textContent=ko?'주변 검색은 1분 간격입니다.':'Place searches are limited to once a minute.';return;}
+        const loaded=Object.values(roadLayerSet?.primary||{}).find(layer=>layer?._glMap)?._glMap;
+        try{
+            const features=loaded?.getSource('openmaptiles')?loaded.querySourceFeatures('openmaptiles',{sourceLayer:'poi'}):[];
+            const names=PlaceLibrary.fromMap(features.filter(f=>[f.properties?.class,f.properties?.subclass].includes(kind)),[-85,-180,85,180]);
+            const local=OfflineCatalog.along(names.slice(0,200).map((p,i)=>({...p,id:'map/'+i,amenity:kind})),coords,kind,progress);
+            items=[...items,...local].sort((a,b)=>a.aheadMeters-b.aheadMeters).slice(0,8);
+        }catch{}
+        if(navigator.onLine!==false&&Date.now()-lastPlaceSearch>=60000){
             lastPlaceSearch=Date.now();container.textContent=ko?'경로 주변 검색 중…':'Searching along route…';
             const samples=TripTools.corridor(coords,progress);
             try{
                 if(!samples.length)throw Error('NO_REMAINING_ROUTE');
-                const query=`[out:json][timeout:15];(${samples.map(p=>`nwr[amenity=${kind}](around:750,${p[1]},${p[0]});`).join('')});out center 200;`;
+                const query=`[out:json][timeout:15];(${samples.map(p=>`nwr[${kind==='convenience'?'shop':'amenity'}=${kind}](around:750,${p[1]},${p[0]});`).join('')});out center 200;`;
                 const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(20000)});
                 if(!response.ok)throw Error('POI_FETCH');const text=await response.text();if(text.length>2000000)throw Error('POI_SIZE');
                 const data=JSON.parse(text);if(!Array.isArray(data.elements)||data.remark)throw Error('POI_INCOMPLETE');
@@ -5418,7 +5530,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if(generation!==placeSearchGeneration)return;
         if(!current()){container.textContent=ko?'경로 또는 위치가 변경되었습니다. 다시 검색하세요.':'Route or position changed. Search again.';return;}
-        if(items.length&&navigator.onLine!==false){
+        if(items.length&&navigator.onLine!==false&&Date.now()-lastPlaceQuote>30000){
+            lastPlaceQuote=Date.now();
             container.textContent=ko?'최대 3곳의 실제 우회 경로 비교 중…':'Comparing driving detours for up to 3 places…';
             items=await RouteDetours.rank(items,start,end,{signal,isCurrent:current,tollFree:isTollFreeOnly,
                 heading:isLiveNavActive&&hasValidGpsHeading?currentHeading:undefined,
@@ -5834,6 +5947,7 @@ document.addEventListener('DOMContentLoaded', () => {
             DriveArchive.record('trip-end', {id:navigationSessionStartedAt,arrived:false});
             etaLearning.cancel();tripEta=null;
             stopGpsWatch();
+            stopQuoteCancel?.();driveBand='road';
             isLiveNavActive = false;
             NativeNavigation.clear(true);
             isFreeDriveMode = false;
@@ -6221,12 +6335,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             if (activeNavigationCoords) {
+                driveBand=DriveAssist.band(driveBand,rawSpeedKmh);
+                DriveExperience.moving(drivingFocus&&window.innerHeight<=740&&rawSpeedKmh>5);
+                const holding=['ambiguous','nearby-road-conflict','reacquiring','motion-conflict'].includes(navigationSnap?.reason);
+                const status=document.getElementById('route-preview-status');
+                if(holding&&!isPipMode){
+                    status.dataset.routeHold='1';status.hidden=false;
+                    status.textContent=I18n.getLanguage().startsWith('ko')?'도로 위치 확인 중':'Checking road position';
+                }else if(status.dataset.routeHold){delete status.dataset.routeHold;status.hidden=true;}
                 const offRouteDist = navigationSnap && Number.isFinite(Number(navigationSnap.rawDistanceMeters))
                     ? Number(navigationSnap.rawDistanceMeters)
                     : ShadowRouter.distanceToRoute(lat, lng, activeNavigationCoords);
                 const now = Date.now();
                 offRouteEvidence = RouteState.evaluateOffRoute(offRouteEvidence, {
-                    timestamp: now, distanceMeters: offRouteDist, accuracy: incomingAccuracy,
+                    timestamp: now, distanceMeters: offRouteDist, accuracy: incomingAccuracy, lat, lng, speedKmh:rawSpeedKmh,
                     oppositeDirection: navigationSnap && navigationSnap.reason === 'opposite-direction',
                     uncertain: navigationSnap && ['ambiguous', 'nearby-road-conflict', 'reacquiring', 'motion-conflict'].includes(navigationSnap.reason),
                     online: navigator.onLine !== false || !!RoadPack.graph, pending: !!pendingRouteRequestKey || !!routeAbortController
@@ -6538,6 +6660,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (currentStart && currentEnd) await updateRoute(isLiveNavActive, { reason: 'manual-route-change', reuseCachedCandidates: true });
         },
         destination: point => applyDestinationSelection(point.coords, point.name, { reviewed: true, keepTrip: true }),
+        openEditor:openTripEditor,nearby:findAlongRoute,
+        departureTime:()=>isRealTimeMode?Date.now():getDateFromMinutes(selectedTimeMinutes).getTime(),
+        schedule:(p,result)=>{
+            remainingItinerary=p?{plan:JSON.stringify(p),extra:result.seconds-result.legs[0].raw.duration+result.dwell*60,
+                meters:result.meters-result.legs[0].raw.distance}:null;
+            if(selectedRouteObj&&!isLiveNavActive)updateRemainingSummary(selectedRouteObj.durationSec,selectedRouteObj.distanceMeters);
+        },
+        redirect:(point,plan)=>applyDestinationSelection(point.coords,point.name,{reviewed:true,keepTrip:true,confirmLive:false,nextPlan:plan}),
         renderTrip: renderTripPlan,
         gps: () => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject,
             { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 })),
@@ -6576,4 +6706,12 @@ document.addEventListener('DOMContentLoaded', () => {
     setupRuntimeHealthListener();
 
     initMap();
+    DriverProfile.init();
+    if(!savedVoiceLanguage)document.getElementById('voice-search-language').value=I18n.getLanguage().startsWith('ko')?'ko-KR':'en-US';
+    map.on('contextmenu',e=>{
+        if(!currentEnd||isLiveNavActive||!e.latlng||isUserMapPanning||TripTools.get()?.pending.length>=8)return;
+        const ko=I18n.getLanguage().startsWith('ko');
+        if(confirm(ko?'선택한 지도 위치를 경유지로 추가할까요?':'Add the selected map point as a stop?'))
+            addTripStop({lat:e.latlng.lat,lng:e.latlng.lng,source:'user-pin'},ko?'지도에서 선택한 경유지':'Map stop');
+    });
 });

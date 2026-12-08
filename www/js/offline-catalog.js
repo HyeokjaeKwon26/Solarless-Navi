@@ -5,14 +5,14 @@
     function build(pack){
         const nodes=new Map(pack.elements.filter(e=>e.type==='node').map(e=>[e.id,[e.lon,e.lat]])),items=[];
         for(const e of pack.elements){
-            const t=e.tags||{};if(!t.name&&!t['addr:housenumber']&&!['fuel','parking','charging_station'].includes(t.amenity))continue;
+            const t=e.tags||{};if(!t.name&&t.shop!=='convenience'&&!t['addr:housenumber']&&!['fuel','parking','charging_station','toilets','restaurant','cafe'].includes(t.amenity))continue;
             let p=e.type==='node'?nodes.get(e.id):e.center?[e.center.lon,e.center.lat]:null;
             if(!p&&e.type==='way'){const coords=(e.nodes||[]).map(id=>nodes.get(id)).filter(Boolean);if(coords.length)p=[coords.reduce((s,p)=>s+p[0],0)/coords.length,coords.reduce((s,p)=>s+p[1],0)/coords.length];}
             if(!p||!p.every(Number.isFinite)||Math.abs(p[0])>180||Math.abs(p[1])>85)continue;
             if(pack.bounds&&(p[1]<pack.bounds[0]||p[1]>pack.bounds[2]||p[0]<pack.bounds[1]||p[0]>pack.bounds[3]))continue;
-            const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' '),name=t.name||address||t.amenity;
+            const address=[t['addr:housenumber'],t['addr:street']].filter(Boolean).join(' '),name=t.name||address||t.amenity||t.shop;
             const displayName=[name,address!==name?address:'',t['addr:city'],t['addr:state']].filter(Boolean).join(', ');
-            items.push({id:`${e.type}/${e.id}`,lat:p[1],lng:p[0],shortTitle:name,displayName,houseNumber:t['addr:housenumber']||'',road:t['addr:street']||'',amenity:t.amenity||'',source:'offline-osm',tokens:normalize(displayName)});
+            items.push({id:`${e.type}/${e.id}`,lat:p[1],lng:p[0],shortTitle:name,displayName,houseNumber:t['addr:housenumber']||'',road:t['addr:street']||'',amenity:t.amenity||(t.shop==='convenience'?'convenience':''),source:'offline-osm',tokens:normalize(displayName)});
             if(items.length>=20000)break;
         }
         return items;

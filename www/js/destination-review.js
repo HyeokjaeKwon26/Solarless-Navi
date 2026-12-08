@@ -34,6 +34,17 @@
         let remembered=el('remembered-entrance');
         if(!remembered){remembered=document.createElement('div');remembered.id='remembered-entrance';el('entrance-results').before(remembered);}
         remembered.replaceChildren();remembered.hidden=preview;
+        const parking=!preview&&root.ParkingMemory?.get(root.localStorage);
+        const gapTo=p=>root.PublicTraffic.distance([p.lng,p.lat],[original.lng,original.lat]);
+        if(parking&&gapTo(parking.destination)<=75&&gapTo(parking.parked)<=300){
+            const use=document.createElement('button');use.type='button';use.className='nav-btn secondary';use.id='use-previous-parking';
+            use.textContent=(ko?'이전에 주차한 곳 검토 · ':'Review previous parking · ')+root.NavigationUnits.distance(gapTo(parking.parked));
+            use.onclick=()=>{
+                selected={...parking.parked};marker.setLatLng(selected);map.setView(selected,18);
+                el('destination-entrance-confirmed').checked=false;updatePosition();
+            };
+            remembered.append(use);
+        }
         const saved=!preview&&root.EntranceMemory.find(root.localStorage,name,original);
         if(saved){
             const offer=document.createElement('button');offer.type='button';offer.className='nav-btn secondary';
@@ -59,7 +70,7 @@
             : 'Check the house number and city. The pin may be a building center. Zoom in and adjust the arrival point if needed.';
         el('destination-review-distance').textContent = origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)
             ? (ko ? '출발지에서 직선거리 ' : 'Straight-line distance from origin: ') + root.NavigationUnits.distance(root.NavigationGuidance.model({ analyzed: { coordinates: [[origin.lng, origin.lat], [selected.lng, selected.lat]] } }).total, { long: true }) : '';
-        el('btn-review-confirm').textContent = options.favorite ? (ko ? '이 위치를 즐겨찾기에 저장' : 'Save this location as favorite') : (ko ? '이 위치로 경로 찾기' : 'Find routes to this point');
+        el('btn-review-confirm').textContent = options.stop ? (ko?'경유지로 검토':'Review stop') : options.favorite ? (ko ? '이 위치를 즐겨찾기에 저장' : 'Save this location as favorite') : (ko ? '이 위치로 경로 찾기' : 'Find routes to this point');
         el('btn-review-cancel').textContent = ko ? '검색으로 돌아가기' : 'Back to search';
         el('btn-review-adjust').textContent = ko ? '도착점 조정' : 'Adjust arrival pin';
         el('btn-review-adjust').setAttribute('aria-pressed', 'false');
@@ -93,7 +104,9 @@
             endpoint = root.L.circleMarker([end[1],end[0]], {radius:7,color:'#fbbf24',fillOpacity:1}).addTo(map);
             previewBounds = root.L.latLngBounds([...tail.map(p => [p[1],p[0]]),[selected.lat,selected.lng]]);
             fitApproach();
-            el('destination-review-title').textContent = ko ? '도착 구간 미리보기' : 'Arrival approach preview';
+            const side=root.DriveAssist?.side(all,selected);
+            el('destination-review-title').textContent = (ko ? '도착 구간 미리보기' : 'Arrival approach preview')+
+                (side==='left'?(ko?' · 왼쪽 핀':' · Pin on left'):side==='right'?(ko?' · 오른쪽 핀':' · Pin on right'):'');
             el('destination-review-distance').textContent = (ko ? '경로 끝과 선택한 핀: ' : 'Route endpoint to chosen pin: ') + root.NavigationUnits.distance(gap);
             el('destination-review-note').textContent = ko ? '파랑: 마지막 주행 구간 · 노랑: 경로 끝 · 핀: 선택한 목적지. 핀까지 연결되지 않으면 출입구와 현장 표지를 확인하세요.' : 'Blue: final driving segment · yellow: route endpoint · pin: chosen destination. Check the entrance and signs if the route stops short of the pin.';
             el('btn-review-confirm').textContent = ko ? '닫기' : 'Close';

@@ -45,7 +45,10 @@ test('manual stop queue preserves final destination and refuses duplicates, exce
     const final=point('Final',-71),a=point('A',-70.99),b=point('B',-70.98),c=point('C',-70.97),now=Date.now();
     const first=Trip.insert(final,a,null,now),second=Trip.insert(a,b,first,now),third=Trip.insert(b,c,second,now);
     assert.deepEqual(third.pending.map(p=>p.name),['B','A','Final']);
-    assert.throws(()=>Trip.insert(c,point('D',-70.96),third,now),/LIMIT/);
+    let full=third;
+    for(let i=0;i<5;i++)full=Trip.insert(full.current,point('Stop '+i,-70.96+i*.01),full,now);
+    assert.equal(full.pending.length,8);
+    assert.throws(()=>Trip.insert(full.current,point('Extra',-70),full,now),/LIMIT/);
     assert.throws(()=>Trip.insert(a,final,first,now),/DUPLICATE/);
     assert.equal(Trip.valid(first,now+12*3600000),false);
     assert.equal(Trip.valid({...first,current:point('Bad',Infinity)},now),false);

@@ -1493,7 +1493,7 @@ window.ShadowRouter = (function () {
             const shadeFresh = Number.isFinite(shadeAt) && Math.abs(passTime.getTime() - shadeAt) <= shadeLifetime(segment);
             const occlusion = shadeFresh && typeof segment.occlusionRatio === 'number' && Number.isFinite(segment.occlusionRatio) ? segment.occlusionRatio : null;
             const irradiance = forecast || clear;
-            return { ...segment, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
+            return { ...segment, sunAltitude:sun.altitude, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
                 confirmedShade: occlusion === 1, shadeState: occlusion === null ? 'uncertain' : segment.shadeState,
                 ...window.SolarPhysics.drivingGlare(segment.heading, sun, irradiance, occlusion) };
         });
@@ -2398,6 +2398,8 @@ window.ShadowRouter = (function () {
      */
     function analyzeRouteSegmentsAsync(coordinates, dateObj, durationSec, steps, scene = null, signal = null, workerOptions = {}) {
         const weatherProfile = workerOptions && workerOptions.weatherProfile || null;
+        // Set before structured clone so worker and fallback use the same eye height.
+        if(scene&&window.DriverProfile?.get)scene={...scene,driverEye:window.DriverProfile.get().on?window.DriverProfile.get().eye:null};
 
         const fallback = () => {
             if (signal && signal.aborted) throw createAbortError();

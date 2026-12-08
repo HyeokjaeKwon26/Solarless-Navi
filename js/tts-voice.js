@@ -409,6 +409,10 @@ window.TTSVoice = (function () {
         let message = isKo
             ? (stage === 3 ? `곧 ${action}입니다.` : stage === 2 ? `잠시 후 ${action}입니다.` : `${dist} 앞에서 ${action}입니다.`)
             : (stage === 3 ? `${action} ahead.` : stage === 2 ? `Shortly, ${action}.` : `In ${dist}, ${action}.`);
+        const lane=window.DriveAssist?.laneAdvice(maneuver);
+        if(stage===2&&lane&&lane.valid.length===1&&distanceMeters>70&&maneuver.lanes.total<=6){
+            message+=isKo?' 왼쪽에서 '+lane.valid[0]+'번째 차로입니다.':' Use lane '+lane.valid[0]+' from the left.';
+        }
         const following = maneuver.following;
         if (stage >= 2 && following && following.distanceAfter <= 180) {
             const nextRoad = window.NavigationGuidance.shortRoad(following, isKo);

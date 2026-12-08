@@ -31,8 +31,12 @@
         if(saved){try{if(bytes(saved).length>MAX_BYTES||saved.sha256&&saved.sha256!==await digest(saved))throw Error('CORRUPT_PACK');graph=RoadGraph.build(saved);catalog=OfflineCatalog.build(saved);pack=saved;}catch(e){status(localized('도로 자료 만료 또는 손상 · 다시 저장하세요','Road pack expired or damaged. Save it again.'));return;}}show();
     }
     async function download(query,limit,timeout=30000){
+        const run=()=>readDownload(query,limit,timeout);
+        return root.ServiceHealth?(await root.ServiceHealth.shared.run('place-area',async()=>({ok:true,data:await run()}))).data:run();
+    }
+    async function readDownload(query,limit,timeout){
         const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(timeout)});
-        if(response.status===429)throw Error('ROAD_PROVIDER_BUSY');
+        if(response.status===429)throw Object.assign(Error('ROAD_PROVIDER_BUSY'),{status:429,retryAfter:response.headers?.get?.('retry-after')});
         if(!response.ok)throw Error('ROAD_DOWNLOAD_FAILED');
         if(Number(response.headers.get('content-length'))>limit)throw Error('ROAD_PACK_TOO_LARGE');
         const reader=response.body?.getReader();let text;

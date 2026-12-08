@@ -25,20 +25,30 @@
     function valid(r,now){return r&&typeof r.key==='string'&&r.key.length<100&&typeof r.slot==='string'&&r.slot.length<40&&Number.isFinite(r.trip)&&Number.isFinite(r.at)&&now>=r.at&&now-r.at<=TTL&&Number.isFinite(r.base)&&r.base>=10&&r.base<=3600&&Number.isFinite(r.actual)&&r.actual/r.base>=.5&&r.actual/r.base<=3;}
     function profile(rows,route,at){
         const parts=[];
+        // A later road may fall in a different time slot from departure.
+        const byKey=new Map();
+        for(const row of rows)if(valid(row,at)){
+            if(!byKey.has(row.key))byKey.set(row.key,[]);
+            byKey.get(row.key).push(row);
+        }
+        const total=route?.analyzed?.coordinates?guidance.model(route).total||1:1;
         for(const s of segments(route)){
-            const seen=new Set(),observations=rows.filter(r=>valid(r,at)&&r.key===s.key&&r.slot===slot(at)).sort((a,b)=>b.at-a.at).filter(r=>{if(seen.has(r.trip))return false;seen.add(r.trip);return true;});
+            const pass=at+1000*((route?.durationSec||0)*s.start/total+parts.reduce((n,p)=>n+p.base*(p.factor-1),0));
+            const seen=new Set(),observations=(byKey.get(s.key)||[]).filter(r=>r.slot===slot(pass)).sort((a,b)=>b.at-a.at).filter(r=>{if(seen.has(r.trip))return false;seen.add(r.trip);return true;});
             if(observations.length<5)continue;
             const held=observations.slice(0,2),train=observations.slice(2),ratios=train.map(r=>r.actual/r.base),factor=Math.max(.8,Math.min(1.5,median(ratios)));
             const baseline=held.reduce((sum,r)=>sum+Math.abs(r.actual-r.base),0),corrected=held.reduce((sum,r)=>sum+Math.abs(r.actual-r.base*factor),0);
             if(corrected>=baseline*.9||median(ratios.map(v=>Math.abs(v-factor)))>.25||Math.abs(factor-1)<.03)continue;
-            parts.push({...s,factor,count:observations.length});
+            const factors=observations.map(r=>r.actual/r.base).sort((a,b)=>a-b);
+            parts.push({...s,factor,count:observations.length,low:Math.min(factor,factors[Math.floor((factors.length-1)*.1)]),high:Math.max(factor,factors[Math.ceil((factors.length-1)*.9)])});
         }
-        const remaining=(progress,base)=>{
+        const remaining=(progress,base,field='factor')=>{
             if(!(base>0)||!Number.isFinite(progress))return 1;
-            const delta=parts.reduce((sum,s)=>sum+s.base*(s.factor-1)*Math.max(0,Math.min(1,(s.end-progress)/(s.end-s.start))),0);
+            const delta=parts.reduce((sum,s)=>sum+s.base*(s[field]-1)*Math.max(0,Math.min(1,(s.end-progress)/(s.end-s.start))),0);
             return Math.max(.8,Math.min(1.5,1+delta/base));
         };
-        return {factor:remaining(0,route?.durationSec),count:parts.length?Math.min(...parts.map(s=>s.count)):0,applied:parts.length>0,segmentCount:parts.length,remainingFactor:remaining};
+        return {factor:remaining(0,route?.durationSec),count:parts.length?Math.min(...parts.map(s=>s.count)):0,applied:parts.length>0,segmentCount:parts.length,remainingFactor:remaining,
+            remainingRange:(p,b)=>parts.some(s=>s.end>p)?{lowFactor:remaining(p,b,'low'),highFactor:remaining(p,b,'high'),count:Math.min(...parts.filter(s=>s.end>p).map(s=>s.count)),segments:true}:null};
     }
     function create(storage,clock=()=>Date.now()){
         let rows=[],session=null;

@@ -27,7 +27,7 @@ window.NaviUI = (() => {
     const links=make('div','quick-actions');
     proxy('quick-compare','btn-compare-routes',links);
     proxy('quick-time','btn-departures',links);
-    proxy('quick-rest','btn-find-shaded-rest',links);
+    proxy('quick-trip','btn-add-stop',links);
     summary.prepend(choices);
     $('btn-map-start-nav').before(info,links);
     const banner=$('mobile-turn-banner');
@@ -36,8 +36,6 @@ window.NaviUI = (() => {
     strip.hidden=true;
     const reason=make('p','arrival-reason');
     $('arrival-val-score').parentElement.parentElement.after(reason);
-    const home=proxy('home-rest','btn-find-shaded-rest');
-    $('recent-history-group').before(home);
     const back=make('button','search-return');
     back.type='button';
     $('search-modal-title').before(back);
@@ -169,8 +167,7 @@ window.NaviUI = (() => {
         banner.dataset.freeLabel=t('자유 주행 · 현재 위치','Free drive · Current location');
         $('quick-compare').textContent=t('경로 비교','Compare');
         $('quick-time').textContent=t('출발 시각','Departure');
-        $('quick-rest').textContent=t('그늘 쉼터','Shaded rest');
-        home.textContent=t('그늘 쉼터 찾기','Find a shaded rest stop');
+        $('quick-trip').textContent=t('＋ 경유지','＋ Stop');
         free.textContent=t('목적지 설정','Set destination');
         if ($('search-model-heading')) $('search-model-heading').textContent=t('계산 방식','How it works');
         back.textContent=t('← 돌아가기','← Back');

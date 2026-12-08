@@ -50,15 +50,18 @@ window.Geocoder = (function () {
             const fetchOptions = {};
             if (controller) fetchOptions.signal = controller.signal;
             if (options.headers) fetchOptions.headers = options.headers;
-            const response = window.ServiceHealth ? await ServiceHealth.shared.run('geocode:'+new URL(url).hostname,()=>fetch(url,fetchOptions)) : await fetch(url, fetchOptions);
-            if (!response.ok) {
-                throw createApiError('HTTP_ERROR', options.messageKey, `${response.status} ${url}`);
-            }
-            try {
-                return await response.json();
-            } catch (e) {
-                throw createApiError('INVALID_JSON', options.messageKey, url, e);
-            }
+            const key=window.ServiceHealth?'geocode:'+new URL(url).hostname:'';
+            const transfer=async()=>{
+                const response=await fetch(url,fetchOptions);
+                if(!response.ok){
+                    const error=createApiError('HTTP_ERROR',options.messageKey,String(response.status));
+                    error.status=response.status;error.retryAfter=response.headers?.get?.('retry-after');throw error;
+                }
+                try{return {ok:true,data:await response.json()};}
+                catch(error){if(error.name==='AbortError')throw error;throw createApiError('INVALID_JSON',options.messageKey,'invalid response',error);}
+            };
+            try{return (await (window.ServiceHealth?window.ServiceHealth.shared.run(key,transfer):transfer())).data;}
+            catch(error){if(timedOut&&error.name==='AbortError')window.ServiceHealth?.shared.failure(key,0);throw error;}
         } catch (e) {
             if (externalSignal && externalSignal.aborted) throw e;
             if (timedOut || (e && e.name === 'AbortError')) {
@@ -701,6 +704,7 @@ window.Geocoder = (function () {
         const offline=typeof navigator!=='undefined' && navigator.onLine===false;
         const collected=[];
         let failed=0;
+        const degraded=new Set();
         const ranked=()=>rankPlaces(query,origin,collected,{partial:!submitted});
         const check=()=>{if(options.signal?.aborted)throw createApiError('ABORTED','searchNetworkError','cancelled');};
         check();
@@ -723,7 +727,7 @@ window.Geocoder = (function () {
             let items;
             const limits=recoveryBudget ? {...options,timeoutMs:Math.min(options.timeoutMs || 2500,recoveryBudget)} : options;
             try { items=await provider(service,requestInfo,origin,limits); }
-            catch (error) { check();failed++;return; }
+            catch (error) { check();failed++;degraded.add(service);return; }
             check();
             if (recoveryBudget) items=rankPlaces(query,origin,items,{strict:true});
             collected.push(...items);
@@ -737,13 +741,13 @@ window.Geocoder = (function () {
             const photon=load('photon').finally(()=>{photonDone=true;});
             const backup=direct.then(async()=>{
                 check();
-                const needsHelp=()=>!failed && !photonDone && !ranked().some(r=>!r.unconfirmed);
+                const needsHelp=()=>!degraded.has('nominatim') && (!photonDone||degraded.has('photon')) && !ranked().some(r=>!r.unconfirmed);
                 if(reduced && needsHelp() && Date.now()-startedAt<3000) {
                     // Wait for the shared reverse/forward slot. A fast Photon hit,
                     // edited query or selection cancels the extra lookup.
                     let timer;
                     try {
-                        await Promise.race([photon,new Promise(resolve=>{
+                        await Promise.race([photon.then(()=>degraded.has('photon')?new Promise(()=>{}):undefined),new Promise(resolve=>{
                             timer=setTimeout(resolve,Math.max(0,nextNominatimAt-Date.now()+10));
                         })]);
                     } finally { clearTimeout(timer); }
@@ -768,11 +772,12 @@ window.Geocoder = (function () {
             for (const skip of [info.words.length-1,info.words.length-2]) {
                 check();
                 const remaining=deadline-Date.now();
-                if (remaining<300 || failed || ranked().some(r=>!r.unconfirmed)) break;
+                if (remaining<300 || degraded.has('photon') || ranked().some(r=>!r.unconfirmed)) break;
                 const reduced=info.words.filter((_,i)=>i!==skip).join(' ');
                 await load('photon',queryInfo(reduced),remaining);
             }
         }
+        if(failed)collected.push(...instantPlaces(query,origin));
         const results=ranked();
         if (failed && !results.length) throw createApiError('SEARCH_UNAVAILABLE','searchNetworkError','providers unavailable');
         return results;

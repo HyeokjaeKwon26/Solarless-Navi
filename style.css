@@ -145,20 +145,6 @@ body {
 .logo-text h1 span { color: #38bdf8; }
 .logo-text .tagline { font-size: 9px; color: var(--text-secondary); display: block; white-space: nowrap; }
 
-.shaded-rest-btn {
-    background: rgba(124, 58, 237, 0.25); border: 1px solid #a78bfa;
-    color: #c4b5fd; padding: 6px 10px; border-radius: 16px; font-size: 11px; font-weight: 700;
-    cursor: pointer; display: inline-flex !important; align-items: center; gap: 5px; transition: all 0.2s ease;
-    white-space: nowrap; flex-shrink: 0;
-}
-.shaded-rest-btn span {
-    display: inline-block !important;
-    font-weight: 700;
-    font-size: 11px;
-    white-space: nowrap;
-}
-.shaded-rest-btn:hover { background: rgba(124, 58, 237, 0.45); color: #fff; border-color: #c4b5fd; }
-
 .header-voice-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
 /* 1-Tap Language Toggle Button */
@@ -1187,8 +1173,6 @@ body.battery-saver-active .route-summary-floating {
     .app-header { padding: 0 6px; gap: 4px; }
     .logo-text h1 { font-size: 13px; }
     .logo-text .tagline { display: none !important; }
-    .shaded-rest-btn { padding: 4px 7px; font-size: 11px; border-radius: 14px; display: inline-flex !important; }
-    .shaded-rest-btn span { display: inline-block !important; font-weight: 700; font-size: 10.5px; }
     .lang-toggle-btn { padding: 4px 6px; font-size: 11px; }
     .voice-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; font-size: 12px; }
     .mobile-toggle-btn { width: 44px; height: 44px; font-size: 15px; margin-left: auto; flex-shrink: 0; display: flex !important; }
@@ -1199,8 +1183,6 @@ body.battery-saver-active .route-summary-floating {
     .app-header { padding: 0 4px; gap: 2px; }
     .logo-icon { width: 28px; height: 28px; font-size: 13px; }
     .logo-text h1 { font-size: 11px; }
-    .shaded-rest-btn { padding: 3px 5px; font-size: 9.5px; }
-    .shaded-rest-btn span { font-size: 9.5px; }
     .lang-toggle-btn { padding: 3px 5px; font-size: 9.5px; }
     .voice-btn { width: 44px; height: 44px; font-size: 10.5px; }
     .mobile-toggle-btn { width: 44px; height: 44px; font-size: 13px; }
@@ -1333,8 +1315,6 @@ body.battery-saver-active .route-summary-floating {
     .app-header .logo-group { min-width: 0; flex: 1 1 auto; gap: 6px; }
     .app-header .logo-text { min-width: 0; }
     .app-header .logo-text h1 { overflow: hidden; text-overflow: ellipsis; }
-    .app-header .shaded-rest-btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
-    .app-header .shaded-rest-btn span { display: none !important; }
     .app-header .header-status { display: none; }
     .app-header .header-voice-controls { gap: 4px; }
     .app-header #mobile-toggle-panel { margin-left: 0; }

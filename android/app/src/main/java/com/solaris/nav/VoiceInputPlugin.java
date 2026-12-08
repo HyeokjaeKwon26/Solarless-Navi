@@ -24,7 +24,11 @@ public class VoiceInputPlugin extends Plugin {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "ko-KR".equals(language) ? "목적지 주소나 장소를 말하세요" : "Say a destination address or place");
+            boolean command = Boolean.TRUE.equals(call.getBoolean("command", false));
+            if (command) intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, command
+                ? ("ko-KR".equals(language) ? "예: 내 위치, 근처 주유소, 안내 다시" : "Try recenter, gas station or repeat")
+                : ("ko-KR".equals(language) ? "목적지 주소나 장소를 말하세요" : "Say a destination address or place"));
             try { recognizing = true; startActivityForResult(call, intent, "recognized"); }
             catch (Exception error) { recognizing = false; call.reject("VOICE_UNAVAILABLE"); }
         });

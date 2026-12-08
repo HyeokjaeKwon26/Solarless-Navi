@@ -77,16 +77,17 @@
     }
     // Each future leg is independent; stops take time that is deliberately not guessed.
     async function itinerary(points,first,request,inspect,isCurrent=()=>true){
-        if(!Array.isArray(points)||points.length<2||points.length>5)throw Error('INVALID_TRIP');
+        if(!Array.isArray(points)||points.length<2||points.length>10)throw Error('INVALID_TRIP');
         const legs=[];
         for(let i=1;i<points.length;i++){
             if(!isCurrent())throw Error('STALE_TRIP');
             const raw=i===1?first:await request(points[i-1].coords,points[i].coords);
             if(!raw||!Number.isFinite(raw.duration)||raw.duration<=0||!Number.isFinite(raw.distance)||raw.distance<=0||!Array.isArray(raw.geometry?.coordinates)||raw.geometry.coordinates.length<2)throw Error('INVALID_LEG');
-            legs.push({from:points[i-1].name,to:points[i].name,raw});
+            const dwell=i===points.length-1?0:Math.min(240,Math.max(0,Math.round(Number(points[i].dwell)||0)));
+            legs.push({from:points[i-1].name,to:points[i].name,raw,dwell});
         }
         if(!isCurrent()||!await inspect(legs.map(l=>l.raw))||!isCurrent())throw Error('TRIP_UNVERIFIED');
-        return {legs,seconds:legs.reduce((n,l)=>n+l.raw.duration,0),meters:legs.reduce((n,l)=>n+l.raw.distance,0)};
+        return {legs,dwell:legs.reduce((n,l)=>n+l.dwell,0),seconds:legs.reduce((n,l)=>n+l.raw.duration,0),meters:legs.reduce((n,l)=>n+l.raw.distance,0)};
     }
     return {canChoose,modes,budget,complexity,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
 });

@@ -1994,7 +1994,8 @@
         const roadElevation = nearestTerrainElevation(point, scene);
         // Relative to the local road DEM, never GPS altitude. A block must
         // survive plausible seated eye heights and modest lane/snap offsets.
-        const eye = 1.5, lowEye = 1.1, highEye = 2.1;
+        const preset=Number.isFinite(scene.driverEye)&&scene.driverEye>=1.1&&scene.driverEye<=2.1;
+        const eye=preset?scene.driverEye:1.5, lowEye=preset?Math.max(1.1,eye-.20):1.1, highEye=preset?Math.min(2.1,eye+.20):2.1;
         const slope = Math.tan(Number(sunPosition.altitude) * RAD);
         const lowSun = sunPosition.altitude > 0 && sunPosition.altitude <= 20;
         const offset = lowSun ? 3 : 0;

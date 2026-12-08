@@ -50,7 +50,7 @@ test('itinerary uses every leg, bounds requests and refuses partial totals',asyn
     assert.equal(calls,3);assert.equal(result.seconds,960);assert.equal(result.meters,4000);
     await assert.rejects(J.itinerary(points,raw(),async()=>{throw Error('offline');},async()=>true));
     await assert.rejects(J.itinerary(points,raw(),async()=>raw(),async()=>false));
-    await assert.rejects(J.itinerary([...points,points[0]],raw(),async()=>raw(),async()=>true));
+    await assert.rejects(J.itinerary([...points,...points,points[0]],raw(),async()=>raw(),async()=>true));
 });
 test('itinerary discards changed plan during a delayed request and rejects corrupt legs',async()=>{
     const points=[{name:'A'},{name:'B'},{name:'C'}];let current=true;

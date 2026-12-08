@@ -73,6 +73,7 @@ window.JourneyControls={create(api){
     $('alternative-switch').addEventListener('click',alternatives.accept);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)alternatives.clear();});
     function matchingPlan(){const p=TripTools.get(),s=api.state();return p&&TripTools.same(p.current.coords,s.end||s.completedStop?.end)?p:null;}
+    const editor=TripEditor.create({...api,plan:matchingPlan});
     function render(){
         continuity?.render();
         const s=api.state(),p=matchingPlan(),c=JourneyUpgrades.complexity(s.route);
@@ -96,17 +97,7 @@ window.JourneyControls={create(api){
         $('btn-arrival-next').textContent=text('정차 후 다음 구간 이어가기','Continue to next leg when stopped');
         $('btn-arrival-next').hidden=!p?.pending.length;
         $('btn-next-stop').textContent=text('현재 구간 건너뛰고 다음 목적지로','Skip current leg / next destination');
-        const list=$('trip-order-list');list.replaceChildren();
-        if(p)[p.current,...p.pending].forEach((point,i,points)=>{
-            const row=document.createElement('div');row.className='trip-order-row';
-            const label=document.createElement('span');label.textContent=`${i+1}. ${point.name}`;row.appendChild(label);
-            for(const [delta,arrow] of [[-1,'↑'],[1,'↓']]){
-                const b=document.createElement('button');b.type='button';b.className='nav-btn secondary';b.textContent=arrow;
-                b.setAttribute('aria-label',text(`${point.name} ${delta<0?'앞으로':'뒤로'}`,`Move ${point.name} ${delta<0?'earlier':'later'}`));
-                b.disabled=s.live||tripBusy||i+delta<0||i+delta>=points.length;
-                b.addEventListener('click',()=>changeOrder(i,i+delta));row.appendChild(b);
-            }list.appendChild(row);
-        });
+        editor.render();
     }
     function invalidate(){alternatives.clear();tripGeneration++;tripController?.abort();proposalController?.abort();proposalController=null;proposal=null;$('closure-offer').classList.add('hidden');
         if(!$('trip-preview-modal').classList.contains('hidden')){tripLayers?.clearLayers();$('trip-preview-legs').replaceChildren();$('trip-preview-status').textContent=text('경로가 변경되었습니다. 닫은 뒤 다시 조회하세요.','The route changed. Close this preview and request it again.');}}
@@ -116,17 +107,6 @@ window.JourneyControls={create(api){
         try{await api.preference(mode,budget);invalidate();render();}catch{api.notice(text('경로 설정을 저장하지 못했습니다.','Could not save route preferences.'));render();}
     }
     $('route-preference').addEventListener('change',preferenceChanged);$('route-budget').addEventListener('change',preferenceChanged);
-    async function changeOrder(from,to){
-        if(tripBusy||api.state().live)return;
-        const old=matchingPlan();if(!old)return;
-        const next=JourneyUpgrades.reorder(old,from,to);tripBusy=true;invalidate();
-        try{
-            TripTools.set(next);
-            if(!TripTools.same(old.current.coords,next.current.coords)&&!await api.destination(next.current))throw Error('DESTINATION');
-            api.renderTrip();
-        }catch{try{TripTools.set(old);}catch{}api.notice(text('순서를 변경하지 못했습니다.','Could not change stop order.'));}
-        finally{tripBusy=false;render();}
-    }
     async function advance(arrived){
         if(tripBusy)return;
         const old=matchingPlan();if(!old?.pending.length)return;
@@ -137,7 +117,13 @@ window.JourneyControls={create(api){
             if(JSON.stringify(matchingPlan())!==JSON.stringify(old))throw Error('TRIP_CHANGED');
             const speed=fix?.coords?.speed,accuracy=fix?.coords?.accuracy;
             if(!Number.isFinite(speed)||speed<0||speed>1||!Number.isFinite(accuracy)||accuracy>35||!Number.isFinite(fix.timestamp)||Date.now()-fix.timestamp<0||Date.now()-fix.timestamp>10000)throw Error('STOP_FIRST');
-            if(api.state().live)await api.stop();
+            if(api.state().live){
+                const next=old.pending[0],plan=old.pending.length>1?TripTools.planFor(old.pending):null;
+                const started=await api.redirect(next,plan);
+                if(!started)throw Error('DESTINATION');
+                $('arrival-modal').classList.add('hidden');
+                return;
+            }
             if(api.state().live)throw Error('STILL_LIVE');
             api.useGps(fix);
             const next=old.pending[0],remaining={savedAt:Date.now(),current:next,pending:old.pending.slice(1)};
@@ -163,11 +149,16 @@ window.JourneyControls={create(api){
             else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
         }
     });
+    const legsCache=new Map();
+    const legKey=(a,b,toll)=>JSON.stringify([a.lat,a.lng,b.lat,b.lng,toll]);
+    const fresh=k=>Date.now()-(legsCache.get(k)?.at||0)<300000;
     async function preview(){
         const s=api.state(),p=matchingPlan(),now=Date.now();
         if(s.live||!s.ready||!s.route||!s.start||!s.end){api.notice(text('주행 전에 현재 구간 경로 계산을 완료하세요.','Finish calculating the current leg before driving.'));return;}
-        if(now-lastPreviewAt<60000){api.notice(text('전체 여정 조회는 1분 간격으로 가능합니다.','Wait one minute between journey requests.'));return;}
-        lastPreviewAt=now;tripController?.abort();tripController=new AbortController();const signal=tripController.signal;
+        const stops=p?[p.current,...p.pending]:[];
+        const missing=stops.some((a,i)=>i&& !fresh(legKey(stops[i-1].coords,a.coords,s.toll)));
+        if(missing&&now-lastPreviewAt<60000){api.notice(text('전체 여정 조회는 1분 간격으로 가능합니다.','Wait one minute between journey requests.'));return;}
+        if(missing)lastPreviewAt=now;tripController?.abort();tripController=new AbortController();const signal=tripController.signal;
         const generation=++tripGeneration,key=routeKey(s.route),planKey=JSON.stringify(p);
         const current=()=>generation===tripGeneration&&!signal.aborted&&!api.state().live&&routeKey(api.state().route)===key&&api.state().toll===s.toll&&api.state().mode===s.mode&&api.state().budget===s.budget&&JSON.stringify(matchingPlan())===planKey;
         $('trip-preview-modal').classList.remove('hidden');$('trip-preview-status').textContent=text('구간별 경로 확인 중…','Checking each leg…');$('trip-preview-legs').replaceChildren();
@@ -177,17 +168,35 @@ window.JourneyControls={create(api){
         try{
             const points=[{coords:s.start,name:text('출발','Start')},...(p?[p.current,...p.pending]:[{coords:s.end,name:s.name}])];
             const first={...s.route.raw,duration:s.route.durationSec,distance:s.route.distanceMeters,geometry:{coordinates:s.route.analyzed.coordinates}};
-            const result=await JourneyUpgrades.itinerary(points,first,(a,b)=>RouteDetours.request(a,b,null,{tollFree:s.toll,signal}),async raws=>{
+            const result=await JourneyUpgrades.itinerary(points,first,async(a,b)=>{
+                const key=legKey(a,b,s.toll);
+                if(fresh(key))return legsCache.get(key).route;
+                const route=await RouteDetours.request(a,b,null,{tollFree:s.toll,signal});
+                if(current()){
+                    legsCache.set(key,{route,at:Date.now()});
+                    if(legsCache.size>12)legsCache.delete(legsCache.keys().next().value);
+                }
+                return route;
+            },async raws=>{
                 const feeds=await PublicTraffic.load(raws.flatMap(r=>r.geometry.coordinates));return raws.every(r=>!PublicTraffic.evaluate(r,feeds).blocked);
             },current);
             if(!current())return;
-            $('trip-preview-status').textContent=text(`전체 주행 약 ${Math.ceil(result.seconds/60)}분 · ${NavigationUnits.distance(result.meters)}. 정차 시간 제외. 이후 구간은 기본 도로 속도 추정이며 해당 구간 시작 시 선호도로 다시 계산합니다.`,`Total driving ~${Math.ceil(result.seconds/60)} min · ${NavigationUnits.distance(result.meters)}. Stops excluded. Future legs use base road speeds and are recalculated with your preference when starting each leg.`);
             const colors=['#38bdf8','#a78bfa','#fb923c','#4ade80'];
+            const clock=ms=>new Date(ms).toLocaleTimeString(I18n.getLanguage(),{hour:'numeric',minute:'2-digit'});
+            const times=DriveAssist.timeline(result.legs,api.departureTime?.()??now,(lat,lng,heading,date)=>{
+                const sun=SunCalc.getPosition(date,lat,lng);
+                return SolarPhysics.drivingGlare(heading,sun,SolarPhysics.birdClearSky(sun,date,{}),0).glareRisk;
+            });
+            $('trip-preview-status').textContent=text('전체 주행 약 '+Math.ceil(result.seconds/60)+'분','Total driving ~'+Math.ceil(result.seconds/60)+' min')+
+                ' · '+NavigationUnits.distance(result.meters)+' · '+text('정차 '+result.dwell+'분 포함 도착 ','Arrival incl. '+result.dwell+' min stopped ')+clock(times.at(-1).arrival)+
+                text(' · 이후 구간은 기본 속도, 눈부심은 맑은 하늘 가정',' · Base speeds for later legs, clear-sky glare estimate');
+            api.schedule?.(p,result);
+
             result.legs.forEach((leg,i)=>{
-                L.polyline(leg.raw.geometry.coordinates.map(p=>[p[1],p[0]]),{color:colors[i],weight:5}).addTo(tripLayers);
+                L.polyline(leg.raw.geometry.coordinates.map(p=>[p[1],p[0]]),{color:colors[i%colors.length],weight:5}).addTo(tripLayers);
                 const end=leg.raw.geometry.coordinates.at(-1),label=document.createElement('span');label.textContent=`${i+1}. ${leg.to}`;
                 L.marker([end[1],end[0]]).bindTooltip(label,{permanent:false}).addTo(tripLayers);
-                const row=document.createElement('li');row.textContent=`${leg.from} → ${leg.to}: ${Math.ceil(leg.raw.duration/60)} ${ko()?'분':'min'} · ${NavigationUnits.distance(leg.raw.distance)}`;row.style.color=colors[i];$('trip-preview-legs').appendChild(row);
+                const row=document.createElement('li');row.textContent=`${leg.from} → ${leg.to}: ${Math.ceil(leg.raw.duration/60)} ${ko()?'분':'min'} · ${NavigationUnits.distance(leg.raw.distance)}`;row.textContent+=' · '+clock(times[i].arrival)+(leg.dwell?' · '+text('정차 '+leg.dwell+'분',leg.dwell+' min stop'):'')+' · '+text('역광 약 '+Math.round(times[i].seconds)+'초','~'+Math.round(times[i].seconds)+' s glare');row.style.borderLeft='4px solid '+colors[i%colors.length];row.style.paddingLeft='8px';$('trip-preview-legs').appendChild(row);
             });
             setTimeout(()=>{if(current()){tripMap.invalidateSize();tripMap.fitBounds(tripLayers.getBounds(),{padding:[24,24],maxZoom:15});}},250);
         }catch{if(generation===tripGeneration)$('trip-preview-status').textContent=text('전체 여정을 확인하지 못했습니다. 통신·도로 연결·통제 또는 변경된 경로를 확인하세요. 부분 합계는 표시하지 않습니다.','Could not verify the entire journey. Check connectivity, road access, closures or changed routes. No partial total is shown.');}

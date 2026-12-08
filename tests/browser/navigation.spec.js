@@ -312,7 +312,7 @@ test('route preference and detour budget persist and remain usable on a narrow s
     await expect(page.locator('#route-budget-2')).toHaveAttribute('aria-pressed','true');expect(state.errors).toEqual([]);
 });
 
-test('entire journey shows every leg and total, supports reordering, and refuses moving leg transition',async({page})=>{
+test('entire journey shows every leg and total, pins the final destination, and refuses moving leg transition',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);
     await page.route('https://router.project-osrm.org/**',async route=>{
         const url=new URL(route.request().url());if(url.searchParams.get('alternatives')!=='false')return route.fallback();
@@ -325,12 +325,20 @@ test('entire journey shows every leg and total, supports reordering, and refuses
     await expect(page.locator('#trip-preview-legs li')).toHaveCount(2);await expect(page.locator('#trip-preview-status')).toContainText('Total driving ~7 min');
     await expect(page.locator('#trip-preview-map path.leaflet-interactive')).toHaveCount(2);
     await page.screenshot({path:test.info().outputPath('entire-journey.png')});await page.locator('#btn-close-trip-preview').click();
-    await page.locator('#trip-order-list .trip-order-row').first().locator('button').last().click();
-    await expect(page.locator('#bar-dest-text')).toContainText('Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
-    await page.locator('#btn-next-stop').click();await expect(page.locator('#bar-dest-text')).toContainText('Alpha');
-    expect((await page.evaluate(()=>TripTools.get())).current.name).toContain('Alpha');
+    const rows=page.locator('#trip-order-list .trip-order-row');
+    await expect(rows.last()).toContainText('Alpha');
+    await expect(rows.last().locator('button')).toHaveCount(0);
+    await rows.first().locator('select').selectOption('15');
+    expect((await page.evaluate(()=>TripTools.get())).current.dwell).toBe(15);
+    await page.locator('#btn-trip-preview').click();
+    await expect(page.locator('#trip-preview-status')).toContainText('15 min stopped');
+    await expect(page.locator('#sum-duration')).toContainText('22 min');
+    await expect(page.locator('#sum-time-lbl')).toContainText('Final ETA');
+    await page.locator('#btn-close-trip-preview').click();
+    await page.locator('#btn-next-stop').click();await expect(page.locator('#bar-dest-text')).toContainText('Bravo');
+    expect((await page.evaluate(()=>TripTools.get())).current.name).toContain('Bravo');
     await page.evaluate(()=>testGps.emit({speed:0}));await page.locator('#btn-next-stop').click();
-    await expect(page.locator('#bar-dest-text')).toContainText('Bravo');expect(await page.evaluate(()=>TripTools.get())).toBeNull();expect(state.errors).toEqual([]);
+    await expect(page.locator('#bar-dest-text')).toContainText('Alpha');expect(await page.evaluate(()=>TripTools.get())).toBeNull();expect(state.errors).toEqual([]);
 });
 
 test('closure proposals wait for fresh GPS and finished route calculation',async({page})=>{
@@ -3497,5 +3505,91 @@ test('loaded map names survive a provider outage without silent replacement or i
     await expect(page.locator('#destination-results [role=option]')).toContainText('verify address');
     await page.locator('#destination-input').fill('123 Harbor Road');
     await expect(page.locator('#destination-results [role=option]')).toHaveCount(0);
+    expect(state.errors).toEqual([]);
+});
+
+for(const language of ['en','ko'])test('itinerary editor 360 '+language+' saves, pins, reorders and restores',async({page},testInfo)=>{
+    const state=await fixtures(page,{brokenMap:true,everydaySettings:true});
+    await page.setViewportSize({width:360,height:640});
+    await page.goto('./');
+    if(language==='ko')await page.locator('#btn-toggle-lang').click();
+    await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    expect(await page.locator('#btn-top-bar-change').evaluate(b=>{
+        const r=b.getBoundingClientRect();
+        return b.contains(document.elementFromPoint(r.right-8,r.top+r.height/2));
+    })).toBe(true);
+    await page.screenshot({path:testInfo.outputPath(language+'-route.png')});
+    await page.locator('#quick-trip').click();await selectDestination(page,'Bravo');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.locator('#trip-pill').click();
+    await page.locator('#btn-add-stop').click();await selectDestination(page,'Charlie');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#trip-pill').click();
+    const rows=page.locator('#trip-order-list .trip-order-row');
+    await expect(rows).toHaveCount(3);
+    await rows.first().locator('select').selectOption('15');
+    await rows.first().getByText('↓').click();
+    await expect(rows.first()).toContainText('Bravo');await expect(rows.last()).toContainText('Alpha');
+    await expect(rows.nth(1).locator('select')).toHaveValue('15');
+    await page.locator('#trip-save').click();
+    await page.locator('#trip-order-list').evaluate(e=>e.scrollIntoView({block:'center'}));
+    await page.waitForTimeout(350);await page.screenshot({path:testInfo.outputPath(language+'-editor.png')});
+    expect(await rows.evaluateAll(rs=>rs.every(r=>r.getBoundingClientRect().right<=innerWidth))).toBe(true);
+    await rows.first().getByText('×').click();await expect(rows).toHaveCount(2);
+    await page.locator('#btn-clear-stops').click();
+    await expect(page.locator('#bar-dest-text')).toContainText('Alpha');
+    expect(await page.evaluate(()=>TripTools.get())).toBeNull();
+    await page.reload();await page.locator('#search-trip').click();
+    await expect(page.locator('#bar-dest-text')).toContainText('Bravo');
+    expect((await page.evaluate(()=>TripTools.get())).pending.at(-1).name).toContain('Alpha');
+    expect(state.errors).toEqual([]);
+});
+test('live stop stays pending until Insert, cancel keeps route, then confirmed stop retains final',async({page},testInfo)=>{
+    test.setTimeout(50000);
+    const state=await fixtures(page,{brokenMap:true});
+    await page.setViewportSize({width:360,height:640});
+    await page.route('https://router.project-osrm.org/**',async r=>{
+        const u=new URL(r.request().url());if(u.searchParams.get('alternatives')!=='false')return r.fallback();
+        const coordinates=decodeURIComponent(u.pathname.split('/').at(-1)).split(';').map(p=>p.split(',').map(Number));
+        const legs=coordinates.slice(1).map(()=>({steps:[]}));
+        return r.fulfill({json:{code:'Ok',waypoints:coordinates.map(location=>({location,distance:0})),routes:[{duration:120*legs.length,distance:1000*legs.length,geometry:{coordinates},legs}]}});
+    });
+    await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.locator('#btn-map-start-nav').click();await establishReliableGuidance(page);
+    await page.screenshot({path:testInfo.outputPath('en-live.png')});
+    await page.evaluate(()=>{
+        window.Capacitor={Plugins:{VoiceInput:{recognize:async o=>({text:o.command?(TTSVoice.isMuted()?'unmute':'음소거'):''})}}};
+    });
+    const muted=await page.evaluate(()=>TTSVoice.isMuted());
+    for(const expected of [!muted,muted]){
+        await page.locator('#drive-mic').click();
+        await expect.poll(()=>page.evaluate(()=>TTSVoice.isMuted())).toBe(expected);
+    }
+    for(const action of ['keep','insert']){
+        await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-add-stop').click();
+        await page.locator('#destination-input').fill('Bravo');await page.locator('#destination-results [role=option]').first().click();
+        await page.locator('#btn-review-confirm').click();await page.evaluate(()=>testGps.emit({speed:0}));
+        await expect(page.locator('#stop-insert')).toBeEnabled({timeout:9000});
+        expect(await page.evaluate(()=>TripTools.get())).toBeNull();
+        await expect(page.locator('#bar-dest-text')).toContainText('Alpha');
+        await page.screenshot({path:testInfo.outputPath('en-detour.png')});
+        await page.locator('#stop-'+action).click();
+    }
+    await expect.poll(()=>page.evaluate(()=>TripTools.get()?.pending[0].name),{timeout:8000}).toContain('Alpha');
+    await expect(page.locator('#bar-dest-text')).toContainText('Bravo');
+    expect(state.errors).toEqual([]);
+});
+
+test('glare profile requires opt-in and persists locally until reset',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    expect(await page.evaluate(()=>DriverProfile.get().on)).toBe(false);
+    await page.evaluate(()=>{
+        document.getElementById('profile-enable').click();
+        const v=document.getElementById('profile-vehicle');v.value='suv';v.dispatchEvent(new Event('change'));
+    });
+    await page.reload();
+    expect(await page.evaluate(()=>DriverProfile.get())).toMatchObject({on:true,vehicle:'suv',eye:1.55});
+    await page.locator('#glare-profile button').last().evaluate(b=>b.click());
+    expect(await page.evaluate(()=>DriverProfile.get())).toMatchObject({on:false,eye:1.5});
     expect(state.errors).toEqual([]);
 });

@@ -7,7 +7,7 @@
         const prepareDistance=Math.max(350,limits.prepare);
         const phase=distance<=limits.execute?'execute':distance<=prepareDistance?'prepare':'approach';
         const l=turn.lanes,valid=l&&Number.isInteger(l.total)&&l.total>0&&l.total<=12&&Array.isArray(l.valid)&&l.valid.length>0&&l.valid.every(n=>Number.isInteger(n)&&n>=1&&n<=l.total);
-        const following=turn.following&&turn.following.distanceAfter>=0&&turn.following.distanceAfter<=180&&distance<=prepareDistance?turn.following:null;
+        const following=turn.following&&turn.following.distanceAfter>=0&&turn.following.distanceAfter<=Math.min(300,Math.max(180,(speed||0)/3.6*20))&&distance<=prepareDistance?turn.following:null;
         const sign=[turn.exits?(ko?`${turn.exits}번 출구`:`Exit ${turn.exits}`):'',turn.ref,phase==='approach'?turn.destinations:''].filter(Boolean).map(v=>String(v).slice(0,120)).join(' · ');
         return {phase,lanes:phase==='prepare'&&valid?l:null,following,sign,compact:phase==='execute'};
     }

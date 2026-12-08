@@ -19,7 +19,6 @@ window.I18n = (function () {
             recordStart: '주행 기록 시작', recordStop: '기록 중지',
             docTitle: "SolarLess Navi | 햇빛을 피하는 스마트 내비게이션",
             logoTagline: "햇빛을 피하는 스마트 내비게이션",
-            shadedRestBtn: "그늘 쉼터",
             searchTitle: "어디로 가시나요?",
             searchSub: "NREL 태양 위치·Bird 기준·기상예보와 장면 차광으로 실험용 노출 지표를 계산합니다.",
             originLabel: "출발지",
@@ -99,7 +98,6 @@ window.I18n = (function () {
             updateDownloadBtn: "지금 업데이트 다운로드",
             updateLaterBtn: "나중에 하기",
             titleHome: "홈 / 출발지 검색",
-            titleShadedRest: "근처 5분 그늘 쉼터/주차장 경유지 찾기",
             titleLangToggle: "언어 즉시 전환 (한국어 <-> English)",
             titleVoiceToggle: "음성 안내 켜기/끄기",
             titleGpsWarning: "GPS 신호 탐색 중 / 미연결",
@@ -168,7 +166,6 @@ window.I18n = (function () {
             recordStart: 'Record drive', recordStop: 'Stop recording',
             docTitle: "SolarLess Navi | Smart Solar-Glare Avoidance Navigation",
             logoTagline: "Mobile Sun & Glare-Aware Navigation",
-            shadedRestBtn: "Shaded Rest",
             searchTitle: "Where to go?",
             searchSub: "Uses NREL solar position, the Bird baseline, weather forecasts, and scene occlusion for experimental exposure estimates.",
             originLabel: "Origin",
@@ -238,8 +235,8 @@ window.I18n = (function () {
             recenterToastTitle: "📍 Recenter Map",
             recenterToastSub: "Recentering map to vehicle in 3s.",
             recenterNow: "Recenter Now",
-            compassHeading: "HEADING-UP",
-            compassNorth: "NORTH-UP",
+            compassHeading: "Follow",
+            compassNorth: "North",
             mapLayerSubtitle: "🗺️ Map Layer Settings",
             rerouteConfirm: "🔄 Change navigation guidance to the selected route?",
             rerouteBtn: "Reroute to Selected",
@@ -248,7 +245,6 @@ window.I18n = (function () {
             updateDownloadBtn: "Download Update Now",
             updateLaterBtn: "Remind Me Later",
             titleHome: "Home / Search Location",
-            titleShadedRest: "Find nearby shaded parking / rest spot",
             titleLangToggle: "Toggle Language (Korean <-> English)",
             titleVoiceToggle: "Turn Voice Guidance On/Off",
             titleGpsWarning: "Searching GPS signal / Disconnected",
@@ -372,7 +368,6 @@ window.I18n = (function () {
         if (settingsButton) settingsButton.setAttribute('aria-label', currentLang.startsWith('ko') ? '설정' : 'Settings');
         // Title Attributes
         setElemTitle('btn-header-home', dict.titleHome);
-        setElemTitle('btn-find-shaded-rest', dict.titleShadedRest);
         setElemTitle('btn-toggle-lang', dict.titleLangToggle);
         setElemTitle('btn-toggle-voice', dict.titleVoiceToggle);
         setElemTitle('gps-warning-icon', dict.titleGpsWarning);
@@ -384,7 +379,6 @@ window.I18n = (function () {
         setElemTitle('btn-recenter-gps', dict.titleRecenterGps);
 
         setElemText('logo-tagline-text', dict.logoTagline);
-        setElemHtml('btn-find-shaded-rest', `<i class="fa-solid fa-umbrella"></i> <span>${dict.shadedRestBtn}</span>`);
         setElemText('search-modal-title', dict.searchTitle);
         setElemText('search-modal-sub', dict.searchSub);
         setElemHtml('origin-label-text', `<i class="fa-solid fa-circle-dot"></i> ${dict.originLabel}`);
@@ -473,7 +467,6 @@ window.I18n = (function () {
         setElemText('road-badge-toll-text', dict.roadBadgeToll);
         setElemText('road-badge-tollbooth-text', dict.roadBadgeTollbooth);
 
-        setElemText('shaded-rest-btn-text', dict.shadedRestBtnText);
         setElemTitle('btn-use-gps', dict.titleUseGps);
 
         const timeDisp = document.getElementById('time-display-text');
