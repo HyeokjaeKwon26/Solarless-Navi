@@ -1,6 +1,6 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.50](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SolarLessNavi-1.3.50.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.50)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
@@ -44,13 +44,15 @@
 
 ## 설치와 업데이트
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1.3.50에서는 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
+
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SolarLessNavi-1.3.50.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면의 손잡이를 아래로 내려 자유 주행을 시작합니다.
-3. 이후에는 앱 시작 시 새 버전을 확인합니다. 설정의 **업데이트 확인**에서도 직접 확인할 수 있습니다. 정차 후 안내를 종료하고 Android 설치 화면에서 승인하세요.
+3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -71,6 +73,22 @@
 - **도착 후**　안내가 끝나면 자유 주행이 이어집니다. 안전하게 정차한 뒤 주차 위치를 저장하거나 다음 경유지로 출발할 수 있습니다. 자유 주행을 종료하면 휴대폰의 화면 꺼짐 설정이 다시 적용됩니다.
 
 > 눈부심과 그늘은 모델 추정치입니다. 공개 교통 정보는 지역과 시점에 따라 제한됩니다. 주행 중 빠른 대안 비교에서는 두 경로에 같은 시각과 기상 조건을 적용하며 건물·지형 차폐를 새로 계산하지 않습니다. 운전 중에는 도로 상황과 현장 표지를 우선하세요.
+
+## 1.3.50 검증
+
+[배포 검증 기록](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/47959437458) · [실기기 확인 항목](docs/APP_UPDATES.md#1350-실기기-확인-목록)
+
+단위 시험 451건, 합성 주행 회귀 시험 2건, Android 단위 시험·빌드·린트가 통과했습니다. 같은 브라우저 시험 150건을 웹 소스와 APK용 파일에서 각각 실행해 모두 통과했습니다.
+
+같은 모의 GPS로 자유 주행과 목적지 안내를 각각 시작하고 이동 후 12초간 정차했습니다. 각 버전의 웹 화면에서 Android와 업데이트 서버의 응답을 모의하고, 도로 규칙 조회 오류도 발생시켰습니다.
+
+| 확인 항목 | 1.3.48 | 1.3.49 | 1.3.50 |
+| --- | --- | --- | --- |
+| 안내를 유지한 채 정차 후 다운로드 가능 | 0/2 | 0/2 | 2/2 |
+| 도로 정보 오류가 안내 화면을 가린 경우 | 2/2 | 2/2 | 0/2 |
+| 설정의 주행 진단에서 오류 확인 가능 | 0/2 | 0/2 | 2/2 |
+
+두 언어와 두 설정 보기에서 화면 크기 네 가지를 점검했습니다. 16개 조합 모두 설정 패널이 가로로 넘치지 않았고 상단 버튼 높이는 44 CSS px 이상이었습니다. 실제 단말의 GPS 정차 판정과 Android 설치 화면은 별도 확인 대상입니다.
 
 ## 1.3.49 검증
 
@@ -319,11 +337,11 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.49](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.49/SolarLessNavi-1.3.49.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.49)
+**[Download the signed Android APK · 1.3.50](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.50/SolarLessNavi-1.3.50.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.50)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
-Open the APK on Android and approve installation. Future releases appear at startup or under **Check for updates** in settings. To drive without a destination, pull down the search sheet. After arrival, free drive keeps the display awake until you end it.
+Open the APK on Android and approve installation. New versions appear at startup or under **Settings → Updates**. From 1.3.50, once parked and stationary for 10 seconds with a GPS fix, you can download while guidance continues. Confirm separately to end guidance and install. On older builds, end free drive first or install the signed APK over your existing app. To drive without a destination, pull down the search sheet. After arrival, free drive keeps the display awake until you end it.
 
 Version 1.3.49 fixes the shifted map after returning from 3D to 2D and separates road numbers from street names. During guidance a dashed pink line marks a possible alternative. Only **Switch** changes your route. **Keep** or 25 seconds without a response leaves guidance unchanged. The app checks for regular alternatives at most three times per session, at least five minutes apart. It pauses proposals near turns, during weak GPS reception and in power-saving or picture-in-picture mode.
 
