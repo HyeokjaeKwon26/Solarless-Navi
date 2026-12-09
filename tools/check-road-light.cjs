@@ -1,7 +1,10 @@
-// node tools/check-road-light.cjs DIRECTORY [--fetch]  (only pinned Northeast scene packs)
+// node tools/check-road-light.cjs DIRECTORY [--fetch]  [--region=NE|MW|SO|WE|KR]  (pinned packs only)
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto');
 const assert=require('node:assert/strict');
-const zone='us-northeast',dir=process.argv[2]||'dist-release/light-check';
+const id=process.argv.find(x=>x.startsWith('--region='))?.slice(9);
+const zone=id?{NE:'us-northeast',MW:'us-midwest',SO:'us-south',WE:'us-west',KR:'kr'}[id]:'us-northeast';
+assert.ok(zone,'Unsupported region');
+const dir=process.argv[2]||'dist-release/light-check';
 const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
 const local=path.resolve(dir),cache=path.join(local,'packs');
 fs.mkdirSync(cache,{recursive:true});
@@ -45,8 +48,30 @@ global.fetch=async url=>{
 };
 
 const R=ShadowRouter;
-const starts=['2026-12-06T20:01:00Z','2026-12-06T19:31:00Z','2026-12-06T20:31:00Z',
+const localStarts=['2026-12-06T20:01:00Z','2026-12-06T19:31:00Z','2026-12-06T20:31:00Z',
     '2026-11-15T20:01:00Z','2026-12-21T20:01:00Z','2026-09-21T21:01:00Z'];
+// Hold out the longest maneuver in the first short route of each region.
+// End on the last original vertex within 2.5 km. Keep the original average speed.
+function testCases(){
+    if(!id)return {roads:require('../docs/data/light-sections.json').roads,starts:localStarts};
+    const summer={NE:-4,MW:-5,SO:-4,WE:-7,KR:9}[id];
+    const starts=[[12,8,9],[12,8,15],[10,1,17]].map(([m,d,h])=>new Date(Date.UTC(2026,m-1,d,h-summer+(id!=='KR'&&m===12?1:0))).toISOString());
+    const a=require('../docs/data/us-route-candidates.json');
+    const k=require('../docs/data/kr-scene-comparison-2026-10-27.json');
+    const r=(id==='KR'?Object.values(k.candidateArchive)[0]:a.routes[id+'-S'])[0];
+    const step=structuredClone([...r.legs[0].steps].sort((a,b)=>b.distance-a.distance)[0]);
+    const c=step.geometry.coordinates;
+    let len=0,j=1;
+    for(;j<c.length;j++){
+      const s=R.calculateDistanceMeters(c[j-1][1],c[j-1][0],c[j][1],c[j][0]);
+      if(len+s>2500)break;
+      len+=s;
+    }
+    step.geometry.coordinates=c.slice(0,j);
+    step.duration*=len/step.distance;
+    step.distance=len;
+    return {roads:[step],starts};
+}
 const solar=(ms,lat,lon)=>SunCalc.getPosition(new Date(ms),lat,lon);
 function values(points,axis,segments){
     let i=0;
@@ -65,9 +90,10 @@ async function run(b,start){
     const old=R.buildPrecisionAnalysisGeometry({geometry:b.geometry,legs:[{steps:[b]}]},{steps:[b]});
     const axis=[0];
     for(let i=1;i<raw.length;i++)axis.push(axis[i-1]+R.calculateDistanceMeters(raw[i-1][1],raw[i-1][0],raw[i][1],raw[i][0]));
-    const scene=await SceneShadow.fetchPrecomputedSceneForRoute(old.coordinates,{
+    const rawScene=await SceneShadow.fetchPrecomputedSceneForRoute(old.coordinates,{
         dateObj,durationSec,timeLookup:R.buildStepTimeLookup(old.coordinates,[b],durationSec),
         precomputedManifestUrl:manifestUrl,precomputedPackRetryCount:0,maxRouteMeters:250000});
+    const scene=SceneShadow.withRouteTunnels(rawScene,[b]);
     assert.ok(scene?.origin&&scene.precisionReady!==false,JSON.stringify(errors));
     const input={axis,raw,times:Array.from(R.buildStepTimeLookup(raw,[b],durationSec)),anchors:old.distances};
     const before=R.analyzeRouteSegments(old.coordinates,dateObj,durationSec,[b],scene,null);
@@ -89,14 +115,25 @@ async function run(b,start){
     const nodes=RoadLight.boundaries(dense.length,osm);
     const edges=[0,...nodes.slice(1).map((n,i)=>(n.m+nodes[i].m)/2),dense.length];
     const adaptiveOsm=values(points,edges,nodes.map(n=>n.hit));
-    const older=values(points,old.distances,before.segments);
+    const oldControl=values(points,old.distances,before.segments);
+    // Replay 1.3.53's 14 m proximity rule at either endpoint. This intentionally
+    // includes non-road tunnels so pre-existing false shade is counted.
+    const older=values(points,old.distances,before.segments.map((s,i)=>{
+        const covered=rawScene.segmentCoverage?.[i]||rawScene.coverage;
+        if(!covered?.tunnels)return s;
+        const ends=[s.p1,s.p2].map(([lat,lon])=>SceneShadow.projectPoint(lat,lon,rawScene.origin));
+        const nearby=rawScene.tunnels?.some(t=>ends.some(p=>SceneShadow.distanceToPolyline(p,t.line)<14));
+        return nearby?{shadeState:'confirmed-shade'}:s;
+    }));
     const newer=values(points,after.meta.distances,after.hits);
-    return {road:b.name,start,points:points.length,before:diff(older,reference),after:diff(newer,reference),
-        oldOsm:diff(older,referenceOsm),adaptiveOsm:diff(adaptiveOsm,referenceOsm),oldProbes:before.segments.length,probes:after.meta.probes,sideRays:after.meta.sideRays,gridPoints:after.meta.gridPoints};
+    const counts=states=>states.reduce((c,v)=>{c[v]=(c[v]||0)+1;return c;},{});
+    return {road:b.name,start,reference:counts(reference),predicted:counts(newer),legacy:counts(older),points:points.length,before:diff(older,reference),after:diff(newer,reference),
+        oldOsm:diff(oldControl,referenceOsm),adaptiveOsm:diff(adaptiveOsm,referenceOsm),oldProbes:before.segments.length,probes:after.meta.probes,sideRays:after.meta.sideRays,gridPoints:after.meta.gridPoints};
 }
 (async()=>{
     const rows=[];
-    for(const b of require('../docs/data/light-sections.json').roads){
+    const {roads,starts}=testCases();
+    for(const b of roads){
         for(const start of starts)rows.push(await run(b,start));
     }
     assert.deepEqual(errors,[]);
@@ -107,6 +144,6 @@ async function run(b,start){
         unstableShade:[total(r=>r.before.shadeVsOther),total(r=>r.after.shadeVsOther)],
         probes:total(r=>r.probes),sideRays:total(r=>r.sideRays),gridPoints:total(r=>r.gridPoints)};
     console.log(JSON.stringify(summary));
-    fs.writeFileSync(path.join(local,'light-check.json'),JSON.stringify({summary,used,rows},null,2)+'\n');
-    assert.ok(summary.after<summary.before&&summary.unstableShade[1]<=summary.unstableShade[0]);
+    fs.writeFileSync(path.join(local,id?'external-'+id+'.json':'light-check.json'),JSON.stringify({summary,used,rows},null,2)+'\n');
+    if(!id)assert.ok(summary.after<summary.before&&summary.unstableShade[1]<=summary.unstableShade[0]);
 })().catch(e=>{console.error(e);process.exitCode=1});

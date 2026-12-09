@@ -890,7 +890,9 @@ test('scene occlusion reports building and tunnel sources without fabricating ge
         terrainSamples: [],
         terrainProfiles: []
     };
-    const blocked = SceneShadow.getSegmentOcclusion([0, 0], [0.00001, 0], { altitude: 10, azimuth: 90 }, scene, 0);
+    const road = SceneShadow.withRouteTunnels(scene,[{tunnel:true,geometry:{coordinates:[[0,0],[0,.0001]]}}]);
+    const blocked = SceneShadow.getSegmentOcclusion([0, 0], [0.00001, 0], { altitude: 10, azimuth: 90 }, road, 0);
+    assert.equal(SceneShadow.getSegmentOcclusion([0,0],[0.00001,0],{altitude:10,azimuth:90},scene,0).source,'building');
     assert.equal(blocked.source, 'tunnel');
     const buildingScene = { ...scene, tunnels: [] };
     const buildingBlocked = SceneShadow.getSegmentOcclusion([0, 0], [0.00001, 0], { altitude: 10, azimuth: 90 }, buildingScene, 0);
@@ -1964,11 +1966,13 @@ test('confirmed shade time is reported against the whole route, not only covered
         terrainSamples: [],
         terrainProfiles: []
     };
-    const main = ShadowRouter.analyzeRouteSegments(coordinates, new Date('2026-06-21T12:00:00Z'), 100, null, scene);
+    const steps=[{tunnel:true,geometry:{coordinates:coordinates.slice(0,2)},duration:50},
+        {geometry:{coordinates:coordinates.slice(1)},duration:50}];
+    const main = ShadowRouter.analyzeRouteSegments(coordinates, new Date('2026-06-21T12:00:00Z'), 100, steps, scene);
     const worker = runSolarWorkerMessage({
         id: 'shade-time-denominator', coordinates,
         startTimestamp: new Date('2026-06-21T12:00:00Z').getTime(),
-        durationSec: 100, timeLookup: [0, 50, 100], scene
+        durationSec: 100, timeLookup: [0, 50, 100], scene:SceneShadow.withRouteTunnels(scene,steps)
     });
     assert.equal(main.confirmedShadeTimeRatio, 0.5);
     assert.equal(main.confirmedShadeWithinSceneTimeRatio, 1);

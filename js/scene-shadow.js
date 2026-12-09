@@ -1983,6 +1983,42 @@
         return (scene && scene.coverage) || { buildings: false, terrain: false, tunnels: false };
     }
 
+    // Old scene packs also contain railways, footways and covered structures.
+    // Require an independently labelled stretch of the actual driving route.
+    function withRouteTunnels(scene,steps){
+        if(!scene?.origin||!scene.tunnels?.length||scene.roadTunnelLines)return scene;
+        const roadTunnelLines=[];
+        const labelled=o=>o?.tunnel===true||o?.tunnel==='yes'||
+            (Array.isArray(o?.classes)&&o.classes.some(c=>String(c).toLowerCase()==='tunnel'));
+        for(const step of Array.isArray(steps)?steps:[]){
+            const coords=step?.geometry?.coordinates;
+            if(!Array.isArray(coords)||coords.length<2)continue;
+            const crossings=Array.isArray(step.intersections)?step.intersections:[];
+            if(!labelled(step)&&!crossings.some(labelled))continue;
+            const line=coords.map(([x,y])=>projectPoint(y,x,scene.origin));
+            if(labelled(step)){roadTunnelLines.push(line);continue;}
+            // Intersection classes describe only the outgoing stretch. Do not
+            // extend a single tunnel flag to the whole maneuver or past its exit.
+            let cursor=0;
+            const indices=crossings.map(c=>{
+                if(!Array.isArray(c?.location))return -1;
+                const p=projectPoint(c.location[1],c.location[0],scene.origin);
+                let best=6,found=-1;
+                for(let i=cursor;i<line.length;i++){
+                    const d=Math.hypot(line[i].x-p.x,line[i].y-p.y);
+                    if(d<best){best=d;found=i;if(d<.1)break;}
+                }
+                if(found>=0)cursor=found;
+                return found;
+            });
+            crossings.forEach((c,i)=>{
+                const start=indices[i],end=indices[i+1]??line.length-1;
+                if(labelled(c)&&start>=0&&end>start)roadTunnelLines.push(line.slice(start,end+1));
+            });
+        }
+        return {...scene,roadTunnelLines,tunnels:roadTunnelLines.length?scene.tunnels:[]};
+    }
+
     function getSegmentOcclusion(p1, p2, sunPosition, scene, segmentIndex) {
         if (!scene || !sunPosition || !finite(sunPosition.altitude) || !finite(sunPosition.azimuth)) return null;
         if (sunPosition.altitude <= -6) return { shadeScore: 1, occlusionRatio: 1, shadeState: 'night', source: 'night', buildingBlocked: false, terrainBlocked: false, tunnel: false };
@@ -1999,13 +2035,9 @@
         const slope = Math.tan(Number(sunPosition.altitude) * RAD);
         const lowSun = sunPosition.altitude > 0 && sunPosition.altitude <= 20;
         const offset = lowSun ? 3 : 0;
-        let tunnel = false;
-        for (const tunnelData of segmentCoverage.tunnels ? (scene.tunnels || []) : []) {
-            if (distanceToPolyline(point, tunnelData.line) < 14 || distanceToPolyline(projectPoint(Number(p2[0]), Number(p2[1]), origin), tunnelData.line) < 14) {
-                tunnel = true;
-                break;
-            }
-        }
+        const tunnel = segmentCoverage.tunnels &&
+            scene.roadTunnelLines?.some(line=>distanceToPolyline(point,line)<5) &&
+            scene.tunnels?.some(t=>distanceToPolyline(point,t.line)<8);
         if (tunnel) return { shadeScore: 1, occlusionRatio: 1, shadeState: 'confirmed-shade', source: 'tunnel', buildingBlocked: false, terrainBlocked: false, tunnel: true };
 
         let buildingBlocked = false;
@@ -2171,7 +2203,7 @@
         findNearestTerrainSample,
         fetchPrecomputedSceneForRoute,
         fetchSceneForRoute,
-        getSegmentOcclusion,
+        getSegmentOcclusion, withRouteTunnels, distanceToPolyline,
         calculateRouteLengthMeters,
         getCacheStats: () => ({
             overpass: overpassCache.size,

@@ -2,23 +2,23 @@
   "summary": {
     "cases": 24,
     "points": 17772,
-    "before": 5931,
-    "after": 520,
+    "before": 5962,
+    "after": 508,
     "osmControl": [
-      4826,
-      348
+      4657,
+      338
     ],
     "shadeVsClear": [
-      76,
-      6
+      94,
+      0
     ],
     "unstableShade": [
-      414,
-      36
+      525,
+      22
     ],
-    "probes": 3235,
-    "sideRays": 274,
-    "gridPoints": 1368
+    "probes": 3189,
+    "sideRays": 270,
+    "gridPoints": 1386
   },
   "used": {
     "b0a78f54648556f09541262b898ce9e851c5ddb11de22dfc19d22e325a17b947": 5205884,
@@ -30,74 +30,119 @@
     {
       "road": "Beacon Street",
       "start": "2026-12-06T20:01:00Z",
+      "reference": {
+        "uncertain": 952,
+        "confirmed-shade": 122,
+        "confirmed-clear": 190
+      },
+      "predicted": {
+        "uncertain": 976,
+        "confirmed-shade": 121,
+        "confirmed-clear": 167
+      },
+      "legacy": {
+        "uncertain": 776,
+        "confirmed-shade": 125,
+        "confirmed-clear": 363
+      },
       "points": 1264,
       "before": {
-        "different": 485,
+        "different": 469,
         "shadeVsClear": 19,
         "shadeVsOther": 57
       },
       "after": {
-        "different": 44,
+        "different": 42,
         "shadeVsClear": 0,
-        "shadeVsOther": 2
+        "shadeVsOther": 1
       },
       "oldOsm": {
-        "different": 421,
+        "different": 405,
         "shadeVsClear": 30,
         "shadeVsOther": 50
       },
       "adaptiveOsm": {
-        "different": 34,
+        "different": 32,
         "shadeVsClear": 0,
-        "shadeVsOther": 1
+        "shadeVsOther": 0
       },
       "oldProbes": 51,
-      "probes": 213,
+      "probes": 207,
       "sideRays": 54,
       "gridPoints": 207
     },
     {
       "road": "Beacon Street",
       "start": "2026-12-06T19:31:00Z",
+      "reference": {
+        "uncertain": 816,
+        "confirmed-shade": 88,
+        "confirmed-clear": 360
+      },
+      "predicted": {
+        "uncertain": 850,
+        "confirmed-shade": 92,
+        "confirmed-clear": 322
+      },
+      "legacy": {
+        "uncertain": 525,
+        "confirmed-shade": 100,
+        "confirmed-clear": 639
+      },
       "points": 1264,
       "before": {
-        "different": 393,
+        "different": 377,
         "shadeVsClear": 0,
         "shadeVsOther": 25
       },
       "after": {
-        "different": 68,
+        "different": 66,
         "shadeVsClear": 0,
-        "shadeVsOther": 5
+        "shadeVsOther": 4
       },
       "oldOsm": {
-        "different": 262,
+        "different": 246,
         "shadeVsClear": 2,
         "shadeVsOther": 17
       },
       "adaptiveOsm": {
-        "different": 18,
+        "different": 16,
         "shadeVsClear": 0,
-        "shadeVsOther": 3
+        "shadeVsOther": 2
       },
       "oldProbes": 51,
-      "probes": 226,
+      "probes": 220,
       "sideRays": 43,
       "gridPoints": 220
     },
     {
       "road": "Beacon Street",
       "start": "2026-12-06T20:31:00Z",
+      "reference": {
+        "confirmed-shade": 262,
+        "uncertain": 929,
+        "confirmed-clear": 73
+      },
+      "predicted": {
+        "confirmed-shade": 259,
+        "uncertain": 930,
+        "confirmed-clear": 75
+      },
+      "legacy": {
+        "confirmed-shade": 275,
+        "uncertain": 876,
+        "confirmed-clear": 113
+      },
       "points": 1264,
       "before": {
-        "different": 188,
+        "different": 185,
         "shadeVsClear": 0,
-        "shadeVsOther": 50
+        "shadeVsOther": 47
       },
       "after": {
-        "different": 13,
+        "different": 9,
         "shadeVsClear": 0,
-        "shadeVsOther": 4
+        "shadeVsOther": 1
       },
       "oldOsm": {
         "different": 164,
@@ -110,274 +155,406 @@
         "shadeVsOther": 3
       },
       "oldProbes": 51,
-      "probes": 182,
-      "sideRays": 93,
-      "gridPoints": 178
+      "probes": 176,
+      "sideRays": 89,
+      "gridPoints": 176
     },
     {
       "road": "Beacon Street",
       "start": "2026-11-15T20:01:00Z",
+      "reference": {
+        "uncertain": 805,
+        "confirmed-clear": 428,
+        "confirmed-shade": 31
+      },
+      "predicted": {
+        "uncertain": 799,
+        "confirmed-clear": 423,
+        "confirmed-shade": 42
+      },
+      "legacy": {
+        "uncertain": 576,
+        "confirmed-clear": 613,
+        "confirmed-shade": 75
+      },
       "points": 1264,
       "before": {
-        "different": 445,
+        "different": 429,
         "shadeVsClear": 20,
         "shadeVsOther": 52
       },
       "after": {
-        "different": 54,
+        "different": 52,
         "shadeVsClear": 0,
-        "shadeVsOther": 15
+        "shadeVsOther": 14
       },
       "oldOsm": {
-        "different": 261,
+        "different": 245,
         "shadeVsClear": 23,
         "shadeVsOther": 35
       },
       "adaptiveOsm": {
-        "different": 23,
+        "different": 21,
         "shadeVsClear": 0,
-        "shadeVsOther": 4
+        "shadeVsOther": 3
       },
       "oldProbes": 51,
-      "probes": 233,
+      "probes": 227,
       "sideRays": 32,
       "gridPoints": 227
     },
     {
       "road": "Beacon Street",
       "start": "2026-12-21T20:01:00Z",
+      "reference": {
+        "uncertain": 978,
+        "confirmed-shade": 125,
+        "confirmed-clear": 161
+      },
+      "predicted": {
+        "uncertain": 988,
+        "confirmed-shade": 127,
+        "confirmed-clear": 149
+      },
+      "legacy": {
+        "uncertain": 801,
+        "confirmed-shade": 125,
+        "confirmed-clear": 338
+      },
       "points": 1264,
       "before": {
-        "different": 408,
+        "different": 392,
         "shadeVsClear": 5,
         "shadeVsOther": 44
       },
       "after": {
-        "different": 36,
+        "different": 34,
         "shadeVsClear": 0,
-        "shadeVsOther": 3
+        "shadeVsOther": 2
       },
       "oldOsm": {
-        "different": 334,
+        "different": 318,
         "shadeVsClear": 13,
         "shadeVsOther": 38
       },
       "adaptiveOsm": {
-        "different": 24,
+        "different": 22,
         "shadeVsClear": 0,
-        "shadeVsOther": 1
+        "shadeVsOther": 0
       },
       "oldProbes": 51,
-      "probes": 203,
+      "probes": 197,
       "sideRays": 52,
       "gridPoints": 197
     },
     {
       "road": "Beacon Street",
       "start": "2026-09-21T21:01:00Z",
+      "reference": {
+        "confirmed-clear": 722,
+        "uncertain": 542
+      },
+      "predicted": {
+        "confirmed-clear": 732,
+        "uncertain": 532
+      },
+      "legacy": {
+        "confirmed-clear": 1164,
+        "uncertain": 100
+      },
       "points": 1264,
       "before": {
-        "different": 458,
+        "different": 442,
         "shadeVsClear": 0,
         "shadeVsOther": 0
       },
       "after": {
-        "different": 34,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "different": 32,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldOsm": {
-        "different": 48,
+        "different": 32,
         "shadeVsClear": 0,
         "shadeVsOther": 0
       },
       "adaptiveOsm": {
-        "different": 2,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "different": 0,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldProbes": 51,
-      "probes": 194,
+      "probes": 188,
       "sideRays": 0,
       "gridPoints": 188
     },
     {
       "road": "Chestnut Hill Avenue",
       "start": "2026-12-06T20:01:00Z",
+      "reference": {
+        "confirmed-clear": 388,
+        "uncertain": 281
+      },
+      "predicted": {
+        "confirmed-clear": 406,
+        "uncertain": 263
+      },
+      "legacy": {
+        "confirmed-clear": 250,
+        "uncertain": 369,
+        "confirmed-shade": 50
+      },
       "points": 669,
       "before": {
-        "different": 321,
-        "shadeVsClear": 3,
-        "shadeVsOther": 31
+        "different": 340,
+        "shadeVsClear": 4,
+        "shadeVsOther": 50
       },
       "after": {
-        "different": 39,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "different": 38,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldOsm": {
-        "different": 287,
-        "shadeVsClear": 23,
-        "shadeVsOther": 31
+        "different": 274,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "adaptiveOsm": {
         "different": 29,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldProbes": 29,
       "probes": 143,
       "sideRays": 0,
-      "gridPoints": 23
+      "gridPoints": 28
     },
     {
       "road": "Chestnut Hill Avenue",
       "start": "2026-12-06T19:31:00Z",
+      "reference": {
+        "confirmed-clear": 393,
+        "uncertain": 276
+      },
+      "predicted": {
+        "confirmed-clear": 406,
+        "uncertain": 263
+      },
+      "legacy": {
+        "confirmed-clear": 250,
+        "uncertain": 369,
+        "confirmed-shade": 50
+      },
       "points": 669,
       "before": {
-        "different": 339,
-        "shadeVsClear": 7,
-        "shadeVsOther": 31
+        "different": 358,
+        "shadeVsClear": 9,
+        "shadeVsOther": 50
       },
       "after": {
-        "different": 38,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "different": 37,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldOsm": {
-        "different": 312,
-        "shadeVsClear": 24,
-        "shadeVsOther": 31
+        "different": 295,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "adaptiveOsm": {
-        "different": 34,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "different": 37,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldProbes": 29,
-      "probes": 142,
+      "probes": 140,
       "sideRays": 0,
-      "gridPoints": 23
+      "gridPoints": 26
     },
     {
       "road": "Chestnut Hill Avenue",
       "start": "2026-12-06T20:31:00Z",
+      "reference": {
+        "confirmed-clear": 291,
+        "uncertain": 378
+      },
+      "predicted": {
+        "confirmed-clear": 281,
+        "uncertain": 388
+      },
+      "legacy": {
+        "confirmed-clear": 175,
+        "uncertain": 444,
+        "confirmed-shade": 50
+      },
       "points": 669,
       "before": {
-        "different": 324,
+        "different": 343,
         "shadeVsClear": 3,
-        "shadeVsOther": 31
+        "shadeVsOther": 50
       },
       "after": {
-        "different": 18,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
-      },
-      "oldOsm": {
-        "different": 279,
-        "shadeVsClear": 21,
-        "shadeVsOther": 31
-      },
-      "adaptiveOsm": {
-        "different": 12,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
-      },
-      "oldProbes": 29,
-      "probes": 156,
-      "sideRays": 0,
-      "gridPoints": 22
-    },
-    {
-      "road": "Chestnut Hill Avenue",
-      "start": "2026-11-15T20:01:00Z",
-      "points": 669,
-      "before": {
-        "different": 334,
-        "shadeVsClear": 9,
-        "shadeVsOther": 31
-      },
-      "after": {
-        "different": 33,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
-      },
-      "oldOsm": {
-        "different": 301,
-        "shadeVsClear": 22,
-        "shadeVsOther": 31
-      },
-      "adaptiveOsm": {
-        "different": 29,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
-      },
-      "oldProbes": 29,
-      "probes": 151,
-      "sideRays": 0,
-      "gridPoints": 29
-    },
-    {
-      "road": "Chestnut Hill Avenue",
-      "start": "2026-12-21T20:01:00Z",
-      "points": 669,
-      "before": {
-        "different": 327,
-        "shadeVsClear": 3,
-        "shadeVsOther": 31
-      },
-      "after": {
-        "different": 27,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
-      },
-      "oldOsm": {
-        "different": 295,
-        "shadeVsClear": 23,
-        "shadeVsOther": 31
-      },
-      "adaptiveOsm": {
         "different": 20,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 263,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 11,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldProbes": 29,
       "probes": 149,
       "sideRays": 0,
-      "gridPoints": 23
+      "gridPoints": 20
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-11-15T20:01:00Z",
+      "reference": {
+        "confirmed-clear": 422,
+        "uncertain": 247
+      },
+      "predicted": {
+        "confirmed-clear": 416,
+        "uncertain": 253
+      },
+      "legacy": {
+        "confirmed-clear": 275,
+        "uncertain": 344,
+        "confirmed-shade": 50
+      },
+      "points": 669,
+      "before": {
+        "different": 353,
+        "shadeVsClear": 12,
+        "shadeVsOther": 50
+      },
+      "after": {
+        "different": 36,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 286,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 28,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 29,
+      "probes": 149,
+      "sideRays": 0,
+      "gridPoints": 32
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-12-21T20:01:00Z",
+      "reference": {
+        "confirmed-clear": 388,
+        "uncertain": 281
+      },
+      "predicted": {
+        "confirmed-clear": 391,
+        "uncertain": 278
+      },
+      "legacy": {
+        "confirmed-clear": 250,
+        "uncertain": 369,
+        "confirmed-shade": 50
+      },
+      "points": 669,
+      "before": {
+        "different": 346,
+        "shadeVsClear": 4,
+        "shadeVsOther": 50
+      },
+      "after": {
+        "different": 27,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 295,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 20,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 29,
+      "probes": 149,
+      "sideRays": 0,
+      "gridPoints": 28
     },
     {
       "road": "Chestnut Hill Avenue",
       "start": "2026-09-21T21:01:00Z",
+      "reference": {
+        "confirmed-clear": 450,
+        "uncertain": 219
+      },
+      "predicted": {
+        "confirmed-clear": 434,
+        "uncertain": 235
+      },
+      "legacy": {
+        "confirmed-clear": 343,
+        "confirmed-shade": 50,
+        "uncertain": 276
+      },
       "points": 669,
       "before": {
-        "different": 312,
-        "shadeVsClear": 7,
-        "shadeVsOther": 31
+        "different": 331,
+        "shadeVsClear": 18,
+        "shadeVsOther": 50
       },
       "after": {
-        "different": 23,
+        "different": 22,
         "shadeVsClear": 0,
-        "shadeVsOther": 1
+        "shadeVsOther": 0
       },
       "oldOsm": {
-        "different": 265,
-        "shadeVsClear": 15,
-        "shadeVsOther": 31
+        "different": 237,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "adaptiveOsm": {
-        "different": 11,
-        "shadeVsClear": 1,
-        "shadeVsOther": 1
+        "different": 10,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
       },
       "oldProbes": 29,
-      "probes": 145,
+      "probes": 146,
       "sideRays": 0,
-      "gridPoints": 31
+      "gridPoints": 37
     },
     {
       "road": "Lee Street",
       "start": "2026-12-06T20:01:00Z",
+      "reference": {
+        "uncertain": 342,
+        "confirmed-clear": 433
+      },
+      "predicted": {
+        "uncertain": 345,
+        "confirmed-clear": 430
+      },
+      "legacy": {
+        "uncertain": 425,
+        "confirmed-clear": 350
+      },
       "points": 775,
       "before": {
         "different": 209,
@@ -407,6 +584,18 @@
     {
       "road": "Lee Street",
       "start": "2026-12-06T19:31:00Z",
+      "reference": {
+        "uncertain": 210,
+        "confirmed-clear": 565
+      },
+      "predicted": {
+        "uncertain": 214,
+        "confirmed-clear": 561
+      },
+      "legacy": {
+        "uncertain": 275,
+        "confirmed-clear": 500
+      },
       "points": 775,
       "before": {
         "different": 135,
@@ -436,6 +625,18 @@
     {
       "road": "Lee Street",
       "start": "2026-12-06T20:31:00Z",
+      "reference": {
+        "uncertain": 552,
+        "confirmed-clear": 223
+      },
+      "predicted": {
+        "uncertain": 556,
+        "confirmed-clear": 219
+      },
+      "legacy": {
+        "uncertain": 600,
+        "confirmed-clear": 175
+      },
       "points": 775,
       "before": {
         "different": 124,
@@ -465,6 +666,18 @@
     {
       "road": "Lee Street",
       "start": "2026-11-15T20:01:00Z",
+      "reference": {
+        "uncertain": 330,
+        "confirmed-clear": 445
+      },
+      "predicted": {
+        "uncertain": 343,
+        "confirmed-clear": 432
+      },
+      "legacy": {
+        "uncertain": 375,
+        "confirmed-clear": 400
+      },
       "points": 775,
       "before": {
         "different": 267,
@@ -494,6 +707,18 @@
     {
       "road": "Lee Street",
       "start": "2026-12-21T20:01:00Z",
+      "reference": {
+        "uncertain": 321,
+        "confirmed-clear": 454
+      },
+      "predicted": {
+        "uncertain": 327,
+        "confirmed-clear": 448
+      },
+      "legacy": {
+        "uncertain": 400,
+        "confirmed-clear": 375
+      },
       "points": 775,
       "before": {
         "different": 275,
@@ -523,6 +748,18 @@
     {
       "road": "Lee Street",
       "start": "2026-09-21T21:01:00Z",
+      "reference": {
+        "confirmed-clear": 496,
+        "uncertain": 279
+      },
+      "predicted": {
+        "confirmed-clear": 500,
+        "uncertain": 275
+      },
+      "legacy": {
+        "confirmed-clear": 400,
+        "uncertain": 375
+      },
       "points": 775,
       "before": {
         "different": 272,
@@ -552,6 +789,18 @@
     {
       "road": "Clyde Street",
       "start": "2026-12-06T20:01:00Z",
+      "reference": {
+        "confirmed-clear": 205,
+        "uncertain": 49
+      },
+      "predicted": {
+        "confirmed-clear": 202,
+        "uncertain": 52
+      },
+      "legacy": {
+        "confirmed-clear": 179,
+        "uncertain": 75
+      },
       "points": 254,
       "before": {
         "different": 62,
@@ -581,6 +830,18 @@
     {
       "road": "Clyde Street",
       "start": "2026-12-06T19:31:00Z",
+      "reference": {
+        "confirmed-clear": 232,
+        "uncertain": 22
+      },
+      "predicted": {
+        "confirmed-clear": 232,
+        "uncertain": 22
+      },
+      "legacy": {
+        "confirmed-clear": 229,
+        "uncertain": 25
+      },
       "points": 254,
       "before": {
         "different": 41,
@@ -610,6 +871,18 @@
     {
       "road": "Clyde Street",
       "start": "2026-12-06T20:31:00Z",
+      "reference": {
+        "confirmed-clear": 191,
+        "uncertain": 63
+      },
+      "predicted": {
+        "confirmed-clear": 192,
+        "uncertain": 62
+      },
+      "legacy": {
+        "confirmed-clear": 179,
+        "uncertain": 75
+      },
       "points": 254,
       "before": {
         "different": 52,
@@ -639,6 +912,18 @@
     {
       "road": "Clyde Street",
       "start": "2026-11-15T20:01:00Z",
+      "reference": {
+        "confirmed-clear": 209,
+        "uncertain": 45
+      },
+      "predicted": {
+        "confirmed-clear": 210,
+        "uncertain": 44
+      },
+      "legacy": {
+        "confirmed-clear": 204,
+        "uncertain": 50
+      },
       "points": 254,
       "before": {
         "different": 73,
@@ -668,6 +953,18 @@
     {
       "road": "Clyde Street",
       "start": "2026-12-21T20:01:00Z",
+      "reference": {
+        "confirmed-clear": 204,
+        "uncertain": 50
+      },
+      "predicted": {
+        "confirmed-clear": 202,
+        "uncertain": 52
+      },
+      "legacy": {
+        "confirmed-clear": 179,
+        "uncertain": 75
+      },
       "points": 254,
       "before": {
         "different": 67,
@@ -697,6 +994,18 @@
     {
       "road": "Clyde Street",
       "start": "2026-09-21T21:01:00Z",
+      "reference": {
+        "confirmed-clear": 230,
+        "uncertain": 24
+      },
+      "predicted": {
+        "confirmed-clear": 232,
+        "uncertain": 22
+      },
+      "legacy": {
+        "confirmed-clear": 226,
+        "uncertain": 28
+      },
       "points": 254,
       "before": {
         "different": 20,

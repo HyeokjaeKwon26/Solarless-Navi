@@ -1,0 +1,793 @@
+[
+  {
+    "region": "NE",
+    "summary": {
+      "cases": 3,
+      "points": 3396,
+      "before": 1025,
+      "after": 40,
+      "osmControl": [
+        762,
+        42
+      ],
+      "shadeVsClear": [
+        185,
+        0
+      ],
+      "unstableShade": [
+        350,
+        0
+      ],
+      "probes": 567,
+      "sideRays": 70,
+      "gridPoints": 0
+    },
+    "used": {
+      "b0a78f54648556f09541262b898ce9e851c5ddb11de22dfc19d22e325a17b947": 5205884,
+      "d2d2fbf5f814cdea4276a03b42a5ff3262c11bfdfdda250d78b33ed735665c25": 4237614,
+      "392765cb450ff0a774ee606010e316190bfc3ef0a89dadf411a1ce84c2c1bc2f": 3824194
+    },
+    "rows": [
+      {
+        "road": "Huntington Avenue",
+        "start": "2026-12-08T14:00:00.000Z",
+        "reference": {
+          "uncertain": 556,
+          "confirmed-clear": 576
+        },
+        "predicted": {
+          "uncertain": 560,
+          "confirmed-clear": 572
+        },
+        "legacy": {
+          "uncertain": 641,
+          "confirmed-clear": 391,
+          "confirmed-shade": 100
+        },
+        "points": 1132,
+        "before": {
+          "different": 450,
+          "shadeVsClear": 61,
+          "shadeVsOther": 100
+        },
+        "after": {
+          "different": 18,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 364,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 18,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 49,
+        "probes": 226,
+        "sideRays": 0,
+        "gridPoints": 0
+      },
+      {
+        "road": "Huntington Avenue",
+        "start": "2026-12-08T20:00:00.000Z",
+        "reference": {
+          "uncertain": 765,
+          "confirmed-shade": 150,
+          "confirmed-clear": 217
+        },
+        "predicted": {
+          "uncertain": 775,
+          "confirmed-shade": 149,
+          "confirmed-clear": 208
+        },
+        "legacy": {
+          "uncertain": 700,
+          "confirmed-shade": 257,
+          "confirmed-clear": 175
+        },
+        "points": 1132,
+        "before": {
+          "different": 319,
+          "shadeVsClear": 24,
+          "shadeVsOther": 150
+        },
+        "after": {
+          "different": 12,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 238,
+          "shadeVsClear": 3,
+          "shadeVsOther": 41
+        },
+        "adaptiveOsm": {
+          "different": 13,
+          "shadeVsClear": 0,
+          "shadeVsOther": 1
+        },
+        "oldProbes": 49,
+        "probes": 178,
+        "sideRays": 69,
+        "gridPoints": 0
+      },
+      {
+        "road": "Huntington Avenue",
+        "start": "2026-10-01T21:00:00.000Z",
+        "reference": {
+          "uncertain": 800,
+          "confirmed-clear": 332
+        },
+        "predicted": {
+          "uncertain": 804,
+          "confirmed-clear": 328
+        },
+        "legacy": {
+          "uncertain": 848,
+          "confirmed-shade": 100,
+          "confirmed-clear": 184
+        },
+        "points": 1132,
+        "before": {
+          "different": 256,
+          "shadeVsClear": 100,
+          "shadeVsOther": 100
+        },
+        "after": {
+          "different": 10,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 160,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 11,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 49,
+        "probes": 163,
+        "sideRays": 1,
+        "gridPoints": 0
+      }
+    ]
+  },
+  {
+    "region": "MW",
+    "summary": {
+      "cases": 3,
+      "points": 3729,
+      "before": 733,
+      "after": 24,
+      "osmControl": [
+        678,
+        22
+      ],
+      "shadeVsClear": [
+        181,
+        0
+      ],
+      "unstableShade": [
+        237,
+        6
+      ],
+      "probes": 590,
+      "sideRays": 287,
+      "gridPoints": 0
+    },
+    "used": {
+      "60f611f70149a4efe4fbea5e3224ca7baaa8722908b8b7f3ef837cbb4bb00f80": 613647,
+      "fb0a8b6731e89220668e2e722747f820cc3e1d5e6d0c9524a7a6379c68c21790": 1747771,
+      "fa6dbffc159c8bb8207744fa19acf20b471c48c12dd2d7628d56a0606893da06": 7130864,
+      "62f7722bff2973a6871fe87f85a0133e1a38406a6bf740b15297d24ef1c570b7": 4492412
+    },
+    "rows": [
+      {
+        "road": "South DuSable Lake Shore Drive",
+        "start": "2026-12-08T15:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 1070,
+          "uncertain": 121,
+          "confirmed-shade": 52
+        },
+        "predicted": {
+          "confirmed-clear": 1068,
+          "uncertain": 123,
+          "confirmed-shade": 52
+        },
+        "legacy": {
+          "confirmed-clear": 1026,
+          "confirmed-shade": 125,
+          "uncertain": 92
+        },
+        "points": 1243,
+        "before": {
+          "different": 96,
+          "shadeVsClear": 67,
+          "shadeVsOther": 73
+        },
+        "after": {
+          "different": 2,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 48,
+          "shadeVsClear": 17,
+          "shadeVsOther": 21
+        },
+        "adaptiveOsm": {
+          "different": 2,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 50,
+        "probes": 140,
+        "sideRays": 22,
+        "gridPoints": 0
+      },
+      {
+        "road": "South DuSable Lake Shore Drive",
+        "start": "2026-12-08T21:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 479,
+          "uncertain": 268,
+          "confirmed-shade": 496
+        },
+        "predicted": {
+          "confirmed-clear": 481,
+          "uncertain": 263,
+          "confirmed-shade": 499
+        },
+        "legacy": {
+          "confirmed-clear": 467,
+          "confirmed-shade": 475,
+          "uncertain": 301
+        },
+        "points": 1243,
+        "before": {
+          "different": 342,
+          "shadeVsClear": 80,
+          "shadeVsOther": 112
+        },
+        "after": {
+          "different": 13,
+          "shadeVsClear": 0,
+          "shadeVsOther": 5
+        },
+        "oldOsm": {
+          "different": 338,
+          "shadeVsClear": 80,
+          "shadeVsOther": 101
+        },
+        "adaptiveOsm": {
+          "different": 12,
+          "shadeVsClear": 0,
+          "shadeVsOther": 4
+        },
+        "oldProbes": 50,
+        "probes": 233,
+        "sideRays": 183,
+        "gridPoints": 0
+      },
+      {
+        "road": "South DuSable Lake Shore Drive",
+        "start": "2026-10-01T22:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 727,
+          "uncertain": 323,
+          "confirmed-shade": 193
+        },
+        "predicted": {
+          "confirmed-clear": 731,
+          "uncertain": 318,
+          "confirmed-shade": 194
+        },
+        "legacy": {
+          "confirmed-clear": 700,
+          "uncertain": 325,
+          "confirmed-shade": 218
+        },
+        "points": 1243,
+        "before": {
+          "different": 295,
+          "shadeVsClear": 34,
+          "shadeVsOther": 52
+        },
+        "after": {
+          "different": 9,
+          "shadeVsClear": 0,
+          "shadeVsOther": 1
+        },
+        "oldOsm": {
+          "different": 292,
+          "shadeVsClear": 34,
+          "shadeVsOther": 49
+        },
+        "adaptiveOsm": {
+          "different": 8,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 50,
+        "probes": 217,
+        "sideRays": 82,
+        "gridPoints": 0
+      }
+    ]
+  },
+  {
+    "region": "SO",
+    "summary": {
+      "cases": 3,
+      "points": 3714,
+      "before": 911,
+      "after": 6,
+      "osmControl": [
+        271,
+        6
+      ],
+      "shadeVsClear": [
+        560,
+        0
+      ],
+      "unstableShade": [
+        750,
+        0
+      ],
+      "probes": 435,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    "used": {
+      "7c9c22ed7e515fa57f956b7ca6fdce9a8ae7b6ca4a8d2d14951883eacb96a40c": 4062017,
+      "20e39bc48e630537c212fe0a183f2083af6ea80b20756e7702ae8138a59e7ef2": 2147344
+    },
+    "rows": [
+      {
+        "road": "DeKalb Avenue Northeast",
+        "start": "2026-12-08T14:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 1004,
+          "uncertain": 234
+        },
+        "predicted": {
+          "confirmed-clear": 1006,
+          "uncertain": 232
+        },
+        "legacy": {
+          "confirmed-clear": 863,
+          "confirmed-shade": 250,
+          "uncertain": 125
+        },
+        "points": 1238,
+        "before": {
+          "different": 345,
+          "shadeVsClear": 146,
+          "shadeVsOther": 250
+        },
+        "after": {
+          "different": 2,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 121,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 2,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 50,
+        "probes": 155,
+        "sideRays": 0,
+        "gridPoints": 0
+      },
+      {
+        "road": "DeKalb Avenue Northeast",
+        "start": "2026-12-08T20:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 1125,
+          "uncertain": 113
+        },
+        "predicted": {
+          "confirmed-clear": 1126,
+          "uncertain": 112
+        },
+        "legacy": {
+          "confirmed-clear": 913,
+          "confirmed-shade": 250,
+          "uncertain": 75
+        },
+        "points": 1238,
+        "before": {
+          "different": 270,
+          "shadeVsClear": 192,
+          "shadeVsOther": 250
+        },
+        "after": {
+          "different": 1,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 76,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 1,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 50,
+        "probes": 137,
+        "sideRays": 0,
+        "gridPoints": 0
+      },
+      {
+        "road": "DeKalb Avenue Northeast",
+        "start": "2026-10-01T21:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 1101,
+          "uncertain": 137
+        },
+        "predicted": {
+          "confirmed-clear": 1102,
+          "uncertain": 136
+        },
+        "legacy": {
+          "confirmed-clear": 863,
+          "uncertain": 125,
+          "confirmed-shade": 250
+        },
+        "points": 1238,
+        "before": {
+          "different": 296,
+          "shadeVsClear": 222,
+          "shadeVsOther": 250
+        },
+        "after": {
+          "different": 3,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 74,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 3,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 50,
+        "probes": 143,
+        "sideRays": 0,
+        "gridPoints": 0
+      }
+    ]
+  },
+  {
+    "region": "WE",
+    "summary": {
+      "cases": 3,
+      "points": 3510,
+      "before": 109,
+      "after": 2,
+      "osmControl": [
+        109,
+        2
+      ],
+      "shadeVsClear": [
+        0,
+        0
+      ],
+      "unstableShade": [
+        0,
+        0
+      ],
+      "probes": 372,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    "used": {
+      "827d65dd3a36e2f9100b5d29ee15feb9a43cdbb11671d36aa7a6a3093bab386d": 7721580,
+      "71b2091dd76ac23456c8db0c033d06bf0ecee27ea9f5852c6bd3b9db707dc1cd": 5228479,
+      "fad41f2a9414589607d58ccf307c52c263c1bccf87aac370efe0e5ee3e91dd2a": 6650121
+    },
+    "rows": [
+      {
+        "road": "Santa Monica Freeway",
+        "start": "2026-12-08T17:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 1133,
+          "uncertain": 37
+        },
+        "predicted": {
+          "confirmed-clear": 1133,
+          "uncertain": 37
+        },
+        "legacy": {
+          "confirmed-clear": 1120,
+          "uncertain": 50
+        },
+        "points": 1170,
+        "before": {
+          "different": 49,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "after": {
+          "different": 0,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 49,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 0,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 35,
+        "probes": 124,
+        "sideRays": 0,
+        "gridPoints": 0
+      },
+      {
+        "road": "Santa Monica Freeway",
+        "start": "2026-12-08T23:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 1094,
+          "uncertain": 76
+        },
+        "predicted": {
+          "confirmed-clear": 1095,
+          "uncertain": 75
+        },
+        "legacy": {
+          "confirmed-clear": 1095,
+          "uncertain": 75
+        },
+        "points": 1170,
+        "before": {
+          "different": 49,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "after": {
+          "different": 1,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 49,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 1,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 35,
+        "probes": 124,
+        "sideRays": 0,
+        "gridPoints": 0
+      },
+      {
+        "road": "Santa Monica Freeway",
+        "start": "2026-10-02T00:00:00.000Z",
+        "reference": {
+          "confirmed-clear": 1096,
+          "uncertain": 74
+        },
+        "predicted": {
+          "confirmed-clear": 1095,
+          "uncertain": 75
+        },
+        "legacy": {
+          "confirmed-clear": 1095,
+          "uncertain": 75
+        },
+        "points": 1170,
+        "before": {
+          "different": 11,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "after": {
+          "different": 1,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldOsm": {
+          "different": 11,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "adaptiveOsm": {
+          "different": 1,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 35,
+        "probes": 124,
+        "sideRays": 0,
+        "gridPoints": 0
+      }
+    ]
+  },
+  {
+    "region": "KR",
+    "summary": {
+      "cases": 3,
+      "points": 3585,
+      "before": 2481,
+      "after": 83,
+      "osmControl": [
+        1227,
+        88
+      ],
+      "shadeVsClear": [
+        1302,
+        0
+      ],
+      "unstableShade": [
+        2481,
+        19
+      ],
+      "probes": 726,
+      "sideRays": 465,
+      "gridPoints": 0
+    },
+    "used": {
+      "163f3ef63e27f6a90a1268b849d1c66eeaa0b42baabc346748758ef9f062455d": 2282585,
+      "db4b1e8a485361b3bc39e55e4a3749d19f1c4af3f037b38869e6dddd485cca7f": 1031906,
+      "af65c016b7fb4ae1ca02370a7a52ae43476112ebbee0977e834b498fb0288faf": 844577,
+      "07fc27a0e3c3c350625b9729c69e0b452244582ba50ca3e4a6505b730d0499c5": 2933835
+    },
+    "rows": [
+      {
+        "road": "테헤란로",
+        "start": "2026-12-08T00:00:00.000Z",
+        "reference": {
+          "confirmed-shade": 296,
+          "uncertain": 450,
+          "confirmed-clear": 449
+        },
+        "predicted": {
+          "confirmed-shade": 290,
+          "uncertain": 445,
+          "confirmed-clear": 460
+        },
+        "legacy": {
+          "confirmed-shade": 1195
+        },
+        "points": 1195,
+        "before": {
+          "different": 899,
+          "shadeVsClear": 449,
+          "shadeVsOther": 899
+        },
+        "after": {
+          "different": 39,
+          "shadeVsClear": 0,
+          "shadeVsOther": 2
+        },
+        "oldOsm": {
+          "different": 561,
+          "shadeVsClear": 73,
+          "shadeVsOther": 174
+        },
+        "adaptiveOsm": {
+          "different": 43,
+          "shadeVsClear": 0,
+          "shadeVsOther": 4
+        },
+        "oldProbes": 48,
+        "probes": 300,
+        "sideRays": 154,
+        "gridPoints": 0
+      },
+      {
+        "road": "테헤란로",
+        "start": "2026-12-08T06:00:00.000Z",
+        "reference": {
+          "uncertain": 415,
+          "confirmed-clear": 161,
+          "confirmed-shade": 619
+        },
+        "predicted": {
+          "uncertain": 409,
+          "confirmed-clear": 158,
+          "confirmed-shade": 628
+        },
+        "legacy": {
+          "confirmed-shade": 1195
+        },
+        "points": 1195,
+        "before": {
+          "different": 576,
+          "shadeVsClear": 161,
+          "shadeVsOther": 576
+        },
+        "after": {
+          "different": 34,
+          "shadeVsClear": 0,
+          "shadeVsOther": 16
+        },
+        "oldOsm": {
+          "different": 416,
+          "shadeVsClear": 31,
+          "shadeVsOther": 170
+        },
+        "adaptiveOsm": {
+          "different": 37,
+          "shadeVsClear": 0,
+          "shadeVsOther": 14
+        },
+        "oldProbes": 48,
+        "probes": 254,
+        "sideRays": 251,
+        "gridPoints": 0
+      },
+      {
+        "road": "테헤란로",
+        "start": "2026-10-01T08:00:00.000Z",
+        "reference": {
+          "uncertain": 314,
+          "confirmed-clear": 692,
+          "confirmed-shade": 189
+        },
+        "predicted": {
+          "uncertain": 312,
+          "confirmed-clear": 695,
+          "confirmed-shade": 188
+        },
+        "legacy": {
+          "confirmed-shade": 1195
+        },
+        "points": 1195,
+        "before": {
+          "different": 1006,
+          "shadeVsClear": 692,
+          "shadeVsOther": 1006
+        },
+        "after": {
+          "different": 10,
+          "shadeVsClear": 0,
+          "shadeVsOther": 1
+        },
+        "oldOsm": {
+          "different": 250,
+          "shadeVsClear": 5,
+          "shadeVsOther": 44
+        },
+        "adaptiveOsm": {
+          "different": 8,
+          "shadeVsClear": 0,
+          "shadeVsOther": 0
+        },
+        "oldProbes": 48,
+        "probes": 172,
+        "sideRays": 60,
+        "gridPoints": 0
+      }
+    ]
+  }
+]

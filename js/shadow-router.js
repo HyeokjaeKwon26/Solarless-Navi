@@ -516,6 +516,7 @@ window.ShadowRouter = (function () {
     }
 
     function analyzeRouteSegments(coordinates, dateObj, durationSec = 0, steps = null, scene = null, weatherProfile = null) {
+        if(scene&&window.SceneShadow?.withRouteTunnels)scene=window.SceneShadow.withRouteTunnels(scene,steps);
         const segments = [];
         let totalGlareWeighted = 0;
         let totalGlareWeight = 0;
@@ -2415,6 +2416,7 @@ window.ShadowRouter = (function () {
      */
     function analyzeRouteSegmentsAsync(coordinates, dateObj, durationSec, steps, scene = null, signal = null, workerOptions = {}) {
         const weatherProfile = workerOptions && workerOptions.weatherProfile || null;
+        if(scene&&window.SceneShadow?.withRouteTunnels)scene=window.SceneShadow.withRouteTunnels(scene,steps);
         // Set before structured clone so worker and fallback use the same eye height.
         if(scene&&window.DriverProfile?.get)scene={...scene,driverEye:window.DriverProfile.get().on?window.DriverProfile.get().eye:null};
 

@@ -95,3 +95,18 @@ test('bundled worker and main thread agree on the fine axis, LiDAR and timestamp
     assert.deepEqual(Array.from(result.segments,s=>s.shadeState),prepared.hits.map(s=>s.shadeState));
     assert.ok(Math.abs(result.segments.reduce((a,s)=>a+s.segmentDurationSec,0)-25)<.01);
 });
+
+test('unrelated underground lines and an approaching tunnel do not shade a surface road',()=>{
+    const S=require('../js/scene-shadow');
+    const s={origin:{lat:0,lng:0},coverage:{tunnels:true},tunnels:[{line:[{x:0,y:0},{x:400,y:0}]}]};
+    const coords=[[0,0],[.001,0],[.002,0],[.003,0]];
+    const step={geometry:{coordinates:coords},intersections:coords.map((location,i)=>({location,classes:i===1?['tunnel']:[]}))};
+    const scoped=S.withRouteTunnels(s,[step]);
+    const source=(x,scene)=>S.getSegmentOcclusion([0,x],[0,.0015],sun(),scene,0).source;
+    assert.notEqual(source(.0015,S.withRouteTunnels(s,[])),'tunnel');
+    assert.notEqual(source(.0005,scoped),'tunnel');
+    assert.equal(source(.0015,scoped),'tunnel');
+    assert.notEqual(source(.0025,scoped),'tunnel');
+    assert.notEqual(source(.0015,{...scoped,tunnels:[] }),'tunnel');
+    assert.equal(s.tunnels.length,1);
+});

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 580" width="1060" height="580" role="img" aria-labelledby="title desc">
+<title id="title">Beacon Street shadow transitions, simulated at 3:01 PM on December 6, 2026</title>
+<desc id="desc">In the first 500 metres, 1.3.54 locates shade earlier and resolves a short gap in lighting. A gap near 360 metres is still missed. The reference is a model, not an observation.</desc>
+<rect x="0" y="0" width="1060" height="580" rx="20" fill="#f9fcfe"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="36" y="42" font-size="16" font-weight="700" fill="#126663" text-anchor="start">BROOKLINE, MA     /     SIMULATED     /     06 DEC 2026     3:01 PM EST</text>
+<text x="36" y="93" font-size="40" font-weight="700" fill="#102d43" text-anchor="start">Beacon Street</text>
+<text x="36" y="125" font-size="21" font-weight="400" fill="#456071" text-anchor="start">First 500 m of the test section</text>
+<rect x="556" y="104" width="21" height="21" rx="4" fill="#8871e9"/>
+<text x="586" y="122" font-size="19" font-weight="600" fill="#102d43" text-anchor="start">Shade</text>
+<rect x="692" y="104" width="21" height="21" rx="4" fill="#ffbf47"/>
+<text x="722" y="122" font-size="19" font-weight="600" fill="#102d43" text-anchor="start">Direct sun</text>
+<rect x="867" y="104" width="21" height="21" rx="4" fill="#c4cfda"/>
+<text x="897" y="122" font-size="19" font-weight="600" fill="#102d43" text-anchor="start">Uncertain</text>
+<rect x="192" y="167" width="1" height="182" rx="0" fill="#d8e3eb"/>
+<text x="192" y="160" font-size="16" font-weight="500" fill="#486476" text-anchor="middle">0 m</text>
+<rect x="355.2" y="167" width="1" height="182" rx="0" fill="#d8e3eb"/>
+<text x="355.2" y="160" font-size="16" font-weight="500" fill="#486476" text-anchor="middle">100 m</text>
+<rect x="518.4" y="167" width="1" height="182" rx="0" fill="#d8e3eb"/>
+<text x="518.4" y="160" font-size="16" font-weight="500" fill="#486476" text-anchor="middle">200 m</text>
+<rect x="681.5999999999999" y="167" width="1" height="182" rx="0" fill="#d8e3eb"/>
+<text x="681.5999999999999" y="160" font-size="16" font-weight="500" fill="#486476" text-anchor="middle">300 m</text>
+<rect x="844.8" y="167" width="1" height="182" rx="0" fill="#d8e3eb"/>
+<text x="844.8" y="160" font-size="16" font-weight="500" fill="#486476" text-anchor="middle">400 m</text>
+<rect x="1008" y="167" width="1" height="182" rx="0" fill="#d8e3eb"/>
+<text x="1008" y="160" font-size="16" font-weight="500" fill="#486476" text-anchor="middle">500 m</text>
+<text x="36" y="207" font-size="20" font-weight="500" fill="#28465b" text-anchor="start">1.3.53</text>
+<rect x="192.0" y="181" width="163.1" height="36" rx="0" fill="#c4cfda"/>
+<rect x="355.1" y="181" width="81.6" height="36" rx="0" fill="#8871e9"/>
+<rect x="436.7" y="181" width="571.3" height="36" rx="0" fill="#c4cfda"/>
+<text x="36" y="269" font-size="20" font-weight="700" fill="#006963" text-anchor="start">1.3.54</text>
+<rect x="192.0" y="243" width="104.4" height="36" rx="0" fill="#c4cfda"/>
+<rect x="296.4" y="243" width="71.8" height="36" rx="0" fill="#8871e9"/>
+<rect x="368.2" y="243" width="22.8" height="36" rx="0" fill="#c4cfda"/>
+<rect x="391.0" y="243" width="32.6" height="36" rx="0" fill="#ffbf47"/>
+<rect x="423.6" y="243" width="584.4" height="36" rx="0" fill="#c4cfda"/>
+<text x="36" y="331" font-size="20" font-weight="500" fill="#28465b" text-anchor="start">2 m reference</text>
+<rect x="192.0" y="305" width="104.4" height="36" rx="0" fill="#c4cfda"/>
+<rect x="296.4" y="305" width="75.0" height="36" rx="0" fill="#8871e9"/>
+<rect x="371.4" y="305" width="16.3" height="36" rx="0" fill="#c4cfda"/>
+<rect x="387.7" y="305" width="35.9" height="36" rx="0" fill="#ffbf47"/>
+<rect x="423.6" y="305" width="358.9" height="36" rx="0" fill="#c4cfda"/>
+<rect x="782.5" y="305" width="16.3" height="36" rx="0" fill="#ffbf47"/>
+<rect x="798.8" y="305" width="3.3" height="36" rx="0" fill="#c4cfda"/>
+<rect x="802.1" y="305" width="3.3" height="36" rx="0" fill="#ffbf47"/>
+<rect x="805.3" y="305" width="202.7" height="36" rx="0" fill="#c4cfda"/>
+<rect x="38" y="376" width="985" height="1" rx="0" fill="#d8e3eb"/>
+<text x="36" y="418" font-size="24" font-weight="700" fill="#102d43" text-anchor="start">Shade starts near 64 m</text>
+<text x="36" y="452" font-size="19" font-weight="400" fill="#395568" text-anchor="start">The old estimate started at 100 m.</text>
+<text x="36" y="481" font-size="19" font-weight="400" fill="#395568" text-anchor="start">The new estimate follows the 2 m model.</text>
+<text x="555" y="418" font-size="24" font-weight="700" fill="#102d43" text-anchor="start">A narrow gap still goes undetected</text>
+<text x="555" y="452" font-size="19" font-weight="400" fill="#395568" text-anchor="start">Near 360 m, the reference predicts direct sun.</text>
+<text x="555" y="481" font-size="19" font-weight="400" fill="#395568" text-anchor="start">Both versions mark this section as uncertain.</text>
+<rect x="0" y="520" width="1060" height="60" rx="0" fill="#102d43"/>
+<text x="36" y="557" font-size="19" font-weight="500" fill="#f1f6fa" text-anchor="start">The reference uses the same scene model at finer spacing. No field observations are included.</text>
+</g>
+</svg>
