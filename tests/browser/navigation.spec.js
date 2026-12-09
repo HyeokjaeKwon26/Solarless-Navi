@@ -592,6 +592,30 @@ test('personal ETA uses validated history in cards and HUD then removes it when 
     expect(state.errors).toEqual([]);
 });
 
+test('saved weekday trips personalize the actual route cards, comparison and HUD without five matching Mondays',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);
+    await page.clock.setFixedTime(new Date('2026-07-13T13:00:00Z'));
+    await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.evaluate(()=>{
+        const route=journeyTestApi.state().route,records=[],d=new Date();
+        while(records.length<8){
+            d.setDate(d.getDate()-1);
+            if(d.getDay()!==0&&d.getDay()!==6)records.push({key:EtaLearning.routeKey(route),
+                slot:EtaLearning.slot(+d),at:+d,base:300,actual:360});
+        }
+        localStorage.setItem(EtaLearning.KEY,JSON.stringify({enabled:true,records}));
+    });
+    await page.reload();await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await expect(page.locator('#eta-fastest')).toContainText('6 min');
+    await expect(page.locator('#eta-learning-badge')).toHaveText('Based on weekday history');
+    await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-compare-routes').click();
+    await expect(page.locator('#compare-details')).toContainText('6 min (personal)');
+    await page.keyboard.press('Escape');await page.locator('#btn-eta-clear').click();
+    await expect(page.locator('#eta-fastest')).toContainText('5 min');
+    await expect(page.locator('#eta-learning-badge')).toBeHidden();
+    expect(state.errors).toEqual([]);
+});
+
 test('starting guidance discards a delayed place quote from planning',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await page.route('https://overpass.private.coffee/api/interpreter',route=>route.fulfill({json:{elements:[{type:'node',id:991,lat:42.364,lon:-71.068,tags:{amenity:'fuel',name:'Late stop'}}]}}));

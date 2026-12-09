@@ -20,14 +20,14 @@ for(let day=1;days.length<18;day++) {
     if(d.getDay()>0&&d.getDay()<6)days.push(+d);
 }
 const cases=[['Boston to Brookline','NE-S',1.2],['Chicago to Hyde Park','MW-S',.88],['Atlanta to Decatur','SO-S',1]];
-function replayEta(x) {
+function replayEta(x, shift=false) {
     const results=[];
-    for(const [name,id,factor] of cases){
+    for(const [name,id,factor] of (shift?[cases[0]]:cases)){
         const raw=geometry[id][0],route={durationSec:Math.round(raw.duration),analyzed:{coordinates:raw.geometry.coordinates},raw};
         const base=route.durationSec,key=x.EtaLearning.routeKey(route),records=[],predictions=[];
         for(const [i,at] of days.entries()){
             const jitter=[-.02,.01,0,.02,-.01,.015,-.015][i%7];
-            const actual=Math.round(base*(factor+jitter));
+            const actual=Math.round(base*((shift && i>=8?1:factor)+jitter));
             // Predict before observing this trip; seed only the first eight days.
             const estimate=x.EtaLearning.estimate(records,key,at,base);
             if(i>=8)predictions.push({at,actual,seconds:Math.round(base*estimate.factor),applied:estimate.applied});
@@ -67,7 +67,8 @@ async function replayOffer(x,kind){
     const result={older:oldTag,current:JSON.parse(fs.readFileSync('app-release.json')).versionName,eta:{},offers:{}};
     for(const [name,tag] of [['before',oldTag],['after',null]]){
         const x=engine(tag),runs=replayEta(x);
-        result.eta[name]={cases:runs.map(r=>({name:r.name,mae:mae(r.predictions),predictions:r.predictions})),
+        const shifted=replayEta(x,true)[0];
+        result.eta[name]={abruptReturnToBase:{mae:mae(shifted.predictions),trips:shifted.predictions},cases:runs.map(r=>({name:r.name,mae:mae(r.predictions),predictions:r.predictions})),
             mae:mae(runs.flatMap(r=>r.predictions))};
         result.offers[name]={};
         for(const kind of ['upcoming','continuous','history','uncertain','near-turn','eco']){
