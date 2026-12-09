@@ -2830,12 +2830,15 @@ test('map upgrade settings fit 320px, keep heavy detail optional and persist',as
 test('map upgrades render bounded buildings, route arrows, shade and arrival without changing geometry',async({page})=>{
     const state=await detailedMapFixture(page);
     await expect.poll(()=>page.evaluate(()=>drivingTestMap.querySourceFeatures('buildings',{'sourceLayer':'building'}).length)).toBeGreaterThan(0);
+    // Building tiles and route overlays finish independently.
+    await page.evaluate(()=>mapDetailUpdate({...mapDetailBase,reliable:true}));
+    await expect.poll(()=>page.evaluate(async()=>
+        (await drivingTestMap.getSource('nav-arrows').getData()).features.length)).toBeGreaterThan(0);
     const result=await page.evaluate(async()=>{
-        const s=mapDetailBase,base=drivingTestMap.getSource('driving-route');const coords=JSON.stringify((await base.getData()).features.map(f=>f.geometry.coordinates));
-        const data=await drivingTestMap.getSource('nav-arrows').getData();
-        return {arrows:data.features.length,height:drivingTestMap.getPaintProperty('nav-buildings','fill-extrusion-height'),filter:drivingTestMap.getFilter('nav-buildings'),coords,errors:drivingMapErrors};
+        const base=drivingTestMap.getSource('driving-route');const coords=JSON.stringify((await base.getData()).features.map(f=>f.geometry.coordinates));
+        return {height:drivingTestMap.getPaintProperty('nav-buildings','fill-extrusion-height'),filter:drivingTestMap.getFilter('nav-buildings'),coords,errors:drivingMapErrors};
     });
-    expect(result.arrows).toBeGreaterThan(0);expect(JSON.stringify(result.height)).toContain('60');expect(JSON.stringify(result.filter)).toContain('within');expect(result.errors).toEqual([]);
+    expect(JSON.stringify(result.height)).toContain('60');expect(JSON.stringify(result.filter)).toContain('within');expect(result.errors).toEqual([]);
     await expect.poll(()=>page.evaluate(async()=>{
         const s=mapDetailBase,segments=s.segments.map(x=>({...x,occlusionRatio:1,shadeState:'confirmed-shade',passTime:new Date().toISOString()}));
         mapDetailUpdate({...s,details:{...s.details,shade:true},segments});return (await drivingTestMap.getSource('nav-shade').getData()).features.length;

@@ -131,6 +131,14 @@ async function run(b,start){
         oldOsm:diff(oldControl,referenceOsm),adaptiveOsm:diff(adaptiveOsm,referenceOsm),oldProbes:before.segments.length,probes:after.meta.probes,sideRays:after.meta.sideRays,gridPoints:after.meta.gridPoints};
 }
 (async()=>{
+    if (process.argv.includes('--route-detours')) {
+        assert.ok(id, 'Supply --region for the detour replay');
+        const rows = await require('./check-route-detours.cjs')(id, manifestUrl);
+        assert.deepEqual(errors, []);
+        fs.writeFileSync(path.join(local, 'detours-' + id + '.json'), JSON.stringify(rows,null,2) + '\n');
+        console.log(id, rows.length, 'route comparisons passed');
+        return;
+    }
     const rows=[];
     const {roads,starts}=testCases();
     for(const b of roads){
