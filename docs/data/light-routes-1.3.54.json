@@ -1,0 +1,5317 @@
+{
+ "before": "4f9905415b1b50fc0f3b4c0e5cc9dde1abbaaa14",
+ "after": "5610959a27917ae648ac05e1830d6b4609f8192a",
+ "results": {
+  "cases": 90,
+  "adaptive": 28,
+  "sameGeometryAndTime": 90,
+  "sameFastest": 90,
+  "glareChange": 1,
+  "shadeChange": 1,
+  "packs": 136
+ },
+ "brooklinePairMs": {
+  "before": [
+   896,
+   1021,
+   1275,
+   1290,
+   1255,
+   1449,
+   1308,
+   1223
+  ],
+  "after": [
+   915,
+   959,
+   1403,
+   1285,
+   1496,
+   1499,
+   1329,
+   1327
+  ]
+ },
+ "packs": {
+  "b0a78f54648556f09541262b898ce9e851c5ddb11de22dfc19d22e325a17b947": 5205884,
+  "7131c84b251c1975bbf9f208f30779c75eba87e113bcdd552cfcbeff1d86c7d4": 1217100,
+  "d2d2fbf5f814cdea4276a03b42a5ff3262c11bfdfdda250d78b33ed735665c25": 4237614,
+  "392765cb450ff0a774ee606010e316190bfc3ef0a89dadf411a1ce84c2c1bc2f": 3824194,
+  "075c647e3c4088f919721084725619d341f477018e3bcc082e870ce16bc53529": 2060912,
+  "a7d2fe61e4bacc94886fc5052fc0cb1700f5bbfc9b511ab6590a92b1c8ddfbcb": 2950986,
+  "8177c25a2f12a7ad254111708ca696e9095d6925b414769196147170d01b1b00": 2300925,
+  "dfe38a4a39853edfa617394fd046e986e7d281fe35813662b6da018f81674cde": 1867903,
+  "55a4283d6cb900329dea34ef3f9d00935d7fd319ff858be0faee4f78b7b9523b": 643571,
+  "c1eaa9cc5380f8bf3ccff0a0c7927a4c2a29ba0f1c63a449ecf1204f3cfd32fb": 4717218,
+  "54ef4c52c1f95cb1da91f7ae7e6b9c8cfbd0cdbba401405770d6b02914d44039": 2040787,
+  "ac9241ed5ef2b9f21ec44ea8c4bd35837b6220700d1b0620c4406deda796bd35": 2237198,
+  "cc4e32ff7d3bd712ee38e299cd2ea81876d7a38af9bda6184ceed5d5ad4162b5": 1372916,
+  "eb63e0f6c30f9d30665dbac4623244ea78b16c38f6dd0e7f27009c96d657b776": 1691071,
+  "96477a13e4efdc9e97ccb5a1c972f5c04ab2e36d93cbbd72ca3be3d380657540": 948530,
+  "938b7119a0dafc7cca75effa3e6629188af186e698812da3fbcf70ca810b2c12": 995285,
+  "df8f39324680820a571246e6a073a44eddbc0ea7915228a6f6189a058ab107f5": 982135,
+  "eba7f3bc054f5cbb2cbf083b43c419f1cf81230d2b325e524b15a9d41f0f9111": 1078372,
+  "cb499f3b86b21496e1e0262207e3ebca41152184d0b1299baebae3e491b58989": 1528770,
+  "26bb2fea9285a05bb269226e4170635b93762914a1919c7c0b61b126c3255c3a": 2785176,
+  "90495e7b2a6a1362f006ca07aab718c35acd9f2271f624fa97648e29560a5f67": 774312,
+  "36f3bb685523f14aec3a88c1588b4e1ee58f22d7c72a6d2808b3e8df02233cfe": 1105750,
+  "f51583dc9ac37d9e60b8073619791a2eb6e6923e1353c3015448715d26f8ee47": 1232850,
+  "f0c6a10a7e4206fcb247f456164c136239d62b70ca461fe7ced97b5da6b826d6": 1448345,
+  "60f611f70149a4efe4fbea5e3224ca7baaa8722908b8b7f3ef837cbb4bb00f80": 613647,
+  "fb0a8b6731e89220668e2e722747f820cc3e1d5e6d0c9524a7a6379c68c21790": 1747771,
+  "fa6dbffc159c8bb8207744fa19acf20b471c48c12dd2d7628d56a0606893da06": 7130864,
+  "7d4c62c4eb0ccfc562d395c78131b2ef169f5467dddcddbf8d63ea48d03e308a": 6073673,
+  "62f7722bff2973a6871fe87f85a0133e1a38406a6bf740b15297d24ef1c570b7": 4492412,
+  "2054bf23ac79b994a1fa69aaa63e8be954421ec3c7b1c0e7ba39dcb166629aca": 7698019,
+  "fc47c32cb5b88b9193a76dfc9b0f6009843e0a4d159576642b18baec1b6a05cd": 5239793,
+  "50df970bbdf54f0d49f1c1d8478367bfbc05f4553def708ea2e5a6b2af7e9e72": 6902554,
+  "0475ad376740629655d17a6ea3ed6804c750f8e8a26d4d1817c5d80f74dc2d03": 2832234,
+  "ca141e361591d7b148116da2a07e0a2de36da71d5f2a5ec64d6a68a101f7d461": 2482349,
+  "6bdfd9689eb753a093bfed403692ec1582fb5dc997d0ef8528993500f5f3c347": 2055358,
+  "d2a0e214078a8653c4de8578331d065c9e3d9470ec83998a526602e56e86d51b": 1100009,
+  "ac87bc4e2831da770193b73bd5125ec027824709e2d1416d1b8c547624fc27f4": 1350353,
+  "97259ca464ccf0a6530ea76a42bc30b50ca3422ca5e52c4211242df0dba2147f": 2710120,
+  "7db859aaec879fae3d09c7706c2a71aee005e55f3181a0c7d280aec809f9f005": 5342694,
+  "0d2705498d72e071cf7ad73144a347e43543e1ec7c2ee482f2cd13186a6f9164": 2164844,
+  "2f804800d021d05012103c303e7096aafb056b159a4823d2b3b31f90bab84fa8": 2517407,
+  "4249fe21c60ead549c0950cff162feb7cfef99c6da27e79906078f34b22fe356": 6212865,
+  "6db7c9d900d7ba4554679c6862958a4d559672cd5f62e20f1a0f70232af7986a": 5982452,
+  "e7a14801f4493705d9a7cea5b8d2f533a5f1426d3543863b1c99e6d2e7e9bba7": 5007119,
+  "e0d34f26488238f2a8de914457f80efdfb9231be674323a47cab5ed6895c9911": 1254567,
+  "38873bda5cba31ccf9f17d13a1d95101e434b8f8bf0d73789b4e7602743d9e88": 1140458,
+  "bc85876ddf1bd0bdf2cc93861bb8699d153561d6c10fa30e596710c319f3ddca": 1125796,
+  "8594a87565adf126e07c53a8003c8871546346b1e3dad6520404ab3f2ddc7b74": 774485,
+  "e9c16ad4805ca21bae1f8cd20c911cedfe7fd263b3b97df4ae61b44130235177": 10479490,
+  "991224831cdf7261d5fb8acee8c7c58b3fd04134c4364cbaa51edb9b70920e3c": 583661,
+  "af60769ab722614caed307598a1cd332ef8b763c4bf7d2bbbc779dff8b51e34f": 1742720,
+  "811c405e361c364349d16972ada4b4a0c2c41b7e6cba751c52341f19a98c45be": 2012413,
+  "7bab88285b6a595d90377f1c2b2f6080d3cbf180c44320e224637810dd24557c": 5693660,
+  "414fa40049c9361fa3beef0f56ff1f99a00d2cf0978cdcbd244171357f9cfe70": 7183210,
+  "43eb8b1eab706043a676f0ad697ec66e0dcd7c7cac1a120852a212de15a5c6af": 1199006,
+  "9127e04ce02b729d48d66a61191e3667f85c1153a4135f33aff8320ba80259cc": 688020,
+  "acd53b6426b905f423b9e21bafff2d66030d97ad4e9bc717da0fc3a92ee9cb4d": 596004,
+  "b036f41811c7a142d481f0e1d580264f51bdeec4c011e122ce5ca2b30997be33": 629572,
+  "f8769a34f2283a27ad04001619c3cd30051d8685572acc454f823f8d7a231c97": 894608,
+  "7c9c22ed7e515fa57f956b7ca6fdce9a8ae7b6ca4a8d2d14951883eacb96a40c": 4062017,
+  "20e39bc48e630537c212fe0a183f2083af6ea80b20756e7702ae8138a59e7ef2": 2147344,
+  "0bbf37e8ba5808ac51d65094fb310b7fbeba45b681e532c1969cb4202f3d39f5": 2157628,
+  "20d97d66047b1f301a1ba86e0afa7e52a84fbe6f81d387d1a52954d531494de3": 3609102,
+  "b924a2394f567715679366e4b4d5a5fd73ab9c9b358d13e1a9666620446a2b62": 3688346,
+  "e5490629fefc9614835f14e195d6a4d83d6d839b649446451f3652fc87d31f14": 1768161,
+  "73f8c67aaa08e4ecc26c8d877d47fe43d354f71a20712680152617b96b3520aa": 1810344,
+  "2b18a69554cbc9c9a694e446201527e2ca447924dee4d51bd5870b9527e5b20c": 2294947,
+  "d6ca09c0c53a3c46d67a21951c0066201a7b974f1180007d960a8cbc94415d4e": 3591145,
+  "03b0573ecb5ae8ad9dbb22f8344a2b913ffcac26961d3b68b49fccb72cf86ffe": 4751387,
+  "f319824ae6e4de9bd513408c7eb27cad82e950f498076cdd75625d9a3d6caab1": 1714312,
+  "dcd6fc244856715f820819404947ce36332536aab8338cc49de90d03cef75779": 1382182,
+  "04564f24981af7d809b2ee21a0b744a0468c47b55078a0fe9919f12d31bc559c": 2248945,
+  "3609a62bc4204986d4068b9c41b1d003e6ec99e5a6b64815e65967e73941a344": 2641999,
+  "303fffe2e745709696fdefd39e9af96dfc1ac0881ab0b4f5b1ce2530434ddb2a": 3340921,
+  "1ec44d6d1287734b768accffd2af554dbc666e59142068e00e412d63e0c1a01b": 1225940,
+  "0bc574762b65583c2774fcf7b74b30717c6f281316e4796134fd0e275300f81e": 1386614,
+  "fbe0caaf65d7e5db6a30af81cc8fff77173467d0b0e64c051e076972c4847b3e": 1301914,
+  "5e2d1210ab5acbc62ff705acaa87e9c566c0f033c0ebc1fd7a07586790581b9c": 660210,
+  "08ebe758779007a9e461c939db9d814ad72d0908719a8cbd42b71d89f4b376d3": 918984,
+  "45fc5ca35d1f8fe7eb53a8998461f95492e368346a1faf1587c6afe06e5bc788": 10375044,
+  "0bf74af0ca2adc041d50439ae23c2d1ffe8d68ddc58875bf32b7d21a9e4ed850": 10371426,
+  "41a16ab60919ce76e9ec270ddd66aabd628284eeeda553d622716105e4644004": 2018261,
+  "cd919010a6672ef3c92665ac1dbeb2795b47a09dacd57095f0fca003863cac95": 2336198,
+  "475daa361b90bd7eaa9c7448cb5469580346ff0f926201e65c4052b8f63d5ba6": 1749538,
+  "4e81e065a96fdf5472b68327edc0d750345cb9e84e1814e39b2282ba81014b4e": 5433486,
+  "390dcb308759928d6cf027a71c3d1014fbc947136877749a08d6be08bbf3b368": 5883151,
+  "827d65dd3a36e2f9100b5d29ee15feb9a43cdbb11671d36aa7a6a3093bab386d": 7721580,
+  "fad41f2a9414589607d58ccf307c52c263c1bccf87aac370efe0e5ee3e91dd2a": 6650121,
+  "d63d4608a1440915fb3befbf1846add95824bf77bd313df52de94f9d3039ec83": 6064309,
+  "30ddf661eb6257b5f0980e0df58bac500a9328c7b24de135a47ed6300b9ee97b": 3992922,
+  "d72442e87a09dc84df63b2670c0ef77f89ac497a69ccc9b24e8f03dde93e3689": 5831273,
+  "71b2091dd76ac23456c8db0c033d06bf0ecee27ea9f5852c6bd3b9db707dc1cd": 5228479,
+  "7e64728b1658afdca231221c6c568bede97c3b90e8d0d44ce0d0e9dc5de35568": 6257587,
+  "2cf7016c38ddee792432d456da64432166358f8a9c3352e60d1c00be6894575a": 6599327,
+  "0f7a04525d72e5952a99cd5a397a7121fda64e8a37e494f74e7593e77c1505d8": 9974360,
+  "ceb3dc341120ec6a4b66e3061e7bde479ea4c4b94ee6855c27bdeed26f3603a2": 2423799,
+  "0d0775ca926ade01a71f794e3aa362b675bb2957d4222d1eec564807d7d57506": 3553397,
+  "7b70c1947fa730a735622a34088c0dfdfbda1c9b6c2c0a05c885bfa81f277e97": 2070712,
+  "1545a371cc8cd86e130c34dac15c227265be96e866b8517be3780262cf60d135": 2365862,
+  "123f03bcb1e73ae34769da98d5a717277b7c7de31738f084b1dc70294001fa8b": 1950325,
+  "6d23d137fbc0b7243db5d2de59e863658f097c9d2e05efd5238d96e47b9d8386": 1649368,
+  "21621057ac7c4a3f2768253b5345fed146f8e720ff376deadaf715d99e33bdc5": 2469127,
+  "c93e9b906b076f4920ffea875cfd98cda059bb53e4f0bc1d986fc162390ed058": 4485859,
+  "a424161cad30e039dec0dd670d6b0130b4e53a89a0be0ab8b684a99682c269ac": 1893726,
+  "9af7ba18fccef037d1488c2db8bcfaa3fbd3c207520bc16b24fd2034c9f1394b": 2032557,
+  "1e3a9f18aaeb0fc25034b80126fed3d11a4d43795e1e337290fcecebcd38c50b": 557958,
+  "d6a8e483a390633bffe7277bbd1118c63635965017cb32be1fecabc79c839e36": 1103036,
+  "2060ba685c60bcfafd86c8d23a90edda7f2ddcc23afa38a680a2fcbc4de04493": 4960544,
+  "abb4717ece8d1f468fcc6a4b41671b2a40b22f5f58bd0868f2ff46b87dcc4e5b": 10338585,
+  "fd7ce4f507575b36bfff09a2a71aca0c3da93dfa17f503c2669f91ed8f2c945d": 5771696,
+  "7e5e9af4f69aea60f106271bbdf117ecb1a6604fcc3e315c80d04c487a9098a1": 1120153,
+  "788e0a7c50c4b569501123710572a7e991c5658cc3fc559762a4bc5d5a7d54ee": 2937261,
+  "98ffdb0adb6b5b14286c249e6945a5e2abf79a7c845729440cca901591920692": 787373,
+  "4c71a1cf1fd125d92bcd357b0dae52e8a5c6c2a3caf4312f5ccd2b920fd32355": 1736663,
+  "e8cfd1dbacea884ced778c7b31efb175c0f8f126efd2bf27225407ad8b09b344": 1008225,
+  "2b530123b2fdf2a4b45336022e6addc823b819535f01d288b1e3e6c76228cd0d": 1535738,
+  "107a1578929d51205cd95d18dfe609413e4bd8515f8c756503c1880b11b908f6": 648347,
+  "79ccc0b0d86a1d0cb9e87ea07da0fc4a56c1cb4d01687e6586b8e62fce1ac0a7": 10373821,
+  "e88d9000574071ee471b23205b8c26946a2c5c26e9865d994011c9cb2f350b83": 10369609,
+  "9b57978a8732fa2ea3e356e10511c55531af5d5de986de681b5c6b9be71ecb61": 1003708,
+  "8033f1d8e3d49496ebb67ebd24742e0f740ee17a27d340f95592f198f4778015": 2633345,
+  "28c68276f79ae6303d069b641b5fb84e8e9b6d0026930a7ee31e472f5eb92111": 650899,
+  "0404195efcc43a91cdf9d84c3dd79b5fed170cf654ea0c9ead0f9f318c64426e": 1936805,
+  "8b07f1bef04afd8e16754a801fca444b02a1bfbb8076a9cf5ba0a98967e4d310": 5881059,
+  "7f0a4b8df1aa5236dc753b778e99e36e763d54831837f7043ad50a0ef874d075": 6061756,
+  "de6d32844489dc2c1457c8a8908af35c3a14987ea210d43b314c5fd4032c35ba": 1408513,
+  "163f3ef63e27f6a90a1268b849d1c66eeaa0b42baabc346748758ef9f062455d": 2282585,
+  "597b4ae434dd518acc6186f00d52884b2260d7541cd3951ac2a852d8c1958a11": 895075,
+  "db4b1e8a485361b3bc39e55e4a3749d19f1c4af3f037b38869e6dddd485cca7f": 1031906,
+  "07fc27a0e3c3c350625b9729c69e0b452244582ba50ca3e4a6505b730d0499c5": 2933835,
+  "035d3fabdc00022a85dfede363075cf4c1977ba24a2e63ef8015fb7b846976fd": 1301620,
+  "af65c016b7fb4ae1ca02370a7a52ae43476112ebbee0977e834b498fb0288faf": 844577,
+  "39c60231023f11b5424f1172cd4ae59649ced3b7e87a261cbd801f468c78c5d5": 2457581,
+  "e951c85b77bada2d12de2646dab14f5a9b2b066e424ec954422309563a83f2d1": 1914795,
+  "cb16d1257bdfd6c6278931f00014ab00fd634680d93c8cbba9873507bc12609d": 1250061,
+  "86b71d55949e03c974b26b3dbdc53193a5927ddfb633691fde77eee3f72c22ed": 1569056
+ },
+ "rows": [
+  {
+   "id": "NE-S",
+   "when": "2026-06-21T12:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.215
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.21
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.211
+     }
+    ]
+   },
+   "after": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 331,
+      "risk": 0,
+      "uncertain": 0.261
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 311,
+      "risk": 0,
+      "uncertain": 0.249
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 377,
+      "risk": 0,
+      "uncertain": 0.286
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-S",
+   "when": "2026-06-21T17:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.024
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.057
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.015
+     }
+    ]
+   },
+   "after": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.036
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.057
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.024
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-S",
+   "when": "2026-06-21T22:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 86.631,
+      "uncertain": 0.344
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 76.201,
+      "uncertain": 0.286
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 162.433,
+      "uncertain": 0.287
+     }
+    ]
+   },
+   "after": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 374,
+      "risk": 90.981,
+      "uncertain": 0.352
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 312,
+      "risk": 113.982,
+      "uncertain": 0.312
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 407,
+      "risk": 171.475,
+      "uncertain": 0.301
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-S",
+   "when": "2026-12-21T13:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "906335d0c597a398",
+    "shade": "906335d0c597a398",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 62.874,
+      "uncertain": 0.403
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.289
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 62.806,
+      "uncertain": 0.397
+     }
+    ]
+   },
+   "after": {
+    "chosen": "906335d0c597a398",
+    "shade": "906335d0c597a398",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 374,
+      "risk": 66.707,
+      "uncertain": 0.451
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 357,
+      "risk": 0,
+      "uncertain": 0.349
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 371,
+      "risk": 61.292,
+      "uncertain": 0.486
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-S",
+   "when": "2026-12-21T18:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": true,
+   "before": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "906335d0c597a398",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 28.493,
+      "uncertain": 0.247
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 237.949,
+      "uncertain": 0.324
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 40.762,
+      "uncertain": 0.234
+     }
+    ]
+   },
+   "after": {
+    "chosen": "554894007b4bfd0f",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 372,
+      "risk": 30.653,
+      "uncertain": 0.317
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 312,
+      "risk": 235.299,
+      "uncertain": 0.396
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 367,
+      "risk": 130.146,
+      "uncertain": 0.271
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-S",
+   "when": "2026-12-21T20:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "c52c3446f7589aaf",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 342.502,
+      "uncertain": 0.578
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 387.724,
+      "uncertain": 0.613
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 259.524,
+      "uncertain": 0.445
+     }
+    ]
+   },
+   "after": {
+    "chosen": "c52c3446f7589aaf",
+    "shade": "554894007b4bfd0f",
+    "fast": "554894007b4bfd0f",
+    "roads": [
+     {
+      "id": "554894007b4bfd0f",
+      "duration": 559,
+      "mode": "scene",
+      "probes": 334,
+      "risk": 355.819,
+      "uncertain": 0.623
+     },
+     {
+      "id": "906335d0c597a398",
+      "duration": 560,
+      "mode": "scene",
+      "probes": 306,
+      "risk": 420.57,
+      "uncertain": 0.699
+     },
+     {
+      "id": "c52c3446f7589aaf",
+      "duration": 626,
+      "mode": "scene",
+      "probes": 392,
+      "risk": 335.307,
+      "uncertain": 0.577
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-M",
+   "when": "2026-06-21T12:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 5.777,
+      "uncertain": 0.012
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 31.36,
+      "uncertain": 0.015
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 5.326,
+      "uncertain": 0.013
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 9.082,
+      "uncertain": 0.017
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 34.664,
+      "uncertain": 0.017
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 8.63,
+      "uncertain": 0.018
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-M",
+   "when": "2026-06-21T17:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.004
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.001
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-M",
+   "when": "2026-06-21T22:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 4.33,
+      "uncertain": 0.018
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 20.756,
+      "uncertain": 0.016
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 17.067,
+      "uncertain": 0.017
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 22.447,
+      "uncertain": 0.029
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 38.869,
+      "uncertain": 0.029
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 35.185,
+      "uncertain": 0.03
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-M",
+   "when": "2026-12-21T13:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 25.237,
+      "uncertain": 0.032
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 73.813,
+      "uncertain": 0.037
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 55.126,
+      "uncertain": 0.04
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 31.251,
+      "uncertain": 0.046
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 79.824,
+      "uncertain": 0.048
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 56.814,
+      "uncertain": 0.052
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-M",
+   "when": "2026-12-21T18:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 9.317,
+      "uncertain": 0.038
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 9.315,
+      "uncertain": 0.023
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 50.913,
+      "uncertain": 0.031
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 39.421,
+      "uncertain": 0.07
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 39.411,
+      "uncertain": 0.054
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 81.018,
+      "uncertain": 0.066
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-M",
+   "when": "2026-12-21T20:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 9.317,
+      "uncertain": 0.101
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 16.151,
+      "uncertain": 0.091
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 50.913,
+      "uncertain": 0.112
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0c0d5cfdf8d01c39",
+    "shade": "0c0d5cfdf8d01c39",
+    "fast": "0c0d5cfdf8d01c39",
+    "roads": [
+     {
+      "id": "0c0d5cfdf8d01c39",
+      "duration": 1670,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 11.734,
+      "uncertain": 0.122
+     },
+     {
+      "id": "4e9266ca64d02200",
+      "duration": 1848,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 18.568,
+      "uncertain": 0.117
+     },
+     {
+      "id": "5df1a544018453e1",
+      "duration": 1792,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 53.33,
+      "uncertain": 0.134
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-L",
+   "when": "2026-06-21T12:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.001
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 7.968,
+      "uncertain": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-L",
+   "when": "2026-06-21T17:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-L",
+   "when": "2026-06-21T22:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 279.333,
+      "uncertain": 0.012
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 288.974,
+      "uncertain": 0.021
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-L",
+   "when": "2026-12-21T13:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 638.073,
+      "uncertain": 0.006
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 672.521,
+      "uncertain": 0.015
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-L",
+   "when": "2026-12-21T18:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 2295.056,
+      "uncertain": 0.003
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 2428.701,
+      "uncertain": 0.011
+     }
+    ]
+   }
+  },
+  {
+   "id": "NE-L",
+   "when": "2026-12-21T20:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1842.696,
+      "uncertain": 0.116
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f4b427615b698159",
+    "shade": "f4b427615b698159",
+    "fast": "f4b427615b698159",
+    "roads": [
+     {
+      "id": "f4b427615b698159",
+      "duration": 4120,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1948.009,
+      "uncertain": 0.128
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-S",
+   "when": "2026-06-21T13:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 71.23,
+      "uncertain": 0.016
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 237.619,
+      "uncertain": 0.019
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 273.995,
+      "uncertain": 0.025
+     }
+    ]
+   },
+   "after": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 96.373,
+      "uncertain": 0.036
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 245.297,
+      "uncertain": 0.025
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 282.121,
+      "uncertain": 0.026
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-S",
+   "when": "2026-06-21T18:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-S",
+   "when": "2026-06-21T23:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 21.229,
+      "uncertain": 0.11
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.087
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.045
+     }
+    ]
+   },
+   "after": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 706,
+      "risk": 19.547,
+      "uncertain": 0.104
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 772,
+      "risk": 0,
+      "uncertain": 0.078
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 765,
+      "risk": 0,
+      "uncertain": 0.042
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-S",
+   "when": "2026-12-21T14:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "85de85105ca19f97",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 468.974,
+      "uncertain": 0
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 98.636,
+      "uncertain": 0
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 15.275,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "85de85105ca19f97",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 468.974,
+      "uncertain": 0
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 98.636,
+      "uncertain": 0
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 15.275,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-S",
+   "when": "2026-12-21T19:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 199.789,
+      "uncertain": 0.115
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 597.569,
+      "uncertain": 0.066
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 728.508,
+      "uncertain": 0.076
+     }
+    ]
+   },
+   "after": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 721,
+      "risk": 198.201,
+      "uncertain": 0.121
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 773,
+      "risk": 601.571,
+      "uncertain": 0.068
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 791,
+      "risk": 728.017,
+      "uncertain": 0.079
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-S",
+   "when": "2026-12-21T21:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 71.974,
+      "uncertain": 0.092
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1.463,
+      "uncertain": 0.167
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 5.846,
+      "uncertain": 0.151
+     }
+    ]
+   },
+   "after": {
+    "chosen": "3112c7257783ad04",
+    "shade": "3112c7257783ad04",
+    "fast": "3112c7257783ad04",
+    "roads": [
+     {
+      "id": "3112c7257783ad04",
+      "duration": 972,
+      "mode": "scene",
+      "probes": 753,
+      "risk": 74.676,
+      "uncertain": 0.101
+     },
+     {
+      "id": "d966fb4da59c5c70",
+      "duration": 1058,
+      "mode": "scene",
+      "probes": 819,
+      "risk": 0,
+      "uncertain": 0.175
+     },
+     {
+      "id": "85de85105ca19f97",
+      "duration": 1122,
+      "mode": "scene",
+      "probes": 812,
+      "risk": 3.106,
+      "uncertain": 0.164
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-M",
+   "when": "2026-06-21T13:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.003
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.003
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-M",
+   "when": "2026-06-21T18:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-M",
+   "when": "2026-06-21T23:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 2181.465,
+      "uncertain": 0.003
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 2127.985,
+      "uncertain": 0.009
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 2509.775,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 2310.513,
+      "uncertain": 0.003
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 2240.419,
+      "uncertain": 0.009
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 2509.775,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-M",
+   "when": "2026-12-21T14:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 288.642,
+      "uncertain": 0.022
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 6.014,
+      "uncertain": 0.021
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 340.663,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 288.642,
+      "uncertain": 0.022
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 6.014,
+      "uncertain": 0.021
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 340.663,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-M",
+   "when": "2026-12-21T19:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 321.186,
+      "uncertain": 0.009
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 387.222,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 275.849,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 326.833,
+      "uncertain": 0.012
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 387.222,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 275.849,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-M",
+   "when": "2026-12-21T21:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1227.43,
+      "uncertain": 0.042
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1734.476,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 933.666,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "e94131bd4a010ecb",
+    "shade": "e94131bd4a010ecb",
+    "fast": "e94131bd4a010ecb",
+    "roads": [
+     {
+      "id": "e94131bd4a010ecb",
+      "duration": 3450,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1244.687,
+      "uncertain": 0.045
+     },
+     {
+      "id": "57d504293a3ab244",
+      "duration": 3806,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1734.476,
+      "uncertain": 0
+     },
+     {
+      "id": "03a49551bb976dae",
+      "duration": 4290,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 933.666,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-L",
+   "when": "2026-06-21T13:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-L",
+   "when": "2026-06-21T18:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-L",
+   "when": "2026-06-21T23:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 129.067,
+      "uncertain": 0.002
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1212.625,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 261.733,
+      "uncertain": 0.002
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1212.625,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-L",
+   "when": "2026-12-21T14:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.008
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 55.358,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.008
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 55.358,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-L",
+   "when": "2026-12-21T19:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.003
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 71.232,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 3.716,
+      "uncertain": 0.003
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 71.232,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "MW-L",
+   "when": "2026-12-21T21:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.198
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "eb0dbeea548ec30f",
+    "shade": "eb0dbeea548ec30f",
+    "fast": "eb0dbeea548ec30f",
+    "roads": [
+     {
+      "id": "eb0dbeea548ec30f",
+      "duration": 6733,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.204
+     },
+     {
+      "id": "6f400d09b2e33700",
+      "duration": 8860,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-S",
+   "when": "2026-06-21T12:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 519.219,
+      "uncertain": 0.129
+     }
+    ]
+   },
+   "after": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 609,
+      "risk": 601.825,
+      "uncertain": 0.149
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-S",
+   "when": "2026-06-21T17:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.005
+     }
+    ]
+   },
+   "after": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.005
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-S",
+   "when": "2026-06-21T22:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.047
+     }
+    ]
+   },
+   "after": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 581,
+      "risk": 0,
+      "uncertain": 0.063
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-S",
+   "when": "2026-12-21T13:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 107.773,
+      "uncertain": 0.263
+     }
+    ]
+   },
+   "after": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 639,
+      "risk": 107.392,
+      "uncertain": 0.295
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-S",
+   "when": "2026-12-21T18:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.043
+     }
+    ]
+   },
+   "after": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 540,
+      "risk": 0,
+      "uncertain": 0.044
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-S",
+   "when": "2026-12-21T20:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.059
+     }
+    ]
+   },
+   "after": {
+    "chosen": "68165389de6a67b0",
+    "shade": "68165389de6a67b0",
+    "fast": "68165389de6a67b0",
+    "roads": [
+     {
+      "id": "68165389de6a67b0",
+      "duration": 818,
+      "mode": "scene",
+      "probes": 573,
+      "risk": 0,
+      "uncertain": 0.07
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-M",
+   "when": "2026-06-21T13:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 23.103,
+      "uncertain": 0.001
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.003
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 62.016,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 23.103,
+      "uncertain": 0.001
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.005
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 62.016,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-M",
+   "when": "2026-06-21T18:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-M",
+   "when": "2026-06-21T23:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "865556e5e0921ac2",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1623.741,
+      "uncertain": 0.024
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1110.246,
+      "uncertain": 0.01
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1771.802,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "865556e5e0921ac2",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1640.972,
+      "uncertain": 0.024
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1129.666,
+      "uncertain": 0.01
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1771.802,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-M",
+   "when": "2026-12-21T14:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.021
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 3.537,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 82.529,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.021
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 3.537,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 82.529,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-M",
+   "when": "2026-12-21T19:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 102.001,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 134.489,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 102.001,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 134.489,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-M",
+   "when": "2026-12-21T21:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 190.406,
+      "uncertain": 0.001
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 615.273,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 228.322,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "f0dd75159d4bafdb",
+    "shade": "f0dd75159d4bafdb",
+    "fast": "f0dd75159d4bafdb",
+    "roads": [
+     {
+      "id": "f0dd75159d4bafdb",
+      "duration": 2400,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 201.461,
+      "uncertain": 0.001
+     },
+     {
+      "id": "865556e5e0921ac2",
+      "duration": 2601,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 615.273,
+      "uncertain": 0
+     },
+     {
+      "id": "40e673b48c86f6c3",
+      "duration": 3037,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 228.322,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-L",
+   "when": "2026-06-21T12:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-L",
+   "when": "2026-06-21T17:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-L",
+   "when": "2026-06-21T22:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 24.18,
+      "uncertain": 0.003
+     }
+    ]
+   },
+   "after": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 24.18,
+      "uncertain": 0.003
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-L",
+   "when": "2026-12-21T13:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 4308.587,
+      "uncertain": 0.028
+     }
+    ]
+   },
+   "after": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 4308.587,
+      "uncertain": 0.028
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-L",
+   "when": "2026-12-21T18:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 335.416,
+      "uncertain": 0.002
+     }
+    ]
+   },
+   "after": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 335.416,
+      "uncertain": 0.002
+     }
+    ]
+   }
+  },
+  {
+   "id": "SO-L",
+   "when": "2026-12-21T20:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 285.836,
+      "uncertain": 0.001
+     }
+    ]
+   },
+   "after": {
+    "chosen": "711161f81ae840a0",
+    "shade": "711161f81ae840a0",
+    "fast": "711161f81ae840a0",
+    "roads": [
+     {
+      "id": "711161f81ae840a0",
+      "duration": 5841,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 285.836,
+      "uncertain": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-S",
+   "when": "2026-06-21T15:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.021
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1.169,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.028
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 1.169,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-S",
+   "when": "2026-06-21T20:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.005
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-S",
+   "when": "2026-06-22T01:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 487.395,
+      "uncertain": 0.061
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 568.725,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 675.522,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 517.3,
+      "uncertain": 0.061
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 568.725,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 675.522,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-S",
+   "when": "2026-12-21T16:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.04
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 21.886,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 2.845,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.047
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 21.886,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 2.845,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-S",
+   "when": "2026-12-21T21:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 60.468,
+      "uncertain": 0.007
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 151.563,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 180.113,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 60.468,
+      "uncertain": 0.012
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 151.563,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 180.113,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-S",
+   "when": "2026-12-21T23:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 466.563,
+      "uncertain": 0.028
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 616.813,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 602.419,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "2ed8a27087aac588",
+    "shade": "2ed8a27087aac588",
+    "fast": "2ed8a27087aac588",
+    "roads": [
+     {
+      "id": "2ed8a27087aac588",
+      "duration": 1274,
+      "mode": "hybrid-scene",
+      "probes": 0,
+      "risk": 472.499,
+      "uncertain": 0.033
+     },
+     {
+      "id": "3f264a7646d49517",
+      "duration": 1674,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 616.813,
+      "uncertain": 0
+     },
+     {
+      "id": "29bccc5e497c7125",
+      "duration": 1717,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 602.419,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-M",
+   "when": "2026-06-21T15:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.003
+     }
+    ]
+   },
+   "after": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0.4,
+      "uncertain": 0.004
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-M",
+   "when": "2026-06-21T20:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-M",
+   "when": "2026-06-22T01:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 321.257,
+      "uncertain": 0.002
+     }
+    ]
+   },
+   "after": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 321.257,
+      "uncertain": 0.003
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-M",
+   "when": "2026-12-21T16:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 67.465,
+      "uncertain": 0.217
+     }
+    ]
+   },
+   "after": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 69.703,
+      "uncertain": 0.22
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-M",
+   "when": "2026-12-21T21:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1435.973,
+      "uncertain": 0.029
+     }
+    ]
+   },
+   "after": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1444.91,
+      "uncertain": 0.029
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-M",
+   "when": "2026-12-21T23:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 976.329,
+      "uncertain": 0.151
+     }
+    ]
+   },
+   "after": {
+    "chosen": "a25216c47153f1f7",
+    "shade": "a25216c47153f1f7",
+    "fast": "a25216c47153f1f7",
+    "roads": [
+     {
+      "id": "a25216c47153f1f7",
+      "duration": 2726,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 976.329,
+      "uncertain": 0.151
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-L",
+   "when": "2026-06-21T15:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 357.265,
+      "uncertain": 0
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 357.256,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 357.265,
+      "uncertain": 0
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 357.256,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-L",
+   "when": "2026-06-21T20:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-L",
+   "when": "2026-06-22T01:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.004
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 750.831,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.004
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 750.831,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-L",
+   "when": "2026-12-21T16:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 154.856,
+      "uncertain": 0.093
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 737.916,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 160.438,
+      "uncertain": 0.093
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 737.916,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-L",
+   "when": "2026-12-21T21:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 92.109,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.001
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 92.109,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "WE-L",
+   "when": "2026-12-21T23:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.149
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 56.224,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0d895bd33c810c6f",
+    "shade": "0d895bd33c810c6f",
+    "fast": "0d895bd33c810c6f",
+    "roads": [
+     {
+      "id": "0d895bd33c810c6f",
+      "duration": 6440,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.149
+     },
+     {
+      "id": "664e520487fd3cb5",
+      "duration": 9632,
+      "mode": "heuristic",
+      "probes": 0,
+      "risk": 56.224,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-1",
+   "when": "2026-06-20T23:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": true,
+   "shadeChange": false,
+   "before": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 1.06,
+      "uncertain": 0.041
+     }
+    ]
+   },
+   "after": {
+    "chosen": "0f93895e5434f70d",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 464,
+      "risk": 77.797,
+      "uncertain": 0.125
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 555,
+      "risk": 9.142,
+      "uncertain": 0.093
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-1",
+   "when": "2026-06-21T04:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.005
+     }
+    ]
+   },
+   "after": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.066
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.044
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-1",
+   "when": "2026-06-21T09:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.074
+     }
+    ]
+   },
+   "after": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 478,
+      "risk": 0,
+      "uncertain": 0.107
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 568,
+      "risk": 0,
+      "uncertain": 0.144
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-1",
+   "when": "2026-12-20T23:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.084
+     }
+    ]
+   },
+   "after": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 542,
+      "risk": 0,
+      "uncertain": 0.427
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 658,
+      "risk": 0,
+      "uncertain": 0.327
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-1",
+   "when": "2026-12-21T04:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.051
+     }
+    ]
+   },
+   "after": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 463,
+      "risk": 0,
+      "uncertain": 0.089
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 577,
+      "risk": 0,
+      "uncertain": 0.157
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-1",
+   "when": "2026-12-21T06:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.068
+     }
+    ]
+   },
+   "after": {
+    "chosen": "ae9e71da3733c33a",
+    "shade": "ae9e71da3733c33a",
+    "fast": "ae9e71da3733c33a",
+    "roads": [
+     {
+      "id": "ae9e71da3733c33a",
+      "duration": 389,
+      "mode": "scene",
+      "probes": 504,
+      "risk": 0,
+      "uncertain": 0.184
+     },
+     {
+      "id": "0f93895e5434f70d",
+      "duration": 516,
+      "mode": "scene",
+      "probes": 581,
+      "risk": 0,
+      "uncertain": 0.17
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-2",
+   "when": "2026-06-20T23:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 31.718,
+      "uncertain": 0.07
+     }
+    ]
+   },
+   "after": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 445,
+      "risk": 31.5,
+      "uncertain": 0.076
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-2",
+   "when": "2026-06-21T04:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   },
+   "after": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-2",
+   "when": "2026-06-21T09:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.074
+     }
+    ]
+   },
+   "after": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 451,
+      "risk": 0,
+      "uncertain": 0.104
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-2",
+   "when": "2026-12-20T23:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 25.317,
+      "uncertain": 0.249
+     }
+    ]
+   },
+   "after": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 541,
+      "risk": 64.918,
+      "uncertain": 0.38
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-2",
+   "when": "2026-12-21T04:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.048
+     }
+    ]
+   },
+   "after": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 416,
+      "risk": 0,
+      "uncertain": 0.053
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-2",
+   "when": "2026-12-21T06:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.115
+     }
+    ]
+   },
+   "after": {
+    "chosen": "b1a84468a4cdf615",
+    "shade": "b1a84468a4cdf615",
+    "fast": "b1a84468a4cdf615",
+    "roads": [
+     {
+      "id": "b1a84468a4cdf615",
+      "duration": 419,
+      "mode": "scene",
+      "probes": 485,
+      "risk": 0,
+      "uncertain": 0.164
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-3",
+   "when": "2026-06-20T23:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 11.435,
+      "uncertain": 0.072
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 46.313,
+      "uncertain": 0.075
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 28.405,
+      "uncertain": 0.07
+     }
+    ]
+   },
+   "after": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 274,
+      "risk": 13.221,
+      "uncertain": 0.136
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 280,
+      "risk": 48.656,
+      "uncertain": 0.119
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 395,
+      "risk": 31.291,
+      "uncertain": 0.12
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-3",
+   "when": "2026-06-21T04:00:00.000Z",
+   "eligible": false,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.011
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.016
+     }
+    ]
+   },
+   "after": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.011
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.023
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-3",
+   "when": "2026-06-21T09:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.18
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.214
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 25.631,
+      "uncertain": 0.214
+     }
+    ]
+   },
+   "after": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 306,
+      "risk": 16.011,
+      "uncertain": 0.269
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 324,
+      "risk": 16.043,
+      "uncertain": 0.303
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 390,
+      "risk": 40.409,
+      "uncertain": 0.278
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-3",
+   "when": "2026-12-20T23:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "70289df71de6f884",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.11
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.108
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 2.492,
+      "uncertain": 0.207
+     }
+    ]
+   },
+   "after": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "70289df71de6f884",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 270,
+      "risk": 0,
+      "uncertain": 0.286
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 262,
+      "risk": 0,
+      "uncertain": 0.216
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 343,
+      "risk": 2.492,
+      "uncertain": 0.293
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-3",
+   "when": "2026-12-21T04:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 48.616,
+      "uncertain": 0.023
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 52.143,
+      "uncertain": 0.062
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 43.237,
+      "uncertain": 0.062
+     }
+    ]
+   },
+   "after": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 219,
+      "risk": 58.523,
+      "uncertain": 0.043
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 272,
+      "risk": 52.143,
+      "uncertain": 0.096
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 348,
+      "risk": 58.83,
+      "uncertain": 0.104
+     }
+    ]
+   }
+  },
+  {
+   "id": "KR-3",
+   "when": "2026-12-21T06:00:00.000Z",
+   "eligible": true,
+   "geometry": true,
+   "fast": true,
+   "glareChange": false,
+   "shadeChange": false,
+   "before": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.098
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.222
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 0,
+      "risk": 0,
+      "uncertain": 0.16
+     }
+    ]
+   },
+   "after": {
+    "chosen": "481a3ce0b1d532b8",
+    "shade": "481a3ce0b1d532b8",
+    "fast": "481a3ce0b1d532b8",
+    "roads": [
+     {
+      "id": "481a3ce0b1d532b8",
+      "duration": 323,
+      "mode": "scene",
+      "probes": 281,
+      "risk": 0,
+      "uncertain": 0.228
+     },
+     {
+      "id": "70289df71de6f884",
+      "duration": 336,
+      "mode": "scene",
+      "probes": 353,
+      "risk": 0,
+      "uncertain": 0.331
+     },
+     {
+      "id": "79f9415cf0c8fa96",
+      "duration": 432,
+      "mode": "scene",
+      "probes": 418,
+      "risk": 0,
+      "uncertain": 0.268
+     }
+    ]
+   }
+  }
+ ]
+}
