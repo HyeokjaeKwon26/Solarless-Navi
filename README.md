@@ -1,10 +1,10 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.52](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.52/SolarLessNavi-1.3.52.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.52)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.53](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.53/SolarLessNavi-1.3.53.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.53)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-[1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
+[1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
 
 ## 앱 화면
 
@@ -59,13 +59,13 @@
 
 1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.52/SolarLessNavi-1.3.52.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.53/SolarLessNavi-1.3.53.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면의 손잡이를 아래로 내려 자유 주행을 시작합니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.52/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.52/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.53/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.53/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -86,6 +86,28 @@
 - **도착 후**　안내가 끝나면 자유 주행이 이어집니다. 안전하게 정차한 뒤 주차 위치를 저장하거나 다음 경유지로 출발할 수 있습니다. 자유 주행을 종료하면 휴대폰의 화면 꺼짐 설정이 다시 적용됩니다.
 
 > 눈부심과 그늘은 모델 추정치입니다. 공개 교통 정보는 지역과 시점에 따라 제한됩니다. 주행 중 빠른 대안 비교에서는 두 경로에 같은 시각과 기상 조건을 적용하며 건물·지형 차폐를 새로 계산하지 않습니다. 운전 중에는 도로 상황과 현장 표지를 우선하세요.
+
+## 1.3.53 경유지와 전체 여정
+
+목적지를 먼저 정하고 **＋ 경유지**를 누르세요. 최대 8곳을 추가할 수 있습니다. 지도 위 **＋숫자**를 누르면 순서를 바꾸거나 정차 시간을 지정할 수 있습니다. **남은 경유 취소**를 눌러도 최종 목적지는 유지됩니다.
+
+<table>
+  <tr><th>순서와 정차 시간</th><th>구간별 도착과 예상 역광</th><th>연속 회전과 음성 명령</th></tr>
+  <tr>
+    <td width="33%"><a href="docs/screenshots/16-trip-editor.png"><img src="docs/screenshots/16-trip-editor.png" width="270" alt="경유지 세 곳에 5분, 10분, 15분씩 정차하는 여정"></a></td>
+    <td width="33%"><a href="docs/screenshots/17-itinerary.png"><img src="docs/screenshots/17-itinerary.png" width="270" alt="보스턴 네 구간 지도와 정차 30분을 포함한 도착 시각"></a></td>
+    <td width="33%"><a href="docs/screenshots/18-guidance.png"><img src="docs/screenshots/18-guidance.png" width="270" alt="보스턴 교차로에서 이어지는 두 번의 우회전과 차로 안내"></a></td>
+  </tr>
+</table>
+
+앞 두 화면은 보스턴의 공개 도로 자료와 모의 GPS를 사용한 같은 여정입니다. 세 번째는 별도 교차로 테스트입니다. 아래의 이전 버전 화면은 현재 버튼 구성과 다를 수 있습니다.
+
+- **순서 최적화**는 출발지와 최종 목적지를 고정하고 OSRM의 도로별 예상 주행 시간을 비교합니다. 제안을 확인한 뒤 적용하거나 되돌릴 수 있습니다. 도로 연결을 확인할 수 없는 핀이 있으면 기존 순서를 유지합니다.
+- **전체 여정 미리보기**에서 정차 시간을 합산한 최종 도착 시각을 확인하세요. 이후 구간에는 기본 도로 속도를 쓰며, 역광은 맑은 하늘을 가정한 추정치입니다. 여정 한 개를 기기에 저장하고 첫 화면에서 다시 불러올 수 있습니다.
+- **안내 중 경유지 추가**는 안전하게 정차한 뒤 설정의 경로 메뉴에서 실행하세요. 추가 시간과 거리, 유턴 여부를 검토하고 확정합니다. 마이크로 “근처 주유소”, “안내 다시”, “도착 시간”도 요청할 수 있습니다. 기기의 음성 인식 기능이 필요합니다.
+- **그늘쉼터 찾기**는 검색 결과의 실제 그늘을 확인할 수 없어 제거했습니다. 그늘 우선 경로, 역광 회피, 주차장 검색은 계속 사용할 수 있습니다.
+
+보스턴 시험에서 Saint James Avenue를 출발해 Lansdowne Street로 가며 Brattle Street, Tremont Street, Massachusetts Avenue를 차례로 방문하면 **32분 1초**로 계산됐습니다. 앞 두 경유지의 순서를 바꾸니 **26분 5초**로 줄었습니다. OSRM 시간표 한 건으로 비교한 예시이며 실시간 교통과 정차 시간은 제외했습니다. 실제 운행 시간은 달라질 수 있습니다.
 
 ## 1.3.52 검색과 주행 화면
 
@@ -418,11 +440,13 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.52](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.52/SolarLessNavi-1.3.52.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.52)
+**[Download the signed Android APK · 1.3.53](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.53/SolarLessNavi-1.3.53.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.53)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 Type a business and city in either search field. Check the address when a suggestion is marked **Similar spelling**. House numbers and postal codes stay unchanged.
+
+In 1.3.53, select a destination and tap **＋ Stop** to add up to eight stops. Set dwell times, compare driving orders, and preview the whole itinerary. During guidance, review the detour before inserting a stop. The shaded-rest search was removed because it could not verify shade at a place. Shade-priority routing is still available.
 
 In 1.3.52, heading-up mode shows more of the road ahead in 2D and 3D. Under **Settings → All → Offline and storage**, save a search area or reuse place names from the loaded map without an extra download. Verify the destination address when only the name is available. You can also clear or disable the seven-day cache of up to 40 submitted search results.
 
