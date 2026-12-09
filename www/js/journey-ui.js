@@ -23,7 +23,8 @@
     function etaEvidence(base,estimate,delay,active){
         if(!eta)return;const range=estimate?.range;eta.hidden=!active||(!range&&delay<10);
         const parts=[];
-        if(range){const low=Math.max(1,Math.floor(base*range.lowFactor/60)),high=Math.max(low,Math.ceil(base*range.highFactor/60));parts.push(t(`같은 시간대 기록 ${range.count}회: ${low}–${high}분`,`Same-time history (${range.count} trips): ${low}–${high} min`));}
+        if(range){const low=Math.max(1,Math.floor(base*range.lowFactor/60)),high=Math.max(low,Math.ceil(base*range.highFactor/60));parts.push(estimate.basis==='weekdays'?t(`평일 기록 예상 ${low}–${high}분`,`Weekday estimate ${low}–${high} min`):
+            t(`같은 시간대 기록 ${range.count}회: ${low}–${high}분`,`Same-time history (${range.count} trips): ${low}–${high} min`));}
         if(delay>=10)parts.push(t(`최근 지연 약 +${Math.round(delay)}초`,`Recent slowdown about +${Math.round(delay)} s`));
         eta.textContent=parts.join(' · ')+(parts.length?t(' · 실시간 교통 예측 아님',' · not a live traffic forecast'):'');
     }

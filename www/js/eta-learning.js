@@ -19,9 +19,15 @@
     function valid(r,now){return r&&typeof r.key==='string'&&r.key.length<100&&typeof r.slot==='string'&&r.slot.length<40&&
         [r.at,r.base,r.actual].every(Number.isFinite)&&now>=r.at&&now-r.at<=TTL&&r.base>=60&&r.actual>=60&&r.actual<=21600&&r.actual/r.base>=.5&&r.actual/r.base<=3;}
     function estimate(records,key,at,base){
-        const rows=records.filter(r=>valid(r,at)&&r.key===key&&r.slot===slot(at)).sort((a,b)=>a.at-b.at);
+        const history=records.filter(r=>valid(r,at)&&r.key===key);
+        const rows=history.filter(r=>r.slot===slot(at)).sort((a,b)=>a.at-b.at);
         const plain={factor:1,count:rows.length,applied:false};
-        if(!key||rows.length<5||!Number.isFinite(base)||base<=0)return plain;
+        if(!key||!Number.isFinite(base)||base<=0)return plain;
+        if(rows.length<5) {
+            const pooled=segmentEta.weekdayEstimate(history,at);
+            return pooled ? {factor:pooled.factor,applied:true,basis:pooled.basis,count:pooled.count,
+                range:{lowFactor:pooled.low,highFactor:pooled.high,count:pooled.count}} : plain;
+        }
         const ratios=rows.map(r=>r.actual/r.base),train=ratios.slice(0,-2),held=rows.slice(-2);
         const trained=Math.max(.8,Math.min(1.5,median(train)));
         const baseline=held.reduce((s,r)=>s+Math.abs(r.actual-r.base),0);
@@ -48,12 +54,15 @@
             estimate(route,at=clock()){
                 if(!state.enabled||route?.traffic?.coverage>0||route?.offline)return {factor:1,count:0,applied:false};
                 const shared=segments.estimate(route,at);
-                return shared.applied?shared:estimate(state.records,routeKey(route),at,route?.durationSec);
+                if(shared.applied && shared.basis!=='weekdays')return shared;
+                const whole=estimate(state.records,routeKey(route),at,route?.durationSec);
+                if(shared.applied && (!whole.applied || whole.basis==='weekdays'))return shared;
+                return whole;
             },
-            start(route){
+            start(route,tripId){
                 const key=routeKey(route),at=clock();
                 session=state.enabled&&key&&!route.offline&&!(route.traffic?.coverage>0) ? {key,slot:slot(at),at,base:route.durationSec,last:at,samples:0,stoppedAt:null}:null;
-                if(session)segments.start(route);else segments.cancel();
+                if(session)segments.start(route,tripId);else segments.cancel();
             },
             sample(route,fix){
                 if(state.enabled&&!route?.offline&&!(route?.traffic?.coverage>0)&&!(route?.remainingForecast?.traffic?.coverage>0))segments.sample(route,fix);else segments.cancel();

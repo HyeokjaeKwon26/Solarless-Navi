@@ -582,7 +582,12 @@ test('personal ETA uses validated history in cards and HUD then removes it when 
     await page.reload();await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await expect(page.locator('#eta-fastest')).toContainText('Personal estimate');
     await expect(page.locator('#eta-learning-badge')).toContainText('5 trips');
-    await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-eta-clear').click();
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#btn-compare-routes').click();
+    await expect(page.locator('#route-compare-summary')).toContainText('Personal ETA vs baseline');
+    await expect(page.locator('#compare-details')).toContainText('6 min 30 s (personal)');
+    await page.keyboard.press('Escape');
+    await page.locator('#btn-eta-clear').click();
     await expect(page.locator('#eta-fastest')).not.toContainText('Personal estimate');await expect(page.locator('#eta-learning-badge')).toBeHidden();
     expect(state.errors).toEqual([]);
 });
@@ -3024,7 +3029,7 @@ test('Korean glare review switches between real Chicago itineraries without chan
     await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
     await expect(page.locator('#route-compare-summary')).toContainText('+1분 26초');
     await expect(page.locator('#compare-details')).toContainText(/강한 역광 예상 .+ → 1분 36초/);
-    await expect(page.locator('#compare-details')).toContainText(/최장 연속 역광 .+ → 1분 4초/);
+    await expect(page.locator('#compare-details')).toContainText(/최장 연속 역광 .+ → 1분 4초 \([−+]\d/);
     await expect(page.locator('#glare-total')).toContainText('1분 36초');
     await expect(page.locator('#glare-longest')).toContainText('1분 4초');
     await page.screenshot({path:test.info().outputPath('chicago-detour-ko.png')});
@@ -3299,7 +3304,18 @@ test('live alternative compares the remaining leg, overlays both renderers and c
         const response=await route.fetch();
         await route.fulfill({response,body:await response.text()+'\nconst realCreate=LiveAlternatives.create;LiveAlternatives.create=api=>realCreate({...api,now:()=>Date.now()+(window.probeTime||0)});'});
     });
-    await page.goto('./');await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.evaluate(()=>{
+        const original=journeyTestApi.state().route;
+        const coords=structuredClone(original.raw.geometry.coordinates);
+        for(let i=12;i<40;i++)coords[i][0]-=.003*Math.sin(Math.PI*(i-12)/28);
+        const alternative={durationSec:240,analyzed:{coordinates:coords}},now=Date.now();
+        const records=[[original,300,390],[alternative,240,216]].flatMap(([route,base,actual])=>
+            Array.from({length:5},(_,i)=>({key:EtaLearning.routeKey(route),slot:EtaLearning.slot(now),
+                at:now-(i+1)*7*86400000,base,actual})));
+        localStorage.setItem(EtaLearning.KEY,JSON.stringify({enabled:true,records}));
+    });
+    await page.reload();await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
     await establishMapFix(page);await expect(page.locator('#driving-map')).toHaveClass(/ready/);
     await waitForClosureGuidance(page);
     const report=await page.evaluate(async()=>{
@@ -3308,8 +3324,8 @@ test('live alternative compares the remaining leg, overlays both renderers and c
         const raw=structuredClone(original.raw);
         const coords=raw.geometry.coordinates;
         for(let i=12;i<40;i++)coords[i][0]-=.003*Math.sin(Math.PI*(i-12)/28);
-        raw.duration=150;
-        raw.legs[0].steps.forEach((step,i)=>{step.geometry.coordinates=i?coords.slice(10):coords.slice(0,11);step.duration/=2;});
+        raw.duration=240;
+        raw.legs[0].steps.forEach((step,i)=>{step.geometry.coordinates=i?coords.slice(10):coords.slice(0,11);step.duration*=.8;});
         window.advisories=0;window.commits=0;
         const commit=api.commit;
         api.commit=(...args)=>{commits++;return commit(...args);};
@@ -3327,6 +3343,7 @@ test('live alternative compares the remaining leg, overlays both renderers and c
     expect(report).toEqual({advisories:1,commits:0,unchanged:true,live:true});
     await expect(page.locator('#live-alternative')).toBeVisible();
     await expect(page.locator('#alternative-gain')).toContainText('faster');
+    await expect(page.locator('#alternative-context')).toContainText('Personal ETA');
     await expect(page.locator('#alternative-path')).toHaveAttribute('d',/^M.*L/);
     await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('driving-alternative')?.getData())?.geometry?.coordinates?.length)).toBe(41);
     await page.screenshot({path:test.info().outputPath('alternative-3d.png')});
@@ -3337,7 +3354,8 @@ test('live alternative compares the remaining leg, overlays both renderers and c
     await page.screenshot({path:test.info().outputPath('alternative-2d.png')});
     await page.locator('#alternative-switch').click();
     await expect(page.locator('#live-alternative')).toBeHidden();
-    await expect.poll(()=>page.evaluate(()=>[commits,journeyTestApi.state().route.durationSec])).toEqual([1,150]);
+    await expect.poll(()=>page.evaluate(()=>[commits,journeyTestApi.state().route.durationSec])).toEqual([1,240]);
+    await expect(page.locator('#eta-learning-badge')).toContainText('5 trips');
     expect(state.errors).toEqual([]);
 });
 

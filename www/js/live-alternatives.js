@@ -9,10 +9,50 @@
             s.route&&s.end&&s.start&&s.accuracy>0&&s.accuracy<=35&&now>=s.fixAt&&now-s.fixAt<=10000&&
             s.meters>=1000&&s.turn>500&&Number.isFinite(s.progress);
     }
-    function rank(base,r,fastest,s,metrics){
+    const horizons = new WeakMap();
+    function glareAhead(route, progress, now) {
+        const refreshed=route?.remainingForecast;
+        const useRefresh=refreshed && now>=refreshed.at && now-refreshed.at<=600000 && progress>=refreshed.progressMeters;
+        const analysis=useRefresh ? refreshed.analyzed : route?.analyzed;
+        const segments=analysis?.segments;
+        if(!Number.isFinite(progress)||!Number.isFinite(analysis?.startTimestamp)||!segments?.length)return false;
+        const offset=progress-(useRefresh?refreshed.progressMeters:0);
+        let runs=horizons.get(segments);
+        if (!runs) {
+            runs=[];
+            let meters=0, seconds=0, run=null;
+            for(const s of segments) {
+                const a=s.p1,b=s.p2,dt=s.segmentDurationSec;
+                if(!a||!b||!Number.isFinite(dt)||dt<0) {runs=[];break;}
+                const length=111195*Math.hypot(b[0]-a[0],(b[1]-a[1])*Math.cos((a[0]+b[0])*Math.PI/360));
+                if(!Number.isFinite(length)){runs=[];break;}
+                if(dt>0 && s.glareRisk>.45 && !s.confirmedShade) {
+                    if(!run)run={at:seconds,meters};
+                    if(seconds+dt-run.at>=45 && runs.at(-1)!==run)runs.push(run);
+                }else if(dt>0)run=null;
+                meters+=length;seconds+=dt;
+            }
+            horizons.set(segments,runs);
+        }
+        let lo=0,hi=runs.length;
+        while(lo<hi){const mid=(lo+hi)>>>1;if(runs[mid].meters<offset+250)lo=mid+1;else hi=mid;}
+        for(let i=lo;i<runs.length && runs[i].meters-offset<=2500;i++){
+            const lead=(analysis.startTimestamp-now)/1000+runs[i].at;
+            if(lead>150)break;
+            if(lead>=25)return true;
+        }
+        return false;
+    }
+
+    function rank(base,r,fastest,s,metrics,times){
         if(!base||!r||base.traffic?.blocked||r.traffic?.blocked||r.offline||!r.analyzed||
             r.weatherMode!==base.weatherMode||!(r.durationSec>0)||!(base.durationSec>0))return null;
-        const saved=base.durationSec-r.durationSec;
+        if(base.analysisMode!==r.analysisMode || base.analyzed.analysisMode!==r.analyzed.analysisMode)return null;
+        const current=times?.current??base.durationSec, alternative=times?.alternative??r.durationSec;
+        const quickest=times?.fastest??fastest.durationSec;
+        if(![current,alternative,quickest].every(n=>Number.isFinite(n)&&n>0) ||
+            alternative>Math.min(current,quickest)+60*s.budget || alternative>current*1.35)return null;
+        const saved=current-alternative;
         if(!(r.durationSec<=Math.min(base.durationSec,fastest.durationSec)+60*s.budget)||
             r.durationSec>base.durationSec*1.35)return null;
         const a=metrics(base.analyzed),b=metrics(r.analyzed);
@@ -20,13 +60,24 @@
         const sun=base.analyzed.sunlitTimeSeconds-r.analyzed.sunlitTimeSeconds;
         const energy=base.analyzed.directSolarEnergyWhM2,after=r.analyzed.directSolarEnergyWhM2;
         const safer=glare>=60&&glare>=a.strongSeconds*.25&&b.longestSeconds<=a.longestSeconds&&b.burden<a.burden;
+        const continuous=a.longestSeconds-b.longestSeconds;
+        const shorterStretch=continuous>=60 && continuous>=.3*a.longestSeconds &&
+            glare>=-15 && b.burden<a.burden;
         const cooler=sun>=120&&energy>0&&after<=energy*.8;
-        const faster=saved>=120&&saved>=base.durationSec*.1;
+        // Personal time estimates must still save a minute at the conservative
+        // ends of the observed ranges before a time-only offer is shown.
+        const robustSaving=(times?.lowCurrent??current)-(times?.highAlternative??alternative);
+        const faster=saved>=120 && saved>=current*.1 && (!times?.personal || robustSaving>=60);
         if(s.mode==='glareFree'&&(glare< -15||b.longestSeconds>a.longestSeconds+15))return null;
         if(s.mode==='shade'&&(sun< -30||after>energy*1.1))return null;
-        const reason=s.mode==='glareFree'&&safer?'glare':s.mode==='shade'&&cooler?'sun':faster?'time':null;
+        let reason=faster?'time':null;
+        if(s.mode==='glareFree'&&safer)reason='glare';
+        else if(s.mode==='glareFree'&&shorterStretch)reason='continuous';
+        else if(s.mode==='shade'&&cooler)reason='sun';
         if(!reason)return null;
-        return {route:r,reason,saved,glare,sun,score:reason==='time'?saved:600+(reason==='glare'?glare:sun)+saved*.25};
+        const benefit=reason==='continuous'?continuous:reason==='sun'?sun:glare;
+        return {route:r,reason,saved,glare,sun,continuous,personal:!!times?.personal,
+            score:reason==='time'?saved:600+benefit+saved*.25};
     }
     function create(api){
         let session,started,attempts,last,request,offer;
@@ -54,7 +105,9 @@
             if(request){if(!valid(s,request.base))clear();return;}
             if(!eligible(s,now)||attempts>=3||now-last<300000)return;
             const early=s.delay>=40||s.incident||(s.mode==='glareFree'&&s.glare>.45);
-            if(now-started<(early?90000:300000))return;
+            if(now-started<30000)return;
+            const upcoming=s.mode==='glareFree' && glareAhead(s.route,s.progress,now);
+            if(now-started<(upcoming?30000:early?90000:300000))return;
             const remaining=api.remaining();
             if(!remaining||remaining.duration<240)return;
             const base={...s,start:{...s.start},end:{...s.end}};
@@ -66,9 +119,19 @@
                 const fresh=api.state();
                 if(!result||controller.signal.aborted||!valid(fresh,base)||api.now()-now>=12000)return;
                 const {baseline,data}=result;
+                const quotes=new Map();
+                const quote=r=>{
+                    if(!quotes.has(r))quotes.set(r,api.quote?.(r,base,r===baseline) || {seconds:r.durationSec});
+                    return quotes.get(r);
+                };
+                const current=quote(baseline),fastest=quote(data.routes.fastest);
                 const best=data.routes.all.filter(r=>!seen.has(api.key(r))&&api.aligned(r,fresh,base)&&
                     (s.mode!=='simple'||api.simple(baseline,r)))
-                    .map(r=>rank(baseline,r,data.routes.fastest,s,api.metrics)).filter(Boolean)
+                    .map(r=>{
+                        const q=quote(r);
+                        return rank(baseline,r,data.routes.fastest,s,api.metrics,{current:current.seconds,alternative:q.seconds,
+                            fastest:fastest.seconds,lowCurrent:current.low,highAlternative:q.high,personal:current.personal||q.personal});
+                    }).filter(Boolean)
                     .sort((a,b)=>b.score-a.score||b.saved-a.saved)[0];
                 if(!best)return;
                 seen.add(api.key(best.route));
@@ -89,5 +152,5 @@
         }
         return {tick,clear,accept};
     }
-    return {create,eligible,rank};
+    return {create,eligible,rank,glareAhead};
 });

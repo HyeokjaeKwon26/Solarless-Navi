@@ -541,9 +541,13 @@
             for(const b of el('compare-cards').children)b.setAttribute('aria-pressed',String(b.value===select.value));
             if (!route) return;
             deadline=choice?.deadline;
+            const baselineEta=actions?.quote?.(baseline) || {seconds:baseline.durationSec};
+            const selectedEta=actions?.quote?.(route) || {seconds:route.durationSec};
+            const personal=baselineEta.personal || selectedEta.personal;
+            const delta=selectedEta.seconds-baselineEta.seconds;
             el('comparison-action').hidden=!actions;
             if(actions){
-                const extra=route.durationSec-baseline.durationSec-detourMinutes*60;
+                const extra=Math.max(route.durationSec-baseline.durationSec,delta)-detourMinutes*60;
                 const eligible=root.JourneyUpgrades.canChoose(baseline,route,detourMinutes);
                 go.disabled=starting||!eligible;
                 go.textContent=t('이 경로로 지금 안내','Start this route now');
@@ -559,18 +563,27 @@
                 root.L.polyline(points(section.coordinates), {color:section.shared?'#a855f7':'#0284c7',weight:5}).addTo(layer);
             }
             const value = root.JourneyPolicy.solarTradeoff(baseline,route);
-            const delta = route.durationSec - baseline.durationSec;
             const time = (delta > 0 ? '+' : delta < 0 ? '−' : '') + duration(Math.abs(delta));
-            el('route-compare-summary').textContent = t('최단시간 대비 ','Time vs baseline ') + time;
+            el('route-compare-summary').textContent = (personal?t('내 기록 예상시간 · 기준 대비 ','Personal ETA vs baseline '):
+                t('최단시간 대비 ','Time vs baseline ')) + time;
             const ease = root.JourneyUpgrades.complexity(route);
             const details = [];
+            if (personal) {
+                const etaLabel=q=>duration(q.seconds)+(q.personal?t(' (내 기록)',' (personal)'):t(' (기본)',' (model)'));
+                details.push(t('예상 주행시간 ','Estimated drive ')+etaLabel(baselineEta)+' → '+etaLabel(selectedEta));
+            }
             if (route.id !== baseline.id && value?.comparable && root.ShadowRouter?.glareMetrics) {
                 const previous = root.ShadowRouter.glareMetrics(baseline.analyzed);
                 const alternative = root.ShadowRouter.glareMetrics(route.analyzed);
+                const net=(a,b)=>{
+                    const change=Math.round(b)-Math.round(a);
+                    return change?' ('+(change>0?'+':'−')+duration(Math.abs(change))+')':'';
+                };
                 details.push(t('강한 역광 예상 ', 'Predicted strong glare ') +
-                    duration(previous.strongSeconds) + ' → ' + duration(alternative.strongSeconds));
+                    duration(previous.strongSeconds) + ' → ' + duration(alternative.strongSeconds) + net(previous.strongSeconds,alternative.strongSeconds));
                 details.push(t('최장 연속 역광 ', 'Longest stretch of glare ') +
-                    duration(previous.longestSeconds) + ' → ' + duration(alternative.longestSeconds));
+                    duration(previous.longestSeconds) + ' → ' + duration(alternative.longestSeconds) + net(previous.longestSeconds,alternative.longestSeconds));
+                if(personal)details.push(t('역광은 기본 통과 시각 기준','Glare uses the routing model’s passage times'));
             }
             if (route.id === baseline.id && Number.isFinite(route.analyzed.sunlitTimeSeconds)) {
                 details.push(t('직사광 노출 예상 시간 ','Predicted direct sun ') + duration(route.analyzed.sunlitTimeSeconds));

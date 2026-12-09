@@ -142,22 +142,39 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isLiveNavActive) return tripEta?.key === EtaLearning.routeKey(route) ? tripEta : {factor:1,applied:false,count:0};
         return etaLearning.estimate(route);
     }
+    function etaQuote(route, estimate, progress=0) {
+        const base=route.durationSec;
+        const factor=estimate?.applied ? estimate.remainingFactor?.(progress,base)??estimate.factor : 1;
+        const seconds=Math.round(base*factor);
+        const range=estimate?.applied ? estimate.remainingRange?.(progress,base)??estimate.range : null;
+        return {seconds,personal:Number.isFinite(factor)&&Math.abs(factor-1)>.0001,
+            low:range?Math.min(seconds,Math.round(base*range.lowFactor)):seconds,
+            high:range?Math.max(seconds,Math.round(base*range.highFactor)):seconds};
+    }
+    function startRouteEta(route) {
+        tripEta=null;
+        if(!route||!isRealTimeMode||isFreeDriveMode){etaLearning.cancel();return;}
+        tripEta={...etaLearning.estimate(route),key:EtaLearning.routeKey(route)};
+        etaLearning.start(route,navigationSessionStartedAt);
+    }
     function renderEtaSettings(error = false) {
         const ko=I18n.getLanguage().startsWith('ko');
         document.getElementById('eta-learning-title').textContent=ko?'내 주행 기반 도착시간':'Personal arrival estimates';
         document.getElementById('eta-learning-label').textContent=ko?'기기에 주행 이력을 저장하고 ETA 보정':'Save local trip history to adjust ETA';
         document.getElementById('eta-learning-enabled').checked=etaLearning.enabled;
-        document.getElementById('eta-learning-help').textContent=ko?'같은 방향의 공유 구간 또는 전체 경로를 요일·2시간대별로 5회 이상 검증한 뒤 보정합니다. 긴 정차·GPS 공백 구간은 제외합니다. 전체 주행 100회·구간 관찰 600건·90일 한도로 기기에만 저장합니다. 실시간 교통이 아닙니다.':'Adjusts shared road sections in the same direction, or complete routes, after 5 comparable trips in the same weekday / two-hour window and held-out validation. Excludes long stops and GPS gaps. Device only: 100 trips, 600 section observations, 90 days. Not live traffic.';
+        document.getElementById('eta-learning-help').textContent=ko?'같은 방향·시간대의 구간 또는 경로를 5회 이상 달리면 최근 기록으로 보정을 검증합니다. 같은 요일 기록이 적으면 평일 6일 이상을 비교합니다. 긴 정차·GPS 공백을 제외하고 주행 100회·구간 600건을 최대 90일간 기기에 저장합니다.':'Uses recent trips to check estimates for the same directed road or route and two-hour window. Uses 5 same-weekday trips, or at least 6 separate weekdays when exact history is sparse. Excludes long stops and GPS gaps. Stores up to 100 trips and 600 section observations on this device for 90 days.';
         document.getElementById('btn-eta-clear').textContent=ko?'ETA 이력 삭제':'Delete ETA history';
         document.getElementById('eta-learning-status').textContent=error?(ko?'저장 실패 · 설정을 변경하지 못했습니다.':'Could not save the change.'):(ko?`저장 ${etaLearning.count}회 · 구간 ${etaLearning.segmentCount}건 · ${etaLearning.enabled?'학습 켜짐':'학습 꺼짐'}`:`${etaLearning.count} saved trips · ${etaLearning.segmentCount} section observations · ${etaLearning.enabled?'Learning on':'Learning off'}`);
     }
     document.getElementById('eta-learning-enabled').addEventListener('change',event=>{
+        journeyControls?.alternatives.clear();
         try{etaLearning.enable(event.target.checked);tripEta=null;renderEtaSettings();}catch{renderEtaSettings(true);}
         document.getElementById('eta-learning-badge').hidden=true;
         if(routeData)updateRouteOptionButtons(routeData);
         if(selectedRouteObj&&!isLiveNavActive)updateRemainingSummary(selectedRouteObj.durationSec,selectedRouteObj.distanceMeters);
     });
     document.getElementById('btn-eta-clear').addEventListener('click',()=>{
+        journeyControls?.alternatives.clear();
         try{etaLearning.clear();tripEta=null;renderEtaSettings();}catch{renderEtaSettings(true);}
         document.getElementById('eta-learning-badge').hidden=true;
         if(routeData)updateRouteOptionButtons(routeData);
@@ -4128,7 +4145,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const savedEstimate=etaEstimate(selectedRouteObj);
         const estimate=savedEstimate.remainingFactor?{...savedEstimate,factor:savedEstimate.remainingFactor(snap?.progressMeters||0,Number(remainingSec))}:savedEstimate;
-        if(estimate.remainingRange)estimate.range=estimate.remainingRange(snap?.progressMeters||0,Number(remainingSec));
+        if(estimate.remainingRange) {
+            estimate.range=estimate.remainingRange(snap?.progressMeters||0,Number(remainingSec));
+            if(!estimate.range)estimate.applied=false;
+        }
         const delay=recentDelay.observe(selectedRouteObj?.analyzed?.coordinates,Date.now(),Number(remainingSec)*estimate.factor,remainingMeters,
             isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0));
         recentDelaySeconds=delay;
@@ -4136,7 +4156,7 @@ document.addEventListener('DOMContentLoaded', () => {
         JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,delay,!isFreeDriveMode&&!!selectedRouteObj);
         const badge=document.getElementById('eta-learning-badge');
         badge.hidden=!estimate.applied;
-        badge.textContent=estimate.segmentCount?(isKo?`공유 구간 ${estimate.segmentCount}개 · 기록 ${estimate.count}회`:`${estimate.segmentCount} shared sections · ${estimate.count} trips`):(isKo?`내 기록 ${estimate.count}회 보정`:`Adjusted · ${estimate.count} trips`);
+        badge.textContent=estimate.basis==='weekdays'?(isKo?'평일 같은 시간대 기록 반영':'Based on weekday history'):estimate.segmentCount?(isKo?`공유 구간 ${estimate.segmentCount}개 · 기록 ${estimate.count}회`:`${estimate.segmentCount} shared sections · ${estimate.count} trips`):(isKo?`내 기록 ${estimate.count}회 보정`:`Adjusted · ${estimate.count} trips`);
         const arrivalEl = document.getElementById('sum-time');
         const durationEl = document.getElementById('sum-duration');
         const distanceEl = document.getElementById('sum-dist');
@@ -4464,7 +4484,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             // verified OSRM result. This is the point where it
                             // is safe to remove the old remaining polyline.
                             liveRerouteCommitted = true;
-                            etaLearning.cancel();tripEta=null;
+                            startRouteEta(selectedRouteObj);
                             DriveArchive.record('reroute-ready', {id:rerouteRecordId,recovery:routeData.recovery?.reason});
                             JourneyUI.requestState('ready',routeData.recovery?.reason);
                             rerouteRecorded = true;
@@ -4858,6 +4878,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // An explicit comparison choice is trip-local. Never substitute a role for a road.
     const comparisonActions = {
+        quote:route=>etaQuote(route,etaEstimate(route)),
         async start(road, base, departure, deadline, active) {
             const ko=I18n.getLanguage().startsWith('ko');
             const data=routeData, key=verifiedRouteRequestKey;
@@ -4866,7 +4887,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 data.routes.fastest===base && data.routes.all.includes(road) && !road.traffic?.blocked;
             const changed=ko?'경로가 변경됐거나 계산 중입니다. 비교를 다시 열어 주세요.':'Route changed or still updating. Reopen the comparison.';
             if(!valid())return changed;
-            const at=Date.now(), delta=road.durationSec-base.durationSec;
+            const at=Date.now(), baseEta=comparisonActions.quote(base), roadEta=comparisonActions.quote(road);
+            const delta=Math.max(road.durationSec-base.durationSec,roadEta.seconds-baseEta.seconds);
             if(!isRealTimeMode)return ko?'실시간으로 전환한 뒤 경로를 다시 확인해 주세요.':'Switch to live time and check the route again.';
             if(!JourneyUpgrades.canChoose(base,road,routeBudget))return ko?'이 경로는 허용 범위를 넘습니다.':'Outside the available detour range.';
             const warnings=[];
@@ -4874,7 +4896,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if(delta>routeBudget*60)warnings.push(ko?'이번에만 우회 한도를 '+duration(delta-routeBudget*60)+' 초과합니다.':'One trip only · '+duration(delta-routeBudget*60)+' beyond your limit.');
             if(departure>at+60000 || departure<at-300000)
                 warnings.push(ko?'예정 시각과 달라 눈부심 예측이 달라집니다.':'Starting at a different time changes the glare estimate.');
-            if(deadline && at+road.durationSec*1000>deadline+30000)
+            if(deadline && at+roadEta.seconds*1000>deadline+30000)
                 warnings.push(ko?'선택한 도착 시각을 넘을 수 있습니다.':'You may miss the selected arrival deadline.');
             if(warnings.length&&!confirm([...warnings,ko?'이 경로로 지금 출발할까요?':'Start this route now?'].join('\n')))return '';
             let chosen=road;
@@ -5877,8 +5899,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function beginTripTiming(navStartTime) {
         const navStartDistanceMeters = selectedRouteObj ? (selectedRouteObj.distanceMeters || 0) : 0;
         navigationSessionStartedAt = navStartTime;
-        tripEta=!isFreeDriveMode&&isRealTimeMode?{...etaLearning.estimate(selectedRouteObj),key:EtaLearning.routeKey(selectedRouteObj)}:null;
-        if(!isFreeDriveMode&&isRealTimeMode)etaLearning.start(selectedRouteObj);else etaLearning.cancel();
+        startRouteEta(selectedRouteObj);
         if (!isFreeDriveMode) DriveArchive.record('trip-start', {id:navStartTime,predictedDurationSec:selectedRouteObj?.durationSec*(tripEta?.factor||1),baseDurationSec:selectedRouteObj?.durationSec,
             solar:JourneyPolicy.solarTradeoff(routeData?.routes?.fastest, selectedRouteObj)});
         navigationSessionStartDistanceMeters = navStartDistanceMeters;
@@ -6661,6 +6682,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     document.getElementById('map-perspective-wrapper').classList.contains('bottom-sheet-open')};
         },
         previewAlternative,
+        quote:(r,s,current)=>{
+            if(!etaLearning.enabled||!isRealTimeMode||r.offline||r.traffic?.coverage>0)return etaQuote(r,null);
+            return current ? etaQuote(r,etaEstimate(s.route),s.progress) : etaQuote(r,etaLearning.estimate(r));
+        },
         compare: (s,remaining,signal) => ShadowRouter.fetchAndAnalyzeRoutes(s.start,s.end,new Date(),s.toll,{
             comparisonRoute:{geometry:{coordinates:remaining.coordinates},distance:s.meters,duration:remaining.duration,
                 legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:true,viaRequestBudget:0,directTimeoutMs:6500,

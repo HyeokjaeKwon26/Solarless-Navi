@@ -33,14 +33,22 @@ window.JourneyControls={create(api){
         api.previewAlternative(choice?.route);
         if(!choice)return;
         overview(coordinates,choice.route.analyzed.coordinates);
-        const {reason,saved,glare,sun}=choice;
-        const mins=seconds=>Math.round(Math.abs(seconds)/60);
-        const time=Math.abs(saved)<30?text('시간 비슷','Similar ETA'):
-            text(`약 ${mins(saved)}분 ${saved>0?'단축':'추가'}`,`~${mins(saved)} min ${saved>0?'faster':'longer'}`);
-        const gain=reason==='glare'?text(`강한 눈부심 약 ${mins(glare)}분 감소`,`~${mins(glare)} min less glare`):
-            reason==='sun'?text(`직사광 약 ${mins(sun)}분 감소`,`~${mins(sun)} min less sun`):time;
+        const {reason,saved,glare,sun,continuous}=choice;
+        const elapsed=n=>RoutePresentation.elapsedLabel(Math.abs(n),I18n.getLanguage());
+        const time=Math.round(Math.abs(saved))===0?text('예상시간 동일','Same ETA'):
+            elapsed(saved)+' '+(saved>0?text('단축','faster'):text('추가','longer'));
+        const gain=reason==='glare'?text('강한 역광 ','Strong glare ')+elapsed(glare)+text(' 감소',' less'):
+            reason==='continuous'?text('최장 연속 역광 ','Longest glare stretch ')+elapsed(continuous)+text(' 감소',' shorter'):
+            reason==='sun'?text('직사광 ','Direct sun ')+elapsed(sun)+text(' 감소',' less'):time;
         $('alternative-gain').textContent=gain;
-        $('alternative-context').textContent=reason==='time'?text('대안 경로','Alternative'):time;
+        const context=[];
+        if(reason!=='time')context.push(time);
+        if(reason==='continuous' && Math.round(glare)!==0)
+            context.push(text('총역광 ','Total glare ')+(glare>0?'−':'+')+elapsed(glare));
+        else if(reason!=='continuous' && Math.abs(continuous)>=15)
+            context.push(text('최장 역광 ','Longest glare ')+(continuous>0?'−':'+')+elapsed(continuous));
+        if(choice.personal)context.push(text('내 기록 ETA','Personal ETA'));
+        $('alternative-context').textContent=context.join(' · ')||text('대안 경로','Alternative');
         $('alternative-keep').textContent=text('유지','Keep');
         $('alternative-switch').textContent=text('변경','Switch');
         TTSVoice.speak(text(`다른 경로가 있습니다. ${gain} 예상입니다. 현재 경로를 유지합니다.`,
@@ -54,6 +62,7 @@ window.JourneyControls={create(api){
                 navigator.onLine===false||navigator.connection?.saveData||!$('closure-offer').classList.contains('hidden')};
         },
         remaining:()=>api.remaining(),search:(...args)=>api.compare(...args),metrics:a=>ShadowRouter.glareMetrics(a),
+        quote:(route,base,current)=>api.quote?.(route,base,current),
         simple:(base,r)=>JourneyUpgrades.complexity(r).score<=JourneyUpgrades.complexity(base).score,
         key:r=>{
             // A moving start changes route IDs. Key the downstream turn sequence instead.
