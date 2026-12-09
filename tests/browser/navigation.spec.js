@@ -3020,6 +3020,8 @@ test('Korean glare review switches between real Chicago itineraries without chan
     },require('../../docs/data/us-route-candidates.json').routes['MW-S']);
     await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
     await expect(page.locator('#route-compare-summary')).toContainText('+1분 26초');
+    await expect(page.locator('#compare-details')).toContainText(/강한 역광 예상 .+ → 1분 36초/);
+    await expect(page.locator('#compare-details')).toContainText(/최장 연속 역광 .+ → 1분 4초/);
     await expect(page.locator('#glare-total')).toContainText('1분 36초');
     await expect(page.locator('#glare-longest')).toContainText('1분 4초');
     await page.screenshot({path:test.info().outputPath('chicago-detour-ko.png')});

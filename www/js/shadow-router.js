@@ -1363,6 +1363,19 @@ window.ShadowRouter = (function () {
         });
     }
 
+    // The driving filter has no sun information. Reserve one comparison for
+    // a verified driving route rejected solely on unnamed links, within budget.
+    function solarReserve(rawRoutes, retained, baseline, extraSeconds) {
+        const duration = route => route.traffic?.duration || route.duration;
+        const limit = Math.min(duration(baseline) + extraSeconds, duration(baseline) * MAX_ALTERNATIVE_DETOUR_RATIO);
+        const accepted = new Set(retained);
+        const options = rawRoutes.filter(route => !accepted.has(route) && !route.offline &&
+            !route.traffic?.blocked && duration(route) <= limit && routeDrivingQuality(route).uturns === 0 &&
+            !retained.some(other => areRoutesGeometricallySimilar(other, route)));
+        options.sort((a, b) => duration(a) - duration(b) || a.distance - b.distance);
+        return options[0];
+    }
+
     function getCachedOsrmRoutes(key) {
         const entry = osrmRouteCache.get(key);
         if (!entry || entry.expiresAt <= Date.now()) { if (entry) osrmRouteCache.delete(key); return null; }
@@ -1744,7 +1757,7 @@ window.ShadowRouter = (function () {
 
     // Integrate sustained forward glare over distance, independent of vertex density.
     // Reuse the direct preview so no new ephemeris or network work blocks first paint.
-    function glareCorridor(segments){
+    function glareInterval(segments){
         let dist=0, best=null, run=null;
         for(const s of segments||[]){
             const meters=Number(s.distanceMeters??s.distance??(s.p1&&s.p2?calculateDistanceMeters(...s.p1,...s.p2):0));
@@ -1757,7 +1770,12 @@ window.ShadowRouter = (function () {
             }else run=null;
             dist+=meters;
         }
-        return best&&dist>0?(best.start+best.end)/(2*dist):null;
+        return best && dist > 0 ? {start:best.start/dist, end:best.end/dist} : null;
+    }
+
+    function glareCorridor(segments) {
+        const interval = glareInterval(segments);
+        return interval ? (interval.start + interval.end) / 2 : null;
     }
 
     function buildExplorationViaPoints(rawRoute, fraction = .5) {
@@ -1872,14 +1890,29 @@ window.ShadowRouter = (function () {
             // available. These are optional enrichment, not a prerequisite
             // for displaying or starting the verified direct route.
             const fastestRaw = rawCandidates.slice().sort((a, b) => a.duration - b.duration)[0];
-            const connected = options.comparisonRoute || fastestRaw?.offline || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{
+            let segments = initialByGeometry.get(fastestRaw?.geometry?.coordinates)?.analyzed?.segments;
+            const canExplore = fastestRaw && !fastestRaw.offline && !options.comparisonRoute &&
+                options.viaRequestBudget !== 0 && !window.document?.body?.classList.contains('battery-saver-active');
+            // Background refreshes have no preview callback. Reuse the analysis
+            // in the ordinary candidate pass instead of sampling a second time.
+            if (!segments && canExplore && options.preferredRouteRole === 'glareFree' && window.SolarExploration?.junctions) {
+                const preview = await analyzeRawRoute(fastestRaw, 0, dateObj, timeOfDayAdjustment, options.signal);
+                initialByGeometry.set(fastestRaw.geometry.coordinates, preview);
+                segments = preview.analyzed.segments;
+            }
+            const interval = options.preferredRouteRole === 'glareFree' ? glareInterval(segments) : null;
+            const exploreJunctions = canExplore && interval;
+            const junctions = exploreJunctions ? window.SolarExploration?.junctions?.(fastestRaw, interval) || [] : [];
+            const connected = !canExplore || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{
                 const at=new Date(dateObj.getTime()+fraction*(fastestRaw.duration||0)*1000),sun=SunCalc.getPosition(at,a[1],a[0]);
                 return options.preferredRouteRole==='shade'?calculateSolarUvIntensity(sun.altitude):calculateSegmentGlare(window.RoadGraph.bearing(a,b),sun,window.SolarPhysics?.birdClearSky(sun,at,{}),null);
-            },{tollFree:isTollFreeOnly});
-            const hot = options.preferredRouteRole==='glareFree'
-                ? glareCorridor(initialByGeometry.get(fastestRaw?.geometry?.coordinates)?.analyzed?.segments) : null;
+            },{tollFree:isTollFreeOnly, interval:exploreJunctions ? interval : null});
+            const hot = interval ? (interval.start + interval.end) / 2 : null;
             const focused = hot==null?[]:buildExplorationViaPoints(fastestRaw, hot);
-            const offsets = fastestRaw?.offline ? [] : [...connected,...focused,...buildExplorationViaPoints(fastestRaw),
+            // Spend one of the existing requests on a permitted junction exit.
+            // Keep an independent way to discover a different corridor.
+            const offsets = fastestRaw?.offline ? [] : [...connected.slice(0,1),...junctions.slice(0,1),
+                ...connected.slice(1),...focused,...buildExplorationViaPoints(fastestRaw),
                 buildExplorationViaPoints(fastestRaw, .3)[0], buildExplorationViaPoints(fastestRaw, .7)[1]].filter(Boolean).filter((point,i,list)=>
                     !list.slice(0,i).some(p=>calculateDistanceMeters(point.lat,point.lng,p.lat,p.lng)<60));
             const directDistinct = rawCandidates.filter((route, index) => rawCandidates.slice(0, index).every(previous => !areRoutesGeometricallySimilar(previous, route))).length;
@@ -1896,7 +1929,12 @@ window.ShadowRouter = (function () {
                 : '';
             const urls = [
                 directUrl,
-                ...offsets.map(v => `https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${v.lng.toFixed(6)},${v.lat.toFixed(6)};${end.lng},${end.lat}?overview=full&geometries=geojson&continue_straight=true&steps=true${tollQuery}${viaBearing}`)
+                ...offsets.map(v => {
+                    const returnPoint = v.rejoin?.point;
+                    const extra = returnPoint ? ';' + returnPoint.map(n=>n.toFixed(6)).join(',') : '';
+                    const bearings = returnPoint && viaBearing ? viaBearing + ';' : viaBearing;
+                    return `https://router.project-osrm.org/route/v1/driving/${start.lng},${start.lat};${v.lng.toFixed(6)},${v.lat.toFixed(6)}${extra};${end.lng},${end.lat}?overview=full&geometries=geojson&continue_straight=true&steps=true${tollQuery}${bearings}`;
+                })
             ];
             const viaUrls = urls.slice(1);
             const responses = await Promise.allSettled(viaUrls.slice(0, viaBudget).map(u => fetchJsonWithTimeout(u, {
@@ -1907,8 +1945,11 @@ window.ShadowRouter = (function () {
             responses.forEach((res,responseIndex) => {
                 if (res.status === 'fulfilled' && res.value && res.value.routes) {
                     if(offsets[responseIndex]?.connectedRoad&&(!Number.isFinite(res.value.waypoints?.[1]?.distance)||res.value.waypoints[1].distance>30))return;
-                    res.value.routes.forEach(route => assignRoadDestination(route, res.value.waypoints, end.source === 'user-pin'));
-                    rawCandidates.push(...res.value.routes);
+                    const probe = offsets[responseIndex];
+                    const verified = probe?.junction ? res.value.routes.filter(route =>
+                        window.SolarExploration.followsJunction(route, probe, res.value.waypoints)) : res.value.routes;
+                    verified.forEach(route => assignRoadDestination(route, res.value.waypoints, end.source === 'user-pin'));
+                    rawCandidates.push(...verified);
                 }
             });
         }
@@ -1931,7 +1972,8 @@ window.ShadowRouter = (function () {
         const closedCount = rawCandidates.filter(r => r.traffic?.blocked).length;
         rawCandidates = rawCandidates.filter(r => !r.traffic?.blocked);
         if (closedCount && !rawCandidates.length) throw createApiError('CONFIRMED_CLOSURE', 'routeClosureError', 'All candidates cross verified full closures');
-        const filteredCandidates = filterDrivingCandidates(rawCandidates.filter(tollAllowed));
+        const allowedCandidates = rawCandidates.filter(tollAllowed);
+        const filteredCandidates = filterDrivingCandidates(allowedCandidates);
 
         if (filteredCandidates.length === 0) {
             if (isTollFreeOnly && rawCandidates.length > 0) {
@@ -2288,6 +2330,33 @@ window.ShadowRouter = (function () {
             route.fallbackReason = fallbackReason || null;
         });
 
+        // Keep the first route and the regular candidates' weather/scene tier
+        // independent of the optional comparison. A missing tile only drops it.
+        const baselineResult = comparisonResults.find(result => result.route === selection.fastest);
+        const solarMode = ['glareFree', 'shade'].includes(options.preferredRouteRole);
+        const baselineAnalysis = baselineResult?.refinedAnalyzed;
+        const daylightExposure = options.preferredRouteRole === 'shade' ? baselineAnalysis?.sunlitTimeSeconds :
+            (baselineAnalysis && glareMetrics(baselineAnalysis).strongSeconds);
+        if (solarMode && selection.precisionCandidates.length < 5 && baselineResult?.ready &&
+            ['scene', 'hybrid-scene'].includes(baselineAnalysis.analysisMode) && daylightExposure >= 30 &&
+            !window.document?.body?.classList.contains('battery-saver-active')) {
+            const raw = solarReserve(allowedCandidates, filteredCandidates, selection.fastest.raw, maxExtraSeconds);
+            if (raw) {
+                try {
+                    const candidate = await analyzeRawRoute(raw, analyzedRoutes.length, dateObj, timeOfDayAdjustment, options.signal);
+                    const result = await refineRoute(candidate);
+                    if (result.ready && result.refinedAnalyzed.analysisMode === baselineAnalysis.analysisMode &&
+                        result.refinedAnalyzed.weatherMode === baselineAnalysis.weatherMode) {
+                        comparisonResults = [...comparisonResults, result];
+                        selection.precisionCandidates.push(candidate);
+                        analyzedRoutes.push(candidate);
+                    }
+                } catch (error) {
+                    if (options.signal?.aborted || options.sceneSignal?.aborted) throw error;
+                    window.DebugLogger?.log?.('solar-reserve-unavailable', {reason:error?.name});
+                }
+            }
+        }
         const finalResult = buildTieredProgress(comparisonResults, 'precision-final', false);
 
         // OSRM/heuristic progress is emitted before the optional scene
@@ -2534,7 +2603,7 @@ window.ShadowRouter = (function () {
         compareShadeRoutes: compareShadeRoutes,
         routeShadeMetric: routeShadeMetric,
         applyExposureReductions: applyExposureReductions,
-        routeContainsToll: routeContainsToll, routeDrivingQuality, filterDrivingCandidates,
+        routeContainsToll: routeContainsToll, routeDrivingQuality, filterDrivingCandidates, solarReserve,
         getRouteEndpoint: getRouteEndpoint,
         assignRoadDestination: assignRoadDestination,
         areValidRouteCoordinates: areValidRouteCoordinates,

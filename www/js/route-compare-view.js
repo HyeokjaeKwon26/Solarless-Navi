@@ -564,6 +564,14 @@
             el('route-compare-summary').textContent = t('최단시간 대비 ','Time vs baseline ') + time;
             const ease = root.JourneyUpgrades.complexity(route);
             const details = [];
+            if (route.id !== baseline.id && value?.comparable && root.ShadowRouter?.glareMetrics) {
+                const previous = root.ShadowRouter.glareMetrics(baseline.analyzed);
+                const alternative = root.ShadowRouter.glareMetrics(route.analyzed);
+                details.push(t('강한 역광 예상 ', 'Predicted strong glare ') +
+                    duration(previous.strongSeconds) + ' → ' + duration(alternative.strongSeconds));
+                details.push(t('최장 연속 역광 ', 'Longest stretch of glare ') +
+                    duration(previous.longestSeconds) + ' → ' + duration(alternative.longestSeconds));
+            }
             if (route.id === baseline.id && Number.isFinite(route.analyzed.sunlitTimeSeconds)) {
                 details.push(t('직사광 노출 예상 시간 ','Predicted direct sun ') + duration(route.analyzed.sunlitTimeSeconds));
             } else if (value?.comparable) {

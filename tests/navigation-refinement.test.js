@@ -42,6 +42,15 @@ test('solar exploration finds a legal connected rejoining branch without downloa
 test('solar exploration rejects disconnected, restricted, private, service and toll branches',()=>{
  for(const data of [pack({},true),pack({},false,true),pack({access:'private'}),pack({highway:'service'}),pack({toll:'yes'})])assert.deepEqual(explore.select(roads.build(data),raw,()=>.8,{tollFree:true}),[]);
 });
+test('a detour must be allowed to turn back onto the main road beyond the glare interval',()=>{
+ const data=pack(), interval={start:.22,end:.71};
+ const valid=explore.select(roads.build(data),raw,()=>.8,{interval});
+ assert.ok(valid.some(h=>h.junction && h.joinJunction && h.interior.length===3));
+ assert.deepEqual(explore.select(roads.build(data),raw,()=>.8,{interval:{start:.22,end:.94}}),[]);
+ data.elements.push({type:'relation',id:31,tags:{type:'restriction',restriction:'no_right_turn'},
+  members:[{type:'way',role:'from',ref:20},{type:'way',role:'to',ref:10},{type:'node',role:'via',ref:4}]});
+ assert.deepEqual(explore.select(roads.build(data),raw,()=>.8,{interval}),[]);
+});
 test('road labels use current and next road, and hide uncertain or distant turns',()=>{
  const a=[0,0],b=[.002,0],c=[.004,0],model={coordinates:[a,b,c],cumulative:[0,222,444],maneuvers:[{name:'Current',progressMeters:0}]};
  const s={model,reliable:true,progress:10,maneuver:{name:'Next',progressMeters:222,distanceFromCar:212,exits:'12'},language:'en'};
