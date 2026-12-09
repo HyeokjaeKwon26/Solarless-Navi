@@ -2667,7 +2667,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const retrievedAt = Number(candidateProfile?.weatherRetrievedAt);
         const profile = Number.isFinite(retrievedAt) && at.getTime() >= retrievedAt && at.getTime() - retrievedAt <= 30 * 60 * 1000 ? candidateProfile : null;
         const startIndex = Math.max(0, snap?.segmentIndex || 0);
-        if (ShadowRouter.canReuseGlareSnapshot(old,route,startIndex,at.getTime(),profile)) return old.segments;
+        if (ShadowRouter.canReuseGlareSnapshot(old,route,startIndex,at.getTime(),profile,snap?.t||0)) return old.segments;
+        // Crossing a 2.5 m shadow edge invalidates only the current cell.
+        // Keep the original forecast expiry so frequent movement cannot extend it.
+        const here=route.analyzed.segments[startIndex];
+        if(here?.lightSpan && old?.analyzed===route.analyzed && old.forecast===route.remainingForecast &&
+            old.profile===profile && startIndex>=old.startIndex && at.getTime()>=old.at && at.getTime()-old.at<60000 &&
+            Math.abs(at.getTime()-new Date(old.segments[startIndex]?.passTime).getTime())<60000){
+            old.segments[startIndex]=ShadowRouter.refreshGlareSegments([here],0,snap?.t||0,at,profile)[0];
+            old.startIndex=startIndex;
+            return old.segments;
+        }
         const segments = ShadowRouter.refreshGlareSegments(route.analyzed.segments,startIndex,snap?.t || 0,at,profile);
         route.glareSnapshot = {at:at.getTime(),analyzed:route.analyzed,forecast:route.remainingForecast,startIndex,profile,segments};
         return segments;
@@ -4753,6 +4763,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     : `Partial scene analysis${ratio === null ? '' : ` (${ratio}% of segments)`}`;
             }
             if (mode === 'scene') {
+                const light=route?.analyzed?.lightAxis;
+                if(light?.gridPoints)return isKo?'그늘 경계 분석 · 일부 구간 2021 LiDAR':'Shadow edges · partial 2021 LiDAR';
+                if(light?.probes)return isKo?'그늘 경계 정밀 분석':'Adaptive shadow analysis';
                 if (coverage && coverage.buildings && coverage.terrain) return isKo ? '건물·지형 정밀 분석' : 'Building/terrain precision analysis';
                 if (coverage && coverage.buildings) return isKo ? '건물 데이터 반영 · 지형 데이터 미확보' : 'Building data applied · terrain unavailable';
                 if (coverage && coverage.tunnels) return isKo ? '터널 데이터만 반영' : 'Tunnel data only';

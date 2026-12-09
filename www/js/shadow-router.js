@@ -549,7 +549,7 @@ window.ShadowRouter = (function () {
 
         // 4D time estimate: scale OSRM step durations to the OSRM route
         // duration. This is profile routing time, not live traffic telemetry.
-        const timeLookup = buildStepTimeLookup(coordinates, steps, durationSec);
+        const timeLookup = scene?.lightLookup || buildStepTimeLookup(coordinates, steps, durationSec);
         // Keep aggregate glare weights in one unit. If OSRM provides any route
         // time, zero-duration geometry fragments contribute zero elapsed time;
         // mixing their metre length with seconds can push the mean outside the
@@ -588,7 +588,7 @@ window.ShadowRouter = (function () {
 
             const heading = calculateBearing(p1[0], p1[1], p2[0], p2[1]);
             const sceneResult = useScene && window.SceneShadow
-                ? window.SceneShadow.getSegmentOcclusion(p1, p2, segSunPos, scene, i)
+                ? scene?.lightHits?.[i] || window.SceneShadow.getSegmentOcclusion(p1, p2, segSunPos, scene, i)
                 : null;
             const estimatedShadePotential = estimateSegmentShade(p1, p2, segSunPos);
             const shadeState = sceneResult && sceneResult.shadeState
@@ -597,7 +597,7 @@ window.ShadowRouter = (function () {
             const confirmedOcclusion = sceneResult && Number.isFinite(sceneResult.occlusionRatio)
                 ? Math.max(0, Math.min(1, Number(sceneResult.occlusionRatio)))
                 : null;
-            const {glareRisk, peripheralGlare} = window.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
+            const {glareRisk, peripheralGlare} = (sceneResult?.pitch && window.RoadLight?.glare(heading,segSunPos,irradiance,confirmedOcclusion,sceneResult.pitch)) || window.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
                 || {glareRisk:calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion)};
             // Solar exposure is independent of windshield glare. Confirmed
             // building/terrain/tunnel occlusion removes direct exposure;
@@ -1018,13 +1018,15 @@ window.ShadowRouter = (function () {
     function mapPrecisionAnalysisToOriginalGeometry(refinedAnalyzed, heuristicAnalyzed, rawCoordinates, sampling) {
         if (!refinedAnalyzed || !heuristicAnalyzed || !Array.isArray(rawCoordinates)) return refinedAnalyzed;
         const precisionSegments = Array.isArray(refinedAnalyzed.segments) ? refinedAnalyzed.segments : [];
-        const sampleDistances = sampling && Array.isArray(sampling.distances) ? sampling.distances : [];
+        const axis=refinedAnalyzed.lightAxis;
+        const sampleDistances = axis?.distances || sampling?.distances || [];
         const originalSegments = Array.isArray(heuristicAnalyzed.segments) ? heuristicAnalyzed.segments : [];
         let precisionIndex = 0, left = 0;
         let originalDistance = 0;
         const mappedSegments = originalSegments.map(segment => {
             const segmentMeters = calculateDistanceMeters(segment.p1[0], segment.p1[1], segment.p2[0], segment.p2[1]);
             const midpoint = originalDistance + segmentMeters / 2;
+            const lightSpan=axis&&window.RoadLight?.slices(sampleDistances,precisionSegments,originalDistance,originalDistance+segmentMeters);
             while (precisionIndex < precisionSegments.length - 1 && Number(sampleDistances[precisionIndex + 1]) < midpoint) precisionIndex++;
             originalDistance += segmentMeters;
             let precision = precisionSegments[precisionIndex];
@@ -1048,9 +1050,10 @@ window.ShadowRouter = (function () {
                 // Recompute with the original road heading and the refined
                 // irradiance/occlusion; retaining the heuristic glare here
                 // used to leave shaded roads orange after precision finished.
-                ...window.SolarPhysics.drivingGlare(segment.heading,
+                ...(axis?window.RoadLight.glare:window.SolarPhysics.drivingGlare)(segment.heading,
                     SunCalc.getPosition(new Date(segment.passTime), segment.p1[0], segment.p1[1], precision.atmosphereOptions || {}),
-                    precision.irradiance, precision.occlusionRatio),
+                    precision.irradiance, precision.occlusionRatio,precision.sceneOcclusion?.pitch),
+                ...(lightSpan?{lightSpan,roadPitch:precision.sceneOcclusion?.pitch||0}:{}),
                 shadeScore: precision.shadeScore,
                 shadeState: precision.shadeState,
                 confirmedShade: precision.confirmedShade,
@@ -1076,11 +1079,12 @@ window.ShadowRouter = (function () {
             // and turn guidance, so it must remain byte-for-byte OSRM-shaped.
             coordinates: rawCoordinates,
             segments: mappedSegments,
-            avgGlareRisk: glareMetrics({ segments: mappedSegments }).average,
-            precisionAnalysisCoordinates: sampling.coordinates,
+            ...(axis?{lightMetrics:glareMetrics({segments:precisionSegments})}:{}),
+            avgGlareRisk: glareMetrics({ segments: axis?precisionSegments:mappedSegments }).average,
+            precisionAnalysisCoordinates: axis?refinedAnalyzed.coordinates:sampling.coordinates,
             precisionSampling: {
                 originalCoordinateCount: sampling.originalCoordinateCount,
-                analysisCoordinateCount: sampling.analysisCoordinateCount,
+                analysisCoordinateCount: axis?sampleDistances.length:sampling.analysisCoordinateCount,
                 intervalMeters: sampling.intervalMeters,
                 detailIntervalMeters: sampling.detailIntervalMeters
             }
@@ -1426,6 +1430,7 @@ window.ShadowRouter = (function () {
     // Penalize both total and uninterrupted strong-glare exposure so that a
     // short intense section is not hidden by a low whole-route mean.
     function glareMetrics(analyzed) {
+        if(analyzed?.lightMetrics)return analyzed.lightMetrics;
         let total = 0, weighted = 0, strongSeconds = 0, longestSeconds = 0, run = 0;
         for (const segment of analyzed?.segments || []) {
             const seconds = Math.max(0, Number(segment.segmentDurationSec) || 0);
@@ -1467,10 +1472,12 @@ window.ShadowRouter = (function () {
             && segment.lowSun ? 30000 : 120000;
     }
 
-    function canReuseGlareSnapshot(old, route, index, now, profile) {
+    function canReuseGlareSnapshot(old, route, index, now, profile, fraction=0) {
         if (!old || old.analyzed !== route.analyzed || old.forecast !== route.remainingForecast || old.profile !== profile ||
             now < old.at || now-old.at >= 60000 || index < old.startIndex) return false;
-        const forecast = old.segments[index], source = route.analyzed.segments[index];
+        const forecast = old.segments[index], original = route.analyzed.segments[index];
+        const source = original?.lightSpan ? window.RoadLight.current(original,fraction) : original;
+        if(source?.lightSpan&&(index!==old.startIndex||source.lightKey!==forecast?.lightKey))return false;
         if (!forecast || !source || Math.abs(now-new Date(forecast.passTime).getTime()) >= 60000) return false;
         const shadeAt = new Date(source.occlusionAt || source.passTime).getTime();
         const shadeFresh = Number.isFinite(source.occlusionRatio) && Math.abs(now-shadeAt)<=shadeLifetime(source);
@@ -1481,6 +1488,7 @@ window.ShadowRouter = (function () {
         let elapsed = 0;
         return segments.map((segment, index) => {
             if (index < startIndex) return segment;
+            if(index===startIndex&&segment.lightSpan)segment=window.RoadLight.current(segment,fraction);
             const seconds = Math.max(0, Number(segment.segmentDurationSec) || 0) * (index === startIndex ? 1 - Math.max(0, Math.min(1, fraction || 0)) : 1);
             const passTime = new Date(at.getTime() + (elapsed + (index === startIndex ? 0 : seconds / 2)) * 1000);
             elapsed += seconds;
@@ -1495,7 +1503,7 @@ window.ShadowRouter = (function () {
             const irradiance = forecast || clear;
             return { ...segment, sunAltitude:sun.altitude, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
                 confirmedShade: occlusion === 1, shadeState: occlusion === null ? 'uncertain' : segment.shadeState,
-                ...window.SolarPhysics.drivingGlare(segment.heading, sun, irradiance, occlusion) };
+                ...(segment.lightSpan?window.RoadLight.glare:window.SolarPhysics.drivingGlare)(segment.heading, sun, irradiance, occlusion,segment.roadPitch) };
         });
     }
 
@@ -2092,9 +2100,18 @@ window.ShadowRouter = (function () {
                     }
                 }
                 if (isPrecisionScene(scene)) {
+                    let lightInput=null;
+                    if(window.RoadLight && options.adaptiveLight!==false && !window.document?.body?.classList.contains('battery-saver-active') &&
+                        selection.precisionCandidates.every(r=>r.distanceMeters<=16000&&r.raw.geometry.coordinates.length<=4000)){
+                        const axis=[0];
+                        for(let j=1;j<rawCoordinates.length;j++)axis.push(axis[j-1]+geometryPointDistanceMeters(rawCoordinates[j-1],rawCoordinates[j]));
+                        lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,
+                            times:Array.from(buildStepTimeLookup(rawCoordinates,route.routeSteps,route.durationSec)),
+                            localGrid:rawCoordinates.some(([x,y])=>x>=-71.154&&x<=-71.118&&y>=42.332&&y<=42.346)};
+                    }
                     const sampledAnalysis = await analyzeRouteSegmentsAsync(
                         precisionCoordinates, dateObj, route.durationSec, route.routeSteps,
-                        scene, sceneSignal, { weatherProfile }
+                        scene, sceneSignal, { weatherProfile, lightInput }
                     );
                     refinedAnalyzed = mapPrecisionAnalysisToOriginalGeometry(
                         sampledAnalysis, route.analyzed, rawCoordinates, precisionSampling
@@ -2401,10 +2418,16 @@ window.ShadowRouter = (function () {
         // Set before structured clone so worker and fallback use the same eye height.
         if(scene&&window.DriverProfile?.get)scene={...scene,driverEye:window.DriverProfile.get().on?window.DriverProfile.get().eye:null};
 
-        const fallback = () => {
+        const lightInput=workerOptions?.lightInput;
+        const fallback = (profile=weatherProfile) => {
             if (signal && signal.aborted) throw createAbortError();
-            const result = analyzeRouteSegments(coordinates, dateObj, durationSec, steps, scene, weatherProfile);
-            result.coordinates = coordinates;
+            const light=lightInput&&window.RoadLight?.prepare(lightInput,scene,dateObj.getTime(),
+                (ms,lat,lng)=>SunCalc.getPosition(new Date(ms),lat,lng));
+            const geometry=light?.coordinates||coordinates;
+            const result = analyzeRouteSegments(geometry, dateObj, durationSec, steps,
+                light?{...scene,lightLookup:light.lookup,lightHits:light.hits}:scene, profile);
+            if(light)result.lightAxis=light.meta;
+            result.coordinates = geometry;
             return result;
         };
 
@@ -2451,6 +2474,7 @@ window.ShadowRouter = (function () {
                         startTimestamp: dateObj.getTime(),
                         durationSec,
                         timeLookup: Array.from(timeLookup),
+                        lightInput,
                         scene,
                         weatherProfile
                     });
@@ -2462,9 +2486,7 @@ window.ShadowRouter = (function () {
                 if (result && result.weatherFallbackRequired) {
                     // The worker detected incomplete forecast coverage. Re-run
                     // uniformly with Bird values; never mix tiers by segment.
-                    const clearSky = analyzeRouteSegments(coordinates, dateObj, durationSec, steps, scene, null);
-                    clearSky.coordinates = coordinates;
-                    return clearSky;
+                    return fallback(null);
                 }
                 // Worker returns segments without coordinates; add them back.
                 if (result && !result.coordinates) result.coordinates = coordinates;

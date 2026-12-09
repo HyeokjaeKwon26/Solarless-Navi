@@ -1,0 +1,727 @@
+{
+  "summary": {
+    "cases": 24,
+    "points": 17772,
+    "before": 5931,
+    "after": 520,
+    "osmControl": [
+      4826,
+      348
+    ],
+    "shadeVsClear": [
+      76,
+      6
+    ],
+    "unstableShade": [
+      414,
+      36
+    ],
+    "probes": 3235,
+    "sideRays": 274,
+    "gridPoints": 1368
+  },
+  "used": {
+    "b0a78f54648556f09541262b898ce9e851c5ddb11de22dfc19d22e325a17b947": 5205884,
+    "d2d2fbf5f814cdea4276a03b42a5ff3262c11bfdfdda250d78b33ed735665c25": 4237614,
+    "075c647e3c4088f919721084725619d341f477018e3bcc082e870ce16bc53529": 2060912,
+    "392765cb450ff0a774ee606010e316190bfc3ef0a89dadf411a1ce84c2c1bc2f": 3824194
+  },
+  "rows": [
+    {
+      "road": "Beacon Street",
+      "start": "2026-12-06T20:01:00Z",
+      "points": 1264,
+      "before": {
+        "different": 485,
+        "shadeVsClear": 19,
+        "shadeVsOther": 57
+      },
+      "after": {
+        "different": 44,
+        "shadeVsClear": 0,
+        "shadeVsOther": 2
+      },
+      "oldOsm": {
+        "different": 421,
+        "shadeVsClear": 30,
+        "shadeVsOther": 50
+      },
+      "adaptiveOsm": {
+        "different": 34,
+        "shadeVsClear": 0,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 51,
+      "probes": 213,
+      "sideRays": 54,
+      "gridPoints": 207
+    },
+    {
+      "road": "Beacon Street",
+      "start": "2026-12-06T19:31:00Z",
+      "points": 1264,
+      "before": {
+        "different": 393,
+        "shadeVsClear": 0,
+        "shadeVsOther": 25
+      },
+      "after": {
+        "different": 68,
+        "shadeVsClear": 0,
+        "shadeVsOther": 5
+      },
+      "oldOsm": {
+        "different": 262,
+        "shadeVsClear": 2,
+        "shadeVsOther": 17
+      },
+      "adaptiveOsm": {
+        "different": 18,
+        "shadeVsClear": 0,
+        "shadeVsOther": 3
+      },
+      "oldProbes": 51,
+      "probes": 226,
+      "sideRays": 43,
+      "gridPoints": 220
+    },
+    {
+      "road": "Beacon Street",
+      "start": "2026-12-06T20:31:00Z",
+      "points": 1264,
+      "before": {
+        "different": 188,
+        "shadeVsClear": 0,
+        "shadeVsOther": 50
+      },
+      "after": {
+        "different": 13,
+        "shadeVsClear": 0,
+        "shadeVsOther": 4
+      },
+      "oldOsm": {
+        "different": 164,
+        "shadeVsClear": 0,
+        "shadeVsOther": 36
+      },
+      "adaptiveOsm": {
+        "different": 19,
+        "shadeVsClear": 0,
+        "shadeVsOther": 3
+      },
+      "oldProbes": 51,
+      "probes": 182,
+      "sideRays": 93,
+      "gridPoints": 178
+    },
+    {
+      "road": "Beacon Street",
+      "start": "2026-11-15T20:01:00Z",
+      "points": 1264,
+      "before": {
+        "different": 445,
+        "shadeVsClear": 20,
+        "shadeVsOther": 52
+      },
+      "after": {
+        "different": 54,
+        "shadeVsClear": 0,
+        "shadeVsOther": 15
+      },
+      "oldOsm": {
+        "different": 261,
+        "shadeVsClear": 23,
+        "shadeVsOther": 35
+      },
+      "adaptiveOsm": {
+        "different": 23,
+        "shadeVsClear": 0,
+        "shadeVsOther": 4
+      },
+      "oldProbes": 51,
+      "probes": 233,
+      "sideRays": 32,
+      "gridPoints": 227
+    },
+    {
+      "road": "Beacon Street",
+      "start": "2026-12-21T20:01:00Z",
+      "points": 1264,
+      "before": {
+        "different": 408,
+        "shadeVsClear": 5,
+        "shadeVsOther": 44
+      },
+      "after": {
+        "different": 36,
+        "shadeVsClear": 0,
+        "shadeVsOther": 3
+      },
+      "oldOsm": {
+        "different": 334,
+        "shadeVsClear": 13,
+        "shadeVsOther": 38
+      },
+      "adaptiveOsm": {
+        "different": 24,
+        "shadeVsClear": 0,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 51,
+      "probes": 203,
+      "sideRays": 52,
+      "gridPoints": 197
+    },
+    {
+      "road": "Beacon Street",
+      "start": "2026-09-21T21:01:00Z",
+      "points": 1264,
+      "before": {
+        "different": 458,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 34,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldOsm": {
+        "different": 48,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 2,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 51,
+      "probes": 194,
+      "sideRays": 0,
+      "gridPoints": 188
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-12-06T20:01:00Z",
+      "points": 669,
+      "before": {
+        "different": 321,
+        "shadeVsClear": 3,
+        "shadeVsOther": 31
+      },
+      "after": {
+        "different": 39,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldOsm": {
+        "different": 287,
+        "shadeVsClear": 23,
+        "shadeVsOther": 31
+      },
+      "adaptiveOsm": {
+        "different": 29,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 29,
+      "probes": 143,
+      "sideRays": 0,
+      "gridPoints": 23
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-12-06T19:31:00Z",
+      "points": 669,
+      "before": {
+        "different": 339,
+        "shadeVsClear": 7,
+        "shadeVsOther": 31
+      },
+      "after": {
+        "different": 38,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldOsm": {
+        "different": 312,
+        "shadeVsClear": 24,
+        "shadeVsOther": 31
+      },
+      "adaptiveOsm": {
+        "different": 34,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 29,
+      "probes": 142,
+      "sideRays": 0,
+      "gridPoints": 23
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-12-06T20:31:00Z",
+      "points": 669,
+      "before": {
+        "different": 324,
+        "shadeVsClear": 3,
+        "shadeVsOther": 31
+      },
+      "after": {
+        "different": 18,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldOsm": {
+        "different": 279,
+        "shadeVsClear": 21,
+        "shadeVsOther": 31
+      },
+      "adaptiveOsm": {
+        "different": 12,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 29,
+      "probes": 156,
+      "sideRays": 0,
+      "gridPoints": 22
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-11-15T20:01:00Z",
+      "points": 669,
+      "before": {
+        "different": 334,
+        "shadeVsClear": 9,
+        "shadeVsOther": 31
+      },
+      "after": {
+        "different": 33,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldOsm": {
+        "different": 301,
+        "shadeVsClear": 22,
+        "shadeVsOther": 31
+      },
+      "adaptiveOsm": {
+        "different": 29,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 29,
+      "probes": 151,
+      "sideRays": 0,
+      "gridPoints": 29
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-12-21T20:01:00Z",
+      "points": 669,
+      "before": {
+        "different": 327,
+        "shadeVsClear": 3,
+        "shadeVsOther": 31
+      },
+      "after": {
+        "different": 27,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldOsm": {
+        "different": 295,
+        "shadeVsClear": 23,
+        "shadeVsOther": 31
+      },
+      "adaptiveOsm": {
+        "different": 20,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 29,
+      "probes": 149,
+      "sideRays": 0,
+      "gridPoints": 23
+    },
+    {
+      "road": "Chestnut Hill Avenue",
+      "start": "2026-09-21T21:01:00Z",
+      "points": 669,
+      "before": {
+        "different": 312,
+        "shadeVsClear": 7,
+        "shadeVsOther": 31
+      },
+      "after": {
+        "different": 23,
+        "shadeVsClear": 0,
+        "shadeVsOther": 1
+      },
+      "oldOsm": {
+        "different": 265,
+        "shadeVsClear": 15,
+        "shadeVsOther": 31
+      },
+      "adaptiveOsm": {
+        "different": 11,
+        "shadeVsClear": 1,
+        "shadeVsOther": 1
+      },
+      "oldProbes": 29,
+      "probes": 145,
+      "sideRays": 0,
+      "gridPoints": 31
+    },
+    {
+      "road": "Lee Street",
+      "start": "2026-12-06T20:01:00Z",
+      "points": 775,
+      "before": {
+        "different": 209,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 7,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 209,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 7,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 31,
+      "probes": 142,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Lee Street",
+      "start": "2026-12-06T19:31:00Z",
+      "points": 775,
+      "before": {
+        "different": 135,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 10,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 135,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 10,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 31,
+      "probes": 142,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Lee Street",
+      "start": "2026-12-06T20:31:00Z",
+      "points": 775,
+      "before": {
+        "different": 124,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 14,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 124,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 14,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 31,
+      "probes": 142,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Lee Street",
+      "start": "2026-11-15T20:01:00Z",
+      "points": 775,
+      "before": {
+        "different": 267,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 23,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 267,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 23,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 31,
+      "probes": 142,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Lee Street",
+      "start": "2026-12-21T20:01:00Z",
+      "points": 775,
+      "before": {
+        "different": 275,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 8,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 275,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 8,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 31,
+      "probes": 148,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Lee Street",
+      "start": "2026-09-21T21:01:00Z",
+      "points": 775,
+      "before": {
+        "different": 272,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 18,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 272,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 18,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 31,
+      "probes": 151,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Clyde Street",
+      "start": "2026-12-06T20:01:00Z",
+      "points": 254,
+      "before": {
+        "different": 62,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 3,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 62,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 3,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 11,
+      "probes": 39,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Clyde Street",
+      "start": "2026-12-06T19:31:00Z",
+      "points": 254,
+      "before": {
+        "different": 41,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 0,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 41,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 0,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 11,
+      "probes": 33,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Clyde Street",
+      "start": "2026-12-06T20:31:00Z",
+      "points": 254,
+      "before": {
+        "different": 52,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 1,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 52,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 1,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 11,
+      "probes": 45,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Clyde Street",
+      "start": "2026-11-15T20:01:00Z",
+      "points": 254,
+      "before": {
+        "different": 73,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 3,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 73,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 3,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 11,
+      "probes": 39,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Clyde Street",
+      "start": "2026-12-21T20:01:00Z",
+      "points": 254,
+      "before": {
+        "different": 67,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 4,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 67,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 4,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 11,
+      "probes": 39,
+      "sideRays": 0,
+      "gridPoints": 0
+    },
+    {
+      "road": "Clyde Street",
+      "start": "2026-09-21T21:01:00Z",
+      "points": 254,
+      "before": {
+        "different": 20,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "after": {
+        "different": 2,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldOsm": {
+        "different": 20,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "adaptiveOsm": {
+        "different": 2,
+        "shadeVsClear": 0,
+        "shadeVsOther": 0
+      },
+      "oldProbes": 11,
+      "probes": 36,
+      "sideRays": 0,
+      "gridPoints": 0
+    }
+  ]
+}

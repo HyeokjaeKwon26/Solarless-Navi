@@ -9,6 +9,8 @@
 // fallback instead of failing route analysis.
 try { importScripts('nrel-spa.js', 'solar-physics.js', 'weather-radiation.js', 'scene-shadow.js'); } catch (e) { /* optional physics/scene data */ }
 
+try { importScripts('road-light.js'); } catch (_) { /* Original scene policy remains available. */ }
+
 /* ===== Inlined SunCalc getPosition (NOAA/AA+ Astronomical Algorithms) ===== */
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, tan = Math.tan,
     asin = Math.asin, atan = Math.atan2, acos = Math.acos, rad = PI / 180;
@@ -127,7 +129,11 @@ function estimateSegmentShade(p1, p2, sunPos) {
 /* ===== Worker Message Handler ===== */
 
 self.onmessage = function (e) {
-    const { id, coordinates, startTimestamp, durationSec, timeLookup: timeLookupArr, scene, weatherProfile } = e.data;
+    let { id, coordinates, startTimestamp, durationSec, timeLookup: timeLookupArr, scene, weatherProfile } = e.data;
+    const input=e.data.lightInput;
+    if(input?.localGrid&&!self.BrooklineGrid)try{importScripts('fflate.js','brookline-grid.js');}catch(_){}
+    const light=input&&self.RoadLight?.prepare(input,scene,startTimestamp,getSunPosition);
+    if(light){coordinates=light.coordinates;timeLookupArr=light.lookup;}
 
     // Keep scene capability checks outside the segment loop.  The previous
     // implementation declared `useScene` inside the loop and then referenced
@@ -217,7 +223,7 @@ self.onmessage = function (e) {
             : calculateSolarUvIntensity(segSunPos.altitude);
         const heading = calculateBearing(p1[0], p1[1], p2[0], p2[1]);
         const sceneResult = useScene && self.SceneShadow
-            ? self.SceneShadow.getSegmentOcclusion(p1, p2, segSunPos, scene, i)
+            ? light?.hits[i] || self.SceneShadow.getSegmentOcclusion(p1, p2, segSunPos, scene, i)
             : null;
         const estimatedShadePotential = estimateSegmentShade(p1, p2, segSunPos);
         const shadeState = sceneResult && sceneResult.shadeState
@@ -226,7 +232,7 @@ self.onmessage = function (e) {
         const confirmedOcclusion = sceneResult && Number.isFinite(sceneResult.occlusionRatio)
             ? Math.max(0, Math.min(1, Number(sceneResult.occlusionRatio)))
             : null;
-        const {glareRisk, peripheralGlare} = self.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
+        const {glareRisk, peripheralGlare} = (sceneResult?.pitch && self.RoadLight?.glare(heading,segSunPos,irradiance,confirmedOcclusion,sceneResult.pitch)) || self.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
             || {glareRisk:calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion)};
         const directSolarExposure = self.SolarPhysics && typeof self.SolarPhysics.normalizedDirectExposure === 'function'
             ? self.SolarPhysics.normalizedDirectExposure(irradiance, confirmedOcclusion)
@@ -323,6 +329,7 @@ self.onmessage = function (e) {
         id,
         result: {
             startTimestamp,
+            ...(light?{lightAxis:light.meta,coordinates}:{}),
             segments,
             avgGlareRisk: isFinite(avgGlare) ? avgGlare : 0,
             weatherProfile,
