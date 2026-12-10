@@ -2231,10 +2231,11 @@ async function expectFollowVehicle(page, selector) {
         const top=Math.max(0,landscape?62:banner.bottom-map.top);
         const bottom=Math.min(map.height,document.querySelector('#map-bottom-overlay-stack').getBoundingClientRect().top-map.top);
         const turn=window.drivingTestState?.maneuver?.distanceFromCar;
-        const close=Number.isFinite(turn)&&turn>=0&&turn<150;
+        const close=Number.isFinite(turn)?turn>=0&&turn<Math.max(150,(window.drivingTestState?.speed||0)/3.6*12):document.getElementById('mobile-turn-banner').classList.contains('junction-close');
         const atStop=!document.getElementById('btn-arrival-summary').hidden;
         const space=bottom-top;
-        const ratio=space<240?.66:landscape?(close?.62:.68):atStop?.78:close?.76:.82;
+        const turnRatio=Math.min(.85,Math.max(.80,1-72/space));
+        const ratio=space<240?.66:landscape?(close?.62:.68):atStop?.78:close?turnRatio:.85;
         const expected=Math.max(top+Math.min(140,space/2),Math.min(bottom-Math.min(36,space/2),top+space*ratio));
         return Math.max(Math.abs(car.left + car.width / 2 - map.left - map.width / 2),
             Math.abs(car.top + car.height / 2 - map.top - expected));

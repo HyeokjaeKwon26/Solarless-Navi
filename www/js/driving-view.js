@@ -27,8 +27,10 @@
         const distance=s.maneuver?.distanceFromCar;
         const junction=s.reliable && Number.isFinite(distance) && distance>=0 &&
             distance<Math.max(150, speed/3.6*12);
+        // On a shorter portrait map, leave space behind the car for the intersection while turning.
+        const turnRatio=Math.min(.85,Math.max(.80,1-72/visible));
         const ratio=visible<240 ? .66 : s.landscape ? (junction ? .62 : .68) :
-            s.atStop ? .78 : junction ? .76 : .82;
+            s.atStop ? .78 : junction ? turnRatio : .85;
         const center=height/2;
         const limit=y=>Math.max(top+Math.min(140,visible/2),Math.min(bottom-margin,y));
         const middle=!s.headingUp || s.pip || !s.reliable;
