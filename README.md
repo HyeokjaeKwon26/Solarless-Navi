@@ -1,10 +1,10 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.60](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.60/SolarLessNavi-1.3.60.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.60)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.61](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SolarLessNavi-1.3.61.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.61)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-[1.3.60 지도 조회와 출발 감지](#1360-지도-조회와-출발-감지) · [1.3.59 교차로와 연속 회전](#1359-교차로와-연속-회전) · [1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
+[1.3.61 주소창과 자동 주행](#1361-주소창과-자동-주행) · [1.3.60 지도 조회와 출발 감지](#1360-지도-조회와-출발-감지) · [1.3.59 교차로와 연속 회전](#1359-교차로와-연속-회전) · [1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
 
 ## 앱 화면
 
@@ -44,7 +44,26 @@
 
 이미지를 누르면 원본이 열립니다. 1.3.49의 앱 화면을 휴대폰 크기의 브라우저에서 캡처했습니다. 보스턴과 케임브리지의 공개 장소, OSRM 도로 경로와 모의 GPS를 사용했습니다. 야간 화면의 **약 3분 단축**은 대안 제안을 재현하기 위해 기존 경로의 예상시간을 늘린 시험 예시입니다. 실제 주행에서 측정한 절약 시간은 없습니다.
 
+### 1.3.61 주소창과 자동 주행
+
+주소창 상단 가운데의 짧은 막대를 누르거나 아래로 끌면 지도를 둘러볼 수 있습니다. 화면 읽기 기능에서는 이 막대를 **지도 둘러보기**로 안내합니다.
+
+| 1.3.60 | 1.3.61 |
+| --- | --- |
+| ![이전 주소창의 왼쪽에 붙어 있던 지도 보기 버튼](docs/screenshots/29-sheet-before.png) | ![새 주소창 상단 가운데의 짧은 막대](docs/screenshots/30-sheet-handle.png) |
+
+위치 권한을 허용하고 앱을 열어 둔 상태에서 차량 이동이 확인되면 다음과 같이 동작합니다. 이전 버전에서 자동 주행을 꺼 둔 기기에도 적용됩니다.
+
+- **목적지가 없으면** 자유 주행이 시작됩니다. 주소를 입력하는 동안에는 기다립니다.
+- **목적지를 확인하고 경로를 미리 본 경우** 출발지 근처에서 움직이면 5초 후 길안내를 시작합니다. 카운트다운 중 **취소**를 눌러 미리보기에 머물거나 **바로 시작**을 누를 수 있습니다.
+
+두 설정이 모두 꺼진 기기를 가정해 같은 GPS 이동을 두 버전에 재생했습니다. 1.3.60은 두 경우 모두 대기했고, 1.3.61은 목적지가 없으면 자유 주행, 목적지가 있으면 카운트다운 후 길안내를 시작했습니다. 1.3.61은 두 경우 모두 위치를 한 번만 구독했습니다. 실기기에서 확인할 항목은 주차장 출구의 감지 시점과 앱을 열어 둔 동안의 배터리 소모입니다.
+
+공개 APK는 4,798,128바이트로 1.3.60보다 660바이트 줄었습니다. 서명과 파일 체크섬을 확인했고 1.3.59와 1.3.60의 업데이트 검사에서 새 버전이 표시됐습니다. JavaScript 테스트 493개와 브라우저 테스트 각 번들 175개, Android 단위 테스트와 린트가 통과했습니다. [검증 및 배포 기록](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/48645396524)
+
 ### 1.3.60 지도 조회와 출발 감지
+
+아래 표는 1.3.60에 있던 두 설정의 동작을 기록한 것입니다. 1.3.61부터 두 기능 모두 기본 동작입니다.
 
 주소창을 아래로 내리거나 **지도 보기**를 누르면 현재 보던 지도로 돌아갑니다. 위의 **목적지 검색**이나 아래의 **자유 주행**을 선택할 수 있습니다.
 
@@ -124,13 +143,13 @@ Boylston Street에서 좌회전하고 95m 뒤 Lee Street에서 우회전하는 �
 
 1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.60/SolarLessNavi-1.3.60.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
-2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면을 아래로 내려 지도를 둘러보세요. 목적지 없이 바로 출발하려면 **자유 주행**을 누릅니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SolarLessNavi-1.3.61.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 주소창 위 가운데 막대를 눌러 지도를 둘러보세요. 목적지 없이 바로 출발하려면 **자유 주행**을 누릅니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.60/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.60/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -513,7 +532,7 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.60](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.60/SolarLessNavi-1.3.60.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.60)
+**[Download the signed Android APK · 1.3.61](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SolarLessNavi-1.3.61.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.61)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
@@ -535,7 +554,7 @@ In 1.3.53, select a destination and tap **＋ Stop** to add up to eight stops. S
 
 In 1.3.52, heading-up mode shows more of the road ahead in 2D and 3D. Under **Settings → All → Offline and storage**, save a search area or reuse place names from the loaded map without an extra download. Verify the destination address when only the name is available. You can also clear or disable the seven-day cache of up to 40 submitted search results.
 
-Open the APK on Android and approve installation. New versions appear at startup or under **Settings → Updates**. From 1.3.50, once parked and stationary for 10 seconds with a GPS fix, you can download while guidance continues. Confirm separately to end guidance and install. On older builds, end free drive first or install the signed APK over your existing app. Pull down the search sheet to browse the map. Tap **Free drive** for destination-free driving, or enable automatic free drive on movement. For a confirmed route, **Auto-start route on departure** is a separate, default-off option. After arrival, free drive keeps the display awake until you end it.
+Open the APK on Android and approve installation. New versions appear at startup or under **Settings → Updates**. From 1.3.50, once parked and stationary for 10 seconds with a GPS fix, you can download while guidance continues. Confirm separately to end guidance and install. On older builds, end free drive first or install the signed APK over your existing app. Tap the centered handle or pull down the search sheet to browse the map. With location permission and the app open, detected driving starts free drive when no destination is set. After you confirm a route, driving near its origin starts a five-second countdown. Tap **Cancel** to stay in preview or **Start now** to begin guidance. After arrival, free drive keeps the display awake until you end it.
 
 Version 1.3.49 fixes the shifted map after returning from 3D to 2D and separates road numbers from street names. During guidance a dashed pink line marks a possible alternative. Only **Switch** changes your route. **Keep** or 25 seconds without a response leaves guidance unchanged. The app checks for regular alternatives at most three times per session, at least five minutes apart. It pauses proposals near turns, during weak GPS reception and in power-saving or picture-in-picture mode.
 
