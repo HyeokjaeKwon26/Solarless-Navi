@@ -2418,7 +2418,9 @@ test('multi-stop End offers skip, keep and end; Back cancels an in-flight leg',a
     expect(await page.evaluate(()=>TripTools.get().current.name)).toBe('Alpha');
     await end.click();await page.locator('#stop-choice-end').click();
     await expect(page.locator('body')).not.toHaveClass(/live-driving/);
-    expect(await page.evaluate(()=>[TripTools.get(),testGps.watchers()])).toEqual([null,0]);
+    await expect.poll(()=>page.evaluate(()=>[
+        TripTools.get(), window.__solarlessProcessNavigationPosition, testGps.watchers()
+    ])).toEqual([null,null,1]);
     expect(state.errors).toEqual([]);
 });
 
