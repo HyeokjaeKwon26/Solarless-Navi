@@ -29,7 +29,7 @@ window.NaviUI = (() => {
     proxy('quick-time','btn-departures',links);
     proxy('quick-trip','btn-add-stop',links);
     summary.prepend(choices);
-    $('btn-map-start-nav').before(info,links);
+    $('departure-countdown').before(info,links);
     const banner=$('mobile-turn-banner');
     const free=proxy('free-destination','btn-header-home',banner);
     const strip=make('div','sun-warning',banner);

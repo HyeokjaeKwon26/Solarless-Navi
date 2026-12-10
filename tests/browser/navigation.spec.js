@@ -2479,6 +2479,8 @@ test.describe('destination sheet',()=>{
         await page.locator('#destination-input').evaluate(el=>el.blur());
         await pullSearch(page,135);
         await expect(page.locator('#browse-search')).toBeVisible();
+        await expect(page.locator('#route-summary-box')).toBeHidden();
+        await expect(page.locator('#speedometer-bottom-left')).toBeHidden();
         await expect(page.locator('body')).not.toHaveClass(/live-driving/);
         await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(0);
         await page.locator('#browse-free-drive').click();
@@ -3905,12 +3907,13 @@ test('compact departure row keeps manual start within reach and supports reduced
     await page.emulateMedia({reducedMotion:'reduce'});
     await openDeparturePreview(page);
     const card=page.locator('#route-summary-box'),manual=page.locator('#btn-map-start-nav');
-    const before=await card.boundingBox();
+    const before=await card.boundingBox(), startBox=await manual.boundingBox();
     await departFromPreview(page);
     const row=page.locator('#departure-countdown');await expect(row).toBeVisible();
     await expect(row.locator('progress')).toBeHidden();
     const box=await row.boundingBox();
     const after=await card.boundingBox();
+    expect(Math.abs((box.y-after.y)-(startBox.y-before.y))).toBeLessThanOrEqual(3);
     expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(321);
     expect(Math.abs(after.height-before.height)).toBeLessThanOrEqual(3);
     for(const id of ['departure-cancel','departure-now']){

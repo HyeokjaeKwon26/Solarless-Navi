@@ -506,3 +506,5 @@ body.map-browsing #browse-search {width:100%;text-align:start}
 @media(min-width:901px) {#start-search-modal:not(.editing-address) #search-grip {display:block;align-self:center;min-height:48px;color:var(--ink)}}
 
 #departure-countdown #departure-cancel {min-width:76px}
+
+body.map-browsing:not(.live-driving):not(.route-ready) :is(#route-summary-box,#speedometer-bottom-left) {display:none!important}
