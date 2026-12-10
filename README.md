@@ -1,10 +1,10 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.56](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.56/SolarLessNavi-1.3.56.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.56)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.57](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SolarLessNavi-1.3.57.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.57)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-[1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
+[1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
 
 ## 앱 화면
 
@@ -44,6 +44,20 @@
 
 이미지를 누르면 원본이 열립니다. 1.3.49의 앱 화면을 휴대폰 크기의 브라우저에서 캡처했습니다. 보스턴과 케임브리지의 공개 장소, OSRM 도로 경로와 모의 GPS를 사용했습니다. 야간 화면의 **약 3분 단축**은 대안 제안을 재현하기 위해 기존 경로의 예상시간을 늘린 시험 예시입니다. 실제 주행에서 측정한 절약 시간은 없습니다.
 
+### 1.3.57 주행 화면·경유지·음성
+
+| 1.3.56 회전 직전 | 1.3.57 같은 회전 | 1.3.57 경유지에서 안내 종료 |
+| --- | --- | --- |
+| ![기존 주행 화면](docs/screenshots/19-guidance-before.png) | ![낮 화면에서 아래로 이동한 차량](docs/screenshots/20-guidance-after.png) | ![다음 경유지로 이동하거나 전체 안내를 종료하는 선택창](docs/screenshots/21-stop-choice.png) |
+
+같은 모의 경로와 GPS를 412 × 915 브라우저에서 재생했습니다. 회전 안내창 아래에서 차량 중심까지의 거리가 **354px에서 451px로 97px 늘었습니다**. 화면에 보이는 지도 높이를 기준으로 61%에서 76%로 이동했습니다. 낮에는 위·아래 안내창이 모두 흰색이고, 밤에는 모두 짙은 남색입니다. 위 이미지는 합성 도로 안내 예시입니다.
+
+경유지에 도착하면 지도에 **다음 경유지 안내**와 다음 장소 이름이 뜹니다. 도착 전에 **안내 종료**를 누르면 현재 경유지를 건너뛰거나 전체 안내를 끝내거나 그대로 계속할 수 있습니다. 건너뛴 구간은 다음 도로 경로를 확인한 뒤 여정에서 제외합니다. [경유지에 도착한 화면](docs/screenshots/22-next-stop.png)
+
+한국어 안내에서는 “잠시 후 Harvard Avenue에서 우회전하세요”를 한국어 목소리 한 명에게 한 번에 전달합니다. 영어 안내로 바꾸면 선택한 영어 목소리를 사용합니다. 설정에서 두 언어를 각각 미리 들을 수 있습니다. **실제 폰 확인 항목**은 평소 쓰는 음성 엔진으로 영어 도로명의 음색과 발음을 듣고, 같은 회전을 PiP·화면 꺼짐에서도 들어보는 것입니다. 실제 주행에서는 연속 회전이 보이는 범위와 경유지 진입 시점도 확인해 주세요.
+
+1.3.57 자동 검증에서 JS 테스트 490개, 브라우저 테스트 166개씩 두 번들, Android 단위 테스트와 린트가 통과했습니다. 배포 APK는 4,794,418바이트이고 1.3.56과 같은 인증서로 서명했습니다. 1.3.55와 1.3.56의 업데이트 검사 코드로 공개된 업데이트 파일도 확인했습니다. [빌드·테스트 결과](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/48610328286)
+
 ### 주소·상호 검색
 
 출발지나 목적지에 상호명과 도시를 입력하세요. 최근에 선택한 곳과 즐겨찾기를 먼저 보여주고 검색 서비스에서 후보가 도착하면 목록을 보강합니다. **비슷한 철자** 표시가 있으면 번지와 도시를 확인하세요. 번지와 우편번호는 자동으로 고치지 않습니다.
@@ -59,13 +73,13 @@
 
 1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.56/SolarLessNavi-1.3.56.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SolarLessNavi-1.3.57.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면의 손잡이를 아래로 내려 자유 주행을 시작합니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.56/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.56/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -448,11 +462,13 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.56](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.56/SolarLessNavi-1.3.56.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.56)
+**[Download the signed Android APK · 1.3.57](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SolarLessNavi-1.3.57.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.57)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 Type a business and city in either search field. Check the address when a suggestion is marked **Similar spelling**. House numbers and postal codes stay unchanged.
+
+Version 1.3.57 keeps Korean directions and English street names in one utterance using the chosen Korean voice. At a waypoint, **Next stop** starts the next leg. While driving, **End** offers to skip the current stop, end the trip, or keep guiding. In the same 412 × 915 replay, lowering the vehicle gave 97 more pixels of map ahead at a turn. [Side-by-side screenshots](#1357-주행-화면경유지음성).
 
 Version 1.3.56 uses validated weekday driving history for ETA and can offer a detour before a sustained stretch of predicted glare. The driver chooses whether to switch. [Comparison with 1.3.55 and on-road checks](docs/PERSONAL_GUIDANCE_1.3.56.md).
 
