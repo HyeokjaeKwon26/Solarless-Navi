@@ -530,7 +530,7 @@ for (const kind of ['free','route']) test('parked update keeps '+kind+' guidance
 });
 
 test('real app launch offers update before free drive and Continue returns to destination entry', async ({ page }) => {
-    const state = await fixtures(page, {brokenMap:true});
+    const state = await fixtures(page, {brokenMap:true,initialSpeed:0});
     await mockAvailableUpdate(page);
     await page.goto('./');
     await expect(page.locator('#update-modal')).not.toHaveClass(/hidden/);
@@ -549,6 +549,23 @@ test('real app launch offers update before free drive and Continue returns to de
     await expect(page.locator('#update-modal')).toHaveClass(/hidden/);
     expect(state.routes).toEqual([]);
     expect(state.errors).toEqual([]);
+});
+
+test('a moving launch defers the update prompt until the car stops', async ({page}) => {
+    await fixtures(page, {brokenMap:true,initialSpeed:12});
+    await mockAvailableUpdate(page);
+    await page.goto('./');
+    const modal=page.locator('#update-modal');
+    await expect(modal).toHaveAttribute('data-update-state','available');
+    await expect(modal).toBeHidden();
+    const now=await page.evaluate(()=>Date.now());
+    await page.clock.setFixedTime(new Date(now+1000));
+    await page.evaluate(()=>testGps.emit({speed:0}));
+    await expect(modal).toBeHidden();
+    await page.clock.setFixedTime(new Date(now+12000));
+    await page.evaluate(()=>testGps.emit({speed:0}));
+    await expect(modal).toBeVisible();
+    expect(await page.evaluate(()=>[updateCalls.download,updateCalls.install])).toEqual([0,0]);
 });
 
 const places = {
@@ -853,7 +870,7 @@ const style = {
     ]
 };
 
-async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, nearTurns = false, junctionExample = false, everydaySettings = false, coldHeading = false } = {}) {
+async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, initialSpeed = pitched ? 0 : 12, nearTurns = false, junctionExample = false, everydaySettings = false, coldHeading = false } = {}) {
     const state = { routes: [], errors: [], releaseBravo: null, bravoFinished: false };
     page.on('pageerror', error => state.errors.push(error.stack || error.message));
     page.on('dialog', dialog => dialog.accept().catch(error => {
@@ -861,7 +878,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
         // the page. Keep real dialog errors; ignore only a closed test target.
         if(!page.isClosed()&&!/Test ended|Target page, context or browser has been closed/.test(error.message))state.errors.push(error.message);
     }));
-    await page.addInitScript(({initialAccuracy, holdWatchFix,pitched,everydaySettings,coldHeading}) => {
+    await page.addInitScript(({initialAccuracy, initialSpeed, holdWatchFix,pitched,everydaySettings,coldHeading}) => {
         // Legacy feature cases explicitly use the complete settings view.
         if(!everydaySettings && !localStorage.getItem('solarless_settings_view'))localStorage.setItem('solarless_settings_view','all');
         // Existing Leaflet interaction cases explicitly retain the 2D renderer.
@@ -870,7 +887,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
         const watchers = new Map();
         // Pitched-map fixtures hold one coordinate; report a stationary vehicle.
         // Moving guidance is exercised with changing fixes in separate cases.
-        let coords = { latitude: 42.36, longitude: -71.07, accuracy: initialAccuracy, heading: coldHeading?null:45, speed: pitched ? 0 : 12,
+        let coords = { latitude: 42.36, longitude: -71.07, accuracy: initialAccuracy, heading: coldHeading?null:45, speed: initialSpeed,
             altitude: 0, altitudeAccuracy: 5 };
         const fix = () => ({ coords: { ...coords }, timestamp: Date.now() });
         Object.defineProperty(navigator, 'geolocation', { value: {
@@ -889,7 +906,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
             snapshot: fix,
             watchers() { return watchers.size; }
         };
-    }, {initialAccuracy, holdWatchFix,pitched,everydaySettings,coldHeading});
+    }, {initialAccuracy, initialSpeed, holdWatchFix,pitched,everydaySettings,coldHeading});
     // No public routing, geocoding, weather or tile service is contacted.
     await page.route('**/*', async route => {
         const url = new URL(route.request().url());
