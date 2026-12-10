@@ -447,9 +447,13 @@
                                 <span class="option-desc" id="auto-free-drive-desc">앱이 화면에 열려 있고 차량 이동이 연속 확인되면 목적지 없이 주행 화면을 시작</span>
                             </div>
                             <label class="toggle-switch">
-                                <input type="checkbox" id="toggle-auto-free-drive" checked>
+                                <input type="checkbox" id="toggle-auto-free-drive" aria-labelledby="auto-free-drive-title" checked>
                                 <span class="slider"></span>
                             </label>
+                        </div>
+                        <div class="option-row">
+                            <div class="option-label-group"><span class="option-title" id="auto-route-label">출발 시 경로 안내 자동 시작</span><span class="option-desc" id="auto-route-help">목적지를 확인하고 출발하면 5초 뒤 안내를 시작합니다.</span></div>
+                            <label class="toggle-switch"><input type="checkbox" id="toggle-auto-route" aria-labelledby="auto-route-label" aria-describedby="auto-route-help"><span class="slider"></span></label>
                         </div>
                     </div>
                 </div>
@@ -697,6 +701,7 @@
             <main class="map-container" id="map-perspective-wrapper">
                 <!-- Top Floating Destination Bar on Map -->
                 <div class="map-top-bar" id="map-top-bar">
+                    <button type="button" id="browse-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> <span id="browse-search-label">목적지 검색</span></button>
                     <div class="bar-route-text" id="bar-route-summary">
                         <span class="orig-chip" id="orig-chip-text">🎯 내 위치</span>
                         <i class="fa-solid fa-arrow-right"></i>
@@ -748,6 +753,7 @@
                     </div>
                 </div>
                 <div class="map-bottom-overlay-stack" id="map-bottom-overlay-stack" aria-live="polite">
+                    <button type="button" id="browse-free-drive">자유 주행</button>
                     <section id="stop-offer" hidden aria-live="polite">
                         <strong id="stop-gain"></strong>
                         <button id="stop-insert" class="nav-btn primary" type="button"></button>
@@ -877,6 +883,12 @@
                     <button type="button" id="hud-next-stop" hidden><strong></strong><span></span></button>
                     <p role="status" id="leg-status" hidden></p>
                     <button type="button" id="btn-arrival-summary" aria-controls="arrival-modal" hidden>도착 요약</button>
+                    <div id="departure-countdown" aria-live="off" hidden>
+                        <button type="button" id="departure-cancel">취소</button>
+                        <div id="departure-status"><strong id="departure-seconds"></strong><span id="departure-place"></span><progress max="5" value="0" aria-hidden="true"></progress></div>
+                        <button type="button" id="departure-now">바로 시작</button>
+                    </div>
+                    <span id="departure-announcement" class="departure-sr" role="status"></span>
                     <button class="map-direct-start-btn" id="btn-map-start-nav">
                         <i class="fa-solid fa-play"></i> 안내 시작
                     </button>

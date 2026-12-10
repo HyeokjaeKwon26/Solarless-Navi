@@ -886,7 +886,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
         } });
         if(pitched&&!holdWatchFix)setInterval(()=>{for(const callback of watchers.values())callback(fix());},1000);
         window.testGps = {
-            emit(update) { coords = { ...coords, ...update }; for (const callback of watchers.values()) callback(fix()); },
+            emit(update, timestamp = Date.now()) { coords = { ...coords, ...update }; for (const callback of watchers.values()) callback({...fix(),timestamp}); },
             snapshot: fix,
             watchers() { return watchers.size; }
         };
@@ -2459,16 +2459,17 @@ async function pullSearch(page,dy,dx=0,cancel=false,selector='#search-grip'){
 }
 test.describe('destination sheet',()=>{
     test.use({hasTouch:true});
-    test('landscape grip starts free drive without a destination',async({page})=>{
+    test('landscape grip opens the map without starting a drive',async({page})=>{
         const state=await fixtures(page);
         await page.setViewportSize({width:844,height:390});await page.goto('./');
         await pullSearch(page,116);
-        await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+        await expect(page.locator('#browse-search')).toBeVisible();
+        await expect(page.locator('body')).not.toHaveClass(/live-driving/);
         expect(state.routes).toHaveLength(0);expect(state.errors).toEqual([]);
     });
-    test('short, sideways, cancelled and input drags stay put, a pull starts only one free drive',async({page})=>{
+    test('short, sideways, cancelled and input drags stay put; browsing and free drive are separate',async({page})=>{
         const state=await fixtures(page);await captureJourneyControls(page);await page.goto('./');
-        await expect(page.locator('#search-grip')).toContainText('free drive');
+        await expect(page.locator('#search-grip')).toHaveAccessibleName('View map');
         await pullSearch(page,24);await pullSearch(page,108,145);await pullSearch(page,132,0,true);
         await pullSearch(page,115,0,false,'#destination-input');
         await expect(page.locator('body')).not.toHaveClass(/live-driving/);
@@ -2477,10 +2478,14 @@ test.describe('destination sheet',()=>{
         await page.locator('#search-return').click();
         await page.locator('#destination-input').evaluate(el=>el.blur());
         await pullSearch(page,135);
+        await expect(page.locator('#browse-search')).toBeVisible();
+        await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+        await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(0);
+        await page.locator('#browse-free-drive').click();
         await expect(page.locator('body')).toHaveClass(/free-drive-active/);
         await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(1);
         await page.locator('#free-destination').click();
-        await expect(page.locator('#search-grip')).toContainText('return to map');
+        await expect(page.locator('#search-grip')).toHaveAccessibleName('View map');
         await pullSearch(page,143);
         await expect(page.locator('#start-search-modal')).toBeHidden();
         expect(await page.evaluate(()=>[journeyTestApi.state().free,testGps.watchers()])).toEqual([true,1]);
@@ -3805,4 +3810,115 @@ test('previous parking only appears for the correct destination and requires rev
  await expect(page.locator('#destination-review-modal')).toBeVisible();
  await expect(page.locator('#use-previous-parking')).toHaveCount(0);
  expect(state.errors).toEqual([]);
+});
+
+async function departFromPreview(page, offset=0) {
+    await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(1);
+    await page.evaluate(offset=>{
+        const now = Date.now();
+        testGps.emit({accuracy:140},now-3550);
+        for (const [i,meters] of [0,16,32].entries()) {
+            testGps.emit({accuracy:5,heading:0,speed:9,latitude:42.36+(offset+meters)/111195},now-3400+i*1700);
+        }
+    },offset);
+}
+async function openDeparturePreview(page) {
+    await fixtures(page,{brokenMap:true});
+    await captureJourneyControls(page);
+    await page.addInitScript(()=>localStorage.setItem('solarless_auto_route','true'));
+    await page.goto('./');await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+}
+test('departure countdown starts selected guidance exactly once with fresh vehicle motion',async({page})=>{
+    await openDeparturePreview(page);
+    await departFromPreview(page,500);
+    await expect(page.locator('#departure-countdown')).toBeHidden();
+    await departFromPreview(page);
+    await expect(page.locator('#departure-countdown')).toBeVisible();
+    await expect(page.locator('#departure-place')).toContainText('Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeHidden();
+    const watching=setInterval(()=>page.evaluate(()=>testGps.emit({latitude:testGps.snapshot().coords.latitude+.00007})).catch(()=>{}),1000);
+    try { await expect(page.locator('body')).toHaveClass(/live-driving/,{timeout:8500}); }
+    finally {clearInterval(watching);}
+    expect(await page.evaluate(()=>{const s=journeyTestApi.state();return [s.free,!!s.end,testGps.watchers()];})).toEqual([false,true,1]);
+});
+test('canceling auto-start leaves the chosen preview and its manual start available',async({page})=>{
+    await openDeparturePreview(page);await departFromPreview(page);
+    await expect(page.locator('#departure-countdown')).toBeVisible();
+    await page.locator('#departure-cancel').click();
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.evaluate(()=>{for(let i=0;i<4;i++)testGps.emit({latitude:42.3604+i*.0001});});
+    await expect(page.locator('#departure-countdown')).toBeHidden();
+    await page.locator('#btn-map-start-nav').click();
+    await expect(page.locator('body')).toHaveClass(/live-driving/);
+});
+test('departure countdown abandons stale fixes and stays idle after the preview is panned',async({page})=>{
+    await openDeparturePreview(page);await departFromPreview(page);
+    await expect(page.locator('#departure-countdown')).toBeVisible();
+    await expect(page.locator('#departure-countdown')).toBeHidden({timeout:7000});
+    await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+    await departFromPreview(page);await expect(page.locator('#departure-countdown')).toBeVisible();
+    const map=page.locator('#map');const box=await map.boundingBox();
+    await page.mouse.move(box.x+box.width*.4,box.y+box.height*.45);await page.mouse.down();
+    await page.mouse.move(box.x+box.width*.5,box.y+box.height*.45,{steps:6});await page.mouse.up();
+    await expect(page.locator('#departure-countdown')).toBeHidden();
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+});
+
+test('searching for a place does not arm route guidance; motion without a destination starts free drive',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);
+    await page.addInitScript(()=>localStorage.setItem('solarless_auto_route','true'));
+    await page.goto('./');
+    await page.locator('#destination-input').fill('Alpha');
+    await expect(page.locator('#destination-results [role="option"]').first()).toBeVisible();
+    await expect(page.locator('#departure-countdown')).toBeHidden();
+    expect(await page.evaluate(()=>journeyTestApi.state().end)).toBeFalsy();
+    await page.locator('#search-return').click();
+    await page.locator('#destination-input').evaluate(el=>el.blur());
+    await page.locator('#search-grip').focus();await page.keyboard.press('Enter');
+    await expect(page.locator('#browse-search')).toBeFocused();
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('label.toggle-switch:has(#toggle-auto-free-drive)').click();
+    await page.locator('#mobile-toggle-panel').click();
+    // The search-editing grace period protects someone who is still using the keyboard.
+    await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(1);
+    await page.waitForTimeout(8100);
+    await departFromPreview(page);
+    await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+    expect(state.routes.length).toBe(0);
+});
+test('default manual route start is retained; the independent departure setting persists',async({page})=>{
+    await fixtures(page,{brokenMap:true});await captureJourneyControls(page);await page.goto('./');
+    await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    expect(await page.evaluate(()=>testGps.watchers())).toBe(0);
+    await page.locator('#mobile-toggle-panel').click();
+    await expect(page.locator('#toggle-auto-route')).not.toBeChecked();
+    await page.locator('label.toggle-switch:has(#toggle-auto-route)').click();
+    await expect(page.locator('#toggle-auto-free-drive')).not.toBeChecked();
+    await page.reload();await page.locator('#mobile-toggle-panel').click();
+    await expect(page.locator('#toggle-auto-route')).toBeChecked();
+    await expect(page.locator('#toggle-auto-free-drive')).not.toBeChecked();
+});
+
+test('compact departure row keeps manual start within reach and supports reduced motion',async({page})=>{
+    await page.setViewportSize({width:320,height:740});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await openDeparturePreview(page);
+    const card=page.locator('#route-summary-box'),manual=page.locator('#btn-map-start-nav');
+    const before=await card.boundingBox();
+    await departFromPreview(page);
+    const row=page.locator('#departure-countdown');await expect(row).toBeVisible();
+    await expect(row.locator('progress')).toBeHidden();
+    const box=await row.boundingBox();
+    const after=await card.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(321);
+    expect(Math.abs(after.height-before.height)).toBeLessThanOrEqual(3);
+    for(const id of ['departure-cancel','departure-now']){
+        const target=await page.locator('#'+id).boundingBox();expect(target.height).toBeGreaterThanOrEqual(48);
+    }
+    await row.screenshot({path:test.info().outputPath('departure-320.png')});
+    await page.locator('#departure-now').click();
+    await expect(page.locator('body')).toHaveClass(/live-driving/);
+    await expect(manual).toBeVisible();
+    expect(await page.evaluate(()=>testGps.watchers())).toBe(1);
 });

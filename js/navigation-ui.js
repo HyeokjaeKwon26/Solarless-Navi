@@ -45,16 +45,14 @@ window.NaviUI = (() => {
     };
     const search=$('start-search-modal');
     const sheet=search.querySelector('.start-search-card');
-    const handle=make('div','search-grip');
-    handle.setAttribute('aria-hidden','true'); // equivalent button remains in the sheet
+    const handle=make('button','search-grip');
+    handle.type='button';
     sheet.prepend(handle);
     function bindPull(action,commit){
         let drag=null;
         const title=sheet.querySelector('.start-card-title');
         const hint=()=>{
-            const label=action()==='start'
-                ?t('아래로 내려 자유 주행','Pull down for free drive')
-                :t('아래로 내려 지도로 돌아가기','Pull down to return to map');
+            const label=t('지도 보기','View map');
             if(handle.textContent!==label)handle.textContent=label;
         };
         const reset=()=>{
@@ -69,7 +67,7 @@ window.NaviUI = (() => {
         }
         sheet.addEventListener('pointerdown',e=>{
             if(drag){reset();return;}
-            if(!e.isPrimary||e.button!==0||e.target.closest('button,input,a,select,summary,label,details')||
+            if(!e.isPrimary||e.button!==0||(e.target!==handle && e.target.closest('button,input,a,select,summary,label,details'))||
                 !(handle.contains(e.target)||title.contains(e.target))||!allowed())return;
             const mode=action();
             if(!mode)return;
@@ -84,7 +82,7 @@ window.NaviUI = (() => {
             sheet.classList.add('pulling');
             const armed=dy>=drag.threshold;
             if(sheet.classList.toggle('release-ready',armed)){
-                const msg=drag.mode==='start'?t('놓으면 자유 주행 시작','Release for free drive'):t('놓으면 지도로 돌아가기','Release to return to map');
+                const msg=t('놓으면 지도 보기','Release to view map');
                 if(handle.textContent!==msg)handle.textContent=msg;
             }else hint();
             sheet.style.transform='translateY('+Math.max(0,Math.min(dy,drag.threshold*1.6))+'px)';
@@ -92,7 +90,8 @@ window.NaviUI = (() => {
         sheet.addEventListener('pointerup',e=>{
             if(!drag||drag.id!==e.pointerId)return;
             const {mode,y,x,threshold}=drag;
-            const ok=e.clientY-y>=threshold&&e.clientY-y>Math.abs(e.clientX-x)&&
+            const tap=handle.contains(document.elementFromPoint(e.clientX,e.clientY)) && Math.hypot(e.clientX-x,e.clientY-y)<6;
+            const ok=tap&&allowed()&&action()===mode || e.clientY-y>=threshold&&e.clientY-y>Math.abs(e.clientX-x)&&
                 sheet.classList.contains('release-ready')&&allowed()&&action()===mode;
             reset();
             if(ok)commit(mode);
@@ -100,6 +99,7 @@ window.NaviUI = (() => {
         for(const type of ['pointercancel','lostpointercapture'])sheet.addEventListener(type,e=>{
             if(drag?.id===e.pointerId)reset();
         });
+        handle.addEventListener('click',e=>{ if(e.detail===0 && allowed() && action())commit(action()); });
         window.addEventListener('blur',reset);
         document.addEventListener('visibilitychange',reset);
         new MutationObserver(reset).observe(search,{attributes:true,attributeFilter:['class']});
@@ -163,6 +163,12 @@ window.NaviUI = (() => {
         }
     }
     function translate(){
+        $('browse-search-label').textContent=t('목적지 검색','Search destination');
+        $('browse-free-drive').textContent=t('자유 주행','Free drive');
+        $('departure-cancel').textContent=t('취소','Cancel');
+        $('departure-now').textContent=t('바로 시작','Start now');
+        $('auto-route-label').textContent=t('출발 시 경로 안내 자동 시작','Auto-start route on departure');
+        $('auto-route-help').textContent=t('목적지를 확인하고 출발하면 5초 뒤 안내를 시작합니다.','After you confirm a destination and drive off, guidance starts after a 5-second countdown.');
         updateGrip();
         banner.dataset.freeLabel=t('자유 주행 · 현재 위치','Free drive · Current location');
         $('quick-compare').textContent=t('경로 비교','Compare');

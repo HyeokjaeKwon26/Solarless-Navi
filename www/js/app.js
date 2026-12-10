@@ -86,6 +86,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let runtimeHealthDisposed = false;
     try { manualBatterySaver = localStorage.getItem('solarless_battery_saver') === 'true'; } catch (e) {}
     isBatterySaverActive = manualBatterySaver;
+    // The destination object is specific to a confirmed preview. Never persist departure intent across launches.
+    let autoRouteEnabled = false;
+    try { autoRouteEnabled = localStorage.getItem('solarless_auto_route') === 'true'; } catch {}
+    let departureEnd = null, departureExpires = 0, countdown = null, departureTimer = null;
+    let departureForeground = true;
     let isAutoFreeDriveEnabled = true;
     try {
         isAutoFreeDriveEnabled = localStorage.getItem(AUTO_FREE_DRIVE_ENABLED_KEY) !== 'false';
@@ -779,6 +784,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mapWrapper) mapWrapper.classList.toggle('bottom-sheet-open', nextOpen);
         if (toggle) toggle.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
         if (nextOpen) {
+            resetDepartureCountdown();
+            autoFreeDriveMotionState = {};
             clearTimeout(recenterWaitTimer);
             clearInterval(recenterCountdownInterval);
             hideRecenterToast();
@@ -856,6 +863,7 @@ document.addEventListener('DOMContentLoaded', () => {
             button.setAttribute('aria-disabled', shouldDisable ? 'true' : 'false');
         });
         updateDrawerPrimaryActionButton();
+        if (isEnabled && !isLiveNavActive && departureEnd && autoRouteEnabled && passiveGpsWatchId===null) schedulePassiveDrivingDetection(0);
     }
 
     function showRouteFailureMessage(error, keptPreviousRoute = false) {
@@ -1318,6 +1326,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function markUserMapPanning() {
+        if (!isLiveNavActive && departureEnd) dismissDeparture();
         if (!isLiveNavActive) return;
         isUserMapPanning = true;
         const btnGps = document.getElementById('btn-recenter-gps');
@@ -1683,10 +1692,20 @@ document.addEventListener('DOMContentLoaded', () => {
             chkAutoFreeDrive.addEventListener('change', (e) => {
                 isAutoFreeDriveEnabled = !!e.target.checked;
                 try { localStorage.setItem(AUTO_FREE_DRIVE_ENABLED_KEY, String(isAutoFreeDriveEnabled)); } catch (error) {}
-                if (isAutoFreeDriveEnabled) schedulePassiveDrivingDetection(0);
-                else stopPassiveDrivingDetection();
+                stopPassiveDrivingDetection();
+                schedulePassiveDrivingDetection(0);
             });
         }
+
+        const autoRoute = document.getElementById('toggle-auto-route');
+        autoRoute.checked = autoRouteEnabled;
+        autoRoute.addEventListener('change', () => {
+            autoRouteEnabled = autoRoute.checked;
+            try { localStorage.setItem('solarless_auto_route',String(autoRouteEnabled)); } catch {}
+            if (!autoRouteEnabled) resetDepartureCountdown();
+            stopPassiveDrivingDetection();
+            schedulePassiveDrivingDetection(0);
+        });
 
         // Toll-Free Route Avoidance Toggle Checkbox
         const chkTollFree = document.getElementById('toggle-toll-free');
@@ -2557,7 +2576,89 @@ document.addEventListener('DOMContentLoaded', () => {
         return ['granted', 'fine-granted', 'coarse-granted'].includes(gpsPermissionState);
     }
 
+    function resetDepartureCountdown() {
+        if (countdown) document.getElementById('departure-announcement').textContent = '';
+        clearInterval(departureTimer);
+        departureTimer = null;
+        countdown = null;
+        const row = document.getElementById('departure-countdown');
+        if (row) row.hidden = true;
+    }
+    function dismissDeparture(announce = false) {
+        const hadCountdown = !!countdown;
+        if (departureEnd && currentEnd && passiveGpsWatchId !== null) stopPassiveDrivingDetection();
+        departureEnd = null;
+        resetDepartureCountdown();
+        if (announce && hadCountdown) {
+            document.getElementById('departure-announcement').textContent = I18n.getLanguage().startsWith('ko') ? '자동 시작을 취소했습니다.' : 'Automatic start canceled.';
+            document.getElementById('btn-map-start-nav').focus({preventScroll:true});
+        }
+    }
+    function routeDepartureReady() {
+        return autoRouteEnabled && currentEnd && currentEnd === departureEnd && Date.now() < departureExpires &&
+            isRealTimeMode && isCurrentRouteReady();
+    }
+    function departureUiBusy() {
+        return !departureForeground || document.hidden || document.getElementById('sidebar-panel')?.classList.contains('active') ||
+            !!document.querySelector('.start-search-overlay:not(.hidden,#start-search-modal), #route-compare-modal, #start-search-modal.editing-address:not(.hidden)') ||
+            !!currentEnd && !document.getElementById('start-search-modal').classList.contains('hidden');
+    }
+    function updateDepartureCountdown() {
+        if (!countdown) return;
+        const now = Date.now();
+        if (!routeDepartureReady() || isLiveNavActive || navigationTransitionPending || departureUiBusy() ||
+            verifiedRouteRequestKey !== countdown.key || selectedRouteObj.id !== countdown.routeId ||
+            !hasGrantedLocationPermission() || now - countdown.fixAt > 4000 || now - countdown.until > 1500) {
+            resetDepartureCountdown();
+            autoFreeDriveMotionState = {};
+            return;
+        }
+        const seconds = Math.max(0, Math.ceil((countdown.until - now) / 1000));
+        if (!seconds) {
+            dismissDeparture();
+            toggleLiveGpsNavigation({automatic:true});
+            return;
+        }
+        const ko = I18n.getLanguage().startsWith('ko');
+        const label = ko ? seconds+'초 후 안내 시작' : 'Starting in '+seconds+'s';
+        document.getElementById('departure-seconds').textContent = label;
+        document.querySelector('#departure-countdown progress').value = 5 - seconds;
+    }
+    function noteRouteDeparture(sample, coords, timestamp) {
+        const origin = selectedRouteObj?.analyzed?.coordinates?.[0];
+        if (!origin || coords.accuracy > 35) {
+            resetDepartureCountdown();
+            autoFreeDriveMotionState = {};
+            return;
+        }
+        const first = sample.state.first;
+        if (!first) {
+            resetDepartureCountdown();
+            return; // Retain the baseline for providers that report no speed.
+        }
+        const distance = ShadowRouter.calculateDistanceMeters;
+        if (distance(first.lat,first.lng,origin[1],origin[0]) > (verifiedRouteOriginProvisional ? 60 : 100)) {
+            resetDepartureCountdown();
+            autoFreeDriveMotionState = {};
+            return;
+        }
+        if (countdown) {
+            countdown.fixAt = timestamp;
+            updateDepartureCountdown();
+            return;
+        }
+        if (!sample.shouldStart || distance(first.lat,first.lng,coords.latitude,coords.longitude) < 25) return;
+        countdown = {until:Date.now()+5000,fixAt:timestamp,key:verifiedRouteRequestKey,routeId:selectedRouteObj.id};
+        document.getElementById('departure-place').textContent = destinationName;
+        document.getElementById('departure-countdown').hidden = false;
+        updateDepartureCountdown();
+        if (!countdown) return;
+        document.getElementById('departure-announcement').textContent = document.getElementById('departure-seconds').textContent+' · '+destinationName;
+        departureTimer = setInterval(updateDepartureCountdown,500);
+    }
+
     function stopPassiveDrivingDetection() {
+        resetDepartureCountdown();
         clearTimeout(passiveGpsRestartTimer);
         passiveGpsRestartTimer = null;
         if (passiveGpsWatchId !== null && navigator.geolocation) {
@@ -2575,9 +2676,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function startPassiveDrivingDetection() {
         clearTimeout(passiveGpsRestartTimer);
         passiveGpsRestartTimer = null;
-        if (!isAutoFreeDriveEnabled || isLiveNavActive || navigationTransitionPending || currentEnd ||
-            document.visibilityState !== 'visible' || !hasGrantedLocationPermission() ||
-            !navigator.geolocation || passiveGpsWatchId !== null || Date.now() < autoFreeDriveSuppressedUntil) {
+        if (!(currentEnd ? routeDepartureReady() : isAutoFreeDriveEnabled) || isLiveNavActive || navigationTransitionPending ||
+            !departureForeground || document.visibilityState !== 'visible' || !hasGrantedLocationPermission() ||
+            !navigator.geolocation || passiveGpsWatchId !== null || (!currentEnd && Date.now() < autoFreeDriveSuppressedUntil)) {
             if (isAutoFreeDriveEnabled && !isLiveNavActive && !currentEnd && Date.now() < autoFreeDriveSuppressedUntil) {
                 schedulePassiveDrivingDetection(autoFreeDriveSuppressedUntil - Date.now() + 250);
             }
@@ -2589,8 +2690,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         autoFreeDriveMotionState = {};
-        passiveGpsWatchId = navigator.geolocation.watchPosition(position => {
-            if (isLiveNavActive || navigationTransitionPending || currentEnd || !isAutoFreeDriveEnabled) {
+        const watcher = navigator.geolocation.watchPosition(position => {
+            if (passiveGpsWatchId !== watcher) return;
+            if (!departureForeground || document.hidden || isLiveNavActive || navigationTransitionPending || !(currentEnd ? routeDepartureReady() : isAutoFreeDriveEnabled)) {
                 stopPassiveDrivingDetection();
                 return;
             }
@@ -2602,13 +2704,19 @@ document.addEventListener('DOMContentLoaded', () => {
             const blockingModal = document.querySelector(
                 '#about-app-modal:not(.hidden), #update-modal:not(.hidden), #arrival-modal:not(.hidden), #route-legend-modal:not(.hidden), #destination-review-modal:not(.hidden), #journey-detail-modal:not(.hidden), #trip-preview-modal:not(.hidden), #route-compare-modal'
             );
-            if (userIsEditing || (sidebar && sidebar.classList.contains('active')) || blockingModal) {
+            if (userIsEditing || (sidebar && sidebar.classList.contains('active')) || blockingModal || departureUiBusy()) {
+                resetDepartureCountdown();
                 autoFreeDriveMotionState = {};
                 return;
             }
             const timestamp = Number(position.timestamp) > 0 ? Number(position.timestamp) : Date.now();
             const lat = Number(coords.latitude);
             const lng = Number(coords.longitude);
+            if (!Number.isFinite(position.timestamp) || timestamp > Date.now()+2000 || Date.now()-timestamp>4000) {
+                resetDepartureCountdown();
+                autoFreeDriveMotionState = {};
+                return;
+            }
             const previousPosition = lastGpsPosition;
             const displaySpeedKmh = getPositionSpeedKmh(position);
             const sample = window.RouteState.evaluateAutoFreeDriveSample(autoFreeDriveMotionState, {
@@ -2628,6 +2736,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 maximumSampleGapMs: 15000
             });
             autoFreeDriveMotionState = sample.state;
+            if (currentEnd) {
+                // Moving fixes must not overwrite the planning origin and invalidate the verified route.
+                noteRouteDeparture(sample,coords,timestamp);
+                return;
+            }
             // Ambient tracking still updates the vehicle marker and speed when
             // route guidance is inactive. Keep the camera under user control;
             // automatic follow begins only after free drive is confirmed.
@@ -2652,7 +2765,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 lastGpsPosition = { lat, lng };
                 lastGpsTimestamp = timestamp;
             }
-            if (!sample.shouldStart || autoFreeDriveStartPending) return;
+            if (!sample.shouldStart || autoFreeDriveStartPending ||
+                ShadowRouter.calculateDistanceMeters(sample.state.first.lat,sample.state.first.lng,lat,lng) < 25) return;
 
             autoFreeDriveStartPending = true;
             stopPassiveDrivingDetection();
@@ -2669,12 +2783,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!isLiveNavActive) schedulePassiveDrivingDetection(1000);
             });
         }, error => {
+            if (passiveGpsWatchId !== watcher) return;
             gpsLastError = error && error.code;
             stopPassiveDrivingDetection();
             // Passive detection never opens a permission prompt or alert. It
             // resumes only after the foreground permission state is refreshed.
             if (Number(error && error.code) !== 1) schedulePassiveDrivingDetection(5000);
         }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+        passiveGpsWatchId = watcher;
     }
 
     let liveGlareAssessment = { risk: 0, uncertain: false, warningRisk: 0 };
@@ -2890,7 +3006,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (speechPlugin?.addListener) speechPlugin.addListener('speechResume', () => { if (document.visibilityState !== 'hidden') TTSVoice.handleInterruptionEnd(); });
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
             window.Capacitor.Plugins.App.addListener('appStateChange', (state) => {
+                departureForeground = !!state.isActive;
                 if (!state.isActive) {
+                    stopPassiveDrivingDetection();
                     // Android may revoke a screen WakeLock when the WebView is
                     // backgrounded. Release our sentinel explicitly as well.
                     disableKeepAwake();
@@ -2903,7 +3021,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 refreshRuntimeHealth(true);
                 if (isLiveNavActive) {
                     resumeLiveNavigationAfterInterruption();
-                } else if (currentEnd) {
+                } else if (currentEnd && !departureEnd) {
                     console.log("App resumed to foreground. Refreshing GPS position...");
                     requestUserGpsLocation(false).catch(() => {});
                 } else {
@@ -3815,9 +3933,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function sheetAction() {
-        if (isLiveNavActive || currentEnd || pendingStopRequest || pendingFavoriteRequest) return 'return';
-        if (autoFreeDriveStartPending || navigationTransitionPending || pendingRouteRequestKey) return null;
-        return 'start';
+        return autoFreeDriveStartPending || navigationTransitionPending ? null : 'return';
     }
     async function startFreeDriveMode(options = {}) {
         if (isLiveNavActive) {
@@ -3847,8 +3963,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         // A GPS permission dialog can outlive the sheet or a manual destination choice.
         if (isLiveNavActive || navigationTransitionPending) return;
-        if (options.fromSheet && (sheetAction()!=='start' ||
-            document.getElementById('start-search-modal').matches('.hidden,.editing-address') || document.hidden)) return;
+        if (options.automatic && (currentEnd || document.hidden || !isAutoFreeDriveEnabled)) return;
         if (routeAbortController) routeAbortController.abort();
         if (sceneRefinementAbortController) sceneRefinementAbortController.abort();
         clearActiveNavigationSession();
@@ -3866,7 +3981,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isLiveNavActive && !options.reviewed) {
             const reviewed = await DestinationReview.show({ ...coords, lat, lng }, name, currentStart);
             if (!reviewed) return false;
-            return applyDestinationSelection(reviewed, name, { ...options, reviewed: true });
+            return applyDestinationSelection(reviewed, name, { ...options, reviewed: true, armDeparture:true });
         }
 
         const previousLiveDestination = captureLiveDestinationBackup();
@@ -3897,6 +4012,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if(!options.keepTrip&&!previousLiveDestination){TripTools.clear();pendingStopRequest=false;renderTripPlan();}
         currentEnd = nextEnd;
+        dismissDeparture();
+        if (!isLiveNavActive && options.armDeparture) {
+            departureEnd = nextEnd;
+            lastDestinationEditingAt = 0;
+            departureExpires = Date.now()+15*60*1000;
+            autoFreeDriveMotionState = {};
+        }
+        document.body.classList.remove('map-browsing');
         destinationName = nextName;
         const input = document.getElementById('destination-input');
         const confirmButton = document.getElementById('btn-confirm-destination');
@@ -4019,6 +4142,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function openSearchModal() {
+        dismissDeparture();
+        document.body.classList.remove('map-browsing');
         stopQuoteCancel?.();
         pendingStopRequest = false;
         document.getElementById('search-modal-title').textContent=I18n.getLanguage().startsWith('ko')?'어디로 가시나요?':'Where to go?';
@@ -5400,7 +5525,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const favorite = { ...(Number.isInteger(request.index) ? list[request.index] : { icon: 'fa-location-dot' }), name: request.name, coords: reviewed, address: name };
             if (Number.isInteger(request.index)) list[request.index] = favorite; else list.push(favorite);
             saveFavoritesList(list);
-            if (request.navigate) applyDestinationSelection(reviewed, name, { reviewed: true });
+            if (request.navigate) applyDestinationSelection(reviewed, name, { reviewed: true, armDeparture:true });
             return;
         }
         applyDestinationSelection(coords, name);
@@ -5494,7 +5619,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 return applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true,confirmLive:false,nextPlan:plan});
             }
-            if(await applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true})){TripTools.set(plan);renderTripPlan();return true;}
+            if(await applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true,armDeparture:true})){TripTools.set(plan);renderTripPlan();return true;}
         }catch{showApiNotice(ko?'중복 지점, 저장 공간 또는 경유지 8개 한도를 확인하세요.':'Check for duplicates, storage or the eight-stop limit.');}
     }
 
@@ -5612,13 +5737,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (button) button.addEventListener('click', startFreeDriveMode);
     });
     NaviUI.bindPull(sheetAction, mode=>{
-        if (mode==='start') return startFreeDriveMode({fromSheet:true});
+        document.body.classList.toggle('map-browsing', !isLiveNavActive && !currentEnd);
         pendingStopRequest=false;
         pendingFavoriteRequest=null;
         document.getElementById('start-search-modal').classList.add('hidden');
+        if (!currentEnd && !isLiveNavActive) document.getElementById('browse-search').focus({preventScroll:true});
     });
     document.getElementById('btn-open-search-modal').addEventListener('click', openSearchModal);
     document.getElementById('btn-top-bar-change').addEventListener('click', openSearchModal);
+    document.getElementById('browse-search').addEventListener('click',openSearchModal);
+    document.getElementById('browse-free-drive').addEventListener('click',()=>{ if (!currentEnd && !isLiveNavActive) startFreeDriveMode(); });
+    document.getElementById('departure-cancel').addEventListener('click',()=>dismissDeparture(true));
+    document.getElementById('departure-now').addEventListener('click',()=>{ if (countdown && !isLiveNavActive) toggleLiveGpsNavigation(); });
     document.getElementById('btn-close-drawer').addEventListener('click', () => {
         setSidebarOpen(false);
     });
@@ -5974,6 +6104,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function toggleLiveGpsNavigation(options = {}) {
         if (navigationTransitionPending) return;
+        dismissDeparture();
         const transitionGeneration = ++navigationTransitionGeneration;
         setNavigationTransitionPending(true);
         try {
