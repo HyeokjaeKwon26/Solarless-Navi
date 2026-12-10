@@ -1,10 +1,10 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.57](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SolarLessNavi-1.3.57.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.57)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.58](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SolarLessNavi-1.3.58.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.58)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-[1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
+[1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
 
 ## 앱 화면
 
@@ -44,6 +44,23 @@
 
 이미지를 누르면 원본이 열립니다. 1.3.49의 앱 화면을 휴대폰 크기의 브라우저에서 캡처했습니다. 보스턴과 케임브리지의 공개 장소, OSRM 도로 경로와 모의 GPS를 사용했습니다. 야간 화면의 **약 3분 단축**은 대안 제안을 재현하기 위해 기존 경로의 예상시간을 늘린 시험 예시입니다. 실제 주행에서 측정한 절약 시간은 없습니다.
 
+### 1.3.58 회전 앞쪽 시야
+
+세로 주행 방향 보기에서 차량을 가용 지도 높이의 85% 지점에 둡니다. 회전 직전에는 화면이 좁아지면 80~85% 사이에서 조정합니다. 지도 높이가 240px 미만일 때는 작은 화면용 배치를 사용합니다.
+
+위 회전 안내창의 아래 끝에서 차량 중심까지를 재고, 그 값을 위·아래 안내창 사이에 보이는 지도 높이로 나눈 결과입니다. 같은 412 × 915 화면에서 같은 모의 GPS와 연속 회전을 재생했습니다.
+
+| 회전 준비 중 | 1.3.57 | 1.3.58 |
+| --- | ---: | ---: |
+| 2D 지도 | 76.2% | 85.0% |
+| 3D 지도 | 76.4% | 84.7% |
+
+가용 지도 높이를 360px, 420px, 500px로 바꿔 같은 회전을 다시 재생했을 때 2D와 3D에서 각각 약 80%, 83%, 85%였습니다. 세 크기 모두 3D 화면에서 이번 회전과 바로 다음 회전 지점이 두 안내창 사이에 보였습니다. [이전 회전 화면](docs/screenshots/20-guidance-after.png) · [1.3.58 회전 화면](docs/screenshots/23-forward-view.png)
+
+**상단 오른쪽 회전 경로 개요**는 차로 정보가 있는 회전, 램프·분기·회전교차로, 또는 180m 이내에 다음 회전이 이어지는 경우에 표시할 수 있습니다. 경로 좌표와 신뢰할 수 있는 GPS 위치가 필요합니다. 시속 30km에서는 회전까지 약 150m부터 20m 직전까지, 시속 90km에서는 약 300m부터 50m 직전까지 준비 화면에 보입니다. 회전을 실행하는 마지막 구간에서는 기본 화살표로 안내합니다.
+
+1.3.58은 1.3.57과 같은 인증서로 서명했습니다. JS 테스트 490개, 브라우저 테스트 각 번들 166개, Android 단위 테스트와 린트가 통과했습니다. 3D 지도 드래그 인식 검사는 첫 실행에서 한 번 실패한 뒤 같은 버전의 로컬 반복 6회와 전체 재실행에서 통과했습니다. [자동 검증 결과](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/48618375359)
+
 ### 1.3.57 주행 화면·경유지·음성
 
 | 1.3.56 회전 직전 | 1.3.57 같은 회전 | 1.3.57 경유지에서 안내 종료 |
@@ -73,13 +90,13 @@
 
 1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SolarLessNavi-1.3.57.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SolarLessNavi-1.3.58.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면의 손잡이를 아래로 내려 자유 주행을 시작합니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -462,11 +479,13 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.57](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.57/SolarLessNavi-1.3.57.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.57)
+**[Download the signed Android APK · 1.3.58](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SolarLessNavi-1.3.58.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.58)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 Type a business and city in either search field. Check the address when a suggestion is marked **Similar spelling**. House numbers and postal codes stay unchanged.
+
+Version 1.3.58 positions the vehicle lower in portrait guidance. On the same simulated turn at 412 × 915, the map ahead covered 85.0% of the clear map in 2D and 84.7% in 3D. [Screen comparison and turn overview behavior](#1358-회전-앞쪽-시야).
 
 Version 1.3.57 keeps Korean directions and English street names in one utterance using the chosen Korean voice. At a waypoint, **Next stop** starts the next leg. While driving, **End** offers to skip the current stop, end the trip, or keep guiding. In the same 412 × 915 replay, lowering the vehicle gave 97 more pixels of map ahead at a turn. [Side-by-side screenshots](#1357-주행-화면경유지음성).
 
