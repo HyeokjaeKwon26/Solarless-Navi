@@ -165,13 +165,9 @@ body #map-attribution a {color:var(--secondary)}
     .route-legend-card:before {content:'';display:block;margin:0 auto 14px;background:var(--line);width:44px;height:4px;border-radius:10px}
 }
 @media (max-width:900px), (pointer:coarse) {
-    #search-grip:before {content:'';display:block;margin:0 auto 6px;background:var(--secondary);width:44px;height:4px;border-radius:10px}
-    #start-search-modal:not(.editing-address) #search-grip {display:block;margin:-16px -16px 2px;padding:10px 10px 7px;text-align:center;min-height:44px;color:var(--secondary);font-size:12px;font-weight:600}
     #start-search-modal:not(.editing-address) :is(#search-grip,.start-card-title) {touch-action:none;user-select:none;-webkit-user-select:none}
     #start-search-modal .start-search-card {overscroll-behavior:contain;transition:transform .17s ease-out}
     #start-search-modal .start-search-card.pulling {transition:none}
-    #start-search-modal:not(.editing-address) .release-ready #search-grip {color:var(--blue);background:var(--tint)}
-    #start-search-modal .release-ready #search-grip:before {background:var(--blue)}
     @media(prefers-reduced-motion:reduce){#start-search-modal .start-search-card {transition:none}}
 }
 @media (max-width:900px) and (min-height:541px) {
@@ -483,7 +479,6 @@ body.free-drive-active #mobile-turn-banner:has(#arrived-stop-heading:not([hidden
 .junction-origin {fill:var(--drive-raised);stroke:currentColor;stroke-width:2.5}
 
 /* Browsing keeps the map and its camera available without starting guidance. */
-#search-grip {border:0;background:transparent;font:inherit;cursor:pointer}
 #browse-search,#browse-free-drive,#departure-countdown[hidden] {display:none}
 body.map-browsing:not(.live-driving):not(.route-ready) #map-top-bar > :not(#browse-search) {display:none}
 body.map-browsing:not(.live-driving):not(.route-ready) #browse-search,
@@ -503,8 +498,25 @@ body.map-browsing #browse-search {width:100%;text-align:start}
 .departure-countdown-message progress {display:block;width:100%;height:3px;margin-top:3px;accent-color:var(--blue)}
 .departure-sr {position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap}
 @media(prefers-reduced-motion:reduce) {.departure-countdown-message progress {display:none}}
-@media(min-width:901px) {#start-search-modal:not(.editing-address) #search-grip {display:block;align-self:center;min-height:48px;color:var(--ink)}}
 
 #departure-countdown #departure-cancel {min-width:76px}
 
 body.map-browsing:not(.live-driving):not(.route-ready) :is(#route-summary-box,#speedometer-bottom-left) {display:none!important}
+
+/* Keep the sheet handle visible while its larger tap target blends into the sheet. */
+#start-search-modal:not(.editing-address) #search-grip {
+    display:flex; justify-content:center; align-items:flex-start; box-sizing:border-box;
+    width:72px; height:44px; min-height:44px; margin:-16px auto 0; padding:8px 0 0;
+    appearance:none; background:transparent; border:0; border-radius:0; box-shadow:none;
+    cursor:grab; touch-action:none; user-select:none; -webkit-tap-highlight-color:transparent;
+}
+#search-grip::before {
+    content:""; display:block; width:36px; height:4px; border-radius:2px; background:#64748b;
+}
+body:is(.night-ui,.battery-saver-active) #search-grip::before {background:#94a3b8}
+#start-search-modal .release-ready #search-grip::before {background:var(--ink)}
+#search-grip:focus-visible {outline:none}
+#search-grip:focus-visible::before {outline:2px solid var(--blue);outline-offset:3px}
+@media (orientation:landscape) {
+    #start-search-modal:not(.editing-address) #search-grip {padding-top:6px}
+}

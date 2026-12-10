@@ -866,7 +866,6 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
         if(!everydaySettings && !localStorage.getItem('solarless_settings_view'))localStorage.setItem('solarless_settings_view','all');
         // Existing Leaflet interaction cases explicitly retain the 2D renderer.
         if(!localStorage.getItem('solarless_driving_3d'))localStorage.setItem('solarless_driving_3d',String(pitched));
-        localStorage.setItem('solarless_auto_free_drive_enabled', 'false');
         let nextId = 0;
         const watchers = new Map();
         // Pitched-map fixtures hold one coordinate; report a stationary vehicle.
@@ -2161,14 +2160,14 @@ test('Enter and search button show choices, editing clears stale options and ori
     expect(state.errors).toEqual([]);
 });
 
-test('settings remain accessible without Map button and long free-drive labels cannot shrink switches', async ({ page }) => {
+test('settings remain accessible from search and option labels cannot shrink switches', async ({ page }) => {
     const state = await fixtures(page, { brokenMap: true });
     await page.goto('./');
     await page.locator('#mobile-toggle-panel').click();
     await expect(page.locator('#start-search-modal')).toHaveClass(/hidden/);
     for (const width of [320,360,384,412]) {
         await page.setViewportSize({width,height:820});
-        const toggle = page.locator('#toggle-auto-free-drive');
+        const toggle = page.locator('#toggle-toll-free');
         await toggle.locator('..').scrollIntoViewIfNeeded();
         for (const checked of [true,false]) {
             if (await toggle.isChecked() !== checked) await toggle.locator('..').click();
@@ -2469,7 +2468,7 @@ test.describe('destination sheet',()=>{
     });
     test('short, sideways, cancelled and input drags stay put; browsing and free drive are separate',async({page})=>{
         const state=await fixtures(page);await captureJourneyControls(page);await page.goto('./');
-        await expect(page.locator('#search-grip')).toHaveAccessibleName('View map');
+        await expect(page.locator('#search-grip')).toHaveAccessibleName('Browse map');
         await pullSearch(page,24);await pullSearch(page,108,145);await pullSearch(page,132,0,true);
         await pullSearch(page,115,0,false,'#destination-input');
         await expect(page.locator('body')).not.toHaveClass(/live-driving/);
@@ -2482,12 +2481,12 @@ test.describe('destination sheet',()=>{
         await expect(page.locator('#route-summary-box')).toBeHidden();
         await expect(page.locator('#speedometer-bottom-left')).toBeHidden();
         await expect(page.locator('body')).not.toHaveClass(/live-driving/);
-        await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(0);
+        await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(1);
         await page.locator('#browse-free-drive').click();
         await expect(page.locator('body')).toHaveClass(/free-drive-active/);
         await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(1);
         await page.locator('#free-destination').click();
-        await expect(page.locator('#search-grip')).toHaveAccessibleName('View map');
+        await expect(page.locator('#search-grip')).toHaveAccessibleName('Browse map');
         await pullSearch(page,143);
         await expect(page.locator('#start-search-modal')).toBeHidden();
         expect(await page.evaluate(()=>[journeyTestApi.state().free,testGps.watchers()])).toEqual([true,1]);
@@ -3827,7 +3826,6 @@ async function departFromPreview(page, offset=0) {
 async function openDeparturePreview(page) {
     await fixtures(page,{brokenMap:true});
     await captureJourneyControls(page);
-    await page.addInitScript(()=>localStorage.setItem('solarless_auto_route','true'));
     await page.goto('./');await selectDestination(page,'Alpha');
     await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
 }
@@ -3869,7 +3867,6 @@ test('departure countdown abandons stale fixes and stays idle after the preview 
 
 test('searching for a place does not arm route guidance; motion without a destination starts free drive',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);
-    await page.addInitScript(()=>localStorage.setItem('solarless_auto_route','true'));
     await page.goto('./');
     await page.locator('#destination-input').fill('Alpha');
     await expect(page.locator('#destination-results [role="option"]').first()).toBeVisible();
@@ -3879,9 +3876,6 @@ test('searching for a place does not arm route guidance; motion without a destin
     await page.locator('#destination-input').evaluate(el=>el.blur());
     await page.locator('#search-grip').focus();await page.keyboard.press('Enter');
     await expect(page.locator('#browse-search')).toBeFocused();
-    await page.locator('#mobile-toggle-panel').click();
-    await page.locator('label.toggle-switch:has(#toggle-auto-free-drive)').click();
-    await page.locator('#mobile-toggle-panel').click();
     // The search-editing grace period protects someone who is still using the keyboard.
     await expect.poll(()=>page.evaluate(()=>testGps.watchers())).toBe(1);
     await page.waitForTimeout(8100);
@@ -3889,17 +3883,23 @@ test('searching for a place does not arm route guidance; motion without a destin
     await expect(page.locator('body')).toHaveClass(/free-drive-active/);
     expect(state.routes.length).toBe(0);
 });
-test('default manual route start is retained; the independent departure setting persists',async({page})=>{
-    await fixtures(page,{brokenMap:true});await captureJourneyControls(page);await page.goto('./');
-    await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
-    expect(await page.evaluate(()=>testGps.watchers())).toBe(0);
+test('both departure modes remain automatic after upgrading a phone with both settings off',async({page})=>{
+    await fixtures(page,{brokenMap:true});await captureJourneyControls(page);
+    await page.addInitScript(()=>{
+        localStorage.setItem('solarless_auto_free_drive_enabled','false');
+        localStorage.setItem('solarless_auto_route','false');
+    });
+    await page.goto('./');await page.locator('#mobile-toggle-panel').click();
+    await expect(page.locator('#toggle-auto-route,#toggle-auto-free-drive')).toHaveCount(0);
     await page.locator('#mobile-toggle-panel').click();
-    await expect(page.locator('#toggle-auto-route')).not.toBeChecked();
-    await page.locator('label.toggle-switch:has(#toggle-auto-route)').click();
-    await expect(page.locator('#toggle-auto-free-drive')).not.toBeChecked();
-    await page.reload();await page.locator('#mobile-toggle-panel').click();
-    await expect(page.locator('#toggle-auto-route')).toBeChecked();
-    await expect(page.locator('#toggle-auto-free-drive')).not.toBeChecked();
+    await departFromPreview(page);
+    await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+    await page.reload();await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await departFromPreview(page);
+    await expect(page.locator('#departure-countdown')).toBeVisible();
+    await page.locator('#departure-cancel').click();
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
 });
 
 test('compact departure row keeps manual start within reach and supports reduced motion',async({page})=>{
@@ -3924,4 +3924,28 @@ test('compact departure row keeps manual start within reach and supports reduced
     await expect(page.locator('body')).toHaveClass(/live-driving/);
     await expect(manual).toBeVisible();
     expect(await page.evaluate(()=>testGps.watchers())).toBe(1);
+});
+
+test('the centered sheet handle has no visible label or box in either language or orientation',async({page})=>{
+    await fixtures(page,{brokenMap:true});await page.goto('./');
+    const grip=page.locator('#search-grip');
+    for(const [width,height] of [[320,740],[412,915],[844,390],[1080,840]]) {
+        await page.setViewportSize({width,height});
+        await expect(grip).toBeVisible();
+        const size=await grip.evaluate(el=>{
+            const rect=el.getBoundingClientRect(),sheet=el.parentElement.getBoundingClientRect();
+            const style=getComputedStyle(el),bar=getComputedStyle(el,'::before');
+            return {centering:Math.abs((rect.left+rect.right-sheet.left-sheet.right)/2),bg:style.backgroundColor,
+                border:style.borderTopWidth,shadow:style.boxShadow,bar:[bar.width,bar.height],target:[rect.width,rect.height]};
+        });
+        expect(size.centering).toBeLessThanOrEqual(1);expect(size.bg).toBe('rgba(0, 0, 0, 0)');
+        expect(size.border).toBe('0px');expect(size.shadow).toBe('none');
+        expect(size.bar).toEqual(['36px','4px']);expect(size.target).toEqual([72,44]);await expect(grip).toHaveText('');
+    }
+    await expect(grip).toHaveAccessibleName('Browse map');
+    await page.locator('#btn-toggle-lang').evaluate(el=>el.click());
+    await expect(grip).toHaveAccessibleName('지도 둘러보기');
+    await expect(grip).toHaveText('');
+    await grip.focus();await page.keyboard.press('Space');
+    await expect(page.locator('#browse-search')).toBeFocused();
 });

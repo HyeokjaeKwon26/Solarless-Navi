@@ -47,7 +47,6 @@ document.addEventListener('DOMContentLoaded', () => {
     try { drivingFocus = localStorage.getItem('solarless_driving_focus') !== 'false'; } catch (e) {}
     const SAVED_ROUTE_MODE_KEY = 'solarless_last_route_mode';
     const ACTIVE_NAVIGATION_SESSION_KEY = 'solarless_active_navigation_session';
-    const AUTO_FREE_DRIVE_ENABLED_KEY = 'solarless_auto_free_drive_enabled';
     const ACTIVE_NAVIGATION_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
     let currentMode = 'glareFree';
     let routeBudget = 5, journeyControls = null;
@@ -87,15 +86,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try { manualBatterySaver = localStorage.getItem('solarless_battery_saver') === 'true'; } catch (e) {}
     isBatterySaverActive = manualBatterySaver;
     // The destination object is specific to a confirmed preview. Never persist departure intent across launches.
-    let autoRouteEnabled = false;
-    try { autoRouteEnabled = localStorage.getItem('solarless_auto_route') === 'true'; } catch {}
     let departureEnd = null, departureExpires = 0, countdown = null, departureTimer = null;
     let departureForeground = true;
-    let isAutoFreeDriveEnabled = true;
-    try {
-        isAutoFreeDriveEnabled = localStorage.getItem(AUTO_FREE_DRIVE_ENABLED_KEY) !== 'false';
-    } catch (e) { /* Keep the safe default when storage is unavailable. */ }
-
     let routeData = null;
     let selectedRouteObj = null;
     let pendingStopRequest = false;
@@ -863,7 +855,7 @@ document.addEventListener('DOMContentLoaded', () => {
             button.setAttribute('aria-disabled', shouldDisable ? 'true' : 'false');
         });
         updateDrawerPrimaryActionButton();
-        if (isEnabled && !isLiveNavActive && departureEnd && autoRouteEnabled && passiveGpsWatchId===null) schedulePassiveDrivingDetection(0);
+        if (isEnabled && !isLiveNavActive && departureEnd && passiveGpsWatchId===null) schedulePassiveDrivingDetection(0);
     }
 
     function showRouteFailureMessage(error, keptPreviousRoute = false) {
@@ -1685,27 +1677,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 checkAndUpdateMapTileTheme();
             });
         }
-
-        const chkAutoFreeDrive = document.getElementById('toggle-auto-free-drive');
-        if (chkAutoFreeDrive) {
-            chkAutoFreeDrive.checked = isAutoFreeDriveEnabled;
-            chkAutoFreeDrive.addEventListener('change', (e) => {
-                isAutoFreeDriveEnabled = !!e.target.checked;
-                try { localStorage.setItem(AUTO_FREE_DRIVE_ENABLED_KEY, String(isAutoFreeDriveEnabled)); } catch (error) {}
-                stopPassiveDrivingDetection();
-                schedulePassiveDrivingDetection(0);
-            });
-        }
-
-        const autoRoute = document.getElementById('toggle-auto-route');
-        autoRoute.checked = autoRouteEnabled;
-        autoRoute.addEventListener('change', () => {
-            autoRouteEnabled = autoRoute.checked;
-            try { localStorage.setItem('solarless_auto_route',String(autoRouteEnabled)); } catch {}
-            if (!autoRouteEnabled) resetDepartureCountdown();
-            stopPassiveDrivingDetection();
-            schedulePassiveDrivingDetection(0);
-        });
 
         // Toll-Free Route Avoidance Toggle Checkbox
         const chkTollFree = document.getElementById('toggle-toll-free');
@@ -2595,7 +2566,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     function routeDepartureReady() {
-        return autoRouteEnabled && currentEnd && currentEnd === departureEnd && Date.now() < departureExpires &&
+        return currentEnd && currentEnd === departureEnd && Date.now() < departureExpires &&
             isRealTimeMode && isCurrentRouteReady();
     }
     function departureUiBusy() {
@@ -2676,10 +2647,10 @@ document.addEventListener('DOMContentLoaded', () => {
     function startPassiveDrivingDetection() {
         clearTimeout(passiveGpsRestartTimer);
         passiveGpsRestartTimer = null;
-        if (!(currentEnd ? routeDepartureReady() : isAutoFreeDriveEnabled) || isLiveNavActive || navigationTransitionPending ||
+        if ((currentEnd && !routeDepartureReady()) || isLiveNavActive || navigationTransitionPending ||
             !departureForeground || document.visibilityState !== 'visible' || !hasGrantedLocationPermission() ||
             !navigator.geolocation || passiveGpsWatchId !== null || (!currentEnd && Date.now() < autoFreeDriveSuppressedUntil)) {
-            if (isAutoFreeDriveEnabled && !isLiveNavActive && !currentEnd && Date.now() < autoFreeDriveSuppressedUntil) {
+            if (!isLiveNavActive && !currentEnd && Date.now() < autoFreeDriveSuppressedUntil) {
                 schedulePassiveDrivingDetection(autoFreeDriveSuppressedUntil - Date.now() + 250);
             }
             return;
@@ -2692,7 +2663,7 @@ document.addEventListener('DOMContentLoaded', () => {
         autoFreeDriveMotionState = {};
         const watcher = navigator.geolocation.watchPosition(position => {
             if (passiveGpsWatchId !== watcher) return;
-            if (!departureForeground || document.hidden || isLiveNavActive || navigationTransitionPending || !(currentEnd ? routeDepartureReady() : isAutoFreeDriveEnabled)) {
+            if (!departureForeground || document.hidden || isLiveNavActive || navigationTransitionPending || (currentEnd && !routeDepartureReady())) {
                 stopPassiveDrivingDetection();
                 return;
             }
@@ -2756,7 +2727,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
                 if (!Number.isFinite(passiveHeading) || passiveHeading < 0) passiveHeading = currentHeading;
-                applyGpsFix(position, 'passive-driving-detection');
+                // A stationary passenger can plan a trip from a different address.
+                if (currentStart?.source !== 'selected-address') applyGpsFix(position, 'passive-driving-detection');
                 currentHeading = passiveHeading;
                 stableGpsHeading = passiveHeading;
                 lastStableMovingGps = { lat, lng };
@@ -3963,7 +3935,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         // A GPS permission dialog can outlive the sheet or a manual destination choice.
         if (isLiveNavActive || navigationTransitionPending) return;
-        if (options.automatic && (currentEnd || document.hidden || !isAutoFreeDriveEnabled)) return;
+        if (options.automatic && (currentEnd || document.hidden)) return;
         if (routeAbortController) routeAbortController.abort();
         if (sceneRefinementAbortController) sceneRefinementAbortController.abort();
         clearActiveNavigationSession();

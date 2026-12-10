@@ -88,7 +88,7 @@ window.SettingsLayout = (() => {
         const hud = advanced(panel.querySelector('.hud-card'));
         const time = panel.querySelector('.time-card'), mode = panel.querySelector('.mode-card');
         panel.append(route,display,pip,hud,alerts,voice,update,offline,tools);
-        route.append(block('route-preference'),row('toggle-toll-free'),row('toggle-auto-free-drive'),row('toggle-auto-route'),
+        route.append(block('route-preference'),row('toggle-toll-free'),
             row('toggle-driving-focus'),$('btn-compare-routes'),$('btn-arrival-preview'),$('parking-memory'),
             advanced($('journey-preparation')),advanced(block('trip-tools-title')),advanced($('btn-more-routes')));
         const body = display.querySelector('.card-body');

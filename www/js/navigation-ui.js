@@ -47,19 +47,16 @@ window.NaviUI = (() => {
     const sheet=search.querySelector('.start-search-card');
     const handle=make('button','search-grip');
     handle.type='button';
+    handle.setAttribute('aria-controls','start-search-modal');
     sheet.prepend(handle);
     function bindPull(action,commit){
         let drag=null;
         const title=sheet.querySelector('.start-card-title');
-        const hint=()=>{
-            const label=t('지도 보기','View map');
-            if(handle.textContent!==label)handle.textContent=label;
-        };
         const reset=()=>{
             drag=null;
             sheet.classList.remove('pulling','release-ready');
             sheet.style.removeProperty('transform');
-            hint();
+            handle.setAttribute('aria-expanded',String(!search.classList.contains('hidden')));
         };
         function allowed(){
             return !search.matches('.hidden,.editing-address') && sheet.scrollTop<=0 &&
@@ -81,10 +78,7 @@ window.NaviUI = (() => {
             if(dy<6&&!sheet.classList.contains('pulling'))return;
             sheet.classList.add('pulling');
             const armed=dy>=drag.threshold;
-            if(sheet.classList.toggle('release-ready',armed)){
-                const msg=t('놓으면 지도 보기','Release to view map');
-                if(handle.textContent!==msg)handle.textContent=msg;
-            }else hint();
+            sheet.classList.toggle('release-ready',armed);
             sheet.style.transform='translateY('+Math.max(0,Math.min(dy,drag.threshold*1.6))+'px)';
         });
         sheet.addEventListener('pointerup',e=>{
@@ -103,10 +97,11 @@ window.NaviUI = (() => {
         window.addEventListener('blur',reset);
         document.addEventListener('visibilitychange',reset);
         new MutationObserver(reset).observe(search,{attributes:true,attributeFilter:['class']});
-        updateGrip=hint;
-        hint();
+        handle.addEventListener('keydown',e=>{
+            if(e.key==='Escape' && allowed() && action()){e.preventDefault();commit(action());}
+        });
+        reset();
     }
-    let updateGrip=()=>{};
     search.addEventListener('focusin',e=>{
         if (e.target.matches('#destination-input,#origin-input')) search.classList.add('editing-address');
     });
@@ -167,9 +162,7 @@ window.NaviUI = (() => {
         $('browse-free-drive').textContent=t('자유 주행','Free drive');
         $('departure-cancel').textContent=t('취소','Cancel');
         $('departure-now').textContent=t('바로 시작','Start now');
-        $('auto-route-label').textContent=t('출발 시 경로 안내 자동 시작','Auto-start route on departure');
-        $('auto-route-help').textContent=t('목적지를 확인하고 출발하면 5초 뒤 안내를 시작합니다.','After you confirm a destination and drive off, guidance starts after a 5-second countdown.');
-        updateGrip();
+        handle.setAttribute('aria-label',t('지도 둘러보기','Browse map'));
         banner.dataset.freeLabel=t('자유 주행 · 현재 위치','Free drive · Current location');
         $('quick-compare').textContent=t('경로 비교','Compare');
         $('quick-time').textContent=t('출발 시각','Departure');

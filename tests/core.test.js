@@ -3486,15 +3486,9 @@ test('foreground driving detection can automatically enter free drive without pr
     const appSource = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-    const i18n = fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8');
-    assert.ok(html.includes('id="toggle-auto-free-drive"'));
-    assert.ok(appSource.includes("AUTO_FREE_DRIVE_ENABLED_KEY = 'solarless_auto_free_drive_enabled'"));
+    for (const id of ['toggle-auto-route','toggle-auto-free-drive']) assert.ok(!html.includes('id="'+id+'"'));
+    for (const key of ['solarless_auto_free_drive_enabled','solarless_auto_route']) assert.ok(!appSource.includes(key));
     assert.ok(appSource.includes('function startPassiveDrivingDetection()'));
-    const setupStart = appSource.indexOf('function setupFeatureListeners()');
-    const setupEnd = appSource.indexOf('/* FIND NEXT UPCOMING TURN MANEUVER', setupStart);
-    assert.ok(appSource.slice(setupStart, setupEnd).includes("getElementById('toggle-auto-free-drive')"));
-    const maneuverEnd = appSource.indexOf('function updateTurnBannerText', setupEnd);
-    assert.equal(appSource.slice(setupEnd, maneuverEnd).includes("getElementById('toggle-auto-free-drive')"), false);
     assert.ok(appSource.includes('evaluateAutoFreeDriveSample(autoFreeDriveMotionState'));
     assert.ok(appSource.includes('minimumSpeedKmh: 15'));
     assert.ok(appSource.includes('maximumAccuracyMeters: 50'));
@@ -3510,7 +3504,6 @@ test('foreground driving detection can automatically enter free drive without pr
     assert.ok(appSource.includes('updateVehicleMarkerPosition(lat, lng, passiveHeading, displaySpeedKmh, { snapToRoute: false })'));
     assert.ok(appSource.includes('if (!currentEnd && !isLiveNavActive) startFreeDriveMode();'));
     assert.ok(css.includes('.nav-btn.live.free-drive-entry'));
-    assert.ok(i18n.includes('autoFreeDriveTitle'));
 });
 
 test('provisional route geometry is hidden until a reliable live GPS origin is rerouted', () => {
