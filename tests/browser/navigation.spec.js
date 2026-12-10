@@ -853,7 +853,7 @@ const style = {
     ]
 };
 
-async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, nearTurns = false, everydaySettings = false, coldHeading = false } = {}) {
+async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, nearTurns = false, junctionExample = false, everydaySettings = false, coldHeading = false } = {}) {
     const state = { routes: [], errors: [], releaseBravo: null, bravoFinished: false };
     page.on('pageerror', error => state.errors.push(error.stack || error.message));
     page.on('dialog', dialog => dialog.accept().catch(error => {
@@ -919,6 +919,22 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
             state.routes.push(end);
             if (holdBravo && Math.abs(end[1] - places.Bravo[1]) < 0.000001) {
                 await new Promise(resolve => { state.releaseBravo = resolve; });
+            }
+            if (junctionExample) {
+                // A left onto Boylston, then a right onto Lee. Each OSRM step begins at its maneuver.
+                const meters = (east, north) => [start[0] + east / (111195 * Math.cos(start[1] * Math.PI / 180)), start[1] + north / 111195];
+                const first = meters(0, 65), second = meters(-95, 65), beyond = meters(-95, 150);
+                const step = (name, coords, maneuver, distance, intersections = []) => ({
+                    name, mode:'driving', distance, duration:distance / 10,
+                    maneuver:{...maneuver,location:coords[0]}, intersections, geometry:{type:'LineString',coordinates:coords}
+                });
+                const branches = {location:first,bearings:[0,90,180,270],entry:[true,false,false,true],in:2,out:3};
+                const steps = [step('Approach', [start,first], {type:'depart',bearing_after:0},65),
+                    {...step('Boylston Street', [first,second], {type:'turn',modifier:'left',bearing_before:0,bearing_after:270},95,[branches]),ref:'MA 9'},
+                    step('Lee Street',[second,beyond,end],{type:'turn',modifier:'right',bearing_before:270,bearing_after:0},700),
+                    step('Lee Street',[end,end],{type:'arrive'},0)];
+                return json({code:'Ok',waypoints:[{location:start},{location:end}],routes:[{distance:860,duration:86,
+                    geometry:{type:'LineString',coordinates:[start,first,second,beyond,end]},legs:[{distance:860,duration:86,steps}]}]});
             }
             const coordinates = Array.from({ length: 41 }, (_, i) => [
                 start[0] + (end[0] - start[0]) * i / 40,
@@ -2844,11 +2860,52 @@ test('reliability search recovery keeps area input usable and confirms map pins'
     await page.locator('#btn-review-cancel').click();expect(state.routes).toHaveLength(0);expect(state.errors).toEqual([]);
 });
 
-test('reliability junction schematic fits a narrow phone and hides for uncertain GPS',async({page})=>{
-    const state=await fixtures(page,{brokenMap:true,chained:true,nearTurns:true});await captureJourneyControls(page);await page.setViewportSize({width:320,height:740});
+test('junction diagram follows two signed turns, preserves map space and yields to the road name',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,junctionExample:true});
+    await captureJourneyControls(page);
+    await page.goto('./');await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return journeyTestApi.state().snapped;})).toBe(true);
+    const diagram=page.locator('#junction-schematic');
+    await expect(diagram).toBeVisible();
+    await expect(diagram.getByRole('img')).toHaveAccessibleName(/successive|연속/);
+    await expect(diagram.locator('.junction-arm')).toHaveCount(1);
+    await expect(diagram.locator('.junction-next')).toHaveCount(2);
+    const banner=page.locator('#mobile-turn-banner'), day=await banner.boundingBox();
+    const [active,night]=await page.evaluate(()=>{
+        const path=document.querySelector('.junction-primary');
+        document.body.classList.remove('night-ui');
+        const day=getComputedStyle(path).stroke;
+        document.body.classList.add('night-ui'); return [day,getComputedStyle(path).stroke];
+    });
+    expect(active).toBe('rgb(3, 105, 161)');expect(night).toBe('rgb(56, 189, 248)');
+    await page.evaluate(()=>{const box=document.querySelector('#junction-schematic');box.hidden=true;});
+    expect((await banner.boundingBox()).height).toBe(day.height);
+    await page.setViewportSize({width:320,height:740});await expect(diagram).toBeHidden();
+    await page.setViewportSize({width:412,height:915});await expect(diagram).toBeVisible();
+    await page.evaluate(()=>{document.querySelector('#banner-road').textContent='A very long destination road name that needs the available space';});
+    await expect(page.locator('#banner-road')).toBeVisible();
+    const roadFits = await page.evaluate(()=>{
+        const tile=document.querySelector('#junction-schematic'), box=tile.getBoundingClientRect();
+        const range=document.createRange();range.selectNodeContents(document.querySelector('#banner-road'));
+        return tile.hidden || [...range.getClientRects()].every(r=>r.top>=box.bottom || r.right<=box.left);
+    });
+    expect(roadFits).toBe(true);
+    await page.locator('#banner-dist').evaluate(el=>{el.style.fontSize='68px';});
+    await expect(diagram).toBeHidden();
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({accuracy:200});return document.getElementById('junction-schematic').hidden;})).toBe(true);
+    expect(state.errors).toEqual([]);
+});
+
+test('straight geometry stays hidden across fixes and the narrow phone keeps map controls usable',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,chained:true,nearTurns:true});await captureJourneyControls(page);
     await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#btn-map-start-nav').click();
     await expect.poll(()=>page.evaluate(()=>{testGps.emit();return journeyTestApi.state().snapped;})).toBe(true);
-    await expect(page.locator('#junction-schematic')).toBeVisible();await expect(page.locator('#junction-schematic svg polyline')).toHaveCount(1);
+    for(let i=0;i<3;i++) {
+        await page.evaluate(()=>testGps.emit());
+        await expect(page.locator('#junction-schematic')).toHaveJSProperty('hidden',true);
+    }
+    await page.setViewportSize({width:320,height:740});
+    await expect(page.locator('#junction-schematic')).toBeHidden();
     const b=await page.locator('#mobile-turn-banner').boundingBox();expect(b.x).toBeGreaterThanOrEqual(0);expect(b.x+b.width).toBeLessThanOrEqual(320);
     // The shorter two-column banner may now leave room for the full rail.
     const tools=page.locator('.map-controls-group .map-floating-btn:visible');

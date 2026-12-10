@@ -2,23 +2,84 @@
 (function(root){
     'use strict';
     const $=id=>document.getElementById(id),ko=()=>root.I18n.getLanguage().startsWith('ko'),t=(a,b)=>ko()?a:b;
-    let schematic,eta,status,shapeKey='',shapeRoute=null,statusTimer;
+    let schematic, heading, eta, status, statusTimer, cached, canDraw = false, fitText;
+    const portrait = '(min-width:360px) and (max-width:900px) and (min-height:541px) and (orientation:portrait)';
     function init(){
-        schematic=document.createElement('div');schematic.id='junction-schematic';schematic.hidden=true;document.querySelector('#mobile-turn-banner .banner-info').append(schematic);
+        heading = document.createElement('div');
+        heading.id = 'junction-heading';
+        const distance = $('banner-dist');
+        distance.before(heading);
+        heading.append(distance, $('banner-desc'), $('banner-road'));
+        schematic = document.createElement('div');
+        schematic.id = 'junction-schematic';
+        schematic.hidden = true;
+        heading.append(schematic);
+        if (root.ResizeObserver) new ResizeObserver(fitDiagram).observe(heading);
+        root.matchMedia(portrait).addEventListener('change', fitDiagram);
         eta=document.createElement('p');eta.id='eta-evidence';eta.hidden=true;$('route-summary-box').append(eta);
         status=document.createElement('p');status.id='journey-request-status';status.hidden=true;status.setAttribute('role','status');$('route-summary-box').append(status);
     }
-    function junction(route,turn,visible){
-        if(!schematic)return;
-        schematic.hidden=!(visible&&turn&&root.NavigationGuidance.complexTurn(turn)&&route?.analyzed?.coordinates?.length);
-        if(schematic.hidden){shapeKey='';return;}
-        const key=[route.id,turn.sequence,turn.progressMeters,root.I18n.getLanguage(),root.RoadPack?.graph?.pack?.savedAt].join('|');if(key===shapeKey&&shapeRoute===route.analyzed.coordinates)return;shapeKey=key;shapeRoute=route.analyzed.coordinates;
-        const layout=root.JunctionPreview.layout(root.NavigationGuidance.model(route),turn,root.RoadPack?.graph),points=layout?.points;if(!points){schematic.hidden=true;return;}
-        const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 160 90');svg.setAttribute('role','img');svg.setAttribute('aria-label',t('다가오는 회전의 경로 모양','Upcoming turn route shape'));
-        for(const branch of layout.branches){const line=document.createElementNS(ns,'polyline');line.setAttribute('points',branch.map(p=>p.join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#94a3b8');line.setAttribute('stroke-width','4');line.setAttribute('stroke-linecap','round');svg.append(line);}
-        const path=document.createElementNS(ns,'polyline');path.setAttribute('points',points.map(p=>p.join(',')).join(' '));path.setAttribute('fill','none');path.setAttribute('stroke','#38bdf8');path.setAttribute('stroke-width','7');path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap','round');svg.append(path);
-        const start=document.createElementNS(ns,'circle');start.setAttribute('cx',points[0][0]);start.setAttribute('cy',points[0][1]);start.setAttribute('r','5');start.setAttribute('fill','#fff');svg.append(start);
-        const label=document.createElement('small');label.textContent=(layout.branches.length?t('저장 지도 연결 · ','Saved mapped connections · '):'')+(layout.structure==='bridge'?t('교량 진입 도로 · ','Approach on bridge · '):layout.structure==='tunnel'?t('터널 진입 도로 · ','Approach in tunnel · '):'')+t('회전 경로 개요 · 차로 위치 아님','Turn overview · not lane position');schematic.replaceChildren(svg,label);
+    // Use the spare space on the right. The road name and turn distance keep their full natural layout.
+    function fitDiagram() {
+        schematic.hidden = true;
+        if (!canDraw || !root.matchMedia(portrait).matches) return;
+        const box = heading.getBoundingClientRect();
+        if (box.height < 54) return;
+        const range = document.createRange();
+        for (const child of heading.children) {
+            if (child === schematic || child.hidden || !child.textContent) continue;
+            range.selectNodeContents(child);
+            if (Array.from(range.getClientRects()).some(r => r.top < box.top + 80 && r.right > box.right - 104)) return;
+        }
+        schematic.hidden = false;
+    }
+    function svgNode(name, attributes) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+        for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+        return node;
+    }
+    function drawPath(svg, points, style, arrow = false) {
+        svg.append(svgNode('polyline', {points: points.map(p => p.join(',')).join(' '), class: style}));
+        if (!arrow) return;
+        const end = points.at(-1);
+        const from = points.slice(0, -1).reverse().find(p => Math.hypot(p[0]-end[0], p[1]-end[1]) >= 3);
+        if (!from) return;
+        const angle = Math.atan2(end[1]-from[1], end[0]-from[0]) * 180 / Math.PI;
+        svg.append(svgNode('polyline', {points:'-5,-4 0,0 -5,4',class:style,transform:'translate('+end.join(' ')+') rotate('+angle+')'}));
+    }
+    function junction(route, turn, visible) {
+        if (!schematic) return;
+        if (!visible || !turn || !route?.analyzed?.coordinates?.length ||
+            !(root.NavigationGuidance.complexTurn(turn) || turn.junction?.bearings?.length >= 3)) {
+            canDraw = false;
+            schematic.hidden = true;
+            fitText = null;
+            return;
+        }
+        const model = root.NavigationGuidance.model(route), graph = root.RoadPack?.graph, language = root.I18n.getLanguage();
+        if (!cached || cached.model !== model || cached.sequence !== turn.sequence || cached.at !== turn.progressMeters ||
+            cached.graph !== graph || cached.language !== language) {
+            const layout = root.JunctionPreview.layout(model, turn, graph);
+            cached = {model, sequence:turn.sequence, at:turn.progressMeters, graph, language, kind:layout?.kind};
+            schematic.replaceChildren();
+            if (layout?.kind) {
+                const label = layout.kind === 'chain' ? t('연속 회전 경로','Two successive turns') : t('교차로에서 선택한 경로','Selected route through the junction');
+                const svg = svgNode('svg', {viewBox:'0 0 96 80',role:'img','aria-label':label + t(' · 실제 차로 위치를 표시하지 않습니다',' · schematic, not lane position')});
+                for (const branch of layout.branches) drawPath(svg, branch, 'junction-arm');
+                if (layout.successor.length) drawPath(svg, layout.successor, 'junction-next', true);
+                drawPath(svg, layout.points, 'junction-primary', true);
+                const [cx, cy] = layout.points[0];
+                svg.append(svgNode('circle', {cx,cy,r:3.5,class:'junction-origin'}));
+                schematic.append(svg);
+            }
+            fitText = null;
+        }
+        canDraw = !!cached.kind;
+        const signature = heading.textContent;
+        if (signature !== fitText) {
+            fitText = signature;
+            fitDiagram();
+        }
     }
     function etaEvidence(base,estimate,delay,active){
         if(!eta)return;const range=estimate?.range;eta.hidden=!active||(!range&&delay<10);

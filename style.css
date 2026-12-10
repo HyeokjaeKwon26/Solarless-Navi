@@ -1450,10 +1450,7 @@ body.pip-mode #arrival-pin-note { display:none; }
 .search-recovery-actions label { display:grid; gap:5px; font-size:14px; }
 .search-recovery-actions input { width:100%; min-width:0; box-sizing:border-box; padding:10px; color:#fff; background:#0f172a; border:1px solid #64748b; border-radius:8px; }
 .search-recovery-actions .nav-btn { min-height:44px; font-size:14px; white-space:normal; }
-#junction-schematic { display:flex; align-items:center; gap:6px; max-width:100%; padding:4px 0; }
 #junction-schematic[hidden], #eta-evidence[hidden], #journey-request-status[hidden] { display:none; }
-#junction-schematic svg { flex:0 0 100px; width:100px; height:56px; }
-#junction-schematic small { max-width:130px; color:#cbd5e1; font-size:11px; }
 #eta-evidence, #journey-request-status { font-size:12px; line-height:1.4; margin:5px 8px; color:#bae6fd; overflow-wrap:anywhere; }
 .evidence-report { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; line-height:1.5; }
 #drive-evidence-details summary { cursor:pointer; min-height:44px; padding:10px 0; }

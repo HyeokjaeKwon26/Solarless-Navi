@@ -1710,6 +1710,7 @@ window.ShadowRouter = (function () {
                             bearingAfter: step.maneuver.bearing_after, name: step.name || '', ref: step.ref || '',
                             exits: step.exits || null, destinations: step.destinations || null, exit: step.maneuver.exit || null,
                             distance: step.distance, duration: step.duration, cumulativeDistance: cumulativeStepDist,
+                            junction: step.intersections?.[0]?.bearings ? step.intersections[0] : null,
                             lanes: window.RouteState ? window.RouteState.maneuverLaneGuidance(step) : null
                         });
                     }

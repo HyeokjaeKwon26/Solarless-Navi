@@ -242,11 +242,6 @@ body #route-summary-box #btn-map-start-nav.reroute-mode {background:#036b9f}
     body.live-driving:not(.pip-mode):not(:has(#sidebar-panel.active)) .app-header {gap:4px;left:8px}
     body.live-driving #route-summary-box #btn-map-start-nav {max-width:calc(100% - 192px);padding:5px 6px;line-height:1.1}
     body.live-driving #route-summary-box #btn-map-start-nav i {display:none}
-    body:not(.pip-mode) #mobile-turn-banner .banner-info:has(#junction-schematic:not([hidden])) {position:relative;padding-right:80px}
-    #mobile-turn-banner #junction-schematic:not([hidden]) {position:absolute;right:0;top:0;flex-direction:column;gap:1px;width:76px;padding:3px;background:#203649;border-radius:10px}
-    #mobile-turn-banner #junction-schematic svg {width:65px;height:37px;flex-basis:37px}
-    #mobile-turn-banner #junction-schematic small {font-size:10px;text-align:center}
-    #mobile-turn-banner .banner-info:has(#junction-schematic:not([hidden])) {min-height:80px}
     body:not(.live-driving) #map-perspective-wrapper .map-controls-group {max-height:calc(100% - var(--map-bottom-overlay-height, 0px) - 135px);overflow-y:auto}
     body:has(#start-search-modal:not(.hidden)) #map-attribution {position:fixed;top:calc(21dvh - 24px);bottom:auto;right:6px;max-width:95%}
     body:has(#start-search-modal.editing-address:not(.hidden)) #map-attribution {visibility:hidden}
@@ -424,11 +419,13 @@ body.live-driving #map-top-bar:has(#trip-pill){display:none}
 
 /* The maneuver and trip panels share a surface even when tunnel mode changes mid-leg. */
 body {
+    --junction-ink:#0369a1; --junction-neutral:#64748b;
     --drive-surface:#fff; --drive-raised:#f1f5f9; --drive-line:#cbd5e1;
     --drive-ink:#0f172a; --drive-muted:#475569; --drive-primary:#0f766e;
     --drive-primary-ink:#fff; --drive-scrim:rgb(15 23 42 / 45%);
 }
 body:is(.night-ui,.battery-saver-active) {
+    --junction-ink:#38bdf8; --junction-neutral:#94a3b8;
     --drive-surface:#0f1b26; --drive-raised:#1a2b3c; --drive-line:#2f455a;
     --drive-ink:#f8fafc; --drive-muted:#b6c5d4; --drive-primary:#2dd4bf;
     --drive-primary-ink:#062420; --drive-scrim:rgb(2 6 23 / 65%);
@@ -441,7 +438,6 @@ body.live-driving #mobile-turn-banner :is(#banner-dist,#banner-desc,#banner-road
 body.live-driving #mobile-turn-banner :is(#banner-following:not([hidden]),#junction-schematic:not([hidden])) {
     background:var(--drive-raised);border-color:var(--drive-line)
 }
-body.live-driving #junction-schematic small {color:var(--drive-muted)}
 body.live-driving #mobile-turn-banner:not(.hazard) #banner-turn-icon {background:var(--drive-primary);color:var(--drive-primary-ink)}
 body.live-driving #banner-sign {background:#166534;color:#fff}
 body.live-driving #route-summary-box :is(.stat-lbl,#eta-evidence,#journey-request-status) {color:var(--drive-muted)}
@@ -467,3 +463,21 @@ body.free-drive-active #mobile-turn-banner:has(#arrived-stop-heading:not([hidden
 #stop-choice :focus-visible,#hud-next-stop:focus-visible {outline:3px solid var(--drive-primary);outline-offset:2px}
 #stop-choice button:disabled,#hud-next-stop:disabled {opacity:.7;cursor:wait}
 #speech-settings-controls :is(#btn-preview-ko,#btn-preview-en) {min-height:48px}
+
+/* The diagram paints only in spare heading space. Its dimensions never set the banner height. */
+#junction-heading { position:relative; min-width:0 }
+#mobile-turn-banner #junction-schematic { display:none }
+@media (min-width:360px) and (max-width:900px) and (min-height:541px) and (orientation:portrait) {
+    body.live-driving:not(.pip-mode) #mobile-turn-banner #junction-schematic:not([hidden]) {
+        display:block; position:absolute; top:0; right:0; width:96px; height:100%; max-height:80px;
+        box-sizing:border-box; padding:0; border-radius:10px; pointer-events:none;
+        color:var(--junction-ink); background:var(--drive-raised);
+    }
+    #mobile-turn-banner #junction-schematic svg {display:block; width:100%; height:100%}
+    #junction-heading:has(#junction-schematic:not([hidden])) #banner-sign {max-width:calc(100% - 104px);box-sizing:border-box}
+}
+#junction-schematic polyline {fill:none;stroke-linecap:round;stroke-linejoin:round}
+.junction-primary {stroke:currentColor;stroke-width:5}
+.junction-next {stroke:currentColor;stroke-width:3}
+.junction-arm {stroke:var(--junction-neutral);stroke-width:2.5}
+.junction-origin {fill:var(--drive-raised);stroke:currentColor;stroke-width:2.5}

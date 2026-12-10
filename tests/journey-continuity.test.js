@@ -39,7 +39,7 @@ test('junction branches require a shared node and never connect a crossing road 
  const now=Date.now(),nodes=[{type:'node',id:1,lon:0,lat:0},{type:'node',id:2,lon:.001,lat:0},{type:'node',id:3,lon:.001,lat:.001},{type:'node',id:4,lon:.002,lat:0}];
  const way=(id,ns)=>({type:'way',id,nodes:ns,tags:{highway:'residential'}}),coords=[[0,0],[.001,0],[.001,.001]],route={analyzed:{coordinates:coords},maneuvers:[]},model=Guidance.model(route),turn={location:[.001,0],progressMeters:model.cumulative[1]};
  let graph=Roads.build({version:1,savedAt:now,elements:[...nodes,way(10,[1,2,3]),way(11,[2,4])]});
- const connected=Junction.layout(model,turn,graph);assert.ok(connected.branches.length>=2);assert.ok(connected.points.flat().every(Number.isFinite));
+ const connected=Junction.layout(model,turn,graph);assert.equal(connected.branches.length,1);assert.ok(connected.points.flat().every(Number.isFinite));
  graph=Roads.build({version:1,savedAt:now,elements:[...nodes,{type:'node',id:5,lon:.001,lat:0},way(10,[1,2,3]),way(11,[5,4])]});
  assert.equal(Junction.layout(model,turn,graph).branches.length,0);
 });

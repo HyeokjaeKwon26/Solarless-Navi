@@ -275,5 +275,5 @@
     function voicePlan(segments, language) {
         return !segments.length ? segments : [{text:segments.map(part=>part.text).join(''),lang:language}];
     }
-    return { model, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan };
+    return { model, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan };
 });

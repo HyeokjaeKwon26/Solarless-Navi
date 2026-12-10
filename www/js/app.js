@@ -1913,7 +1913,6 @@ document.addEventListener('DOMContentLoaded', () => {
         let sign=document.getElementById('banner-sign');
         if(!sign){sign=document.createElement('div');sign.id='banner-sign';sign.className='banner-sign';bannerDesc.before(sign);}
         sign.textContent=junction.sign;sign.hidden=!junction.sign||junction.compact;
-        JourneyUI.junction(selectedRouteObj,nextManeuver,junction.phase==='prepare'&&camera.close&&isLiveNavActive&&!isFreeDriveMode&&!isPipMode);
         banner.classList.toggle('junction-close', camera.close);
         const roadElement=document.getElementById('banner-road');
         roadElement.textContent=camera.close?JunctionPresentation.road(nextManeuver,!sign.hidden,isKo):'';
@@ -2025,6 +2024,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('sum-dist')?.innerText || '--'
             );
         }
+        JourneyUI.junction(selectedRouteObj,nextManeuver,junction.phase==='prepare'&&camera.close&&isLiveNavActive&&!isFreeDriveMode&&!isPipMode);
     }
 
     /* HARDWARE AMBIENT LIGHT SENSOR & TUNNEL DETECTION FOR AUTO DARK THEME */
