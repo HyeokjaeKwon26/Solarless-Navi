@@ -1,10 +1,10 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.58](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SolarLessNavi-1.3.58.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.58)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.59](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.59/SolarLessNavi-1.3.59.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.59)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-[1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
+[1.3.59 교차로와 연속 회전](#1359-교차로와-연속-회전) · [1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
 
 ## 앱 화면
 
@@ -43,6 +43,22 @@
 </table>
 
 이미지를 누르면 원본이 열립니다. 1.3.49의 앱 화면을 휴대폰 크기의 브라우저에서 캡처했습니다. 보스턴과 케임브리지의 공개 장소, OSRM 도로 경로와 모의 GPS를 사용했습니다. 야간 화면의 **약 3분 단축**은 대안 제안을 재현하기 위해 기존 경로의 예상시간을 늘린 시험 예시입니다. 실제 주행에서 측정한 절약 시간은 없습니다.
+
+### 1.3.59 교차로와 연속 회전
+
+Boylston Street에서 좌회전하고 95m 뒤 Lee Street에서 우회전하는 예시입니다. 오른쪽 그림에서 테두리가 있는 점은 진입 방향을, 굵은 화살표는 이번 회전을, 가는 파란 화살표는 다음 회전을 표시합니다. 회색 선은 교차로에서 진입 가능한 다른 길입니다.
+
+| 1.3.58 낮 | 1.3.59 낮 | 1.3.59 밤 |
+| --- | --- | --- |
+| ![이전 버전의 작은 선과 설명 문구](docs/screenshots/24-junction-before-day.png) | ![좌회전 후 우회전을 표시한 낮 안내창](docs/screenshots/25-junction-day.png) | ![같은 회전의 야간 안내창](docs/screenshots/26-junction-night.png) |
+
+같은 모의 경로를 412 × 915 브라우저에서 재생한 결과입니다. 그림 영역이 65 × 37에서 96 × 80 CSS px로 커졌고, 굵은 선의 폭은 2.84px에서 5px로 늘었습니다. 선과 배경의 명암비는 낮에 1.96:1에서 5.42:1로 높아졌고 밤에는 6.74:1을 유지했습니다. 상단 안내창 높이는 두 버전 모두 186.72px였습니다.
+
+교차로 정보는 이미 받은 경로 응답을 사용하며, 해당 정보가 없으면 기기에 저장한 도로 연결을 확인합니다. 연속 회전은 경로 좌표가 두 안내 방향과 일치해야 그립니다. 글씨가 그림과 겹치거나, 화면 폭이 360px 미만이거나, GPS가 불확실하면 기본 안내를 우선합니다. 실제 휴대폰에서 글자 배율과 햇빛 반사를 바꿔가며 두 회전의 순서를 얼마나 빨리 읽을 수 있는지는 별도 확인이 필요합니다.
+
+저장된 미국 12개 구간의 OSRM 후보 경로 39개에서도 도식을 다시 계산했습니다. 회전·진행 지시 877건 중 갈림길 319건, 연속 회전 67건을 그렸으며 나머지 491건은 생략했습니다. 그린 도식 386개의 좌표는 모두 그림 여백 안에 있었습니다. 저장소에서 `node tools/replay-junction-previews.cjs`로 재현할 수 있습니다.
+
+세로 폭 360·390·412px에서 도식과 안내 문구가 겹치지 않았고, 폭 320px 및 가로 화면에서는 도식을 접었습니다. JS 테스트 493개, 브라우저 테스트 각 번들 167개, Android 단위 테스트와 린트가 통과했습니다. 공개된 APK는 이전과 같은 인증서로 서명됐고 크기는 4,796,273바이트입니다. 1.3.58보다 1,778바이트 늘었습니다. [자동 검증 및 서명 빌드](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/48628555852)
 
 ### 1.3.58 회전 앞쪽 시야
 
@@ -90,13 +106,13 @@
 
 1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SolarLessNavi-1.3.58.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.59/SolarLessNavi-1.3.59.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 첫 화면의 손잡이를 아래로 내려 자유 주행을 시작합니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.59/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.59/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -479,11 +495,13 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.58](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.58/SolarLessNavi-1.3.58.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.58)
+**[Download the signed Android APK · 1.3.59](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.59/SolarLessNavi-1.3.59.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.59)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 Type a business and city in either search field. Check the address when a suggestion is marked **Similar spelling**. House numbers and postal codes stay unchanged.
+
+Version 1.3.59 shows verified branches and successive turns in the spare space beside the road name. The diagram grows from 65 × 37 to 96 × 80 CSS pixels in the paired replay, with the same banner height. [Day and night examples](#1359-교차로와-연속-회전).
 
 Version 1.3.58 positions the vehicle lower in portrait guidance. On the same simulated turn at 412 × 915, the map ahead covered 85.0% of the clear map in 2D and 84.7% in 3D. [Screen comparison and turn overview behavior](#1358-회전-앞쪽-시야).
 
