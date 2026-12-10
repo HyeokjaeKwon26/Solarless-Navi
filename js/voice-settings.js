@@ -5,7 +5,7 @@
     'use strict';
     const defaults={koVoice:'',enVoice:'',rate:1,pitch:1,unifiedVoice:true};
     const bound=(value,min,max)=>typeof value==='number'&&Number.isFinite(value)?Math.max(min,Math.min(max,value)):1;
-    function normalize(value={}){return {koVoice:typeof value?.koVoice==='string'&&value.koVoice.length<=1024?value.koVoice:'',enVoice:typeof value?.enVoice==='string'&&value.enVoice.length<=1024?value.enVoice:'',rate:bound(value?.rate,.5,1.5),pitch:bound(value?.pitch,.75,1.5),unifiedVoice:value?.unifiedVoice!==false};}
+    function normalize(value={}){return {koVoice:typeof value?.koVoice==='string'&&value.koVoice.length<=1024?value.koVoice:'',enVoice:typeof value?.enVoice==='string'&&value.enVoice.length<=1024?value.enVoice:'',rate:bound(value?.rate,.5,1.5),pitch:bound(value?.pitch,.75,1.5),unifiedVoice:true};}
     const matches=(lang,voice)=>String(voice.lang||'').toLowerCase().split(/[-_]/)[0]===lang.split('-')[0];
     function selected(config,language,voices){const id=language.startsWith('ko')?config.koVoice:config.enVoice;return voices.find(v=>v.networkRequired!==true&&v.id===id&&matches(language,v))||null;}
     let config={...defaults},catalog=[],ready=false,busy=false,initialized=false,canPreview=()=>true;
@@ -36,12 +36,9 @@
         if(!initialized)return;
         const text={
             'speech-settings-title':label('안내 목소리','Guidance voices'),
-            'speech-ko-label':config.unifiedVoice?label('한국어 안내 · 영문 도로명 포함','Korean guidance · includes English road names'):label('한국어 목소리','Korean voice'),
-            'speech-en-label':config.unifiedVoice?label('영어 안내 목소리','English guidance voice'):label('영어 목소리 · 영어 도로명','English voice · English road names'),
-            'speech-mode-label':label('한영 혼합 안내','Mixed-language guidance'),
-            'speech-mode-help':config.unifiedVoice
-                ?label('선택한 목소리 하나로 문장 전체를 읽고 영어 도로명에 발음 언어 정보를 전달합니다. 실제 발음·음색 유지 여부는 음성 엔진에 따라 다릅니다.','Uses one selected voice for the whole instruction and passes language hints for English roads. Pronunciation and speaker consistency depend on the engine.')
-                :label('한국어와 영어를 각각 선택한 목소리로 읽습니다. 도로명에서 음색이 바뀔 수 있습니다.','Uses the selected Korean and English voices separately. The tone can change at road names.'),
+            'speech-ko-label':label('한국어 안내 음성','Korean guidance voice')+(ko()?label(' · 사용 중',' · Active'):''),
+            'speech-en-label':label('영어 안내 음성','English guidance voice')+(!ko()?label(' · 사용 중',' · Active'):''),
+            'speech-mode-help':label('한국어 안내에서는 영어 도로명도 선택한 한국어 목소리로 읽습니다.','In Korean guidance, your Korean voice also reads English street names.'),
             'speech-comparison-rating-label':label('방금 들은 결과 · 이 기기에 저장','What you just heard · saved on this device'),
             'speech-playback-title':label('음성 재생 진단','Speech playback diagnostics'),
             'btn-speech-playback':label('현재 재생 기록 확인','Read current playback records'),
@@ -60,9 +57,6 @@
         for(const [i,text] of (ko()?['미확인','같은 목소리 · 영어 자연스러움','중간에 목소리 바뀜','영어 발음 어색함']:['Not checked','Same speaker · natural English','Speaker changed','Awkward English pronunciation']).entries())el('speech-comparison-rating').options[i].textContent=text;
         el('speech-playback-diagnostics').hidden=!native()?.getSpeechPlayback;
         el('speech-comparison').hidden=!native()?.compareSpeechPreview;
-        el('speech-mode').value=config.unifiedVoice?'unified':'separate';
-        el('speech-mode').options[0].textContent=label('한 목소리로 통일 (기본)','One voice throughout (default)');
-        el('speech-mode').options[1].textContent=label('언어별 목소리 · 발음 우선','Separate voices · language pronunciation');
         for(const language of ['ko','en']){
             const selector=el('speech-voice-'+language),id=config[language+'Voice'];selector.replaceChildren();
             const option=(value,text)=>{const o=root.document.createElement('option');o.value=value;o.textContent=text;selector.appendChild(o);};
@@ -130,7 +124,7 @@
         try{
             const result=await deadline(plugin.compareSpeechPreview({useDefault}));
             if(!result.accepted)throw Error('PREVIEW_UNAVAILABLE');
-            comparisonProfile=JSON.stringify([result.engine,result.reportedVoices,result.rate,result.pitch,'mixed-v1']);
+            comparisonProfile=JSON.stringify([result.engine,result.reportedVoices,result.rate,result.pitch,'single-speaker-v2']);
             el('speech-comparison-rating').value=comparisonRecords().find(r=>r.key===comparisonProfile)?.rating||'unchecked';
             el('speech-comparison-rating').disabled=false;
             el('speech-comparison-saved').textContent=label('청취 후 결과를 선택하세요. 자동 평가가 아닙니다.','Choose the result after listening. This is not an automatic assessment.');
@@ -165,7 +159,6 @@
         });
         el('btn-compare-default').addEventListener('click',()=>compare(true));
         el('btn-compare-selected').addEventListener('click',()=>compare(false));
-        el('speech-mode').addEventListener('change',e=>save({...config,unifiedVoice:e.target.value==='unified'}));
         for(const language of ['ko','en']){
             el('speech-voice-'+language).addEventListener('change',e=>save({...config,[language+'Voice']:e.target.value}));
             el('btn-preview-'+language).addEventListener('click',()=>preview(language==='ko'?'ko-KR':'en-US'));

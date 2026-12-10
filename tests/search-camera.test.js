@@ -44,12 +44,15 @@ test('local search area keeps aliases, checks bounds, expires and never changes 
 test('dynamic camera uses the visible road, holds during pan and respects north-up, PiP and GPS loss',()=>{
     const s={live:true,reliable:true,headingUp:true,top:100,bottom:100,speed:40};
     const frame=followFrame(s,800,null,0);
-    assert.equal(frame.y,490);
-    assert.equal(followFrame({...s,speed:100},800,null,0).y,520);
-    assert.equal(followFrame({...s,speed:100,maneuver:{distanceFromCar:85}},800,null,0).y,466);
-    const transition=followFrame({...s,speed:100},800,frame,80);
-    assert.ok(transition.y>490&&transition.y<520);
-    assert.equal(followFrame({...s,speed:100,reducedMotion:true},800,frame,80).y,520);
+    assert.equal(frame.y,592);
+    assert.equal(followFrame({...s,speed:100},800,null,0).y,592);
+    assert.equal(followFrame({...s,speed:100,maneuver:{distanceFromCar:85}},800,null,0).y,556);
+    const transition=followFrame({...s,maneuver:{distanceFromCar:85}},800,frame,80);
+    assert.ok(transition.y>556&&transition.y<592);
+    assert.equal(followFrame({...s,speed:100,reducedMotion:true},800,frame,80).y,592);
+    assert.equal(followFrame({...s,atStop:true,speed:0},800,null,0).y,568);
+    assert.ok(Math.abs(followFrame({...s,landscape:true},800,null,0).y-508)<.01);
+    assert.ok(Math.abs(followFrame({...s,landscape:true,top:80,bottom:80},340,null,0).y-198.8)<.01);
     assert.equal(followFrame({...s,panning:true},800,frame,100),frame);
     for(const opts of [{headingUp:false},{pip:true},{reliable:false}])assert.equal(followFrame({...s,...opts},800,frame,80).y,400);
     assert.equal(followFrame({...s,live:false},800,frame,80),null);

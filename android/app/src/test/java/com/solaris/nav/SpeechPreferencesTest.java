@@ -9,7 +9,7 @@ public class SpeechPreferencesTest {
     @Test public void defaultsAndBoundariesAreFinite() throws Exception {
         SpeechPreferences defaults = new SpeechPreferences(null);
         assertEquals(1f, defaults.rate, 0); assertEquals(1f, defaults.pitch, 0);
-        assertTrue(defaults.unifiedVoice);
+        assertTrue(defaults.json().getBoolean("unifiedVoice"));
         SpeechPreferences limits = new SpeechPreferences(new JSONObject("{\"rate\":20,\"pitch\":-4}"));
         assertEquals(1.5f, limits.rate, 0); assertEquals(.75f, limits.pitch, 0);
         SpeechPreferences invalid = new SpeechPreferences(new JSONObject("{\"rate\":\"Infinity\",\"pitch\":\"NaN\"}"));
@@ -22,10 +22,10 @@ public class SpeechPreferencesTest {
         assertEquals(original.enVoice, restored.forLanguage("en-US"));
         assertEquals(original.enVoice, restored.forLanguage("en-GB"));
         assertEquals(original.rate, restored.rate, 0); assertEquals(original.pitch, restored.pitch, 0);
-        assertTrue(restored.unifiedVoice);
+        assertTrue(restored.json().getBoolean("unifiedVoice"));
         SpeechPreferences separate = new SpeechPreferences(new JSONObject("{\"unifiedVoice\":false}"));
-        assertFalse(new SpeechPreferences(separate.json()).unifiedVoice);
-        assertTrue(new SpeechPreferences(new JSONObject("{\"unifiedVoice\":\"false\"}")).unifiedVoice);
+        assertTrue(separate.json().getBoolean("unifiedVoice"));
+        assertTrue(new SpeechPreferences(new JSONObject("{\"unifiedVoice\":\"false\"}")).json().getBoolean("unifiedVoice"));
     }
     @Test public void selectionIsStableAcrossReorderingAndNeverCrossesLanguagesOrEngines() {
         SpeechPreferences.Choice ko = new SpeechPreferences.Choice("engineA:voice1", "ko-KR");
@@ -43,7 +43,7 @@ public class SpeechPreferencesTest {
         SpeechPreferences.Choice remote = new SpeechPreferences.Choice("android:engine:ko-kr-x-koc-network","ko-KR",true);
         SpeechPreferences saved = new SpeechPreferences(new JSONObject().put("koVoice",remote.id).put("rate",.8).put("pitch",1.2).put("unifiedVoice",false));
         SpeechPreferences migrated = saved.offline(Arrays.asList(remote,local));
-        assertEquals(local.id,migrated.koVoice);assertEquals(saved.rate,migrated.rate,0);assertEquals(saved.pitch,migrated.pitch,0);assertFalse(migrated.unifiedVoice);
+        assertEquals(local.id,migrated.koVoice);assertEquals(saved.rate,migrated.rate,0);assertEquals(saved.pitch,migrated.pitch,0);assertTrue(migrated.json().getBoolean("unifiedVoice"));
         assertEquals("",saved.offline(Arrays.asList(remote,new SpeechPreferences.Choice("android:other:ko-kr-x-koc-local","ko-KR"))).koVoice);
         assertEquals("",SpeechPreferences.localId(remote.id,"en-US",Arrays.asList(remote,local)));
     }

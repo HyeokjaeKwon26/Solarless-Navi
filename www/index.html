@@ -335,6 +335,14 @@
                 </div>
             </div>
 
+            <dialog id="stop-choice" aria-labelledby="stop-choice-title">
+                <h2 id="stop-choice-title" tabindex="-1"></h2>
+                <button type="button" id="stop-choice-next"><strong></strong><small></small></button>
+                <p id="stop-choice-status" role="status" hidden></p>
+                <button type="button" id="stop-choice-end"></button>
+                <button type="button" id="stop-choice-keep"></button>
+            </dialog>
+
             <!-- Left/Bottom Panel Controls & HUD -->
             <aside class="sidebar-panel" id="sidebar-panel">
                 <!-- Mobile Swipe-Down Drag Handle Bar -->
@@ -373,8 +381,6 @@
                         <section class="settings-section speech-settings" aria-labelledby="speech-settings-title">
                             <h4 id="speech-settings-title">안내 목소리</h4>
                             <fieldset id="speech-settings-controls" disabled>
-                                <label for="speech-mode" id="speech-mode-label">한영 혼합 안내</label>
-                                <select id="speech-mode"><option value="unified">한 목소리로 통일</option><option value="separate">언어별 목소리</option></select>
                                 <small id="speech-mode-help"></small>
                                 <label for="speech-voice-ko" id="speech-ko-label">한국어 목소리</label>
                                 <select id="speech-voice-ko"></select>
@@ -703,6 +709,7 @@
 
                 <!-- Mobile Navigation Turn Banner -->
                 <div class="mobile-turn-banner" id="mobile-turn-banner">
+                    <div id="arrived-stop-heading" hidden><strong></strong><span></span></div>
                     <div class="banner-icon" id="banner-turn-icon"><i class="fa-solid fa-arrow-turn-up"></i></div>
                     <div class="banner-info">
                         <div class="turn-dist" id="banner-dist">-- 앞</div>
@@ -867,6 +874,8 @@
                     </div>
 
                     <!-- Direct One-Tap Start Navigation Button on Map -->
+                    <button type="button" id="hud-next-stop" hidden><strong></strong><span></span></button>
+                    <p role="status" id="leg-status" hidden></p>
                     <button type="button" id="btn-arrival-summary" aria-controls="arrival-modal" hidden>도착 요약</button>
                     <button class="map-direct-start-btn" id="btn-map-start-nav">
                         <i class="fa-solid fa-play"></i> 안내 시작

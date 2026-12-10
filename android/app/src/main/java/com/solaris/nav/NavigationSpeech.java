@@ -5,9 +5,6 @@ import android.content.SharedPreferences;
 import android.media.*;
 import android.os.*;
 import android.speech.tts.*;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.LocaleSpan;
 import java.util.Locale;
 import java.util.List;
 import java.util.ArrayList;
@@ -93,13 +90,6 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         catch (JSONException error) { saved = new SpeechPreferences(null); }
         if (!ready) return saved;
         SpeechPreferences local = saved.offline(choices(voices(true)));
-        // One-time upgrade: the old separate mode changes speakers at road names.
-        // Keep the chosen IDs/rate/pitch; a later explicit separate choice is respected.
-        if (!preferences.getBoolean("locale_hint_policy_v1", false)) {
-            local = local.comparison(false);
-            preferences.edit().putBoolean("locale_hint_policy_v1", true)
-                .putString("settings", local.json().toString()).apply();
-        }
         if (!local.koVoice.equals(saved.koVoice) || !local.enVoice.equals(saved.enVoice))
             preferences.edit().putString("settings",local.json().toString()).apply();
         return local;
@@ -184,7 +174,7 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
             result = audio.requestAudioFocus(focus);
         } else result = audio.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
         if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { deniedUntil = System.currentTimeMillis() + 2000; return false; }
-        List<SpeechPlan.Part> parts = SpeechPlan.utterances(text, language, segments, config.unifiedVoice);
+        List<SpeechPlan.Part> parts = SpeechPlan.utterances(text, language, segments);
         if (parts.isEmpty()) { release(); return false; }
         backgroundOwner = fromBackground;
         currentGroup = "nav-" + (++sequence) + "-";
@@ -203,20 +193,16 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
                 return false;
             }
             public boolean speak(SpeechPlan.Part part, int index) {
-                // Preserve the text's language hints without switching to the English
-                // voice. Whether the installed engine honors them requires listening.
-                SpannableString words = new SpannableString(part.text);
-                for (SpeechPlan.Range range : part.ranges)
-                    words.setSpan(new LocaleSpan(Locale.forLanguageTag(range.language)), range.start, range.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // One engine call, one local speaker and no per-street language switch.
                 reported.put(currentVoice());
-                return tts.speak(words, index == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, currentGroup + index) == TextToSpeech.SUCCESS;
+                return tts.speak(part.text, index == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, currentGroup + index) == TextToSpeech.SUCCESS;
             }
         });
         languageFallback = dispatched.languageFallback; voiceFallback = dispatched.voiceFallback;
         onDeviceVoiceUnavailable = dispatched.unavailable;
         lastPreview = new JSObject(); lastPreview.put("engine", engine);
         lastPreview.put("requestedVoice", config.forLanguage(language)); lastPreview.put("reportedVoices", reported);
-        lastPreview.put("utterances", parts.size()); lastPreview.put("languageRanges", parts.get(0).ranges.size());
+        lastPreview.put("utterances", parts.size()); lastPreview.put("languageRanges", 0);
         lastPreview.put("rate", config.rate); lastPreview.put("pitch", config.pitch);
         if (!dispatched.accepted) { playback.error(currentId,SystemClock.elapsedRealtime()); stop(); }
         else watchPlayback();

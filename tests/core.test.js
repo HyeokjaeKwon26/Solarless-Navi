@@ -3508,7 +3508,7 @@ test('foreground driving detection can automatically enter free drive without pr
     assert.ok(appSource.includes("#arrival-modal:not(.hidden)"));
     assert.ok(appSource.includes('AUTO_FREE_DRIVE_MANUAL_STOP_COOLDOWN_MS = 10 * 1000'));
     assert.ok(appSource.includes('updateVehicleMarkerPosition(lat, lng, passiveHeading, displaySpeedKmh, { snapToRoute: false })'));
-    assert.ok(appSource.includes('if (!currentEnd) startFreeDriveMode();'));
+    assert.ok(appSource.includes('if (!currentEnd && !isLiveNavActive) startFreeDriveMode();'));
     assert.ok(css.includes('.nav-btn.live.free-drive-entry'));
     assert.ok(i18n.includes('autoFreeDriveTitle'));
 });

@@ -20,22 +20,22 @@
     function followFrame(s,height,previous,now){
         if(!s.live || !height)return null;
         if(s.panning)return previous;
-        const top=Math.min(height*.48,Math.max(0,s.top||0));
+        const top=Math.min(height-1,Math.max(0,s.top||0));
         const bottom=Math.max(top+1,height-Math.max(0,s.bottom||0));
-        const visible=bottom-top,margin=Math.min(48,visible*.4);
+        const visible=bottom-top,margin=Math.min(36,visible/2);
         const speed=Math.max(0,Number(s.speed)||0);
         const distance=s.maneuver?.distanceFromCar;
         const junction=s.reliable && Number.isFinite(distance) && distance>=0 &&
             distance<Math.max(150, speed/3.6*12);
-        // A continuous speed ramp avoids a jump at a single threshold.
-        const ratio=junction ? .61 : .65+.05*Math.min(1,Math.max(0,(speed-65)/30));
+        const ratio=visible<240 ? .66 : s.landscape ? (junction ? .62 : .68) :
+            s.atStop ? .78 : junction ? .76 : .82;
         const center=height/2;
-        const limit=y=>Math.max(top+margin,Math.min(bottom-margin,y));
+        const limit=y=>Math.max(top+Math.min(140,visible/2),Math.min(bottom-margin,y));
         const middle=!s.headingUp || s.pip || !s.reliable;
         const target=middle ? center : limit(top+visible*ratio);
         const snap=middle || !previous || previous.height!==height || s.reducedMotion ||
             previous.middle || now-previous.at>1500;
-        const factor=snap?1:1-Math.exp(-Math.max(0,now-previous.at)/270);
+        const factor=snap?1:1-Math.exp(-Math.max(0,now-previous.at)/280);
         const y=snap?target:limit(previous.y+(target-previous.y)*factor);
         return {height,at:now,middle,y:Math.abs(target-y)<.75?target:y};
     }

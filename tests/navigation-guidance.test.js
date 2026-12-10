@@ -163,19 +163,30 @@ test('new execute-phase turn supersedes earlier turn even during cooldown',async
     assert.equal(calls.length,3);assert.equal(keys.length,3);assert.equal(calls[2].turnKey,keys.at(-1));
 });
 
-test('cancel during a bilingual native segment prevents the remaining Korean instruction', async () => {
-    const calls=[];let completeEnglish;
+test('interruption during mixed guidance does not enqueue a second speaker', async () => {
+    const calls=[];let finishSpeech;
     const v=voice({stop:async()=>{},speak:args=>{
         calls.push(args);
-        return args.lang==='en-US' ? new Promise(resolve=>{completeEnglish=resolve;}) : Promise.resolve();
+        return new Promise(resolve=>{finishSpeech=resolve;});
     }});
     v.api.setLanguage('ko-KR');
     const task=v.api.preview();await flush();
-    assert.deepEqual(calls.map(call=>call.lang),['ko-KR','en-US']);
-    v.api.handleInterruptionStart();completeEnglish();await task;
-    assert.equal(calls.length,2);
+    assert.deepEqual(calls.map(call=>call.lang),['ko-KR']);
+    assert.match(calls[0].text,/Lee Street/);
+    v.api.handleInterruptionStart();finishSpeech();await task;
+    assert.equal(calls.length,1);
 });
-test('partly spoken native instruction is not duplicated through browser fallback', async () => {
+test('live Korean turns pin both street names to the Korean voice and respect an English guidance switch',async()=>{
+    const calls=[];
+    const v=voice({stop:async()=>{},speak:async args=>{calls.push(args);}});
+    const maneuver={...turn,name:'Harvard Ave.',following:{...turn,name:'Lee St.',distanceAfter:60}};
+    v.api.setLanguage('ko-KR');v.api.announceTurnManeuver(maneuver,90,45);await flush();
+    assert.equal(calls.length,1);assert.equal(calls[0].voice,0);assert.equal(calls[0].lang,'ko-KR');
+    assert.match(calls[0].text,/Harvard Avenue/);assert.match(calls[0].text,/Lee Street/);
+    v.api.setLanguage('en-US');v.advance(10000);v.api.announceTurnManeuver({...maneuver,sequence:2},90,45);await flush();
+    assert.equal(calls.length,2);assert.equal(calls[1].voice,1);assert.equal(calls[1].lang,'en-US');
+});
+test('Korean guidance works without a usable English engine voice', async () => {
     const v=voice({stop:async()=>{},speak:args=>args.lang==='en-US'?Promise.reject(new Error('missing voice')):Promise.resolve()});
     v.api.setLanguage('ko-KR');await v.api.preview();
     assert.deepEqual(v.spoken,[]);

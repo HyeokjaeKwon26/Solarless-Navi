@@ -1255,6 +1255,7 @@ document.addEventListener('DOMContentLoaded', () => {
             band:drivingFocus&&reliable&&autoZoomToggle.checked?driveBand:null,
             thermalStatus:runtimeHealth?.thermalStatus,
             autoZoom:autoZoomToggle.checked,panning:isUserMapPanning,reducedMotion:prefersReducedMotion(),
+            landscape,atStop:!!completedStop&&isFreeDriveMode,
             top:landscape?62:banner.bottom-wrapper.top,left:landscape?banner.right-wrapper.left+12:32,
             bottom:Math.max(0,wrapper.bottom-bottom.top),
             theme:satellite?MapProvider.SATELLITE_STYLE:currentTileLayer===darkTileLayer?MapProvider.OPENFREEMAP_STYLES.dark:MapProvider.OPENFREEMAP_STYLES.light};
@@ -3110,6 +3111,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleHardwareBackButton() {
+        if(journeyControls?.dismissStopChoice())return;
         if(stopQuoteCancel){stopQuoteCancel();return true;}
         if(document.getElementById('route-compare-modal')){RouteCompareView.close();return;}
         if (!document.getElementById('trip-preview-modal').classList.contains('hidden')) { journeyControls?.closePreview(); return; }
@@ -3128,6 +3130,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (isLiveNavActive) {
+            if(journeyControls?.chooseStop())return;
             const confirmExit = confirm(isKo ? "경로 안내를 종료하시겠습니까?" : "Exit route navigation?");
             if (confirmExit) {
                 toggleLiveGpsNavigation();
@@ -3907,6 +3910,12 @@ document.addEventListener('DOMContentLoaded', () => {
             liveDestinationBackup = previousLiveDestination;
             showLiveDestinationReroutePending();
             document.getElementById('start-search-modal').classList.add('hidden');
+            if(options.legSignal){
+                return new Promise(resolve=>{
+                    updateRoute(true,{reason:'destination-change',legSignal:options.legSignal,onLegCommit:()=>resolve(true)})
+                        .then(()=>resolve(false),()=>resolve(false));
+                });
+            }
             updateRoute(true, { reason: 'destination-change' });
             return true;
         }
@@ -4332,25 +4341,30 @@ document.addEventListener('DOMContentLoaded', () => {
         markRouteCalculationPending(true);
         const sunPos = updateSunInfo();
 
-        if (destinationBackup && isLiveNavActive) {
-            liveDestinationWatchdog = setTimeout(() => {
-                if (routeAbortController !== requestController || liveRerouteCommitted || !liveDestinationBackup) return;
-                requestController.abort();
-                restoreLiveDestinationBackup(destinationBackup);
-                pendingRouteRequestKey = null;
-                activeRouteRequestKey = null;
-                routeRefinementPending = false;
-                markRouteCalculationPending(false);
-                const isKo = I18n.getLanguage().startsWith('ko');
-                showApiNotice(isKo
-                    ? '새 목적지의 도로 경로를 제시간에 받지 못해 이전 주행 상태로 돌아왔습니다. 다른 목적지를 다시 선택할 수 있습니다.'
-                    : 'The new road route timed out, so the previous driving state was restored. You can choose another destination now.');
-                if (destinationBackup.freeDrive) {
-                    setFreeDriveUi(true);
-                } else if (selectedRouteObj) {
-                    presentRouteAtLastFix();
-                }
-            }, LIVE_DESTINATION_ROUTE_TIMEOUT_MS);
+        function abandonDestination(timedOut) {
+            if (routeAbortController !== requestController || liveRerouteCommitted || liveDestinationBackup!==destinationBackup) return;
+            requestController.abort();
+            restoreLiveDestinationBackup(destinationBackup);
+            pendingRouteRequestKey = null;
+            activeRouteRequestKey = null;
+            routeRefinementPending = false;
+            markRouteCalculationPending(false);
+            const isKo = I18n.getLanguage().startsWith('ko');
+            if(timedOut)showApiNotice(isKo
+                ? '새 목적지의 도로 경로를 제시간에 받지 못해 이전 주행 상태로 돌아왔습니다. 다른 목적지를 다시 선택할 수 있습니다.'
+                : 'The new road route timed out, so the previous driving state was restored. You can choose another destination now.');
+            if (destinationBackup.freeDrive) {
+                setFreeDriveUi(true);
+            } else if (selectedRouteObj) {
+                presentRouteAtLastFix();
+            }
+            setNavigationButtonsEnabled(true);
+            journeyControls?.render();
+        }
+        const cancelLeg=()=>abandonDestination(false);
+        if(destinationBackup && isLiveNavActive){
+            liveDestinationWatchdog=setTimeout(()=>abandonDestination(true),LIVE_DESTINATION_ROUTE_TIMEOUT_MS);
+            routeOptions.legSignal?.addEventListener('abort',cancelLeg,{once:true});
         }
 
         const routeStartedAt = Date.now();
@@ -4506,6 +4520,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 refreshDrivingFocus();
                                 setFreeDriveUi(false);
                                 saveActiveNavigationSession();
+                                routeOptions.onLegCommit?.();
                             }
                             if (rerouteReason === 'gps-origin-refinement') {
                                 // A reroute response is not enough by itself:
@@ -4593,6 +4608,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.DebugLogger) window.DebugLogger.log('route-enrichment-failure', { message: String(e && e.message || e), keptPreviousRoute: hadPreviousRoute });
             return;
         } finally {
+            routeOptions.legSignal?.removeEventListener('abort',cancelLeg);
             if (isMidDrive && !rerouteRecorded) DriveArchive.record('reroute-cancelled', {id:rerouteRecordId});
             if (liveDestinationWatchdog !== null) clearTimeout(liveDestinationWatchdog);
             if (rerouteReason === 'precision-refresh') precisionReroutePending = false;
@@ -5951,8 +5967,9 @@ document.addEventListener('DOMContentLoaded', () => {
         journeyControls?.arrival();
         journeyControls?.render();
         recenterMapToVehicle();
-        TTSVoice.speak(isKo ? '목적지 부근에 도착했습니다. 자유 주행을 계속합니다.' :
-            'You have arrived. Continuing in free drive.', true, null, 3);
+        const next=journeyControls?.nextAfterArrival();
+        TTSVoice.speak(next ? (isKo?'경유지에 도착했습니다. 다음 경유지 안내를 선택하세요.':'Arrived at stop. Choose Next stop to continue.') :
+            (isKo?'목적지 부근에 도착했습니다. 자유 주행을 계속합니다.':'You have arrived. Continuing in free drive.'),true,null,3);
     }
 
     async function toggleLiveGpsNavigation(options = {}) {
@@ -6490,7 +6507,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 setSidebarOpen(false);
                 TTSVoice.speak(getRouteAnnouncementText(currentMode, true));
-            } else {
+            } else if(!isLiveNavActive || !journeyControls?.chooseStop()) {
                 toggleLiveGpsNavigation();
             }
         });
@@ -6658,7 +6675,8 @@ document.addEventListener('DOMContentLoaded', () => {
             setSidebarOpen(false);
             TTSVoice.speak(getRouteAnnouncementText(currentMode, true));
         } else {
-            if (!currentEnd) startFreeDriveMode();
+            if (isLiveNavActive && journeyControls?.chooseStop()) return;
+            if (!currentEnd && !isLiveNavActive) startFreeDriveMode();
             else toggleLiveGpsNavigation();
         }
     });
@@ -6705,7 +6723,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 meters:result.meters-result.legs[0].raw.distance}:null;
             if(selectedRouteObj&&!isLiveNavActive)updateRemainingSummary(selectedRouteObj.durationSec,selectedRouteObj.distanceMeters);
         },
-        redirect:(point,plan)=>applyDestinationSelection(point.coords,point.name,{reviewed:true,keepTrip:true,confirmLive:false,nextPlan:plan}),
+        redirect:(point,plan,legSignal)=>applyDestinationSelection(point.coords,point.name,{reviewed:true,keepTrip:true,confirmLive:false,nextPlan:plan,legSignal}),
         renderTrip: renderTripPlan,
         gps: () => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject,
             { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 })),

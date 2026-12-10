@@ -3,6 +3,8 @@ window.JourneyControls={create(api){
     const $=id=>document.getElementById(id),ko=()=>I18n.getLanguage().startsWith('ko');
     const text=(a,b)=>ko()?a:b;
     let tripController=null,tripMap=null,tripLayers=null,tripGeneration=0,tripBusy=false,lastPreviewAt=0;
+    const stopChoice=$('stop-choice');
+    let legRequest=null,legContext=null,legError='',choiceSnapshot=null;
     let proposal=null,proposalController=null,lastProposalAt=0,lastClosureKey='',dismissedKey='';
     const continuity=rootContinuity();
     function rootContinuity(){return window.JourneyContinuityUI?.create(api);}
@@ -81,7 +83,7 @@ window.JourneyControls={create(api){
     $('alternative-keep').addEventListener('click',alternatives.clear);
     $('alternative-switch').addEventListener('click',alternatives.accept);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)alternatives.clear();});
-    function matchingPlan(){const p=TripTools.get(),s=api.state();return p&&TripTools.same(p.current.coords,s.end||s.completedStop?.end)?p:null;}
+    function matchingPlan(){const p=TripTools.get(),s=api.state();return p&&TripTools.same(p.current.coords,s.completedStop?.end||s.end)?p:null;}
     const editor=TripEditor.create({...api,plan:matchingPlan});
     function render(){
         continuity?.render();
@@ -103,8 +105,33 @@ window.JourneyControls={create(api){
         $('btn-trip-preview').textContent=text('전체 여정 미리보기','Preview entire journey');
         $('trip-preview-title').textContent=text('전체 여정','Entire journey');
         $('btn-close-trip-preview').textContent=text('닫기','Close');
-        $('btn-arrival-next').textContent=text('정차 후 다음 구간 이어가기','Continue to next leg when stopped');
-        $('btn-arrival-next').hidden=!p?.pending.length;
+        const arrivedStop=s.live&&s.free&&(s.completedStop||legContext?.arrived);
+        const next=arrivedStop&&(p||legContext?.plan)?.pending[0],nextLabel=text('다음 경유지 안내','Next stop');
+        const routing=text('경로 계산 중…','Routing…'),arrived=$('arrived-stop-heading');
+        arrived.hidden=!next;
+        if(next){
+            arrived.firstElementChild.textContent=text('경유지 도착','Arrived at stop');
+            arrived.lastElementChild.textContent=arrivedStop.name;
+        }
+        const primary=$('hud-next-stop');
+        primary.hidden=!next;
+        primary.firstElementChild.textContent=tripBusy?routing:legError?text('다시 시도','Retry'):nextLabel;
+        primary.lastElementChild.textContent=next?.name||'';
+        $('btn-arrival-next').textContent=nextLabel;
+        $('btn-arrival-next').hidden=!next;
+        for(const el of [primary,$('btn-arrival-next'),$('btn-next-stop')])el.disabled=tripBusy;
+        $('leg-status').hidden=!next||!legError;
+        $('leg-status').textContent=legError;
+        $('stop-choice-title').textContent=text('안내를 종료할까요?','End guidance?');
+        const skip=$('stop-choice-next');
+        skip.firstElementChild.textContent=tripBusy?routing:legError?text('다시 시도','Retry'):s.completedStop?nextLabel:text('이 경유지 건너뛰기','Skip this stop');
+        skip.lastElementChild.textContent=p?.pending[0]?.name||choiceSnapshot?.nextName||'';
+        skip.disabled=tripBusy;
+        $('stop-choice-end').disabled=tripBusy;
+        $('stop-choice-end').textContent=text('전체 경로 종료','End entire trip');
+        $('stop-choice-keep').textContent=text('계속 안내','Keep guiding');
+        $('stop-choice-status').hidden=!legError;
+        $('stop-choice-status').textContent=legError;
         $('btn-next-stop').textContent=text('현재 구간 건너뛰고 다음 목적지로','Skip current leg / next destination');
         editor.render();
     }
@@ -116,24 +143,66 @@ window.JourneyControls={create(api){
         try{await api.preference(mode,budget);invalidate();render();}catch{api.notice(text('경로 설정을 저장하지 못했습니다.','Could not save route preferences.'));render();}
     }
     $('route-preference').addEventListener('change',preferenceChanged);$('route-budget').addEventListener('change',preferenceChanged);
-    async function advance(arrived){
+    function identity(){return JSON.stringify([api.driving().session,api.state().live,api.state().free,matchingPlan()]);}
+    function dismissStopChoice(){
+        if(!stopChoice.open)return false;
+        stopChoice.close();
+        legRequest?.abort();
+        legRequest=null;legContext=null;tripBusy=false;choiceSnapshot=null;
+        legError='';
+        render();
+        return true;
+    }
+    function chooseStop(){
+        if(stopChoice.open)return true;
+        const plan=matchingPlan()||legContext?.plan,s=api.state();
+        if(!s.live||!plan?.pending.length||s.free&&!s.completedStop&&!legContext?.arrived)return false;
+        choiceSnapshot={key:identity(),nextName:plan.pending[0].name};
+        legError='';
+        render();stopChoice.showModal();$('stop-choice-title').focus();
+        return true;
+    }
+    stopChoice.addEventListener('cancel',e=>{e.preventDefault();dismissStopChoice();});
+    stopChoice.addEventListener('click',e=>{if(e.target===stopChoice){const b=stopChoice.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dismissStopChoice();}});
+    $('stop-choice-keep').addEventListener('click',dismissStopChoice);
+    $('stop-choice-end').addEventListener('click',async()=>{
+        if(tripBusy||choiceSnapshot?.key!==identity()){dismissStopChoice();return;}
+        dismissStopChoice();
+        await api.stop();
+        if(!api.state().live){TripTools.clear();api.renderTrip();}
+    });
+    $('stop-choice-next').addEventListener('click',()=>{
+        if(choiceSnapshot?.key!==identity()){dismissStopChoice();return;}
+        advance(true,true);
+    });
+    async function advance(confirmed,fromChoice=false){
         if(tripBusy)return;
         const old=matchingPlan();if(!old?.pending.length)return;
-        if(!arrived&&!confirm(text('현재 목적지를 건너뛰고 다음 목적지로 갈까요?','Skip the current destination and go to the next?')))return;
-        tripBusy=true;
+        if(!confirmed&&!confirm(text('현재 목적지를 건너뛰고 다음 목적지로 갈까요?','Skip the current destination and go to the next?')))return;
+        const key=identity(),controller=new AbortController();
+        legRequest=controller;legContext={plan:old,arrived:api.state().completedStop};
+        tripBusy=true;legError='';render();
         try{
-            const fix=await api.gps();
-            if(JSON.stringify(matchingPlan())!==JSON.stringify(old))throw Error('TRIP_CHANGED');
-            const speed=fix?.coords?.speed,accuracy=fix?.coords?.accuracy;
-            if(!Number.isFinite(speed)||speed<0||speed>1||!Number.isFinite(accuracy)||accuracy>35||!Number.isFinite(fix.timestamp)||Date.now()-fix.timestamp<0||Date.now()-fix.timestamp>10000)throw Error('STOP_FIRST');
+            const s=api.state();
+            const fresh=(at,accuracy)=>Number.isFinite(at)&&Date.now()-at>=0&&Date.now()-at<=10000&&
+                Number.isFinite(accuracy)&&accuracy>=0&&accuracy<=35;
+            // Live actions reuse the watch. A one-shot fix is needed only when that sample has expired.
+            let fix;
+            if(!s.live||!confirmed||!fresh(s.fixAt,s.accuracy)){
+                fix=await api.gps();
+                if(!fresh(fix?.timestamp,fix?.coords?.accuracy))throw Error('FIX');
+                if(!confirmed&&(!Number.isFinite(fix.coords.speed)||fix.coords.speed<0||fix.coords.speed>1))throw Error('STOP_FIRST');
+            }
+            if(controller.signal.aborted||identity()!==key)return;
             if(api.state().live){
                 const next=old.pending[0],plan=old.pending.length>1?TripTools.planFor(old.pending):null;
-                const started=await api.redirect(next,plan);
+                if(fix)api.useGps(fix);
+                const started=await api.redirect(next,plan,controller.signal);
                 if(!started)throw Error('DESTINATION');
+                if(stopChoice.open){stopChoice.close();choiceSnapshot=null;}
                 $('arrival-modal').classList.add('hidden');
                 return;
             }
-            if(api.state().live)throw Error('STILL_LIVE');
             api.useGps(fix);
             const next=old.pending[0],remaining={savedAt:Date.now(),current:next,pending:old.pending.slice(1)};
             if(remaining.pending.length)TripTools.set(remaining);else TripTools.clear();invalidate();
@@ -141,9 +210,15 @@ window.JourneyControls={create(api){
             $('arrival-modal').classList.add('hidden');
             api.renderTrip();
             api.notice(text('다음 구간을 계산합니다. 경로 확인 후 안내 시작을 눌러 주세요.','Calculating the next leg. Review it and press Start navigation.'));
-        }catch{api.notice(text('정차와 정확한 GPS를 확인한 뒤 다시 시도하세요.','Stop and wait for an accurate GPS fix, then try again.'));}
-        finally{tripBusy=false;render();}
+        }catch(error){
+            if(!controller.signal.aborted){
+                legError=error.message==='DESTINATION'?text('다음 경로를 불러오지 못했습니다.','Couldn’t load the next route.'):
+                    error.message==='STOP_FIRST'?text('정차 후 다시 시도하세요.','Stop and try again.'):text('정확한 GPS 위치를 기다려 주세요.','Waiting for an accurate GPS fix.');
+                if(!fromChoice&&!api.state().completedStop)api.notice(legError);
+            }
+        }finally{if(legRequest===controller){legRequest=null;legContext=null;tripBusy=false;render();}}
     }
+    $('hud-next-stop').addEventListener('click',()=>advance(true));
     $('btn-arrival-next').addEventListener('click',()=>advance(true));
     // Existing next-stop listener is replaced by this guarded transition.
     $('btn-next-stop').addEventListener('click',()=>advance(false));
@@ -243,5 +318,5 @@ window.JourneyControls={create(api){
         if(!JourneyUpgrades.proposalCurrent(p,snapshot(),distance)||!raw||JourneyUpgrades.closureKey(PublicTraffic.evaluate(raw,p.feeds))!==p.key||PublicTraffic.evaluate(p.candidate.raw,p.feeds).blocked){proposal=null;offer(text('위치·경로·통제 자료가 변경되어 제안이 만료됐습니다. 현재 위치에서 다시 탐색하세요.','Position, route or closure data changed; this proposal expired. Recalculate from your current position.'),false);return;}
         proposal=null;$('closure-offer').classList.add('hidden');await api.commit(p.data);
     });
-    return {render,invalidate,considerClosure,alternatives,closePreview,arrival:()=>continuity?.arrival()};
+    return {render,invalidate,chooseStop,dismissStopChoice,nextAfterArrival:()=>api.state().completedStop&&matchingPlan()?.pending[0],considerClosure,alternatives,closePreview,arrival:()=>{legError='';continuity?.arrival();}};
 }};

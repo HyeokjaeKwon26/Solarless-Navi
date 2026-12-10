@@ -7,17 +7,7 @@ import java.util.*;
 final class SpeechPlan {
     static final class Part {
         final String text, language;
-        final List<Range> ranges;
-        Part(String text, String language) { this(text, language, Collections.emptyList()); }
-        Part(String text, String language, List<Range> ranges) {
-            this.text = text; this.language = language;
-            this.ranges = Collections.unmodifiableList(new ArrayList<>(ranges));
-        }
-    }
-    static final class Range {
-        final int start, end;
-        final String language;
-        Range(int start, int end, String language) { this.start = start; this.end = end; this.language = language; }
+        Part(String text, String language) { this.text = text; this.language = language; }
     }
     static List<Part> parts(String text, String language, JSONArray segments) {
         List<Part> out = new ArrayList<>();
@@ -42,15 +32,10 @@ final class SpeechPlan {
         }
         return out;
     }
-    static List<Part> utterances(String text, String language, JSONArray segments, boolean unifiedVoice) {
-        List<Part> plan = parts(text, language, segments);
-        if (!unifiedVoice || plan.isEmpty()) return plan;
+    static List<Part> utterances(String text, String language, JSONArray segments) {
         StringBuilder joined = new StringBuilder();
-        List<Range> ranges = new ArrayList<>();
-        for (Part part : plan) {
-            int start = joined.length(); joined.append(part.text);
-            if (!part.language.equals(language)) ranges.add(new Range(start, joined.length(), part.language));
-        }
-        return Collections.singletonList(new Part(joined.toString(), language, ranges));
+        for (Part part : parts(text, language, segments)) joined.append(part.text);
+        if (joined.length() == 0) return Collections.emptyList();
+        return Collections.singletonList(new Part(joined.toString(), language));
     }
 }

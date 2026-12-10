@@ -222,7 +222,7 @@ window.TTSVoice = (function () {
 
         // The focused Android owner reads persisted settings itself, including
         // screen-off guidance. Browser/legacy fallback applies the same plan.
-        segments = window.NavigationGuidance.voicePlan(segments, language, preferences.unifiedVoice);
+        segments = window.NavigationGuidance.voicePlan(segments, language);
         // 1. Native Android Capacitor TextToSpeech Plugin
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech) {
             let completed = 0;

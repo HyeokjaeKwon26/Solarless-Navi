@@ -421,3 +421,49 @@ body.live-driving #map-top-bar:has(#trip-pill){display:none}
     #mobile-turn-banner #banner-lanes{line-height:1.2}
 }
 @media(max-width:400px){#bar-route-summary:has(#trip-pill:not([hidden])) :is(.orig-chip,i){display:none}}
+
+/* The maneuver and trip panels share a surface even when tunnel mode changes mid-leg. */
+body {
+    --drive-surface:#fff; --drive-raised:#f1f5f9; --drive-line:#cbd5e1;
+    --drive-ink:#0f172a; --drive-muted:#475569; --drive-primary:#0f766e;
+    --drive-primary-ink:#fff; --drive-scrim:rgb(15 23 42 / 45%);
+}
+body:is(.night-ui,.battery-saver-active) {
+    --drive-surface:#0f1b26; --drive-raised:#1a2b3c; --drive-line:#2f455a;
+    --drive-ink:#f8fafc; --drive-muted:#b6c5d4; --drive-primary:#2dd4bf;
+    --drive-primary-ink:#062420; --drive-scrim:rgb(2 6 23 / 65%);
+}
+body.battery-saver-active {--drive-surface:#000;--drive-raised:#111}
+body.live-driving:not(.pip-mode) :is(#mobile-turn-banner.active:not(.gps-unavailable),#route-summary-box) {
+    background:var(--drive-surface);color:var(--drive-ink);
+}
+body.live-driving #mobile-turn-banner :is(#banner-dist,#banner-desc,#banner-road,#banner-following,#banner-lanes) {color:var(--drive-ink)}
+body.live-driving #mobile-turn-banner :is(#banner-following:not([hidden]),#junction-schematic:not([hidden])) {
+    background:var(--drive-raised);border-color:var(--drive-line)
+}
+body.live-driving #junction-schematic small {color:var(--drive-muted)}
+body.live-driving #mobile-turn-banner:not(.hazard) #banner-turn-icon {background:var(--drive-primary);color:var(--drive-primary-ink)}
+body.live-driving #banner-sign {background:#166534;color:#fff}
+body.live-driving #route-summary-box :is(.stat-lbl,#eta-evidence,#journey-request-status) {color:var(--drive-muted)}
+@media (orientation:portrait), (min-height:541px) {
+    body.live-driving #map-attribution {align-self:flex-end;max-width:100%;margin:0;text-align:right;line-height:1.2}
+}
+body.free-drive-active #mobile-turn-banner:has(#arrived-stop-heading:not([hidden]))::before {display:none}
+#arrived-stop-heading {min-width:0}
+#arrived-stop-heading strong,#arrived-stop-heading span,#hud-next-stop span,#stop-choice-next small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#arrived-stop-heading span {color:var(--drive-muted);font-size:.9em}
+#route-summary-box #hud-next-stop,#stop-choice button {width:100%;min-width:0;min-height:48px;padding:8px 12px;border:0;border-radius:12px;font:inherit;cursor:pointer}
+#hud-next-stop,#stop-choice-next {background:var(--drive-primary);color:var(--drive-primary-ink)}
+#hud-next-stop {order:-3}
+#hud-next-stop span,#stop-choice-next small {font-size:.88em}
+#leg-status,#stop-choice-status {margin:0;width:100%;color:var(--drive-ink)}
+#leg-status {order:-2}
+#stop-choice {position:fixed;inset:auto 0 0;margin:0 auto;padding:20px 16px max(18px,env(safe-area-inset-bottom));width:min(100%,480px);max-height:90dvh;overflow:auto;box-sizing:border-box;border:1px solid var(--drive-line);border-radius:20px 20px 0 0;background:var(--drive-surface);color:var(--drive-ink)}
+#stop-choice[open] {display:grid;gap:10px}
+#stop-choice h2 {font-size:1.25rem;margin:0 0 4px}
+#stop-choice::backdrop {background:var(--drive-scrim)}
+#stop-choice-end {background:#dc2626;color:white}
+#stop-choice-keep {background:var(--drive-raised);color:var(--drive-ink)}
+#stop-choice :focus-visible,#hud-next-stop:focus-visible {outline:3px solid var(--drive-primary);outline-offset:2px}
+#stop-choice button:disabled,#hud-next-stop:disabled {opacity:.7;cursor:wait}
+#speech-settings-controls :is(#btn-preview-ko,#btn-preview-en) {min-height:48px}

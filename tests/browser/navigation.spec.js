@@ -1226,12 +1226,10 @@ test('voice nicknames, tone notes and unified mixed guidance persist without exp
     await page.locator('#speech-voice-en').selectOption('engine:en1');await expect(page.locator('#speech-voice-en')).toBeEnabled();
     await page.locator('#btn-preview-ko').click();await expect.poll(()=>page.evaluate(()=>speechRequests.length)).toBe(1);
     expect(await page.evaluate(()=>speechRequests[0].planned.map(p=>p.lang))).toEqual(['ko-KR']);
-    await page.locator('#speech-mode').selectOption('separate');await expect(page.locator('#speech-mode')).toBeEnabled();
-    await page.locator('#btn-preview-ko').click();await expect.poll(()=>page.evaluate(()=>speechRequests.length)).toBe(2);
-    expect(await page.evaluate(()=>speechRequests[1].planned.map(p=>p.lang))).toEqual(['ko-KR','en-US','ko-KR']);
-    await page.reload();await page.locator('#mobile-toggle-panel').click();await expect(page.locator('#speech-mode')).toHaveValue('separate');
+    await page.evaluate(()=>{const prefs=JSON.parse(localStorage.getItem('native-speech-fixture'));prefs.unifiedVoice=false;localStorage.setItem('native-speech-fixture',JSON.stringify(prefs));});
+    await page.reload();await page.locator('#mobile-toggle-panel').click();
+    await expect(page.locator('#speech-mode')).toHaveCount(0);
     await expect(page.locator('#speech-note-ko')).toHaveValue('Low male <test>');
-    await page.locator('#speech-mode').selectOption('unified');await expect(page.locator('#speech-mode')).toBeEnabled();
     await page.locator('#btn-preview-ko').click();await expect.poll(()=>page.evaluate(()=>speechRequests.length)).toBe(1);
     expect(await page.evaluate(()=>speechRequests[0].planned.length)).toBe(1);expect(state.errors).toEqual([]);
 });
@@ -1253,7 +1251,7 @@ test('voice settings fit narrow and landscape screens and mute prevents previews
     await expect(page.locator('#speech-voice-ko')).toBeEnabled();
     for(const size of [{width:320,height:740},{width:640,height:320}]){
         await page.setViewportSize(size);
-        for(const id of ['speech-mode','speech-voice-ko','speech-voice-en','speech-note-ko','speech-note-en','speech-rate','speech-pitch','btn-preview-ko','btn-preview-en','btn-compare-default','btn-compare-selected','btn-reset-voices','btn-refresh-voices']){
+        for(const id of ['speech-voice-ko','speech-voice-en','speech-note-ko','speech-note-en','speech-rate','speech-pitch','btn-preview-ko','btn-preview-en','btn-compare-default','btn-compare-selected','btn-reset-voices','btn-refresh-voices']){
             const control=page.locator('#'+id);await control.scrollIntoViewIfNeeded();const box=await control.boundingBox();
             expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(size.width+1);expect(box.height).toBeGreaterThanOrEqual(44);
         }
@@ -2230,11 +2228,14 @@ async function expectFollowVehicle(page, selector) {
         if (!car?.width) return Infinity;
         const landscape=matchMedia('(orientation:landscape) and (max-height:540px)').matches;
         const banner=document.querySelector('#mobile-turn-banner').getBoundingClientRect();
-        const top=Math.min(map.height*.48,Math.max(0,landscape?62:banner.bottom-map.top));
+        const top=Math.max(0,landscape?62:banner.bottom-map.top);
         const bottom=Math.min(map.height,document.querySelector('#map-bottom-overlay-stack').getBoundingClientRect().top-map.top);
         const turn=window.drivingTestState?.maneuver?.distanceFromCar;
-        const ratio=Number.isFinite(turn)&&turn>=0&&turn<150 ? .61 : .65;
-        const expected=top+(bottom-top)*ratio;
+        const close=Number.isFinite(turn)&&turn>=0&&turn<150;
+        const atStop=!document.getElementById('btn-arrival-summary').hidden;
+        const space=bottom-top;
+        const ratio=space<240?.66:landscape?(close?.62:.68):atStop?.78:close?.76:.82;
+        const expected=Math.max(top+Math.min(140,space/2),Math.min(bottom-Math.min(36,space/2),top+space*ratio));
         return Math.max(Math.abs(car.left + car.width / 2 - map.left - map.width / 2),
             Math.abs(car.top + car.height / 2 - map.top - expected));
     }, selector)).toBeLessThan(3);
@@ -2347,6 +2348,82 @@ test('arrival keeps the same GPS watch and screen lock until the driver stops fr
     await expect(page.locator('#btn-arrival-summary')).toBeHidden();
     expect(await page.evaluate(()=>[testGps.watchers(),locks.released,activeChanges])).toEqual([0,1,[true,false]]);
     expect(state.errors).toEqual([]);
+});
+
+
+async function startTestItinerary(page,destination,remaining){
+    await captureJourneyControls(page);
+    await page.goto('./');await selectDestination(page,destination);
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.evaluate(names=>{
+        const targets=names.map(([name,[lng,lat]])=>({name,coords:{lng,lat}}));
+        TripTools.set(TripTools.planFor(targets));
+        journeyTestApi.renderTrip();
+    },[destination,...remaining].map(name=>[name,places[name]]));
+    await page.locator('#btn-map-start-nav').click();await establishMapFix(page);
+}
+
+test('waypoint arrival offers the next named leg on the map and retries without losing stops',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await startTestItinerary(page,'Nearby',['Bravo','Alpha']);
+    await expect(page.locator('#hud-next-stop')).toBeHidden();
+    await driveToNearbyStop(page);
+    const next=page.locator('#hud-next-stop');
+    await expect(next).toBeVisible();await expect(next).toContainText('Bravo');
+    await expect(page.locator('#arrived-stop-heading')).toContainText('Nearby');
+    await expect(page.locator('#arrival-modal')).toBeHidden();
+    await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{value:false,configurable:true});});
+    await next.click();
+    await expect(next).toContainText('Retry');
+    await expect(page.locator('#leg-status')).toContainText('route');
+    expect(await page.evaluate(()=>TripTools.get().current.name)).toBe('Nearby');
+    await page.evaluate(()=>{delete navigator.onLine;});
+    await next.dblclick();
+    await expect.poll(()=>page.evaluate(()=>TripTools.get()?.current.name)).toBe('Bravo');
+    expect(await page.evaluate(()=>[journeyTestApi.state().free,testGps.watchers(),TripTools.get().pending.map(p=>p.name)])).toEqual([false,1,['Alpha']]);
+    await expect(next).toBeHidden();
+    expect(state.errors).toEqual([]);
+});
+
+test('multi-stop End offers skip, keep and end; Back cancels an in-flight leg',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,holdBravo:true});
+    await startTestItinerary(page,'Alpha',['Bravo','Charlie']);
+    const end=page.locator('#btn-map-start-nav'),sheet=page.locator('#stop-choice');
+    await end.click();await expect(sheet).toBeVisible();await expect(page.locator('#stop-choice-title')).toBeFocused();
+    await expect(page.locator('#stop-choice-next')).toContainText('Bravo');await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();await expect(end).toBeFocused();
+    await end.click();await page.locator('#stop-choice-keep').click();
+    await expect(sheet).toBeHidden();await end.click();await page.locator('#stop-choice-next').click();
+    try{
+        await expect.poll(()=>!!state.releaseBravo).toBe(true);
+        await expect(page.locator('#stop-choice-next')).toBeDisabled();await page.keyboard.press('Escape');
+        await expect(sheet).toBeHidden();await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().name)).toContain('Alpha');
+    }finally{state.releaseBravo?.();}
+    expect(await page.evaluate(()=>TripTools.get().current.name)).toBe('Alpha');
+    await end.click();await page.locator('#stop-choice-end').click();
+    await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+    expect(await page.evaluate(()=>[TripTools.get(),testGps.watchers()])).toEqual([null,0]);
+    expect(state.errors).toEqual([]);
+});
+
+test('moving driver can skip to the final stop and both guidance panels follow daylight, night and OLED',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});await startTestItinerary(page,'Alpha',['Charlie']);
+    await page.evaluate(()=>testGps.emit({speed:12,heading:20}));
+    const panels=await page.evaluate(()=>{
+        const orig=document.body.className;
+        try{return ['','night-ui','battery-saver-active'].map(theme=>{
+            document.body.classList.remove('night-ui','battery-saver-active');if(theme)document.body.classList.add(theme);
+            return ['mobile-turn-banner','route-summary-box','banner-dist'].map((id,i)=>getComputedStyle(document.getElementById(id))[i===2?'color':'backgroundColor']);
+        });}finally{document.body.className=orig;}
+    });
+    expect(panels).toEqual([['rgb(255, 255, 255)','rgb(255, 255, 255)','rgb(15, 23, 42)'],
+        ['rgb(15, 27, 38)','rgb(15, 27, 38)','rgb(248, 250, 252)'],['rgb(0, 0, 0)','rgb(0, 0, 0)','rgb(248, 250, 252)']]);
+    await page.locator('#btn-map-start-nav').click();await page.locator('#stop-choice-next').click();
+    await expect(page.locator('#stop-choice')).toBeHidden();
+    expect(await page.evaluate(()=>[journeyTestApi.state().name,TripTools.get(),testGps.watchers()])).toEqual(['Charlie',null,1]);
+    await page.locator('#btn-map-start-nav').click();
+    await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+    await expect(page.locator('#stop-choice')).toBeHidden();expect(state.errors).toEqual([]);
 });
 
 async function pullSearch(page,dy,dx=0,cancel=false,selector='#search-grip'){
