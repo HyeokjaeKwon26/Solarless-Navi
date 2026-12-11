@@ -1,10 +1,10 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.61](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SolarLessNavi-1.3.61.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.61)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.62](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.62/SolarLessNavi-1.3.62.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.62)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-[1.3.61 주소창과 자동 주행](#1361-주소창과-자동-주행) · [1.3.60 지도 조회와 출발 감지](#1360-지도-조회와-출발-감지) · [1.3.59 교차로와 연속 회전](#1359-교차로와-연속-회전) · [1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
+[1.3.62 주행 지도와 알림](#1362-주행-지도와-알림) · [1.3.61 주소창과 자동 주행](#1361-주소창과-자동-주행) · [1.3.60 지도 조회와 출발 감지](#1360-지도-조회와-출발-감지) · [1.3.59 교차로와 연속 회전](#1359-교차로와-연속-회전) · [1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
 
 ## 앱 화면
 
@@ -43,6 +43,22 @@
 </table>
 
 이미지를 누르면 원본이 열립니다. 1.3.49의 앱 화면을 휴대폰 크기의 브라우저에서 캡처했습니다. 보스턴과 케임브리지의 공개 장소, OSRM 도로 경로와 모의 GPS를 사용했습니다. 야간 화면의 **약 3분 단축**은 대안 제안을 재현하기 위해 기존 경로의 예상시간을 늘린 시험 예시입니다. 실제 주행에서 측정한 절약 시간은 없습니다.
+
+### 1.3.62 주행 지도와 알림
+
+같은 보스턴 교차로를 두 버전에서 재생했습니다. 낮에는 회청색 바탕 위에 흰 도로와 도로 등급별 윤곽을 그립니다. 밤에는 도로의 밝기를 등급별로 구분합니다. 안내 중에는 상점·음식점 로고를 숨기고 도로명, 회전 화살표와 병원·주유·충전·대중교통 등 필요한 장소를 남깁니다.
+
+| 1.3.61 주간 | 1.3.62 주간 | 1.3.62 야간 |
+| --- | --- | --- |
+| ![옅은 바탕 지도와 하단 카드 아래의 안내문](docs/screenshots/31-driving-before.png) | ![회청색 바탕과 도로 윤곽, 다음 회전 아래에 뜬 알림](docs/screenshots/32-driving-day.png) | ![야간 도로와 밝은 회전 화살표](docs/screenshots/33-driving-night.png) |
+
+보스턴 주간 화면의 바탕색과 일반 도로의 윤곽 지정색으로 계산한 명암비는 1.45∶1에서 3.62∶1로 높아졌습니다. 412 × 884 화면에서 태양 안내문이 나타날 때 하단 카드의 윗면은 1.3.61에서 55 CSS px 올라갔고, 1.3.62에서는 같은 자리에 머물렀습니다. 화면은 모의 GPS와 실제 보스턴 도로 타일을 조합해 캡처했습니다. 지도 출처는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)입니다.
+
+- **경로색과 테두리**　기존 25px 띠의 노란색은 직사광 노출 예상, 회색은 차폐 자료 부족이었습니다. 기본 화면에서는 경로선과 회전 화살표에 집중할 수 있습니다. 노출 표시를 켜면 최근 차폐 자료가 있는 노출 예상 구간에만 가는 황갈색 점선이 붙습니다. 역광 위험은 기존 경로색과 범례에서 확인할 수 있습니다.
+- **지도 출처**　일반 지도에서는 첫 화면에 전체 출처를 보여 주고 주행 중에는 왼쪽 아래 **ⓘ**로 접습니다. 대체 도로 지도와 위성 사진에서는 각각 OpenStreetMap과 Esri를 함께 표시합니다. 버튼을 누르면 현재 사용 중인 지도 공급자의 링크가 열립니다.
+- **실제 주행 확인**　햇빛이 강한 낮에 인접한 골목 두 개를 미리 구별할 수 있는지, 가로 거치 상태에서도 일시적인 알림이 시선을 가리지 않는지 확인할 항목입니다.
+
+JavaScript 테스트 494개와 브라우저 테스트 352개, Android 단위 테스트와 린트가 통과했습니다. [검증 및 배포 기록](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/48842166192)
 
 ### 1.3.61 주소창과 자동 주행
 
@@ -143,13 +159,13 @@ Boylston Street에서 좌회전하고 95m 뒤 Lee Street에서 우회전하는 �
 
 1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SolarLessNavi-1.3.61.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.62/SolarLessNavi-1.3.62.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 주소창 위 가운데 막대를 눌러 지도를 둘러보세요. 목적지 없이 바로 출발하려면 **자유 주행**을 누릅니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.62/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.62/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -532,7 +548,7 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.61](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.61/SolarLessNavi-1.3.61.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.61)
+**[Download the signed Android APK · 1.3.62](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.62/SolarLessNavi-1.3.62.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.62)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
