@@ -52,6 +52,7 @@ test('near-road exclusion contains a car buffer and bounds route analysis',()=>{
 
 test('road styling distinguishes streets, preserves paths and fully restores the provider style',()=>{
     const layers=[{id:'background',type:'background'},
+        {id:'road_service_track_casing',type:'line','source-layer':'transportation',paint:{'line-color':'#cfcdca'}},
         ...['road_minor','road_minor_casing','road_trunk_primary_casing','road_motorway_casing','road_path_pedestrian'].map(id=>({id,type:'line','source-layer':'transportation'}))];
     const paint=new Map(),map={getStyle:()=>({layers}),getLayer:id=>layers.find(l=>l.id===id),
         getPaintProperty:(id,key)=>paint.get(id+key),
@@ -60,6 +61,7 @@ test('road styling distinguishes streets, preserves paths and fully restores the
     const light=id=>map.getPaintProperty(id,id==='background'?'background-color':'line-color');
     assert.equal(light('background'),'#DCE1E7');assert.equal(light('road_minor'),'#F5F7FA');
     assert.equal(light('road_minor_casing'),'#64748B');assert.equal(light('road_motorway_casing'),'#1E293B');
+    assert.deepEqual(light('road_service_track_casing'),['case',['==',['get','class'],'service'],'#64748B','#cfcdca']);
     assert.equal(light('road_trunk_primary_casing'),'#3B495E');assert.equal(light('road_path_pedestrian'),undefined);
     nav.style(map,true);assert.equal(light('background'),'#0F141B');assert.equal(light('road_minor'),'#354356');
     nav.style(map,true,false);assert.equal(paint.size,0);

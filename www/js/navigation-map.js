@@ -84,9 +84,15 @@
         minor:['#F5F7FA','#64748B'], major:['#FFFFFF','#3B495E'], motorway:['#FFFFFF','#1E293B']};
     const night = {land:'#0F141B', park:'#13201B', water:'#0D2238', building:'#18202B',
         minor:['#354356','#090D12'], major:['#46566B','#070A0E'], motorway:['#566980','#070A0E']};
-    function roadPaint(id,palette) {
+    function roadPaint(layer,palette) {
+        const id=layer.id;
         // Keep the provider's bridge/tunnel order, dashed paths, railways and zoom-dependent widths.
-        if (!/^(road|highway|bridge|tunnel)_/.test(id) || /rail|path|pedestrian|pier|steps|track/.test(id)) return null;
+        if (!/^(road|highway|bridge|tunnel)_/.test(id)) return null;
+        // Liberty draws service roads and unpaved tracks in the same layer.
+        if(id.includes('service_track') && typeof layer.paint?.['line-color']==='string'){
+            return ['case',['==',['get','class'],'service'],palette.minor[id.includes('casing')?1:0],layer.paint['line-color']];
+        }
+        if (/rail|path|pedestrian|pier|steps|track/.test(id)) return null;
         const rank = /motorway/.test(id) ? 'motorway' : /primary|secondary|trunk|tertiary|major|link/.test(id) ? 'major' :
             /street|minor|residential|service/.test(id) ? 'minor' : null;
         return rank ? palette[rank][id.includes('casing') ? 1 : 0] : null;
@@ -143,7 +149,7 @@
             }
             if(layer.type==='fill'&&source==='building')setPaint(layer.id,'fill-opacity',.45);
             if(layer.type==='line'&&source==='transportation'){
-                const color=roadPaint(layer.id,palette);
+                const color=roadPaint(layer,palette);
                 if(color)setPaint(layer.id,'line-color',color);
             }
         }
