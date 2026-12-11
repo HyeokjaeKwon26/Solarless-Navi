@@ -5701,7 +5701,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'stop':requestStop(c.query);break;
                 case 'cancel':stopQuoteCancel?.();journeyControls.alternatives.clear();break;
                 case 'skip':if(TripTools.get()?.pending.length)document.getElementById('btn-next-stop').click();else message('경유지가 없습니다.','No stops to skip.');break;
-                case 'repeat':TTSVoice.speak(['banner-dist','banner-desc','banner-road'].map(id=>document.getElementById(id).innerText).filter(Boolean).join(' '),true);break;
+                case 'repeat': {
+                    const reliable=lastGpsPosition && !isFreeDriveMode && !liveDestinationBackup && !drivingFixRejected &&
+                        !offRouteEvidence.confirmed && !navigationRouteNeedsReliableOrigin &&
+                        Date.now()-lastReliableFixAt<=10000 && navigationRouteProgress.result?.isSnapped;
+                    const turn=reliable && findNextManeuver(lastGpsPosition.lat,lastGpsPosition.lng);
+                    if(turn && turn.type!=='arrive')TTSVoice.announceTurnManeuver(turn,turn.distanceFromCar,lastNavigationSpeedKmh,true);
+                    else TTSVoice.speak(ko?'현재 다시 들을 회전 안내가 없습니다.':'No current turn instruction to repeat.',true);
+                    break;
+                }
                 case 'mute':if(c.value!==TTSVoice.isMuted())document.getElementById('btn-toggle-voice').click();break;
                 case 'recenter':document.getElementById('btn-recenter-gps').click();break;
                 case 'zoom':if(drivingView?.active())drivingView.zoom(c.delta);else map.setZoom(Math.min(20,Math.max(3,map.getZoom()+c.delta)));break;

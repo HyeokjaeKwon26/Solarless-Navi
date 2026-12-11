@@ -2925,6 +2925,35 @@ test('junction diagram follows two signed turns, preserves map space and yields 
     expect(state.errors).toEqual([]);
 });
 
+test('repeat guidance speaks decimal miles in the chosen language from the current route',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await captureJourneyControls(page);
+    await page.route('**/route/v1/driving/**',async r=>{
+        const [start,end]=decodeURIComponent(new URL(r.request().url()).pathname).split('/').pop().split(';').map(s=>s.split(',').map(Number));
+        const turn=[start[0],start[1]+965.6064/111195],geometry=coordinates=>({type:'LineString',coordinates});
+        const step=(type,name,points,distance,modifier)=>({name,mode:'driving',distance,duration:distance/10,geometry:geometry(points),
+            maneuver:{type,modifier,location:points[0]},intersections:[]});
+        const steps=[step('depart','Main Street',[start,turn],966),step('turn','Lee St.',[turn,end],450,'right'),step('arrive','Lee St.',[end,end],0)];
+        await r.fulfill({json:{code:'Ok',waypoints:[{location:start},{location:end}],routes:[{distance:1416,duration:142,
+            geometry:geometry([start,turn,end]),legs:[{distance:1416,duration:142,steps}]}]}});
+    });
+    await page.goto('./');await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return journeyTestApi.state().snapped;})).toBe(true);
+    await page.evaluate(()=>{
+        window.repeated=[];
+        NavigationUnits.setPreference('imperial');
+        window.Capacitor={Plugins:{VoiceInput:{recognize:async()=>({text:'안내 다시'})},
+            Pip:{speakFocused:async req=>{repeated.push(req);return {accepted:true};}}}};
+    });
+    for(const [language,expected] of [['ko-KR','영 점 육 마일'],['en-US','zero point six miles']]){
+        await page.evaluate(lang=>{TTSVoice.setLanguage(lang);testGps.emit({heading:0});},language);
+        await page.locator('#drive-mic').click();
+        await expect.poll(()=>page.evaluate(()=>repeated.at(-1)?.text)).toContain(expected);
+        expect(await page.evaluate(()=>repeated.at(-1).segments.map(s=>s.text).join(''))).toContain('Lee Street');
+    }
+    expect(state.errors).toEqual([]);
+});
+
 test('taking the unselected fork starts recovery before the normal 45 metre margin and holds old turns',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,junctionExample:true,initialSpeed:10});
     await captureJourneyControls(page);

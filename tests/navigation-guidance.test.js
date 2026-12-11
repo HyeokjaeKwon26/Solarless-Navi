@@ -211,6 +211,21 @@ test('turn speech respects selected units and glare speech does not invent dista
     assert.match(v.spoken.at(-1), /300 meters/);
 });
 
+test('manual repeat uses the active speech language and spells 0.6 miles even outside the automatic preview', async () => {
+    const v=voice();
+    v.units.setCountry('US');
+    v.api.setLanguage('ko-KR');
+    v.api.announceTurnManeuver(turn,965.6064,35);
+    await flush();
+    assert.equal(v.spoken.length,0);
+    for(const language of ['ko-KR','en-US']){
+        v.api.setLanguage(language);
+        v.api.announceTurnManeuver(turn,965.6064,35,true);
+        await flush();
+        assert.match(v.spoken.at(-1),language==='ko-KR'?/영 점 육 마일/:/zero point six miles/);
+    }
+});
+
 test('highway turn preview starts earlier than city guidance', async () => {
     const v = voice();
     v.api.announceTurnManeuver(turn, 650, 30);
