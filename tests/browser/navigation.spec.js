@@ -2905,7 +2905,8 @@ test('junction diagram follows two signed turns, preserves map space and yields 
         const day=getComputedStyle(path).stroke;
         document.body.classList.add('night-ui'); return [day,getComputedStyle(path).stroke];
     });
-    expect(active).toBe('rgb(3, 105, 161)');expect(night).toBe('rgb(56, 189, 248)');
+    expect(active).toBe('rgb(11, 87, 208)');expect(night).toBe('rgb(47, 149, 255)');
+    await expect(diagram.locator('.junction-outline')).toHaveCount(2);
     await page.evaluate(()=>{const box=document.querySelector('#junction-schematic');box.hidden=true;});
     expect((await banner.boundingBox()).height).toBe(day.height);
     await page.setViewportSize({width:320,height:740});await expect(diagram).toBeHidden();
@@ -2921,6 +2922,44 @@ test('junction diagram follows two signed turns, preserves map space and yields 
     await page.locator('#banner-dist').evaluate(el=>{el.style.fontSize='68px';});
     await expect(diagram).toBeHidden();
     await expect.poll(()=>page.evaluate(()=>{testGps.emit({accuracy:200});return document.getElementById('junction-schematic').hidden;})).toBe(true);
+    expect(state.errors).toEqual([]);
+});
+
+test('taking the unselected fork starts recovery before the normal 45 metre margin and holds old turns',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,junctionExample:true,initialSpeed:10});
+    await captureJourneyControls(page);
+    await page.goto('./');await selectDestination(page,'Alpha');
+    await page.locator('#btn-map-start-nav').click();
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return journeyTestApi.state().snapped;})).toBe(true);
+    await expect(page.locator('#route-summary-box')).toHaveAttribute('aria-busy','false');
+    const requested=[];
+    let finish;
+    const gate=new Promise(resolve=>{finish=resolve;});
+    await page.route('**/route/v1/driving/**',async route=>{
+        requested.push(decodeURIComponent(new URL(route.request().url()).pathname).split('/').pop().split(';')[0]);
+        await gate;
+        await route.fallback();
+    });
+    try{
+        await page.evaluate(()=>{
+            const wall=Date.now.bind(Date);
+            let elapsed=0;
+            Date.now=()=>wall()+elapsed;
+            window.northFix=north=>{
+                elapsed+=1000;
+                testGps.emit({latitude:42.36+north/111195,longitude:-71.07,heading:0,speed:10,accuracy:5});
+            };
+        });
+        // The route turns left at 65 m. Continue north on its permitted straight arm.
+        for(const north of [10,20,30,40,50,60,70,80,90,100])await page.evaluate(n=>northFix(n),north);
+        await expect.poll(()=>requested.length).toBeGreaterThan(0);
+        const lat=Number(requested[0].split(',')[1]);
+        expect((lat-42.36)*111195-65).toBeLessThan(45);
+        expect((lat-42.36)*111195-65).toBeGreaterThan(9);
+        await page.evaluate(()=>northFix(110));
+        await expect(page.locator('#junction-schematic')).toBeHidden();
+        await expect(page.locator('#banner-desc')).toContainText('turn guidance paused');
+    }finally{finish();}
     expect(state.errors).toEqual([]);
 });
 

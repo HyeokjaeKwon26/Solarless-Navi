@@ -196,10 +196,10 @@ test('turn speech respects selected units and glare speech does not invent dista
     const v = voice();
     v.units.setCountry('US');
     v.api.announceTurnManeuver(turn, 295, 60); await flush();
-    assert.match(v.spoken.at(-1), /0.2 miles/);
+    assert.match(v.spoken.at(-1), /zero point two miles/);
     v.api.setLanguage('ko-KR'); v.advance(7000);
     v.api.announceTurnManeuver({...turn,sequence:2},295,60); await flush();
-    assert.match(v.spoken.join(''), /0.2마일/);
+    assert.match(v.spoken.join(''), /영 점 이 마일/);
     v.api.setLanguage('en-US'); v.advance(7000);
     v.api.announceTurnManeuver({...turn,sequence:3,following:{type:'turn',modifier:'left',distanceAfter:90}},40,40); await flush();
     assert.match(v.spoken.at(-1), /Then in 300 feet/);

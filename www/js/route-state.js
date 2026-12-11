@@ -481,6 +481,35 @@
 
     // Use elapsed evidence, not GPS frequency: native GPS can send four fixes
     // per second. Accuracy is subtracted before testing road separation.
+    function observeFork(previous, choice, fix) {
+        const {lat,lng,accuracy,speedKmh,timestamp,distanceMeters}=fix;
+        if(fix.uncertain || ![lat,lng,accuracy,speedKmh,timestamp,distanceMeters].every(Number.isFinite) ||
+            accuracy<=0 || accuracy>18 || speedKmh<8)return null;
+        let state=previous;
+        if(state && (timestamp<=state.last || timestamp-state.last>3500 || timestamp-state.armed>25000))state=null;
+        function relative(node) {
+            const x=(lng-node.location[0])*111195*Math.cos(lat*Math.PI/180),y=(lat-node.location[1])*111195;
+            return {r:Math.hypot(x,y),angle:Math.atan2(x,y)*180/Math.PI};
+        }
+        const diff=(a,b)=>(a-b+540)%360-180;
+        if(choice && choice.reach>=25 && fix.matched){
+            const p=relative(choice);
+            if(p.r>=8 && p.r<=60 && Math.abs(diff(p.angle,(choice.incoming+180)%360))<=23)
+                return {choice,last:timestamp,armed:timestamp,count:0};
+        }
+        if(!state)return null;
+        const p=relative(state.choice);
+        if(p.r>state.choice.reach)return null;
+        const arm=state.choice.arms.reduce((best,a)=>Math.abs(diff(p.angle,a))<Math.abs(diff(p.angle,best))?a:best);
+        const separation=Math.abs(diff(arm,state.choice.out));
+        const error=Math.abs(diff(p.angle,arm));
+        const movedOut=distanceMeters>Math.max(9,accuracy*1.35) && p.r>=14 &&
+            error<=Math.min(18,separation*.38) && p.r*Math.sin(error*Math.PI/180)<=Math.max(5,accuracy);
+        const continuous=movedOut && state.arm===arm && state.count>0 && p.r>state.range+0.3;
+        const since=continuous?state.since:timestamp;
+        const count=movedOut?(continuous?state.count+1:1):0;
+        return {...state,last:timestamp,arm,range:p.r,since,count,confirmed:count>=2&&timestamp-since>=1000};
+    }
     function evaluateOffRoute(state = {}, sample = {}) {
         const now = Number(sample.timestamp);
         const distance = Number(sample.distanceMeters);
@@ -495,7 +524,7 @@
             Number.isFinite(state.lastAt) && now > state.lastAt && now - state.lastAt <= 5000;
         const since = outside ? (continuous ? state.since : now) : null;
         const count = outside ? (continuous ? state.count + 1 : 1) : 0;
-        const confirmed = outside && count >= 3 && now - since >= 2000;
+        const confirmed = (reliable && sample.forkConfirmed===true && !parked) || (outside && count >= 3 && now - since >= 2000);
         const lastAttempt = Number.isFinite(state.lastAttempt) ? state.lastAttempt : -Infinity;
         const moved=Number.isFinite(state.attemptLat)&&Number.isFinite(state.attemptLng)&&Number.isFinite(sample.lat)&&Number.isFinite(sample.lng)
             ? Math.hypot(sample.lat-state.attemptLat,(sample.lng-state.attemptLng)*Math.cos(sample.lat*Math.PI/180))*111195 : Infinity;
@@ -537,7 +566,7 @@
     return {
         evaluateOffRoute,
         canConfirmArrival,
-        maneuverLaneGuidance,
+        maneuverLaneGuidance, observeFork,
         createRouteRequestKey,
         isRouteRequestKeyCurrent,
         inverseRotateScreenDelta,

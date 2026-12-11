@@ -25,13 +25,19 @@
     }
     function arrowData(model,turn,reliable){
         const data=empty();if(!reliable||!turn||turn.type==='arrive'||!(turn.distanceFromCar>=0&&turn.distanceFromCar<=500))return data;
-        for(const [i,t] of [turn,turn.following?.distanceAfter<=180?turn.following:null].entries()){
+        const gap=turn.following?.distanceAfter;
+        const chain=gap>=8&&gap<=180;
+        for(const [i,t] of [turn,chain?turn.following:null].entries()){
             if(!t)continue;const progress=Number.isFinite(t.progressMeters)?t.progressMeters:turn.progressMeters+t.distanceAfter;if(!Number.isFinite(progress))continue;
-            const points=slice(model,Math.max(0,progress-35),progress+35);if(points.length<2)continue;
+            const fork=/fork|ramp/.test(t.type);
+            const before=i===1?Math.min(35,gap*.38):35;
+            const after=i===0&&chain?Math.min(35,gap*.38):fork?55:35;
+            const points=slice(model,Math.max(0,progress-before),progress+after);if(points.length<2)continue;
             data.features.push({type:'Feature',properties:{following:i===1},geometry:{type:'LineString',coordinates:points}});
             const end=points.at(-1),prev=points.at(-2),length=meters(prev,end);if(length<.1)continue;
             const dx=(end[0]-prev[0])*Math.cos(end[1]*Math.PI/180)*111195/length,dy=(end[1]-prev[1])*111195/length;
-            data.features.push({type:'Feature',properties:{following:i===1},geometry:{type:'LineString',coordinates:[offset(end,-dx*13-dy*7,-dy*13+dx*7),end,offset(end,-dx*13+dy*7,-dy*13-dx*7)]}});
+            const tip=Math.min(13,after*.75),wing=tip*.53;
+            data.features.push({type:'Feature',properties:{following:i===1},geometry:{type:'LineString',coordinates:[offset(end,-dx*tip-dy*wing,-dy*tip+dx*wing),end,offset(end,-dx*tip+dy*wing,-dy*tip-dx*wing)]}});
         }return data;
     }
     function corridor(segments,index,position){
@@ -173,7 +179,7 @@
         const serialized=new Map();
         const setData=(id,data)=>{const json=JSON.stringify(data);if(serialized.get(id)===json)return;serialized.set(id,json);map.getSource(id).setData(data);};
         map.addLayer({id:'nav-shade',type:'line',source:'nav-shade',layout:{'line-cap':'butt','line-join':'round'},paint:{'line-width':14,'line-dasharray':[.75,1.25],'line-color':options.dark?'#F59E0B':'#C2590A'}},before);
-        for(const [id,width,color] of [['nav-arrow-casing',10,'#0f172a'],['nav-arrow',6,'#ffffff']])map.addLayer({id,type:'line',source:'nav-arrows',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':width}});
+        for(const [id,width,color] of [['nav-arrow-casing',10,'#0f172a'],['nav-arrow',6,'#ffffff']])map.addLayer({id,type:'line',source:'nav-arrows',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':['case',['==',['get','following'],true],width-2,width]}});
         map.addLayer({id:'nav-arrival-gap',type:'line',source:'nav-arrival',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#f8fafc','line-width':3,'line-dasharray':[2,2]}});
         map.addLayer({id:'nav-arrival',type:'circle',source:'nav-arrival',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':['match',['get','kind'],'end',7,11],'circle-color':['match',['get','kind'],'entrance','#22c55e','pin','#fbbf24','#38bdf8'],'circle-stroke-color':'#0f172a','circle-stroke-width':3}});
         const building=(map.getStyle().layers||[]).find(l=>l['source-layer']==='building');

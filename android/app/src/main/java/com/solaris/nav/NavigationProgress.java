@@ -82,6 +82,8 @@ final class NavigationProgress {
         }
         return low;
     }
+    boolean positionAmbiguous(){return uncertain;}
+    double matchedOffset;
     double match(double lon, double lat, double accuracy, double heading, double speed, long at, long now) {
         if (!finite(lon) || !finite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || !finite(speed) || speed < 0 || !finite(accuracy) || accuracy <= 0 || accuracy > 35 || now - at > 10000 || at - now > 2000 || at <= lastAt || (pending >= 0 && at <= pendingAt)) return Double.NaN;
         boolean continuous = last >= 0 && at - lastAt <= 15000;
@@ -127,7 +129,7 @@ final class NavigationProgress {
                 pending = progress; pendingAt = at; return Double.NaN;
             }
         }
-        uncertain = false; pending = -1;
+        uncertain = false; pending = -1; matchedOffset=bestDistance;
         last = progress; lastAt = at;
         history.add(new double[]{lon,lat,at,progress,accuracy,travelled});
         while (history.size()>32) history.remove(0);

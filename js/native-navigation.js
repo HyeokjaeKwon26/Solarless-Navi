@@ -17,21 +17,21 @@
         pending = route; pendingPresentation = presentation;
         const model = root.NavigationGuidance.model(route);
         const turns = model.maneuvers.map((m, index) => {
-            const road = root.NavigationGuidance.roadLabel(m, language.startsWith('ko'));
-            let action = root.TTSVoice.getManeuverText(m.type, m.modifier);
-            if (m.exit && /roundabout|rotary/.test(m.type)) action += language.startsWith('ko') ? `, ${m.exit}번째 출구` : `, take exit ${m.exit}`;
-            const text = road ? (language.startsWith('ko') ? `${road} 방면 ${action}입니다.` : `${action} toward ${road}.`) : action;
-            const next = model.maneuvers[index + 1];
-            const compact = turn => {
-                const label = root.NavigationGuidance.shortRoad(turn, language.startsWith('ko'));
-                const action = root.TTSVoice.getManeuverText(turn.type, turn.modifier);
-                const text = label ? (language.startsWith('ko') ? `${label} 방면 ${action}입니다.` : `${action} toward ${label}.`) : action;
-                return { text, segments: root.NavigationGuidance.speechSegments(text, language, [turn.name, turn.ref]) };
-            };
-            const following = next && next.type !== 'arrive' ? { distanceAfter: Math.max(0, next.progressMeters - m.progressMeters), ...compact(next) } : null;
-            return { type: m.type, progressMeters: m.progressMeters, text, execute: /roundabout|rotary/.test(m.type) ? {text,segments:root.NavigationGuidance.speechSegments(text,language,[m.name,m.ref,m.destinations])} : compact(m),
-                complex: root.NavigationGuidance.complexTurn({...m,following}), following,
-                segments: root.NavigationGuidance.speechSegments(text, language, [m.name, m.ref, m.destinations]) };
+            const evidence=root.JunctionPreview?.cuesFor(model,m,root.RoadPack?.graph);
+            const make=turn=>root.NavigationGuidance.voiceCue(turn,language,root.TTSVoice.getManeuverText,turn===m?evidence:undefined);
+            const names=turn=>[turn.name,turn.ref,turn.destinations];
+            const plan=make(m);
+            const parts=(text,turn)=>root.NavigationGuidance.speechSegments(text,language,names(turn));
+            const expanded=(text,turn)=>text&&parts(text,turn).map(p=>p.text).join('');
+            const next=model.maneuvers[index+1];
+            let following=null;
+            if(next&&next.type!=='arrive'){
+                const text=make(next).basic;
+                following={distanceAfter:Math.max(0,next.progressMeters-m.progressMeters),text:expanded(text,next),segments:parts(text,next)};
+            }
+            return {type:m.type,progressMeters:m.progressMeters,text:expanded(plan.basic,m),segments:parts(plan.basic,m),
+                prepare:expanded(plan.prepare,m),pass:expanded(plan.pass,m),passGap:plan.passGap,lane:plan.lane,following,
+                complex:root.NavigationGuidance.complexTurn({...m,following}),branch:root.JunctionPreview?.choice(model,m)};
         });
         plugin().setGuidanceRoute({ route: { revision: nextRevision(), coordinates: model.coordinates, turns, language, unitSystem, muted,
             destination: options.destination || model.coordinates.at(-1), avoidTolls: options.avoidTolls === true,

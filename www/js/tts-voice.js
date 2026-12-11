@@ -25,8 +25,10 @@ window.TTSVoice = (function () {
     let currentTurnKey="",activeSpeechTurnKey="";
     let turnUpdateBarrier=Promise.resolve();
     const spokenDistance = meters => window.NavigationUnits.distance(meters, { speech: true, language: currentLang });
+    let newRouteNotice=false,uncertainSince=null,uncertainSpoken=false;
 
     function resetGuidance() {
+        newRouteNotice=false;uncertainSince=null;uncertainSpoken=false;
         guidancePaused = false;
         currentTurnKey="";activeSpeechTurnKey="";
         glareEpisodes?.reset();nearTurnUntil=0;
@@ -378,6 +380,7 @@ window.TTSVoice = (function () {
 
     // Announce each maneuver phase once; speed changes cannot replay an older phase.
     function announceTurnManeuver(maneuver, distanceMeters, speedKmh = 0) {
+        uncertainSince=null;uncertainSpoken=false;
         const nextKey=maneuver&&maneuver.type!=='arrive'&&Number.isFinite(distanceMeters)&&distanceMeters>=-8 ? `${maneuver.sequence ?? ''}|${maneuver.location}|${maneuver.type}|${maneuver.modifier}` : '';
         if(nextKey!==currentTurnKey){
             currentTurnKey=nextKey;
@@ -388,44 +391,34 @@ window.TTSVoice = (function () {
         const now = Date.now();
         guidancePaused = false;
         const limits = window.NavigationGuidance.thresholds(speedKmh, maneuver);
-        const stage = distanceMeters <= limits.execute ? 3 : distanceMeters <= limits.prepare ? 2 : distanceMeters <= limits.preview ? 1 : 0;
+        const stage = distanceMeters <= limits.execute ? 3 : distanceMeters <= limits.prepare ? 2 : distanceMeters <= limits.preview || newRouteNotice ? 1 : 0;
         if(stage>=2)nearTurnUntil=now+2000;
         if (!stage) return;
         const key = `${maneuver.sequence ?? ''}|${maneuver.location}|${maneuver.type}|${maneuver.modifier}`;
-        if ((spokenStages.get(key) || 0) >= stage) return;
+        const gap=maneuver.cue?.passGap;
+        const pass=maneuver.ordinalReliable && distanceMeters>gap+6 && distanceMeters<gap+45;
+        const milestone=stage*2+(stage===2&&pass?1:0);
+        if ((spokenStages.get(key) || 0) >= milestone) return;
         // A newly reached close turn can supersede the prior turn's cooldown.
         if (stage !== 3 && now - lastTurnAnnounceTime < 2500) return;
-        spokenStages.set(key, stage);
+        spokenStages.set(key, milestone);
         if (spokenStages.size > 128) spokenStages.delete(spokenStages.keys().next().value);
         lastTurnAnnounceTime = now;
         const isKo = currentLang.startsWith('ko');
-        let turn = getManeuverText(maneuver.type, maneuver.modifier);
-        if (maneuver.exit && /roundabout|rotary/.test(maneuver.type)) {
-            turn += isKo ? `, ${maneuver.exit}번째 출구` : `, take exit ${maneuver.exit}`;
-        }
-        const road = stage === 3 ? window.NavigationGuidance.shortRoad(maneuver, isKo) : window.NavigationGuidance.roadLabel(maneuver, isKo);
-        const dist = spokenDistance(distanceMeters);
-        const action = road ? (isKo ? `${road} 방면 ${turn}` : `${turn} toward ${road}`) : turn;
-        let message = isKo
-            ? (stage === 3 ? `곧 ${action}입니다.` : stage === 2 ? `잠시 후 ${action}입니다.` : `${dist} 앞에서 ${action}입니다.`)
-            : (stage === 3 ? `${action} ahead.` : stage === 2 ? `Shortly, ${action}.` : `In ${dist}, ${action}.`);
-        const lane=window.DriveAssist?.laneAdvice(maneuver);
-        if(stage===2&&lane&&lane.valid.length===1&&distanceMeters>70&&maneuver.lanes.total<=6){
-            message+=isKo?' 왼쪽에서 '+lane.valid[0]+'번째 차로입니다.':' Use lane '+lane.valid[0]+' from the left.';
-        }
-        const following = maneuver.following;
-        if (stage >= 2 && following && following.distanceAfter <= 180) {
-            const nextRoad = window.NavigationGuidance.shortRoad(following, isKo);
-            const nextTurn = getManeuverText(following.type, following.modifier) + (nextRoad ? (isKo ? `, ${nextRoad} 방면` : ` toward ${nextRoad}`) : '');
-            message += isKo ? ` 이어서 ${spokenDistance(following.distanceAfter)} 후 ${nextTurn}입니다.`
-                : ` Then in ${spokenDistance(following.distanceAfter)}, ${nextTurn}.`;
-        }
-        speak(message, true, null, 2, [maneuver.name, maneuver.ref, maneuver.destinations, following?.name, following?.ref],{turnKey:key});
+        const guidance=window.NavigationGuidance;
+        const plan=guidance.voiceCue(maneuver,currentLang,getManeuverText,maneuver.cue);
+        const next=maneuver.following;
+        const following=next&&{basic:guidance.voiceCue(next,currentLang,getManeuverText).basic,distanceAfter:next.distanceAfter};
+        let message=guidance.voiceMessage(plan,following,stage,distanceMeters,speedKmh,isKo,spokenDistance,maneuver.ordinalReliable);
+        if(newRouteNotice){message=(isKo?'새 경로입니다. ':'New route. ')+message;newRouteNotice=false;}
+        speak(message,true,null,2,[maneuver.name,maneuver.ref,maneuver.destinations,next?.name,next?.ref],{turnKey:key});
     }
 
     function preview() {
-        const message = currentLang.startsWith('ko') ? '잠시 후 Lee St.에서 우회전하세요. 이어서 Harvard Ave. 방면으로 좌회전하세요.'
-            : 'Shortly, turn right onto Lee St. Then turn left toward Harvard Ave.';
+        const imperial=window.NavigationUnits?.system()==='imperial';
+        const d=window.NavigationUnits?.distance(imperial?965.6064:1600,{speech:true,language:currentLang});
+        const message = currentLang.startsWith('ko') ? (d?d+' 앞에서':'잠시 후')+' Lee St.로 우회전하세요. 이어서 Harvard Ave. 방면으로 좌회전하세요.'
+            : (d?'In '+d:'Shortly')+', turn right onto Lee St. Then turn left toward Harvard Ave.';
         return speak(message, true, null, 0, ['Lee St.', 'Harvard Ave.']);
     }
     function previewLanguage(language) {
@@ -435,6 +428,15 @@ window.TTSVoice = (function () {
     }
 
     return {
+        markNewRoute:()=>{newRouteNotice=true;},
+        uncertainPosition:()=>{
+            pauseGuidance();
+            uncertainSince??=Date.now();
+            if(!uncertainSpoken&&Date.now()-uncertainSince>=4000){
+                uncertainSpoken=true;
+                speak(currentLang.startsWith('ko')?'위치가 정확하지 않습니다. 확인되면 다시 안내합니다.':'Position uncertain. Guidance will resume when your location is clear.',true,null,2);
+            }
+        },
         resetGuidance, pauseGuidance, refreshUnits: stopSpeech, preview, previewLanguage,
         setLanguage: setLanguage,
         toggleMute: toggleMute,

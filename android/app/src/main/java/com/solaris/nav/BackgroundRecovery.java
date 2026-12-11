@@ -16,6 +16,8 @@ final class BackgroundRecovery {
         return !pending && now>=nextAttempt && count>=4 && at-since>=8000;
     }
     long begin(long now) { pending=true; nextAttempt=now+30000; return ++generation; }
+    boolean mayRequest(long now){return !pending && now>=nextAttempt;}
+    boolean pending(){return pending;}
     boolean current(long token) { return pending && generation==token; }
     boolean accepts(long token,boolean background,long requestedRevision,long currentRevision,long requestedAt,long fixAt,long now,double moved) {
         return current(token)&&background&&requestedRevision==currentRevision&&now>=requestedAt&&now-requestedAt<=30000&&

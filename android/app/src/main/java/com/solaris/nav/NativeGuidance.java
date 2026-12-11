@@ -22,6 +22,9 @@ final class NativeGuidance {
     private double[][] coordinates;
     private JSONObject snapshot;
     private final BackgroundRecovery recovery = new BackgroundRecovery();
+    private final ForkPass fork = new ForkPass();
+    private boolean resumedRoute, uncertainSpoken;
+    private long uncertainSince;
     private final java.util.concurrent.ExecutorService routing = Executors.newSingleThreadExecutor();
     private Location latest;
     private long lastRecoveryCheck, arrivalSince;
@@ -91,7 +94,7 @@ final class NativeGuidance {
             }
         }
         progress=candidateProgress; this.coordinates=points; this.snapshot=snapshot; recovery.reset(); arrived=false; arrivalSince=0;
-        turns = candidateTurns; phases = new int[turns.length()];
+        turns = candidateTurns; phases = new int[turns.length()];fork.reset();resumedRoute=false;uncertainSince=0;uncertainSpoken=false;
         lastLocationAt = 0; uncertain = false;
         language = snapshot.optString("language", "en-US");
         unitSystem = "imperial".equals(snapshot.optString("unitSystem")) ? "imperial" : "metric";
@@ -109,7 +112,7 @@ final class NativeGuidance {
             catch (IOException e) { if (out != null) file.failWrite(out); }
         });
     }
-    synchronized void setBackground(boolean value) { if (background && !value) { NavigationSpeech.get(context).stop(); recovery.reset(); } background = value; }
+    synchronized void setBackground(boolean value) { if (background && !value) { NavigationSpeech.get(context).stop(); recovery.reset();fork.reset(); } background = value; }
     synchronized JSONObject recoveryState() throws JSONException {
         JSONObject result=new JSONObject().put("revision",revision).put("arrived",arrived);
         if(snapshot!=null&&snapshot.has("rawRoute"))result.put("route",snapshot.getJSONObject("rawRoute")).put("destination",snapshot.optJSONArray("destination"))
@@ -164,16 +167,37 @@ final class NativeGuidance {
         }
         double at = progress.match(location.getLongitude(), location.getLatitude(), location.hasAccuracy() ? location.getAccuracy() * 1.62 : Double.NaN,
             location.hasBearing() ? location.getBearing() : Double.NaN, speed, location.getTime(), now);
-        if (!NavigationProgress.finite(at)) {
+        boolean matched=NavigationProgress.finite(at);
+        double accuracy=location.hasAccuracy()?location.getAccuracy()*1.62:Double.NaN;
+        JSONObject upcoming=null;
+        if(matched){
+            int lo=0,hi=turns.length();
+            while(lo<hi){int mid=(lo+hi)>>>1;if(turns.optJSONObject(mid).optDouble("progressMeters")<at-8)lo=mid+1;else hi=mid;}
+            JSONObject turn=turns.optJSONObject(lo);
+            if(turn!=null&&turn.optDouble("progressMeters")-at<=65)upcoming=turn.optJSONObject("branch");
+        }
+        boolean observeRecovery=!matched&&now-lastRecoveryCheck>=1000;
+        if(observeRecovery)lastRecoveryCheck=now;
+        double offset=matched?progress.matchedOffset:observeRecovery?BackgroundRecovery.distanceToPath(location.getLongitude(),location.getLatitude(),coordinates):Double.NaN;
+        boolean wrongFork=(matched||observeRecovery)&&(upcoming!=null||fork.active())&&fork.observe(upcoming,location.getLongitude(),location.getLatitude(),
+            accuracy,speed,offset,location.getTime(),progress.positionAmbiguous()||now-location.getTime()>10000||location.getTime()>now+2000);
+        if(wrongFork||(!matched&&recovery.pending())||(matched&&recovery.pending()&&offset>accuracy)){
+            if(wrongFork&&recovery.mayRequest(now))requestRecovery(location,now);
+            return;
+        }
+        if (!matched) {
             if (!uncertain) {
                 NavigationSpeech.get(context).stop();
                 java.util.Arrays.fill(phases, 0);
+                uncertainSince=now;uncertainSpoken=false;
             }
             uncertain = true; arrivalSince=0;
-            if(now-lastRecoveryCheck>=1000) {
-                lastRecoveryCheck=now;
-                double distance=BackgroundRecovery.distanceToPath(location.getLongitude(),location.getLatitude(),coordinates);
-                if(recovery.observe(distance,location.hasAccuracy()?location.getAccuracy()*1.62:Double.NaN,speed,location.getTime(),now)) requestRecovery(location,now);
+            if(observeRecovery) {
+                if(recovery.observe(offset,accuracy,speed,location.getTime(),now)) requestRecovery(location,now);
+                else if(!muted&&!uncertainSpoken&&now-uncertainSince>=4000){
+                    uncertainSpoken=true;
+                    NavigationSpeech.get(context).speak(language.startsWith("ko")?"위치가 정확하지 않습니다. 확인되면 다시 안내합니다.":"Position uncertain. Guidance will resume when your location is clear.",language,true);
+                }
             }
             return;
         }
@@ -197,25 +221,14 @@ final class NativeGuidance {
             String speechKey=revision+":"+i;
             NavigationSpeech.get(context).updateTurn(speechKey,true);
             int phase = NavigationProgress.phase(distance, speed, turn.optBoolean("complex", false));
-            if (phase <= phases[i] || (phase != 3 && now - lastVoice < 2500)) return;
-            boolean ko = language.startsWith("ko");
-            String prefix = phase == 1 ? GuidanceUnits.spokenDistance(distance, unitSystem, language) + (ko ? " 앞에서 " : " ahead, ") : (phase == 3 ? (ko ? "곧 " : "Now, ") : (ko ? "잠시 후 " : "Shortly, "));
-            JSONObject spokenTurn = phase == 3 && turn.optJSONObject("execute") != null ? turn.optJSONObject("execute") : turn;
-            String text = prefix + spokenTurn.optString("text");
-            JSONArray segments = null;
-            try {
-                segments = SpeechPlan.prepend(prefix, language, spokenTurn);
-                JSONObject next = turn.optJSONObject("following");
-                if (phase >= 2 && next != null && next.optDouble("distanceAfter", 181) <= 180 && next.optDouble("distanceAfter", -1) >= 0) {
-                    String distanceText = GuidanceUnits.spokenDistance(next.optDouble("distanceAfter"), unitSystem, language);
-                    String followingPrefix = ko ? " 이어서 " + distanceText + " 후 " : " Then in " + distanceText + ", ";
-                    text += followingPrefix + next.optString("text");
-                    JSONArray followingParts = SpeechPlan.prepend(followingPrefix, language, next);
-                    for (int part = 0; part < followingParts.length(); part++) segments.put(followingParts.get(part));
-                }
-            } catch (JSONException ignored) { }
-            if (NavigationSpeech.get(context).speakTurn(text, language, true, segments, speechKey)) {
-                phases[i] = phase; lastVoice = now;
+            if(resumedRoute && phase==0)phase=1;
+            boolean pass=ManeuverVoice.passWindow(turn,distance,location.hasBearing()&&accuracy<=10&&speed*3.6>=8);
+            int milestone=phase*2+(phase==2&&pass?1:0);
+            if (milestone<=phases[i] || (phase!=3 && now-lastVoice<2500))return;
+            String text=ManeuverVoice.message(turn,phase,distance,speed,unitSystem,language,pass);
+            if(resumedRoute)text=(language.startsWith("ko")?"새 경로입니다. ":"New route. ")+text;
+            if (NavigationSpeech.get(context).speakTurn(text,language,true,null,speechKey)) {
+                phases[i]=milestone;lastVoice=now;resumedRoute=false;
                 try { DriveJournal.get(context).append("voice", new JSONObject().put("text", text).put("source", "native-background").put("timestamp", now)); } catch (JSONException ignored) { }
             }
             return;
@@ -228,6 +241,7 @@ final class NativeGuidance {
         final double[] start={origin.getLongitude(),origin.getLatitude()},end={target.optDouble(0),target.optDouble(1)};
         if(!NavigationProgress.finite(end[0])||!NavigationProgress.finite(end[1])||Math.abs(end[0])>180||Math.abs(end[1])>85)return;
         final long token=recovery.begin(now),routeRevision=revision;
+        if(!muted)NavigationSpeech.get(context).speak(language.startsWith("ko")?"경로를 벗어났습니다. 새 경로를 찾는 중입니다.":"Off route. Finding a new route.",language,true);
         final String lang=language,units=unitSystem;
         final boolean toll=snapshot.optBoolean("avoidTolls");
         final JSONObject preference=snapshot.optJSONObject("preference");
@@ -252,7 +266,7 @@ final class NativeGuidance {
                     try {
                         result.put("destination",new JSONArray(end)).put("avoidTolls",toll).put("language",lang).put("unitSystem",units).put("preference",preference)
                             .put("revision",Math.max(revision+1,current*1000)).put("recoveredAt",current);
-                        NavigationSpeech.get(context).stop(); configure(result);
+                        NavigationSpeech.get(context).stop(); configure(result);resumedRoute=true;
                         DriveJournal.get(context).append("native-recovery",new JSONObject().put("timestamp",current).put("solarAnalysisPending",true));
                         DriveJournal.get(context).append("route",new JSONObject().put("coordinates",result.getJSONArray("coordinates")).put("maneuvers",result.getJSONArray("maneuvers")).put("distanceMeters",result.getDouble("geometryMeters")).put("nativeRecovery",true));
                     }catch(JSONException ignored) { }

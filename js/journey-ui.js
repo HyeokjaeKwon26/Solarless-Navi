@@ -57,16 +57,18 @@
             return;
         }
         const model = root.NavigationGuidance.model(route), graph = root.RoadPack?.graph, language = root.I18n.getLanguage();
-        if (!cached || cached.model !== model || cached.sequence !== turn.sequence || cached.at !== turn.progressMeters ||
+        const pass=!!(turn.ordinalReliable&&turn.distanceFromCar>turn.cue?.passGap+6&&turn.distanceFromCar<turn.cue?.passGap+45);
+        if (!cached || cached.pass!==pass || cached.model !== model || cached.sequence !== turn.sequence || cached.at !== turn.progressMeters ||
             cached.graph !== graph || cached.language !== language) {
             const layout = root.JunctionPreview.layout(model, turn, graph);
-            cached = {model, sequence:turn.sequence, at:turn.progressMeters, graph, language, kind:layout?.kind};
+            cached = {model, sequence:turn.sequence, at:turn.progressMeters, graph, language, pass, kind:layout?.kind};
             schematic.replaceChildren();
             if (layout?.kind) {
                 const label = layout.kind === 'chain' ? t('연속 회전 경로','Two successive turns') : t('교차로에서 선택한 경로','Selected route through the junction');
                 const svg = svgNode('svg', {viewBox:'0 0 96 80',role:'img','aria-label':label + t(' · 실제 차로 위치를 표시하지 않습니다',' · schematic, not lane position')});
                 for (const branch of layout.branches) drawPath(svg, branch, 'junction-arm');
                 if (layout.successor.length) drawPath(svg, layout.successor, 'junction-next', true);
+                drawPath(svg, layout.points, 'junction-outline', true);
                 drawPath(svg, layout.points, 'junction-primary', true);
                 const [cx, cy] = layout.points[0];
                 svg.append(svgNode('circle', {cx,cy,r:3.5,class:'junction-origin'}));

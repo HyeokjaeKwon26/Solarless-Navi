@@ -1700,6 +1700,7 @@ window.ShadowRouter = (function () {
             routeSteps = [];
             let cumulativeStepDist = 0;
             for (const [legIndex,leg] of rawRoute.legs.entries()) {
+                let previousStep;
                 for (const step of leg.steps || []) {
                     routeSteps.push(step);
                     const intermediateArrival = step.maneuver?.type === 'arrive' && legIndex < rawRoute.legs.length-1;
@@ -1711,10 +1712,12 @@ window.ShadowRouter = (function () {
                             exits: step.exits || null, destinations: step.destinations || null, exit: step.maneuver.exit || null,
                             distance: step.distance, duration: step.duration, cumulativeDistance: cumulativeStepDist,
                             junction: step.intersections?.[0]?.bearings ? step.intersections[0] : null,
+                            approachJunction: previousStep?.intersections?.length>1 ? previousStep.intersections.at(-1) : null,
                             lanes: window.RouteState ? window.RouteState.maneuverLaneGuidance(step) : null
                         });
                     }
                     cumulativeStepDist += Number(step.distance) || 0;
+                    previousStep=step;
                 }
             }
         }

@@ -275,5 +275,65 @@
     function voicePlan(segments, language) {
         return !segments.length ? segments : [{text:segments.map(part=>part.text).join(''),lang:language}];
     }
-    return { model, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan };
+    function voiceCue(m, language, fallback, evidence={}) {
+        const ko=language.startsWith('ko'), pick=(k,e)=>ko?k:e;
+        const right=/right/.test(m.modifier), left=/left/.test(m.modifier);
+        const side=right?pick('오른쪽','right'):left?pick('왼쪽','left'):'';
+        const road=String(m.name||m.ref||'').split(';')[0].trim(), sign=String(m.destinations||'').split(';')[0].trim();
+        const verb=right?'우회전': '좌회전';
+        let basic,prepare,pass,lane;
+        if(/roundabout|rotary/.test(m.type)){
+            basic=m.exit?pick(`회전교차로에서 ${m.exit}번째 출구로 나가세요.`,`At the roundabout, take exit ${m.exit}.`):pick('회전교차로로 진입하세요.','Enter the roundabout.');
+        }else if(m.modifier==='uturn'){
+            basic=pick('유턴하세요.','Make a U-turn.');
+        }else if(m.exits){
+            const target=sign||road;
+            basic=pick(`${m.exits}번 출구${target?', '+target+' 방면으로':'로'} 나가세요.`,`Take Exit ${m.exits}${target?' toward '+target:''}.`);
+        }else if(m.type==='fork'&&evidence.rampSide){
+            const k=evidence.rampSide>0?'오른쪽':'왼쪽',e=evidence.rampSide>0?'right':'left';
+            basic=pick('큰길로 계속 직진하세요.','Stay on the main road.');
+            prepare=pick(`${k} 진출로를 지나 큰길로 계속 가세요.`,`Stay on the main road past the ${e} ramp.`);
+        }else if((m.type==='fork'||m.type==='off ramp')&&side){
+            basic=pick(`갈림길에서 ${side} 길로 가세요.`,`At the fork, keep ${side}.`);
+            if(sign)prepare=pick(`앞 갈림길에서 ${sign} 표지판을 따라 ${side} 길로 가세요.`,`At the fork, keep ${side} toward ${sign}.`);
+        }else if(m.type==='on ramp'||m.type==='merge'){
+            basic=pick(`${road?road+' 방면으로 ':''}합류하세요.`,`Merge${side?' '+side:''}${road?' onto '+road:''}.`);
+        }else if(side){
+            basic=pick(`${road?road+' 방면으로 ':''}${verb}하세요.`,`Turn ${side}${road?' onto '+road:''}.`);
+            if(/slight|sharp/.test(m.modifier)){
+                const gentle=m.modifier.startsWith('slight');
+                basic=pick(`${road?road+' 방면으로 ':''}${side}으로 ${gentle?'완만하게':'크게'} 도세요.`,`Make a ${gentle?'slight':'sharp'} ${side}${road?' onto '+road:''}.`);
+            }
+            if(evidence.passGap)pass=pick(`첫 번째 ${side} 길은 지나고, 다음 ${road} 방면으로 ${verb}하세요.`,`Pass the first ${side}, then turn ${side} onto ${road}.`);
+        }else if(m.modifier==='straight'||m.type==='continue'||m.type==='new name'){
+            basic=pick(`${road?road+' 방면으로 ':''}계속 직진하세요.`,`Continue straight${road?' on '+road:''}.`);
+        }else{
+            const action=fallback(m.type,m.modifier);
+            basic=road?pick(`${road} 방면 ${action}입니다.`,`${action} toward ${road}.`):action;
+        }
+        const valid=m.lanes?.valid,total=m.lanes?.total;
+        if(Number.isInteger(total)&&total<=6&&valid?.length&&valid.length<total&&valid.every((n,i)=>n>=1&&n<=total&&(!i||n===valid[i-1]+1))){
+            const count=valid.length, edge=valid[0]===1?'left':valid.at(-1)===total?'right':'';
+            if(edge && count<=2){
+                const k=edge==='right'?'오른쪽':'왼쪽';
+                lane=pick(`${k} ${count===2?'두 개 ':''}차로를 이용하세요.`,count===2?`Use the ${edge} two lanes.`:`Use the ${edge} lane.`);
+            }else if(count===1)lane=pick(`왼쪽에서 ${valid[0]}번째 차로를 이용하세요.`,`Use lane ${valid[0]} from the left.`);
+        }
+        return {basic,prepare:prepare||basic,pass,passGap:evidence.passGap,lane};
+    }
+    function voiceMessage(plan,following,phase,meters,speed,ko,distanceText,ordinal=false){
+        const sentence=phase===3?plan.basic:plan.prepare;
+        const lower=s=>s[0].toLowerCase()+s.slice(1);
+        if(phase<3&&ordinal&&plan.pass&&meters>plan.passGap+6&&meters<plan.passGap+45)return plan.pass;
+        if(phase===1)return ko?`${distanceText(meters)} 앞에서 ${sentence}`:`In ${distanceText(meters)}, ${lower(sentence)}`;
+        let text=sentence;
+        if(phase===2 && meters>70 && plan.lane)text+=' '+plan.lane;
+        else if(following && following.distanceAfter<=180 && following.distanceAfter>0){
+            const soon=following.distanceAfter<=Math.max(16,Math.min(55,speed/3.6*3));
+            text+=ko?' 이어서 '+(soon?'바로 ':distanceText(following.distanceAfter)+' 더 가서 ')+following.basic:
+                ' Then '+(soon?'immediately ':'in '+distanceText(following.distanceAfter)+', ')+lower(following.basic);
+        }
+        return text;
+    }
+    return { model, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
 });

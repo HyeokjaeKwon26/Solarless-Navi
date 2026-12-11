@@ -36,18 +36,22 @@
         return direction.angle < 0 ? /left/.test(turn.modifier) : /right/.test(turn.modifier);
     }
     // Only the maneuver's own OSRM intersection can describe this choice.
-    function providerArms(j, d) {
-        if (!j || !coordinate(j.location) || roads.distance(j.location, d.center) > 5) return [];
+    function verifiedIntersection(j, d) {
+        if (!d || !j || !coordinate(j.location) || roads.distance(j.location, d.center) > 5) return false;
         const {bearings, entry} = j;
         if (!Array.isArray(bearings) || bearings.length < 2 || bearings.length > 16 ||
             !bearings.every(b => Number.isInteger(b) && b >= 0 && b < 360) ||
             !Array.isArray(entry) || entry.length !== bearings.length || !entry.every(e => typeof e === 'boolean') ||
             ![j.in, j.out].every(i => Number.isInteger(i) && i >= 0 && i < bearings.length) || j.in === j.out ||
             !entry[j.out] || Math.abs(delta(bearings[j.in], (d.incoming + 180) % 360)) > 20 ||
-            Math.abs(delta(bearings[j.out], d.outgoing)) > 20) return [];
-        return bearings.filter((_, i) => entry[i] && i !== j.in && i !== j.out);
+            Math.abs(delta(bearings[j.out], d.outgoing)) > 20) return false;
+        return true;
     }
-    function graphArms(graph, d) {
+    function providerArms(j, d) {
+        if (!verifiedIntersection(j,d)) return [];
+        return j.bearings.filter((_, i) => j.entry[i] && i !== j.in && i !== j.out);
+    }
+    function graphArms(graph, d, publicNamed=false) {
         if (!graph) return [];
         const near = graph.nearby(d.center).map(c => c.edge);
         const ids = new Set(near.flatMap(e => [[e.from, e.a], [e.to, e.b]])
@@ -59,7 +63,59 @@
         const allowed = graph.outgoing(id).filter(e => graph.permitted(arrivals[0], e));
         const chosen = allowed.filter(e => Math.abs(delta(e.heading, d.outgoing)) < 20);
         if (chosen.length !== 1) return [];
-        return allowed.filter(e => e !== chosen[0]).map(e => e.heading);
+        const others=allowed.filter(e=>e!==chosen[0] && Math.abs(delta(e.heading,(d.incoming+180)%360))>=18);
+        return publicNamed && others.some(e=>e.service||!e.name) ? [] : others.map(e=>e.heading);
+    }
+    const cues=new WeakMap();
+    function cuesFor(model,turn,graph){
+        if(!model||!turn)return {};
+        let cache=cues.get(model);
+        if(!cache||cache.graph!==graph){cache={graph,values:new Map()}; cues.set(model,cache);}
+        if(cache.values.has(turn.sequence))return cache.values.get(turn.sequence);
+        const cue={}, j=turn.approachJunction;
+        const side=/left/.test(turn.modifier)?-1:/right/.test(turn.modifier)?1:0;
+        if(graph && side && turn.type==='turn' && turn.name && coordinate(j?.location)){
+            const start=guidance.firstSegment(model.cumulative,turn.progressMeters-100);
+            for(let i=start;i<model.coordinates.length&&model.cumulative[i]<turn.progressMeters-15;i++){
+                if(roads.distance(model.coordinates[i],j.location)>3)continue;
+                const progress=model.cumulative[i],gap=turn.progressMeters-progress;
+                const d=directions(model,{location:j.location,progressMeters:progress},Math.min(12,gap/3));
+                const target=directions(model,turn,Math.min(12,gap/3));
+                if(!d||!signedTurn(turn,target)||!verifiedIntersection(turn.junction,target)||Math.abs(d.angle)>15)break;
+                const sameSide=a=>side*delta(a,d.incoming)>25 && side*delta(a,d.incoming)<135;
+                const arms=providerArms(j,d).filter(sameSide), mapped=graphArms(graph,d,true).filter(sameSide);
+                if(arms.length===1&&mapped.length===1&&Math.abs(delta(arms[0],mapped[0]))<=12)
+                    Object.assign(cue,{passGap:gap,passSide:side,passBearing:arms[0]});
+                break;
+            }
+        }
+        if(graph && turn.type==='fork'){
+            const d=directions(model,turn,15);
+            if(d&&Math.abs(d.angle)<=15){
+                const exits=providerArms(turn.junction,d);
+                const nearby=graph.nearby(d.center).map(row=>row.edge);
+                const connected=nearby.filter(e=>roads.distance(e.a,d.center)<=3);
+                const selected=connected.filter(e=>Math.abs(delta(e.heading,d.outgoing))<12);
+                if(selected.length===1&&!selected[0].ramp && exits.length===1 && graphArms(graph,d).length===1 &&
+                    connected.some(e=>e.from===selected[0].from&&e.ramp&&Math.abs(delta(e.heading,exits[0]))<10)){
+                    cue.rampSide=delta(exits[0],d.incoming)>0?1:-1;
+                }
+            }
+        }
+        cache.values.set(turn.sequence,cue);return cue;
+    }
+    // Bearings describe legal exits at this node only. Reject reversals and unresolved duplicates.
+    function choice(model,turn) {
+        if(!model?.coordinates?.length || !turn?.junction || !Number.isFinite(turn.progressMeters))return null;
+        const d=directions(model,turn,16);
+        if(!d)return null;
+        const j=turn.junction, arms=providerArms(j,d);
+        const out=j.bearings?.[j.out], incoming=(j.bearings?.[j.in]+180)%360;
+        const exits=arms.filter(a=>Math.abs(delta(a,out))>=6 && Math.abs(delta(a,(incoming+180)%360))>=18);
+        if(!exits.length)return null;
+        const next=model.maneuvers?.[turn.sequence+1];
+        const reach=Math.min(145, (next?.progressMeters??model.total)-turn.progressMeters-8);
+        return {location:j.location,incoming,out,arms:exits,reach};
     }
     function layout(model, turn, graph) {
         if (!model || model.coordinates.length < 2 || !Number.isFinite(model.total) || !Number.isFinite(turn?.progressMeters)) return null;
@@ -70,13 +126,16 @@
         const span = close ? Math.min(gap / 3, 18) : 18;
         const first = directions(model, turn, span);
         const chain = close && signedTurn(turn, first) && signedTurn(following, directions(model, following, span));
-        const selectable = first && (signedTurn(turn, first) || /fork|ramp|merge/.test(turn.type) || !turn.type);
+        const selectable = first && (signedTurn(turn, first) || /fork|ramp|merge/.test(turn.type) ||
+            (turn.junction && /turn|continue/.test(turn.type)) || !turn.type);
         const arms = !selectable ? [] :
             turn.junction ? providerArms(turn.junction, first) : graphArms(graph, first);
-        const distinct = arms.filter((angle, i) => Math.abs(delta(angle, first.outgoing)) >= 15 &&
+        const chosen=turn.junction?.bearings?.[turn.junction.out]??first?.outgoing;
+        const distinct = arms.filter((angle, i) => Math.abs(delta(angle, chosen)) >= 6 &&
             Math.abs(delta(angle, (first.incoming + 180) % 360)) >= 15 &&
-            arms.slice(0, i).every(other => Math.abs(delta(angle, other)) >= 12));
-        const start = Math.max(0, at - 40), split = chain ? at + gap / 2 : Math.min(model.total, at + 48);
+            arms.slice(0, i).every(other => Math.abs(delta(angle, other)) >= 6));
+        const pass=turn.ordinalReliable&&turn.distanceFromCar>turn.cue?.passGap+6&&turn.distanceFromCar<turn.cue?.passGap+45;
+        const start = Math.max(0, at - (pass?turn.cue.passGap+24:40)), split = chain ? at + gap / 2 : Math.min(model.total, at + 48);
         const primary = routeSlice(model, start, split);
         const successor = chain ? routeSlice(model, split, Math.min(model.total, following.progressMeters + 40)) : [];
         const origin = pointAt(model, at);
@@ -85,10 +144,20 @@
             const x = (p[0] - origin[0]) * Math.cos(origin[1] * radians) * 111195, y = (p[1] - origin[1]) * 111195;
             return [x * Math.cos(heading) - y * Math.sin(heading), -x * Math.sin(heading) - y * Math.cos(heading)];
         };
-        const branches = distinct.map(angle => {
-            const relative = angle * radians - heading;
+        // Keep adjacent exits on the same side in their original order.
+        const spread={left:0,right:0};
+        const branches = distinct.map(angle=>delta(angle,chosen)).sort((a,b)=>Math.abs(a)-Math.abs(b)).map(separation => {
+            const side=separation<0?'left':'right';
+            const magnitude=Math.max(26,Math.abs(separation),spread[side]+12);
+            spread[side]=magnitude;
+            const schematicAngle=first.outgoing+Math.sign(separation)*magnitude;
+            const relative = schematicAngle * radians - heading;
             return [[0, 0], [38 * Math.sin(relative), -38 * Math.cos(relative)]];
         });
+        if(pass){
+            const [x,y]=project(pointAt(model,at-turn.cue.passGap)), relative=turn.cue.passBearing*radians-heading;
+            branches.push([[x,y],[x+30*Math.sin(relative),y-30*Math.cos(relative)]]);
+        }
         const path = primary.map(project), next = successor.map(project), all = [...path, ...next, ...branches.flat()];
         let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
         for (const [x, y] of all) {
@@ -99,5 +168,5 @@
         const fit = ([x, y]) => [+(48 + (x - (left + right) / 2) * scale).toFixed(2), +(40 + (y - (top + bottom) / 2) * scale).toFixed(2)];
         return {kind: chain ? 'chain' : branches.length ? 'branch' : null, points: path.map(fit), successor: next.map(fit), branches: branches.map(b => b.map(fit))};
     }
-    return { layout, shape: (model, turn) => layout(model, turn)?.points || null };
+    return { layout, choice, cuesFor, shape: (model, turn) => layout(model, turn)?.points || null };
 });

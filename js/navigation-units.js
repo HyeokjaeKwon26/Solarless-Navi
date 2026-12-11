@@ -32,6 +32,14 @@
         if (options.long || value >= (imperial ? 160.9344 : 1000)) {
             amount = (value / (imperial ? 1609.344 : 1000)).toFixed(1);
             unit = options.speech ? (imperial ? (ko ? '마일' : 'miles') : (ko ? '킬로미터' : 'kilometers')) : (imperial ? 'mi' : 'km');
+            if (options.speech) {
+                const words = ko ? '영 일 이 삼 사 오 육 칠 팔 구'.split(' ') : 'zero one two three four five six seven eight nine'.split(' ');
+                const [whole, tenth] = amount.split('.');
+                const integer = words[Number(whole)] || whole;
+                const spoken = tenth === '0' ? integer : integer + (ko ? ' 점 ' : ' point ') + words[Number(tenth)];
+                if (!ko && amount === '1.0') unit = imperial ? 'mile' : 'kilometer';
+                return spoken + ' ' + unit;
+            }
         } else {
             amount = imperial ? Math.round(value / 0.3048 / 10) * 10 : options.speech ? Math.round(value / 10) * 10 : Math.round(value);
             if (value > 0) amount = Math.max(imperial || options.speech ? 10 : 1, amount);
