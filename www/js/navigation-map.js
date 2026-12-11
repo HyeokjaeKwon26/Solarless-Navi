@@ -80,22 +80,33 @@
             labels.push({kind,name:name.slice(0,100),position:points.at(-1)});
         }return labels;
     }
-    const daylight = {land:'#DCE1E7', park:'#C8DEC4', water:'#A8CAE8', building:'#CCD3DC',
-        minor:['#F5F7FA','#64748B'], major:['#FFFFFF','#3B495E'], motorway:['#FFFFFF','#1E293B']};
-    const night = {land:'#0F141B', park:'#13201B', water:'#0D2238', building:'#18202B',
-        minor:['#354356','#090D12'], major:['#46566B','#070A0E'], motorway:['#566980','#070A0E']};
+    const daylight = {land:'#F1F3F4', residential:'#ECEFF1', park:'#CBEAD0', water:'#B6D9F7', building:'#E3E7EC',
+        service:['#A0AAB5','#74808C'], minor:['#7E8A97','#657281'], major:['#798593','#596675'],
+        ramp:['#748292','#5F6B7A'], motorway:['#707D8C','#536170'], bridgeEdge:'#44505E'};
+    const night = {land:'#0F141B', residential:'#131A23', park:'#13241D', water:'#0C2036', building:'#1B2430',
+        service:['#425165','#090D12'], minor:['#56677A','#090D12'], major:['#63758A','#070A0E'],
+        ramp:['#607286','#070A0E'], motorway:['#718399','#070A0E'], bridgeEdge:'#040608'};
     function roadPaint(layer,palette) {
         const id=layer.id;
         // Keep the provider's bridge/tunnel order, dashed paths, railways and zoom-dependent widths.
         if (!/^(road|highway|bridge|tunnel)_/.test(id)) return null;
-        // Liberty draws service roads and unpaved tracks in the same layer.
-        if(id.includes('service_track') && typeof layer.paint?.['line-color']==='string'){
-            return ['case',['==',['get','class'],'service'],palette.minor[id.includes('casing')?1:0],layer.paint['line-color']];
+        const casing=id.includes('casing');
+        const color=rank=>casing && id.startsWith('bridge_') ? palette.bridgeEdge : palette[rank][casing?1:0];
+        const original=layer.paint?.['line-color'];
+        // These provider layers mix driveable streets and tracks in a single draw call.
+        if(id.includes('service_track') || id==='highway_minor'){
+            if(typeof original!=='string')return null;
+            return ['match',['get','class'],'service',color('service'),'minor',color('minor'),original];
         }
         if (/rail|path|pedestrian|pier|steps|track/.test(id)) return null;
-        const rank = /motorway/.test(id) ? 'motorway' : /primary|secondary|trunk|tertiary|major|link/.test(id) ? 'major' :
+        const rank = /link/.test(id) ? 'ramp' : /motorway/.test(id) ? 'motorway' : /primary|secondary|trunk|tertiary|major/.test(id) ? 'major' :
             /street|minor|residential|service/.test(id) ? 'minor' : null;
-        return rank ? palette[rank][id.includes('casing') ? 1 : 0] : null;
+        if(!rank)return null;
+        // Dark combines ramps with the main carriageway; Liberty already has separate link layers.
+        if(id.startsWith('highway_') && !casing && (rank==='motorway'||rank==='major')){
+            return ['case',['==',['get','ramp'],1],color('ramp'),color(rank)];
+        }
+        return color(rank);
     }
     function style(map,dark,enabled=true,driving=true){
         const saved=originalStyles.get(map);
@@ -120,7 +131,7 @@
             const source=layer['source-layer'];
             if(layer.type==='background')setPaint(layer.id,'background-color',palette.land);
             if(layer.type==='fill'){
-                if(layer.id==='landuse_residential')setPaint(layer.id,'fill-color',palette.land);
+                if(layer.id==='landuse_residential')setPaint(layer.id,'fill-color',palette.residential);
                 if(source==='park'||/^(landcover_(wood|grass)|landuse_park)$/.test(layer.id))setPaint(layer.id,'fill-color',palette.park);
                 if(source==='water')setPaint(layer.id,'fill-color',palette.water);
                 if(source==='building')setPaint(layer.id,'fill-color',palette.building);
@@ -144,7 +155,7 @@
             }
             if(layer.type==='symbol'&&source==='transportation_name'&&map.getLayoutProperty(layer.id,'text-field')){
                 setPaint(layer.id,'text-opacity',1);
-                setPaint(layer.id,'text-color',dark?'#f1f5f9':'#17263b');setPaint(layer.id,'text-halo-color',dark?'#17263b':'#ffffff');setPaint(layer.id,'text-halo-width',2);
+                setPaint(layer.id,'text-color',dark?'#f1f5f9':'#1F2937');setPaint(layer.id,'text-halo-color',dark?'#17263b':'#F8FAFC');setPaint(layer.id,'text-halo-width',1.8);
                 if(!/shield/.test(layer.id))setLayout(layer.id,'text-size',['interpolate',['linear'],['zoom'],12,12,16,16,19,19]);
             }
             if(layer.type==='fill'&&source==='building')setPaint(layer.id,'fill-opacity',.45);

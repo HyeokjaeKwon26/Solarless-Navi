@@ -53,16 +53,33 @@ test('near-road exclusion contains a car buffer and bounds route analysis',()=>{
 test('road styling distinguishes streets, preserves paths and fully restores the provider style',()=>{
     const layers=[{id:'background',type:'background'},
         {id:'road_service_track_casing',type:'line','source-layer':'transportation',paint:{'line-color':'#cfcdca'}},
-        ...['road_minor','road_minor_casing','road_trunk_primary_casing','road_motorway_casing','road_path_pedestrian'].map(id=>({id,type:'line','source-layer':'transportation'}))];
+        {id:'highway_minor',type:'line','source-layer':'transportation',paint:{'line-color':'#181818'}},
+        ...['road_minor','road_minor_casing','road_trunk_primary','road_motorway','road_motorway_link',
+            'road_link','bridge_motorway_link_casing','road_path_pedestrian','highway_major_inner'].map(id=>({id,type:'line','source-layer':'transportation'})),
+        ...['landuse_residential','landuse_park'].map(id=>({id,type:'fill'}))];
     const paint=new Map(),map={getStyle:()=>({layers}),getLayer:id=>layers.find(l=>l.id===id),
         getPaintProperty:(id,key)=>paint.get(id+key),
         setPaintProperty:(id,key,v)=>v==null?paint.delete(id+key):paint.set(id+key,v)};
     nav.style(map,false);
     const light=id=>map.getPaintProperty(id,id==='background'?'background-color':'line-color');
-    assert.equal(light('background'),'#DCE1E7');assert.equal(light('road_minor'),'#F5F7FA');
-    assert.equal(light('road_minor_casing'),'#64748B');assert.equal(light('road_motorway_casing'),'#1E293B');
-    assert.deepEqual(light('road_service_track_casing'),['case',['==',['get','class'],'service'],'#64748B','#cfcdca']);
-    assert.equal(light('road_trunk_primary_casing'),'#3B495E');assert.equal(light('road_path_pedestrian'),undefined);
-    nav.style(map,true);assert.equal(light('background'),'#0F141B');assert.equal(light('road_minor'),'#354356');
+    const luminance=hex=>hex.slice(1).match(/../g).map(channel=>parseInt(channel,16)/255)
+        .map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4)
+        .reduce((sum,value,i)=>sum+value*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+    const land=light('background'),residential=map.getPaintProperty('landuse_residential','fill-color');
+    for(const id of ['road_minor','road_trunk_primary','road_motorway','road_motorway_link']){
+        assert.ok(contrast(light(id),land)>=3,id+' on land');
+        assert.ok(contrast(light(id),residential)>=3,id+' in residential areas');
+    }
+    assert.ok(contrast(light('road_motorway_link'),map.getPaintProperty('landuse_park','fill-color'))>=3);
+    assert.notEqual(light('road_motorway_link'),light('road_motorway'));
+    assert.equal(light('road_link'),light('road_motorway_link'));
+    assert.equal(light('bridge_motorway_link_casing'),'#44505E');
+    assert.deepEqual(light('road_service_track_casing'),['match',['get','class'],'service','#74808C','minor','#657281','#cfcdca']);
+    assert.equal(light('road_path_pedestrian'),undefined);
+    nav.style(map,true);
+    assert.ok(contrast(light('road_minor'),light('background'))>=3);
+    assert.deepEqual(light('highway_minor'),['match',['get','class'],'service','#425165','minor','#56677A','#181818']);
+    assert.deepEqual(light('highway_major_inner'),['case',['==',['get','ramp'],1],'#607286','#63758A']);
     nav.style(map,true,false);assert.equal(paint.size,0);
 });

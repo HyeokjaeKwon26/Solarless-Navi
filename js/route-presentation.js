@@ -5,6 +5,11 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
     const colors = Object.freeze({ glare: '#f59e0b', uncertain: '#eab308', shade: '#7c3aed', estimated: '#0e7490', normal: '#0284c7', alternative: '#64748b' });
+    const roadInk = {
+        day:{normal:'#0B57D0',edge:'#FFFFFF'}, night:{normal:'#2F95FF',edge:'#081B33'},
+        satellite:{normal:colors.normal,edge:'#FFFFFF'}
+    };
+    function guidanceInk(dark,satellite){return roadInk[satellite?'satellite':dark?'night':'day'];}
     // Only the departure comparison has a separate shielding overlay.
     const screenedColor = '#0d9488';
     function assessment(segment) {
@@ -132,6 +137,6 @@
             previewAddress: 'Preview from your selected origin · Guidance starts from current GPS.'
         };
     }
-    return { colors, screenedColor, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels,
+    return { colors, guidanceInk, screenedColor, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels,
         elapsedLabel, glareTimeline, sampleAt };
 });

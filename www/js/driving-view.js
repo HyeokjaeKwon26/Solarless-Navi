@@ -136,15 +136,17 @@
                     map.addSource('driving-alternative',{type:'geojson',data:empty()});
                     map.addLayer({id:'driving-alternative',type:'line',source:'driving-alternative',
                         paint:{'line-color':'#dc3d87','line-width':6,'line-dasharray':[2,1.4]}});
-                    const routeCasing=state.satellite?'#ffffff':theme===window.MapProvider?.OPENFREEMAP_STYLES.dark?'#081B33':'#063266';
+                    const ink=window.RoutePresentation.guidanceInk(theme===window.MapProvider?.OPENFREEMAP_STYLES.dark,state.satellite);
+                    const routeCasing=ink.edge;
+                    const routeColor=['match',['get','color'],window.RoutePresentation.colors.normal,ink.normal,['get','color']];
                     map.addSource('driving-route-ahead',{type:'geojson',data:empty()});
                     map.addLayer({id:'driving-ahead-casing',type:'line',source:'driving-route-ahead',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':10,'line-opacity':.9}});
                     for(const dashed of [false,true])map.addLayer({id:dashed?'driving-ahead-uncertain':'driving-ahead-solid',type:'line',source:'driving-route-ahead',
-                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
+                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeColor,'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
                     map.addSource('driving-route',{type:'geojson',data:empty()});
                     map.addLayer({id:'driving-route-casing',type:'line',source:'driving-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':10,'line-opacity':.9}});
                     for(const dashed of [false,true])map.addLayer({id:dashed?'driving-route-uncertain':'driving-route-solid',type:'line',source:'driving-route',
-                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
+                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeColor,'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
                     map.addSource('driving-junctions',{type:'geojson',data:empty()});
                     map.addLayer({id:'driving-junctions',type:'circle',source:'driving-junctions',paint:{'circle-radius':8,'circle-color':'#f8fafc','circle-stroke-color':'#0369a1','circle-stroke-width':3}});
                     vehicle=new gl.Marker({element:makeMarker('driving-vehicle','▲'),rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(state.position).addTo(map);

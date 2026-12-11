@@ -1033,6 +1033,8 @@ document.addEventListener('DOMContentLoaded', () => {
             zoomControl: false,
             attributionControl: false
         }).setView([initialLat, initialLng], initialZoom);
+        // Place all route edges below all colored runs, including at joins and hairpins.
+        map.createPane('routeEdge').style.zIndex = '399';
 
         // Keep Leaflet as the navigation/map interaction engine. OpenFreeMap
         // supplies the primary vector road style; a regular OSM raster layer
@@ -2229,6 +2231,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         document.body.classList.toggle('night-ui', !!darkTileLayer && targetTileLayer === darkTileLayer);
         if (currentTileLayer !== targetTileLayer) {
+            const routeInk = RoutePresentation.guidanceInk(targetTileLayer === darkTileLayer, targetTileLayer === satelliteTileLayer);
+            const mapStyle = map.getContainer().style;
+            mapStyle.setProperty('--route-road-ink', routeInk.normal);
+            mapStyle.setProperty('--route-edge-ink', routeInk.edge);
             if (currentTileLayer && map.hasLayer(currentTileLayer)) {
                 map.removeLayer(currentTileLayer);
             }
@@ -3680,10 +3686,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function drawRouteRun(run, group) {
-        return L.polyline(run.points, {
-            ...run.style, weight: 8, opacity: 0.95, lineCap: 'round', lineJoin: 'round',
-            smoothFactor: 0, interactive: false
-        }).addTo(group);
+        const common = {lineCap:'round', lineJoin:'round', smoothFactor:0, interactive:false};
+        const edge = L.polyline(run.points, {...common, pane:'routeEdge', color:'var(--route-edge-ink, #FFFFFF)', weight:11});
+        const color = run.style.color === RoutePresentation.colors.normal ? 'var(--route-road-ink, #0B57D0)' : run.style.color;
+        const line = L.polyline(run.points, {...common, ...run.style, color, weight:8});
+        return L.layerGroup([edge,line]).addTo(group);
     }
 
     function renderDynamicRemainingPath(carLat, carLng, carHeading, knownSnap = null) {
@@ -3754,7 +3761,8 @@ document.addEventListener('DOMContentLoaded', () => {
             active = dynamicRemainingLayers.get(dynamicRunStart);
         }
         const ahead = active.points.slice(segIdx - dynamicRunStart + 1);
-        active.layer.setLatLngs([[effectiveLat, effectiveLng], ...ahead]);
+        const remainingPoints = [[effectiveLat, effectiveLng], ...ahead];
+        active.layer.eachLayer(line => line.setLatLngs(remainingPoints));
 
         // 3. Dynamic remaining distance and ETA calculation
         const remDistMeters = ShadowRouter.calculateRemainingRouteDistance(
