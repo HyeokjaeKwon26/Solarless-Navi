@@ -1778,6 +1778,9 @@ test('failed vector styles switch the app to raster fallback', async ({ page }) 
     await page.goto('./');
     // A single startup failure waits for the production 12-second deadline.
     await expect(page.locator('#map-attribution-text')).not.toContainText('OpenFreeMap', {timeout:15000});
+    await page.locator('#btn-start-free-drive').click();
+    await expect(page.locator('#map-credit-required')).toBeVisible();
+    await expect(page.locator('#map-credit-required a')).toHaveText('OpenStreetMap contributors');
     await expect(page.locator('#map .leaflet-tile-loaded').first()).toBeAttached();
     expect(state.errors).toEqual([]);
 });
@@ -3029,7 +3032,7 @@ test('map upgrades render bounded buildings, route arrows, shade and arrival wit
     });
     expect(JSON.stringify(result.height)).toContain('60');expect(JSON.stringify(result.filter)).toContain('within');expect(result.errors).toEqual([]);
     await expect.poll(()=>page.evaluate(async()=>{
-        const s=mapDetailBase,segments=s.segments.map(x=>({...x,occlusionRatio:1,shadeState:'confirmed-shade',passTime:new Date().toISOString()}));
+        const s=mapDetailBase,segments=s.segments.map(x=>({...x,occlusionRatio:0,shadeState:'confirmed-clear',occlusionAt:new Date().toISOString()}));
         mapDetailUpdate({...s,details:{...s.details,shade:true},segments});return (await drivingTestMap.getSource('nav-shade').getData()).features.length;
     })).toBeGreaterThan(0);
     expect(await page.evaluate(async()=>JSON.stringify((await drivingTestMap.getSource('driving-route').getData()).features.map(f=>f.geometry.coordinates)))).toBe(result.coords);
@@ -3967,4 +3970,27 @@ test('the centered sheet handle has no visible label or box in either language o
     await expect(grip).toHaveText('');
     await grip.focus();await page.keyboard.press('Space');
     await expect(page.locator('#browse-search')).toBeFocused();
+});
+
+test('driving notices and credit disclosure leave the HUD and camera clearance in place',async({page})=>{
+    await fixtures(page);await captureJourneyControls(page);await page.goto('./');await selectDestination(page,'Alpha');
+    await page.locator('#btn-map-start-nav').click();
+    await expect(page.locator('body')).toHaveClass(/live-driving/);
+    await establishMapFix(page);
+    const toggle=page.locator('#map-credit-toggle'),text=page.locator('#map-attribution-text');
+    await expect(toggle).toHaveAccessibleName('Map credits');await expect(text).toBeHidden();
+    await expect(page.locator('#map-credit-required')).toBeHidden();
+    const geometry=()=>page.evaluate(()=>Object.fromEntries(['mobile-turn-banner','map-bottom-overlay-stack','route-summary-box','btn-map-start-nav','map-credit-toggle'].map(id=>{
+        const r=document.getElementById(id).getBoundingClientRect();return [id,[r.x,r.y,r.width,r.height].map(Math.round)];
+    })));
+    const before=await geometry();
+    await toggle.click();await expect(text).toBeVisible();expect(await geometry()).toEqual(before);
+    await toggle.press('Escape');await expect(text).toBeHidden();await expect(toggle).toBeFocused();
+    await page.evaluate(()=>{journeyTestApi.notice('Solar estimates are older than five minutes.');JourneyUI.requestState('ready');NaviUI.warning(.8,{},false);});
+    await expect(page.locator('#api-status-banner')).toBeVisible();
+    await expect(page.locator('#journey-request-status')).toBeVisible();
+    await expect(page.locator('#sun-warning')).toBeVisible();expect(await geometry()).toEqual(before);
+    await page.evaluate(()=>{JourneyUI.requestState(null);NaviUI.warning(0,{},false);});
+    await expect(page.locator('#api-status-banner')).toBeHidden({timeout:6000});
+    expect(await geometry()).toEqual(before);
 });

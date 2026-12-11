@@ -23,7 +23,7 @@
     const ATTRIBUTION = Object.freeze({
         vector: '<a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
         osm: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>',
-        satellite: 'Imagery © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>, Maxar, Earthstar Geographics &amp; GIS User Community · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
+        satellite: 'Imagery © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>, Vantor, Earthstar Geographics &amp; GIS User Community · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
     });
 
     function canUseVectorMap(maplibregl, leaflet) {
@@ -72,7 +72,7 @@
                 };
                 if(gl.isStyleLoaded())retainPlaces();else gl.once('style.load',retainPlaces);
             }
-            if(globalThis.NavigationMap&&gl){const apply=()=>{if(this._glMap===gl)globalThis.NavigationMap.style(gl,dark,globalThis.NavigationMap.settings(globalThis.localStorage).style);};if(gl.isStyleLoaded())apply();else gl.once('load',apply);}
+            if(globalThis.NavigationMap&&gl){const apply=()=>{if(this._glMap===gl)globalThis.NavigationMap.style(gl,dark,globalThis.NavigationMap.settings(globalThis.localStorage).style,!!globalThis.document?.body?.classList.contains('live-driving'));};if(gl.isStyleLoaded())apply();else gl.once('load',apply);}
             return result;
         };
         layer.onRemove = function(map) {

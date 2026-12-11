@@ -49,11 +49,9 @@
             const a=[s.p1?.[1],s.p1?.[0]],b=[s.p2?.[1],s.p2?.[0]];if(!valid(a)||!valid(b))continue;
             length+=meters(a,b);if(length>1000)break;
             const stamp=Number(new Date(s.occlusionAt||s.passTime));
-            const known=Number.isFinite(stamp)&&Math.abs(now-stamp)<=10*60*1000&&typeof s.occlusionRatio==='number'&&Number.isFinite(s.occlusionRatio)&&['confirmed-shade','confirmed-clear'].includes(s.shadeState);
-            const state=known?(s.occlusionRatio>=.5?'shade':'clear'):'unknown';
-            // This ribbon describes samples on the route, not a simulated
-            // shadow footprint on surrounding sidewalks/buildings.
-            data.features.push({type:'Feature',properties:{state},geometry:{type:'LineString',coordinates:[a,b]}});
+            const known=Number.isFinite(stamp)&&Math.abs(now-stamp)<=10*60*1000&&typeof s.occlusionRatio==='number'&&Number.isFinite(s.occlusionRatio);
+            if (!known || s.shadeState !== 'confirmed-clear' || s.occlusionRatio >= .5) continue;
+            data.features.push({type:'Feature',properties:{state:'clear'},geometry:{type:'LineString',coordinates:[a,b]}});
         }return data;
     }
     function roadLines(segments,index){
@@ -82,24 +80,71 @@
             labels.push({kind,name:name.slice(0,100),position:points.at(-1)});
         }return labels;
     }
-    function style(map,dark,enabled=true){
+    const daylight = {land:'#DCE1E7', park:'#C8DEC4', water:'#A8CAE8', building:'#CCD3DC',
+        minor:['#F5F7FA','#64748B'], major:['#FFFFFF','#3B495E'], motorway:['#FFFFFF','#1E293B']};
+    const night = {land:'#0F141B', park:'#13201B', water:'#0D2238', building:'#18202B',
+        minor:['#354356','#090D12'], major:['#46566B','#070A0E'], motorway:['#566980','#070A0E']};
+    function roadPaint(id,palette) {
+        // Keep the provider's bridge/tunnel order, dashed paths, railways and zoom-dependent widths.
+        if (!/^(road|highway|bridge|tunnel)_/.test(id) || /rail|path|pedestrian|pier|steps|track/.test(id)) return null;
+        const rank = /motorway/.test(id) ? 'motorway' : /primary|secondary|trunk|tertiary|major|link/.test(id) ? 'major' :
+            /street|minor|residential|service/.test(id) ? 'minor' : null;
+        return rank ? palette[rank][id.includes('casing') ? 1 : 0] : null;
+    }
+    function style(map,dark,enabled=true,driving=true){
         const saved=originalStyles.get(map);
-        if(!enabled){if(saved){for(const [id,type,key,value] of saved)if(map.getLayer(id))map[type](id,key,value??null);originalStyles.delete(map);}return;}
-        if(saved)return;const changes=[];originalStyles.set(map,changes);
-        const setPaint=(id,key,value)=>{changes.push([id,'setPaintProperty',key,map.getPaintProperty(id,key)]);map.setPaintProperty(id,key,value);};
-        const setLayout=(id,key,value)=>{changes.push([id,'setLayoutProperty',key,map.getLayoutProperty(id,key)]);map.setLayoutProperty(id,key,value);};
+        if(saved && enabled && saved.driving===driving && saved.dark===dark)return;
+        if(saved){for(const undo of saved.restore)undo();originalStyles.delete(map);}
+        if(!enabled)return;
+        const restore=[];
+        originalStyles.set(map,{driving,dark,restore});
+        const setPaint=(id,key,value)=>{
+            const previous=map.getPaintProperty(id,key);
+            restore.push(()=>map.getLayer(id)&&map.setPaintProperty(id,key,previous??null));
+            map.setPaintProperty(id,key,value);
+        };
+        const setLayout=(id,key,value)=>{
+            const previous=map.getLayoutProperty(id,key);
+            restore.push(()=>map.getLayer(id)&&map.setLayoutProperty(id,key,previous??null));
+            map.setLayoutProperty(id,key,value);
+        };
+        const palette=dark?night:daylight;
         for(const layer of map.getStyle().layers||[]){
             if(layer.id.startsWith('nav-')||layer.id.startsWith('driving-'))continue;
             const source=layer['source-layer'];
-            if(layer.type==='symbol'&&source==='poi')setLayout(layer.id,'visibility','none');
+            if(layer.type==='background')setPaint(layer.id,'background-color',palette.land);
+            if(layer.type==='fill'){
+                if(layer.id==='landuse_residential')setPaint(layer.id,'fill-color',palette.land);
+                if(source==='park'||/^(landcover_(wood|grass)|landuse_park)$/.test(layer.id))setPaint(layer.id,'fill-color',palette.park);
+                if(source==='water')setPaint(layer.id,'fill-color',palette.water);
+                if(source==='building')setPaint(layer.id,'fill-color',palette.building);
+            }
+            if(driving&&layer.type==='symbol'&&source==='poi'){
+                // Filter before label placement so hidden shops cannot displace a road name.
+                if(layer.id!=='poi_transit'){
+                    const previous=map.getFilter(layer.id);
+                    const classes=['hospital','fuel','charging_station','bus','bus_stop','railway','station','subway'];
+                    const essential=['any',...['class','subclass'].map(key=>['in',['get',key],['literal',classes]])];
+                    restore.push(()=>map.getLayer(layer.id)&&map.setFilter(layer.id,previous??null));
+                    map.setFilter(layer.id,previous?['all',previous,essential]:essential);
+                }
+                if(layer.layout?.['text-field']){
+                    setPaint(layer.id,'text-opacity',.65);
+                    setPaint(layer.id,'text-color',dark?'#94A3B8':'#475569');
+                    setPaint(layer.id,'text-halo-width',1.2);
+                    setLayout(layer.id,'text-allow-overlap',false);
+                }
+                if(layer.layout?.['icon-image'])setPaint(layer.id,'icon-opacity',0);
+            }
             if(layer.type==='symbol'&&source==='transportation_name'&&map.getLayoutProperty(layer.id,'text-field')){
-                setPaint(layer.id,'text-opacity',.65);
+                setPaint(layer.id,'text-opacity',1);
                 setPaint(layer.id,'text-color',dark?'#f1f5f9':'#17263b');setPaint(layer.id,'text-halo-color',dark?'#17263b':'#ffffff');setPaint(layer.id,'text-halo-width',2);
                 if(!/shield/.test(layer.id))setLayout(layer.id,'text-size',['interpolate',['linear'],['zoom'],12,12,16,16,19,19]);
             }
             if(layer.type==='fill'&&source==='building')setPaint(layer.id,'fill-opacity',.45);
-            if(layer.type==='line'&&source==='transportation'&&!/tunnel|bridge|casing|rail|path|track|service/.test(layer.id)){
-                setPaint(layer.id,'line-color',dark?'#536277':'#f8fafc');
+            if(layer.type==='line'&&source==='transportation'){
+                const color=roadPaint(layer.id,palette);
+                if(color)setPaint(layer.id,'line-color',color);
             }
         }
     }
@@ -110,7 +155,7 @@
         source('nav-arrows');source('nav-shade');source('nav-arrival');
         const serialized=new Map();
         const setData=(id,data)=>{const json=JSON.stringify(data);if(serialized.get(id)===json)return;serialized.set(id,json);map.getSource(id).setData(data);};
-        map.addLayer({id:'nav-shade',type:'line',source:'nav-shade',layout:{'line-cap':'round'},paint:{'line-width':25,'line-opacity':.28,'line-color':['match',['get','state'],'shade','#8b5cf6','clear','#fbbf24','#94a3b8']}},before);
+        map.addLayer({id:'nav-shade',type:'line',source:'nav-shade',layout:{'line-cap':'butt','line-join':'round'},paint:{'line-width':14,'line-dasharray':[.75,1.25],'line-color':options.dark?'#F59E0B':'#C2590A'}},before);
         for(const [id,width,color] of [['nav-arrow-casing',10,'#0f172a'],['nav-arrow',6,'#ffffff']])map.addLayer({id,type:'line',source:'nav-arrows',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':width}});
         map.addLayer({id:'nav-arrival-gap',type:'line',source:'nav-arrival',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#f8fafc','line-width':3,'line-dasharray':[2,2]}});
         map.addLayer({id:'nav-arrival',type:'circle',source:'nav-arrival',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':['match',['get','kind'],'end',7,11],'circle-color':['match',['get','kind'],'entrance','#22c55e','pin','#fbbf24','#38bdf8'],'circle-stroke-color':'#0f172a','circle-stroke-width':3}});
@@ -132,9 +177,9 @@
             const key=JSON.stringify([prefs,s.reliable,s.maneuver?.sequence,s.maneuver?.progressMeters,s.maneuver?.distanceFromCar<=500,s.remaining<=350,s.end,s.destination,s.entranceConfirmed,reduced,s.language]);
             const changed=key!==lastKey||lastSegments!==s.segments;
             if(!force&&!changed&&Date.now()-lastAt<2000)return;lastKey=key;lastSegments=s.segments;lastAt=Date.now();
-            style(map,options.dark,prefs.style);
+            if(!s.satellite)style(map,options.dark,prefs.style);
             setData('nav-arrows',prefs.arrows?arrowData(s.model,s.maneuver,s.reliable):empty());
-            setData('nav-shade',prefs.shade&&!reduced?shadeData(s.segments,s.index,s.reliable):empty());
+            setData('nav-shade',prefs.shade&&!s.satellite&&!reduced?shadeData(s.segments,s.index,s.reliable):empty());
             const arrival=prefs.arrival?arrivalData(s):empty();setData('nav-arrival',arrival);lastArrival=arrival.features.length>0;
             const close=s.maneuver?.distanceFromCar>=0&&s.maneuver.distanceFromCar<180;
             if(building){
@@ -153,7 +198,7 @@
             }
             if(!prefs.terrain)terrainFailed=false;
             setTerrain(!!(!s.satellite&&prefs.terrain&&!reduced&&!terrainFailed&&s.reliable&&!close&&!lastArrival));
-            lastStatus={arrival:lastArrival,confirmed:!!s.entranceConfirmed,gap:meters(s.end,s.destination),shade:!!prefs.shade,terrain:terrainOn,terrainFailed,reduced};options.onStatus?.(lastStatus);
+            lastStatus={arrival:lastArrival,confirmed:!!s.entranceConfirmed,gap:meters(s.end,s.destination),shade:!!prefs.shade&&!s.satellite,terrain:terrainOn,terrainFailed,reduced};options.onStatus?.(lastStatus);
         }
         return {update,arrival:()=>lastArrival,terrain:()=>terrainOn,dispose(){if(disposed)return;setTerrain(false);disposed=true;map.off('error',terrainError);}};
     }

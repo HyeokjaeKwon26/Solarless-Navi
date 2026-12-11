@@ -1,7 +1,7 @@
 (function(root){
     'use strict';
     let initialized=false,notify=()=>{},state={},preferences=root.NavigationMap.settings(root.localStorage);const $=id=>document.getElementById(id),ko=()=>root.I18n.getLanguage().startsWith('ko'),t=(a,b)=>ko()?a:b;
-    const names={style:['주행용 도로·글자 강조','Driving road and label style'],arrows:['지도 위 회전 화살표','Turn arrows on the map'],buildings:['주변 3D 건물 · 자동 단순화','Nearby 3D buildings · adaptive'],arrival:['도착점·차량 입구 지도','Arrival pin and entrance map'],cache:['본 지도 임시 저장 · 최대 32 MiB','Cache viewed maps · up to 32 MiB'],shade:['경로 주변 예상 그늘 표시','Estimated shade along route'],terrain:['입체 지형·지형 음영','3D terrain and hillshade']};
+    const names={style:['주행용 도로·글자 강조','Driving road and label style'],arrows:['지도 위 회전 화살표','Turn arrows on the map'],buildings:['주변 3D 건물 · 자동 단순화','Nearby 3D buildings · adaptive'],arrival:['도착점·차량 입구 지도','Arrival pin and entrance map'],cache:['본 지도 임시 저장 · 최대 32 MiB','Cache viewed maps · up to 32 MiB'],shade:['직사광 노출 예상 구간 점선','Sun-exposed segments · dashed edge'],terrain:['입체 지형·지형 음영','3D terrain and hillshade']};
     function init(onChange){
         if(initialized)return;initialized=true;notify=onChange||notify;const section=document.createElement('section');section.id='map-detail-settings';section.className='settings-section';
         const heading=document.createElement('h4');heading.id='map-detail-title';section.append(heading);
@@ -19,7 +19,7 @@
         for(const [id,action] of [['map-cache-refresh',async()=>refresh()],['map-cache-clear',async()=>{const ok=await root.MapCache.clear();await refresh();$('map-detail-message').textContent=ok?t('지도 캐시를 삭제했습니다.','Map cache cleared.'):t('캐시 삭제 실패','Could not clear cache');}]]){const b=document.createElement('button');b.type='button';b.id=id;b.className='nav-btn secondary';b.onclick=action;section.append(b);}
         $('experience-settings').after(section);
         root.StorageSettings.init(section);
-        const note=document.createElement('p');note.id='map-detail-status';note.hidden=true;$('route-summary-box').append(note);root.addEventListener('map-cache-status',()=>status(state));render();refresh();
+        const note=document.createElement('p');note.id='map-detail-status';note.hidden=true;$('drive-status-layer').append(note);root.addEventListener('map-cache-status',()=>status(state));render();refresh();
     }
     async function refresh(){if(!initialized)return;const s=await root.MapCache.stats();$('map-cache-status').textContent=t(`지도 캐시 ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count}개`,`Map cache ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count} resources`)+(s.native?'':t(' · 앱에서 사용 가능',' · available in the Android app'))+(s.storageFailed?t(' · 저장 공간 사용 불가',' · storage unavailable'):'');await root.StorageSettings.refresh();}
     function render(){
@@ -37,7 +37,7 @@
         const key=$('legend-extras') || document.createElement('p');
         if(!key.id){key.id='legend-extras';$('route-legend-note').before(key);}
         const layers=[];
-        if(next.shade&&!next.reduced)layers.push(t('그늘 띠: 보라 예상 그늘 · 노랑 노출 · 회색 자료 부족','Shade band: purple predicted shade · yellow exposed · gray unknown'));
+        if(next.shade&&!next.reduced)layers.push(t('가는 황갈색 점선: 차폐 자료로 직사광 노출이 예상되는 구간','Thin amber dashes: expected direct sun where shade data is available'));
         if(next.terrain)layers.push(t('지형: Mapterhorn · 경사 과장 없음','Terrain: Mapterhorn · true-scale elevation'));
         const textKey=layers.join(' · ');
         if(key.textContent!==textKey)key.textContent=textKey;

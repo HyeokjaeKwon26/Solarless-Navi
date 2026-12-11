@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     ];
 
     let map = null;
+    let creditedTerrain = false;
     let drivingView = null, drivingViewWanted = true, drivingSceneSegments = null, drivingFixRejected = false;
     try { drivingViewWanted = localStorage.getItem('solarless_driving_3d') !== 'false'; } catch {}
     let lightTileLayer = null;
@@ -433,7 +434,7 @@ document.addEventListener('DOMContentLoaded', () => {
             status = document.createElement('div');
             status.id = 'guidance-health';
             status.setAttribute('role', 'status');
-            document.getElementById('map-bottom-overlay-stack').appendChild(status);
+            document.getElementById('drive-status-layer').appendChild(status);
         }
         const isKo = I18n.getLanguage().startsWith('ko');
         const gpsUnavailable = syncGpsControl();
@@ -877,13 +878,26 @@ document.addEventListener('DOMContentLoaded', () => {
             notice.className = 'api-status-banner';
             notice.setAttribute('role', 'status');
             notice.setAttribute('aria-live', 'polite');
-            const overlayStack = document.getElementById('map-bottom-overlay-stack');
-            (overlayStack || document.body).appendChild(notice);
+            document.getElementById('drive-status-layer').appendChild(notice);
         }
         notice.textContent = String(message);
         notice.classList.add('active');
+        protectVehicleFromNotice();
         clearTimeout(apiNoticeTimer);
-        apiNoticeTimer = setTimeout(() => notice.classList.remove('active'), 5500);
+        apiNoticeTimer = setTimeout(() => notice.classList.remove('active'), isLiveNavActive ? 4000 : 5500);
+    }
+
+    function protectVehicleFromNotice() {
+        const notice=document.getElementById('api-status-banner');
+        if (!notice?.classList.contains('active')) return;
+        notice.classList.remove('covers-vehicle');
+        if (!isLiveNavActive || !window.matchMedia('(orientation:landscape) and (max-height:540px)').matches) return;
+        const marker=document.querySelector('#driving-map.ready .driving-vehicle') ||
+            document.querySelector('#map .vehicle-marker-core');
+        if (!marker) return;
+        const a=marker.getBoundingClientRect(), b=notice.getBoundingClientRect();
+        notice.classList.toggle('covers-vehicle',a.width>0 && a.left<b.right+8 && a.right>b.left-8 &&
+            a.top<b.bottom+8 && a.bottom>b.top-8);
     }
 
     function validateMapOverlayLayout() {
@@ -925,12 +939,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const button=document.getElementById('btn-recenter-gps').getBoundingClientRect();
             const available=bounds.bottom-height-28-Math.max(bounds.top,turn.bottom);
             const landscape=window.matchMedia('(orientation:landscape) and (max-height:540px)').matches;
+            wrapper.style.setProperty('--drive-notice-top',Math.max(0,turn.bottom-bounds.top)+8+'px');
             wrapper.style.setProperty('--map-tools-height', Math.max(112,available)+'px');
             // On narrow phones keep consecutive turns clear of the tool rail,
             // even when a transient notice disappears and frees vertical space.
             const narrowJunction = bounds.width <= 360 && document.getElementById('banner-following')?.offsetHeight > 0;
             DriveExperience.setConstrained(!!(isLiveNavActive && !isPipMode && !landscape &&
                 (narrowJunction || available < 6 * (button.height || 48) + 30)));
+            protectVehicleFromNotice();
             validateMapOverlayLayout();
         };
         if (typeof ResizeObserver !== 'undefined') {
@@ -1176,12 +1192,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setupDrivingView() {
         drivingView = DrivingView.create({container:document.getElementById('driving-map'),library:window.maplibregl,
-            onDetailStatus:status=>MapDetailSettings.status(status),
+            onDetailStatus:status=>{
+                MapDetailSettings.status(status);
+                if(creditedTerrain!==status.terrain){creditedTerrain=status.terrain;updateMapAttribution();}
+            },
             color:RoutePresentation.segmentColor,uncertain:s=>RoutePresentation.assessment(s).uncertain,
             onPan:markUserMapPanning,
             onActive:active=>{
                 document.getElementById('map-perspective-wrapper').classList.toggle('driving-map-active',active);
-                if(!active)MapDetailSettings.status({});
+                if(!active){creditedTerrain=false;MapDetailSettings.status({});}
                 updateMapAttribution();
                 if(active){if(currentTileLayer&&map.hasLayer(currentTileLayer))map.removeLayer(currentTileLayer);}
                 else if(currentTileLayer&&!map.hasLayer(currentTileLayer))addBaseLayerSafely(currentTileLayer);
@@ -1616,12 +1635,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function updateFlatRoadStyle() {
+        const enabled=NavigationMap.settings(localStorage).style;
+        for(const [theme,layer] of Object.entries(roadLayerSet?.primary||{})){
+            if(layer?._glMap?.isStyleLoaded())NavigationMap.style(layer._glMap,theme==='dark',enabled,isLiveNavActive);
+        }
+    }
+
     function setupFeatureListeners() {
         DriveExperience.init();
         JourneyUI.init();
         StorageBudget.init(()=>isLiveNavActive||!!routeAbortController);
         MapDetailSettings.init(()=>{
-            for(const [name,layer] of Object.entries(roadLayerSet?.primary||{}))if(layer?._glMap?.isStyleLoaded())NavigationMap.style(layer._glMap,name==='dark',NavigationMap.settings(localStorage).style);
+            updateFlatRoadStyle();
             syncDrivingView();updateMapAttribution();
         });
         window.addEventListener('solarless:alerts',()=>{isSpeedingWarningActive=false;document.getElementById('speeding-warning-overlay').classList.add('hidden');updateTurnBannerText(lastTurnPresentation.maneuver,lastTurnPresentation.glare,true);});
@@ -2079,12 +2105,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function updateMapAttribution() {
         const attribution = document.getElementById('map-attribution-text');
         if (!attribution || !window.MapProvider) return;
-        attribution.innerHTML = MapProvider.attributionFor({
-            satellite: drivingView?.active()?useImagery():currentTileLayer===satelliteTileLayer,
-            terrain:NavigationMap.settings(localStorage).terrain&&drivingView?.active(),
-            fallbackActive: isRasterMapFallbackActive,
-            vectorSupported: !!(roadLayerSet && roadLayerSet.vectorSupported)
-        });
+        const tilted = !!drivingView?.active();
+        const satellite = tilted ? useImagery() : currentTileLayer === satelliteTileLayer;
+        const raster = !tilted && (isRasterMapFallbackActive || !roadLayerSet?.vectorSupported);
+        const html = MapProvider.attributionFor({ satellite, terrain: tilted && creditedTerrain, fallbackActive:raster, vectorSupported:!raster });
+        if (attribution.dataset.source === html) return;
+        attribution.dataset.source = html;
+        attribution.innerHTML = html;
+        const required = document.getElementById('map-credit-required');
+        required.innerHTML = satellite ? '<a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Powered by Esri</a>' :
+            raster ? MapProvider.ATTRIBUTION.osm : '';
+        required.hidden = !required.textContent;
     }
 
     function activateRasterMapFallback(reason) {
@@ -3201,6 +3232,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleHardwareBackButton() {
+        if (document.getElementById('map-credit-toggle').getAttribute('aria-expanded') === 'true') {
+            document.getElementById('map-credit-toggle').click(); return;
+        }
         if(journeyControls?.dismissStopChoice())return;
         if(stopQuoteCancel){stopQuoteCancel();return true;}
         if(document.getElementById('route-compare-modal')){RouteCompareView.close();return;}
@@ -3842,11 +3876,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setLiveNavigationMapMode(active) {
+        document.getElementById('map-credit-toggle').setAttribute('aria-expanded','false');
         const wrapper = document.getElementById('map-perspective-wrapper');
         if (!wrapper) return;
         const wasActive = wrapper.classList.contains('live-navigation');
         wrapper.classList.toggle('live-navigation', !!active);
         document.body.classList.toggle('live-driving',!!active);
+        const statusParent=active?wrapper:document.getElementById('map-bottom-overlay-stack');
+        statusParent.appendChild(document.getElementById('drive-status-layer'));
+        if(wasActive!==!!active)updateFlatRoadStyle();
         if(!active)drivingFixRejected=false;
         syncDrivingView();
         if (active) updateHeadingMapOverscan();
@@ -4216,8 +4254,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (routeAgeMs >= 5 * 60 * 1000 && Date.now() - lastSolarStaleNotice >= 5 * 60 * 1000) {
                 lastSolarStaleNotice = Date.now();
                 showApiNotice(I18n.getLanguage().startsWith('ko')
-                    ? '태양 위치 추정값이 오래되었습니다. 최신 값이 필요하면 경로를 다시 계산하세요.'
-                    : 'Solar estimates are older than five minutes. Recalculate the route for fresh values.');
+                    ? '햇빛 추정 갱신 필요 · 경로를 다시 계산하세요.'
+                    : 'Sun estimate out of date · recalculate the route.');
             }
         }
         return sunPos;

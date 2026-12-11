@@ -520,3 +520,65 @@ body:is(.night-ui,.battery-saver-active) #search-grip::before {background:#94a3b
 @media (orientation:landscape) {
     #start-search-modal:not(.editing-address) #search-grip {padding-top:6px}
 }
+
+/* Keep the credit disclosure and passive notices out of the measured driving HUD. */
+#map-credit-toggle,#map-credit-required {display:none}
+#drive-status-layer {display:contents}
+body:not(.live-driving) #drive-status-layer #sun-warning,body.pip-mode #drive-status-layer {display:none}
+body.live-driving:not(.pip-mode) #map-attribution {
+    position:absolute; inset:auto auto calc(100% + 2px) max(8px,env(safe-area-inset-left));
+    align-self:auto; margin:0; padding:0; max-width:calc(100% - 16px); text-align:left;
+    display:flex; align-items:center; background:transparent; box-shadow:none; pointer-events:none;
+}
+body.live-driving:not(.pip-mode) #map-credit-toggle {
+    display:grid; place-items:center; width:44px; height:44px; flex:none; padding:0; min-width:0;
+    border:0; border-radius:50%; background:transparent; color:var(--drive-ink); pointer-events:auto;
+}
+#map-credit-toggle span {display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
+    background:var(--drive-surface);color:var(--drive-ink);font:600 18px/1 system-ui;box-shadow:0 1px 3px #0003}
+body.live-driving:not(.pip-mode) #map-credit-required:not([hidden]) {
+    display:inline; padding:3px 6px; background:var(--drive-surface);color:var(--drive-ink);border-radius:4px;
+    white-space:nowrap; pointer-events:auto; font-size:11px;
+}
+body.live-driving:not(.pip-mode) #map-attribution-text {display:none}
+body.live-driving:not(.pip-mode) #map-credit-toggle[aria-expanded=true] ~ #map-attribution-text {
+    display:block; position:absolute; left:0; bottom:100%; width:max-content; max-width:min(310px,calc(100vw - 24px));
+    box-sizing:border-box; padding:8px 12px; border:1px solid var(--drive-line);border-radius:10px;
+    background:var(--drive-surface);color:var(--drive-ink);font-size:13px;line-height:1.6;pointer-events:auto;
+}
+body.live-driving #map-attribution a {color:var(--drive-ink)}
+body.live-driving:not(.pip-mode) #drive-status-layer {
+    display:grid;justify-items:center;gap:3px;position:absolute;left:50%;top:var(--drive-notice-top,8px);
+    transform:translateX(-50%);width:min(480px,calc(100% - 32px));pointer-events:none;z-index:1201;
+}
+body.live-driving:not(.pip-mode) #drive-status-layer :is(#api-status-banner,#guidance-health,#journey-request-status,#map-detail-status) {
+    box-sizing:border-box;width:max-content;max-width:100%;margin:0;padding:7px 11px;border:0;border-radius:10px;
+    color:#fff;background:rgba(15,23,42,.88);font-size:12px;line-height:1.35;text-align:center;pointer-events:none;
+}
+body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner {
+    display:block;position:absolute;top:100%;opacity:0;visibility:hidden;transform:none;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-height:30px;padding-block:5px;
+    transition:opacity 220ms ease-out,visibility 0s linear 220ms;
+}
+body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner.active {
+    visibility:visible;opacity:1;transition:opacity 180ms ease-in;
+}
+body.live-driving:not(.pip-mode) #sun-warning:not([hidden]) {
+    max-width:100%; margin:0; background:rgba(255,229,175,.94); pointer-events:none;
+}
+#drive-status-layer :is(#journey-request-status,#map-detail-status):not([hidden]) {text-align:center}
+body.live-driving .osm-fallback-light .leaflet-tile {filter:saturate(.75) contrast(1.08) brightness(.95)}
+body.live-driving .osm-fallback-dark .leaflet-tile {filter:brightness(.48) contrast(1.12) saturate(.70)}
+@media (orientation:landscape) and (max-height:540px) {
+    body.live-driving:not(.pip-mode) #map-attribution {position:fixed;left:max(8px,env(safe-area-inset-left));bottom:0}
+    body.live-driving:not(.pip-mode) #drive-status-layer {top:auto;bottom:calc(var(--map-bottom-overlay-height,0px) + 8px);left:50%;right:8px;width:auto;transform:none}
+    body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner {top:auto;bottom:100%;max-height:28px}
+}
+body.live-driving:has(#mobile-turn-banner.gps-unavailable) #sun-warning {display:none}
+body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner.covers-vehicle {opacity:0;visibility:hidden}
+body.battery-saver-active #map-credit-toggle span {box-shadow:none}
+body.battery-saver-active.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner {transition:none;background:#111}
+@media(prefers-reduced-motion:reduce) {
+    body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner,
+    body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner.active {transition:none}
+}

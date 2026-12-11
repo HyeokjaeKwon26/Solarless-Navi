@@ -17,7 +17,7 @@
         if (root.ResizeObserver) new ResizeObserver(fitDiagram).observe(heading);
         root.matchMedia(portrait).addEventListener('change', fitDiagram);
         eta=document.createElement('p');eta.id='eta-evidence';eta.hidden=true;$('route-summary-box').append(eta);
-        status=document.createElement('p');status.id='journey-request-status';status.hidden=true;status.setAttribute('role','status');$('route-summary-box').append(status);
+        status=document.createElement('p');status.id='journey-request-status';status.hidden=true;status.setAttribute('role','status');$('drive-status-layer').append(status);
     }
     // Use the spare space on the right. The road name and turn distance keep their full natural layout.
     function fitDiagram() {

@@ -136,12 +136,13 @@
                     map.addSource('driving-alternative',{type:'geojson',data:empty()});
                     map.addLayer({id:'driving-alternative',type:'line',source:'driving-alternative',
                         paint:{'line-color':'#dc3d87','line-width':6,'line-dasharray':[2,1.4]}});
+                    const routeCasing=state.satellite?'#ffffff':theme===window.MapProvider?.OPENFREEMAP_STYLES.dark?'#081B33':'#063266';
                     map.addSource('driving-route-ahead',{type:'geojson',data:empty()});
-                    map.addLayer({id:'driving-ahead-casing',type:'line',source:'driving-route-ahead',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f172a','line-width':11,'line-opacity':.7}});
+                    map.addLayer({id:'driving-ahead-casing',type:'line',source:'driving-route-ahead',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':10,'line-opacity':.9}});
                     for(const dashed of [false,true])map.addLayer({id:dashed?'driving-ahead-uncertain':'driving-ahead-solid',type:'line',source:'driving-route-ahead',
                         filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
                     map.addSource('driving-route',{type:'geojson',data:empty()});
-                    map.addLayer({id:'driving-route-casing',type:'line',source:'driving-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f172a','line-width':11,'line-opacity':.7}});
+                    map.addLayer({id:'driving-route-casing',type:'line',source:'driving-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':10,'line-opacity':.9}});
                     for(const dashed of [false,true])map.addLayer({id:dashed?'driving-route-uncertain':'driving-route-solid',type:'line',source:'driving-route',
                         filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
                     map.addSource('driving-junctions',{type:'geojson',data:empty()});
