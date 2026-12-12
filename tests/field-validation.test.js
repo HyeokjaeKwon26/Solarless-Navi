@@ -2,6 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const E=require('../js/field-evidence.js');
 const {decode,compare}=require('../tools/analyze-validation.cjs');
+const {series,report}=require('../tools/validation-report.cjs');
 const zip=require('fflate');
 
 const start=1750000000000;
@@ -81,4 +82,48 @@ test('a two-hour trial fits the Android export and local analysis budgets',()=>{
     const file=E.archive(trip,points,true);
     assert.ok(file.length<9*1024*1024);
     assert.equal(decode(file).rows.length,7200);
+});
+test('offline chart is identical for both exports and excludes absolute time, paths and supplied text',()=>{
+    const {trip,rows}=fixture();
+    rows[1].glare=true;
+    rows[1].lat=42.456789;
+    trip.routes[0].mode='</script><img src="https://invalid.example">';
+    const full=decode(E.archive(trip,rows,true));
+    const html=report(full);
+    assert.equal(html,report(decode(E.archive(trip,rows,false))));
+    for(const privateData of [String(start),'42.456789','Private Street','invalid.example'])assert.equal(html.includes(privateData),false);
+    assert.deepEqual(series(full).points.map(p=>p.t),[0,1000,2000,3000]);
+    assert.equal(series(full).points[2].edge,10);
+    assert.equal(series(full).miss,1);
+});
+test('missing sensor readings and unreliable locations leave gaps in the offline chart',()=>{
+    const {trip,rows}=fixture();
+    rows[0].sensor.lightFresh=false;
+    rows[0].sensor.imageFresh=false;
+    rows[0].valid=false;
+    const [first]=series(decode(E.archive(trip,rows,false))).points;
+    for(const key of ['plan','live','screen','lux','center','edge','delta','shade'])assert.equal(first[key],null);
+    assert.equal(first.scored,false);
+    assert.throws(()=>report({rows:[]}),/Empty/);
+});
+
+test('multiple exported drives reject a spurious threshold when the later days disagree',()=>{
+    const day=(index,drift=false,version='1.3.70')=>{
+        const {trip,rows}=fixture();
+        const started=start+86400000*index;
+        const samples=Array.from({length:12},(_,seq)=>{
+            const glare=seq%2===0;
+            const risk=glare?(drift?.47:.74):(drift?.12:.49);
+            return {...rows[0],seq,at:started+seq*60000,glare,live:{risk,evidence:true}};
+        });
+        return decode(E.archive({...trip,version,started,ended:started+720000},samples,false));
+    };
+    const training=[day(0),day(1)];
+    const stable=compare([...training,day(2),day(3)]);
+    assert.equal(stable.thresholdEvaluation.recommendedThreshold,.5);
+    assert.equal(stable.automaticCalibration,false);
+    const shifted=compare([...training,day(2,true),day(3,true)]);
+    assert.equal(shifted.thresholdEvaluation.reason,'no-held-out-improvement');
+    assert.equal(shifted.thresholdEvaluation.recommendedThreshold,null);
+    assert.equal(compare([...training,day(2),day(3,false,'other')]).thresholdEvaluation.reason,'mixed-versions');
 });
