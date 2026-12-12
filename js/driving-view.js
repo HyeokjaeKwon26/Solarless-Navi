@@ -33,7 +33,9 @@
             s.atStop ? .78 : junction ? turnRatio : .85;
         const center=height/2;
         const limit=y=>Math.max(top+Math.min(140,visible/2),Math.min(bottom-margin,y));
-        const middle=!s.headingUp || s.pip || !s.reliable;
+        const middle=!s.headingUp || s.pip || (!s.reliable&&!s.referencePoint);
+        if(s.referencePoint && !middle && previous?.height===height && !previous.middle)
+            return {height,at:now,middle:false,y:limit(previous.y)};
         const target=middle ? center : limit(top+visible*ratio);
         const snap=middle || !previous || previous.height!==height || s.reducedMotion ||
             previous.middle || now-previous.at>1500;
@@ -92,6 +94,7 @@
         let map=null,vehicle=null,end=null,ready=false,failed=false,state=null,timer=null,theme='',generation=0;
         let lastAlternative=null;
         let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20,lastPoint=null;
+        let lastReference=null;
         let active=false,viewSize=null,lastChunk=-1,lastJunctionKey='',roadLabels=[],labelAt=0,labelKey='';
         let performanceState={},appliedRatio=0,heldBearing=null,pendingRender=null,renderLatencies=[],lastSpeed=null,lastTurn='',cameraKey='',lastRenderAt=0,details=null;
         function markRender(){if(pendingRender===null)pendingRender=performance.now();}
@@ -178,7 +181,9 @@
                 roadLabels.forEach((m,i)=>{const l=labels[i],el=m.getElement();el.hidden=!l;el.textContent=l?.name||'';if(l){el.classList.toggle('next-road',l.kind==='next');m.setLngLat(l.position);}});
             }
             const interval=cadence(state,performanceState),turn=JSON.stringify([state.maneuver?.location,p.close]);
-            const urgent=state.reliable!==lastReliable||turn!==lastTurn||lastSpeed<3&&state.speed>=3;
+            const reference=state.reliable?null:state.referencePoint;
+            const routeChanged=state.reliable!==lastReliable || reference!==lastReference;
+            const urgent=routeChanged||turn!==lastTurn||lastSpeed<3&&state.speed>=3;
             if(!force&&!urgent&&now-lastFrame<interval)return;
             lastFrame=now;lastSpeed=state.speed;lastTurn=turn;
             const ratio=Math.min(state.satellite?1.25:1.5,performanceState.pixelRatio,window.devicePixelRatio||1);
@@ -188,9 +193,9 @@
             end.getElement().hidden=!valid(state.end);if(valid(state.end))end.setLngLat(state.end);
             const changed=state.segments!==lastSegments,chunk=Math.floor(Math.max(0,state.index||0)/CHUNK_SIZE);
             if(changed){markRender();map.getSource('driving-route-ahead').setData(routeChunks(state.segments,options.color,options.uncertain));}
-            if(force||changed||chunk!==lastChunk||state.reliable!==lastReliable){
+            if(force||changed||chunk!==lastChunk||routeChanged){
                 markRender();
-                const future=['all',['>', ['get','chunk'],chunk],['==',['literal',!!state.reliable],true]];
+                const future=['all',['>', ['get','chunk'],chunk],['==',['literal',!!(state.reliable||reference)],true]];
                 map.setFilter('driving-ahead-casing',future);
                 for(const dashed of [false,true])map.setFilter(dashed?'driving-ahead-uncertain':'driving-ahead-solid',['all',future,['==',['get','uncertain'],dashed]]);
                 lastChunk=chunk;
@@ -198,9 +203,13 @@
             // Only this bounded near-car chunk moves; the far route stays in the worker.
             // A stationary car need not re-upload unchanged geometry to the worker.
             const moved=!lastPoint||lastPoint[0]!==state.position[0]||lastPoint[1]!==state.position[1];
-            if(force||changed||state.index!==lastIndex||state.reliable!==lastReliable||(moved&&now-lastDataAt>=500)){
+            if(force||changed||state.index!==lastIndex||routeChanged||(state.reliable&&moved&&now-lastDataAt>=500)){
                 markRender();
-                map.getSource('driving-route').setData(state.reliable?routeData(state.segments,state.index,state.position,options.color,options.uncertain,(chunk+1)*CHUNK_SIZE):empty());
+                // Freeze the first point at the last road match. A raw GPS jump
+                // must neither erase the path nor draw a shortcut to the car.
+                const origin=state.reliable?state.position:reference;
+                map.getSource('driving-route').setData(origin?routeData(state.segments,state.index,origin,options.color,options.uncertain,(chunk+1)*CHUNK_SIZE):empty());
+                lastReference=reference;
                 lastSegments=state.segments;lastIndex=state.index;lastReliable=state.reliable;lastDataAt=now;lastPoint=state.position.slice();
             }
             const junctionKey=JSON.stringify(p.points);

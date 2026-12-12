@@ -38,11 +38,11 @@ window.TTSVoice = (function () {
         lastTurnAnnounceTime = 0;
         lastSpokenText = '';
     }
-    function pauseGuidance() {
+    function pauseGuidance(preserveStages=false) {
+        if (!preserveStages && spokenStages.size) spokenStages.clear();
         if (guidancePaused) return;
         guidancePaused = true;
         stopSpeech();
-        spokenStages.clear();
         turnProtectedUntil = 0;
         lastTurnAnnounceTime = 0;
     }
@@ -430,8 +430,8 @@ window.TTSVoice = (function () {
 
     return {
         markNewRoute:()=>{newRouteNotice=true;},
-        uncertainPosition:()=>{
-            pauseGuidance();
+        uncertainPosition:(temporary=false)=>{
+            pauseGuidance(temporary);
             uncertainSince??=Date.now();
             if(!uncertainSpoken&&Date.now()-uncertainSince>=4000){
                 uncertainSpoken=true;

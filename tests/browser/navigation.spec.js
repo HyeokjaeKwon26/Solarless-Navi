@@ -1201,6 +1201,16 @@ test('everyday settings shortcuts fit narrow and landscape screens with usable t
         for(const b of bounds){expect(b.left).toBeGreaterThanOrEqual(0);expect(b.right).toBeLessThanOrEqual(size.width);expect(b.height).toBeGreaterThanOrEqual(44);}
         await page.screenshot({path:test.info().outputPath(`everyday-${size.width}.png`)});
     }
+    await page.setViewportSize({width:320,height:640});
+    await page.addStyleTag({content:'#settings-title{font-size:38px}#sidebar-panel .settings-segment .nav-btn{font-size:26px}'});
+    const close=page.locator('#btn-close-drawer');
+    for(const id of ['settings-title','settings-basic','settings-all']){
+        const a=await page.locator('#'+id).boundingBox(),b=await close.boundingBox();
+        expect(a.x+a.width<=b.x || a.y>=b.y+b.height).toBeTruthy();
+        expect(b.x+b.width).toBeLessThanOrEqual(320);
+    }
+    await close.click();
+    await expect(page.locator('#sidebar-panel')).not.toHaveClass(/active/);
     expect(state.errors).toEqual([]);
 });
 
@@ -1917,7 +1927,10 @@ test('lane guidance renders and GPS silence is reported until a reliable fix ret
     await expect(page.locator('#btn-recenter-gps')).toHaveClass(/gps-unavailable/, { timeout: 13000 });
     await expect(page.locator('#guidance-health')).toBeHidden();
     await page.evaluate(()=>NavigationUnits.setPreference('metric'));
-    await expect(page.locator('#mobile-turn-banner')).toBeHidden();
+    await expect(page.locator('#mobile-turn-banner')).toBeVisible();
+    await expect(page.locator('#mobile-turn-banner')).toHaveAttribute('data-hold',/reference|position/);
+    await expect(page.locator('#banner-lanes')).toBeHidden();
+    await expect(page.locator('#banner-dist')).not.toHaveText(/\d/);
     await expect(page.locator('#btn-recenter-gps i')).toHaveClass(/fa-satellite-dish/);
     await page.emulateMedia({reducedMotion:'reduce'});
     await expect(page.locator('#btn-recenter-gps')).toHaveCSS('animation-name','none');
@@ -2641,6 +2654,104 @@ test('tilted driving projects the route and vehicle together, explores and retur
     expect(await page.evaluate(()=>localStorage.getItem('solarless_driving_3d'))).toBe('false');
     await page.reload();expect(await page.evaluate(()=>localStorage.getItem('solarless_driving_3d'))).toBe('false');expect(state.errors).toEqual([]);
 });
+test('arrival gap notice wraps inside the map in both languages without displacing Stop',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,junctionExample:true,initialSpeed:10});
+    await page.clock.setFixedTime(new Date('2026-12-11T17:15:00Z'));
+    await page.goto('./');
+    await selectDestination(page,'Alpha');
+    await page.locator('#btn-map-start-nav').click();
+    await page.clock.setSystemTime(new Date('2026-12-11T17:15:02Z'));
+    await page.evaluate(()=>testGps.emit({heading:0,speed:10,accuracy:5}));
+    const notice=page.locator('#map-detail-status');
+    for (const lang of ['en','ko']) {
+        await page.evaluate(lang=>{
+            if(!I18n.getLanguage().startsWith(lang))document.getElementById('btn-toggle-lang').click();
+            DriveExperience.arrival(true,90,{lat:42,lng:-71.002},{analyzed:{coordinates:[[-71,42],[-71.001,42]]}});
+            JourneyUI.etaEvidence(600,null,21,true);
+        },lang);
+        for(const [width,height] of [[320,640],[360,695],[412,915],[640,320],[915,412]]){
+            await page.setViewportSize({width,height});
+            for(const font of [12,24]){
+                const geometry=await notice.evaluate(async(el,font)=>{
+                    const stop=document.getElementById('btn-map-start-nav');
+                    const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                    MapDetailSettings.status({});
+                    await settle();
+                    const before=stop.getBoundingClientRect().top;
+                    MapDetailSettings.status({arrival:true,gap:80});
+                    el.style.fontSize=font+'px';
+                    await settle();
+                    const box=el.getBoundingClientRect(),range=document.createRange();
+                    range.selectNodeContents(el);
+                    const lines=Array.from(range.getClientRects());
+                    return {visible:box.height>0&&lines.length>0,inside:box.left>=11&&box.right<=innerWidth-11&&
+                        lines.every(r=>r.left>=box.left-1&&r.right<=box.right+1&&r.top>=box.top-1&&r.bottom<=box.bottom+1),
+                        stable:Math.abs(before-stop.getBoundingClientRect().top)<1,stop:stop.getBoundingClientRect().bottom<=innerHeight+1};
+                },font);
+                expect(geometry,JSON.stringify({lang,width,height,font})).toEqual({visible:true,inside:true,stable:true,stop:true});
+            }
+        }
+        await expect(notice).toContainText(lang==='ko'?'점선':'not a driving route');
+        await expect(page.locator('#eta-evidence')).toBeHidden();
+    }
+    await page.setViewportSize({width:320,height:640});
+    await page.addStyleTag({content:'#route-summary-box :is(#sum-duration,#sum-dist,#sum-time){font-size:32px}#route-summary-box .stat-lbl{font-size:24px!important}'});
+    await expect.poll(()=>page.locator('#route-summary-box .summary-stat:visible > div').evaluateAll(nodes=>
+        nodes.length===3 && nodes.every(el=>{
+            const cell=el.parentElement.getBoundingClientRect(),text=el.getBoundingClientRect();
+            return text.left>=cell.left-1 && text.right<=cell.right+1;
+        }))).toBe(true);
+    await page.evaluate(async()=>{
+        window.Capacitor={Plugins:{Pip:{isPipSupported:async()=>({supported:true,inPip:true})}}};
+        await PipController.refresh();
+    });
+    await expect(page.locator('body')).toHaveClass(/pip-mode/);
+    await expect(page.locator('#drive-status-layer')).toBeHidden();
+    await expect(page.locator('#mobile-turn-banner')).toBeHidden();
+    expect(state.errors).toEqual([]);
+});
+
+test('GPS jump keeps the verified 3D path and last turn, expires the arrow, then reacquires',async({page})=>{
+    const state=await startTilted(page,{chained:true,nearTurns:true});
+    await page.evaluate(()=>testGps.emit({heading:20,speed:0}));
+    await expect(page.locator('#banner-road')).toHaveText('Fixture Road');
+    const line=()=>page.evaluate(async()=>(await drivingTestMap.getSource('driving-route').getData()).features[0]?.geometry.coordinates[0]);
+    await expect.poll(line).toBeTruthy();
+    const anchor=await line(), requests=state.routes.length;
+    await page.evaluate(()=>{
+        window.gpsPrompts=[];
+        addEventListener('solarless:voice',e=>{if(e.detail.status==='requested')gpsPrompts.push(e.detail.text);});
+        const now=Date.now.bind(Date);
+        window.gpsOffset=1000;Date.now=()=>now()+gpsOffset;
+        testGps.emit({accuracy:220,latitude:42.365});
+    });
+    const banner=page.locator('#mobile-turn-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveAttribute('data-hold','reference');
+    await expect(page.locator('#banner-dist')).toHaveText('—');
+    await expect(page.locator('#speed-val')).toHaveText('—');
+    await expect(page.locator('#banner-road')).toHaveText('Fixture Road');
+    await expect(page.locator('#banner-desc')).toHaveText('Last guidance');
+    await expect(page.locator('#pip-mini-next')).toHaveText('Last guidance');
+    await expect(page.locator('#btn-recenter-gps')).toHaveClass(/gps-unavailable/);
+    for(const id of ['banner-lanes','banner-following','banner-sign','junction-schematic'])await expect(page.locator('#'+id)).toBeHidden();
+    await expect.poll(line).toEqual(anchor);
+    await expect(page.locator('.driving-vehicle')).toHaveClass(/uncertain/);
+    await page.evaluate(()=>{gpsOffset+=7000;testGps.emit({accuracy:250,latitude:42.366});});
+    await expect(banner).toHaveAttribute('data-hold','position');
+    await expect(page.locator('#banner-turn-icon .fa-circle-dot')).toBeVisible();
+    await expect(page.locator('#banner-road')).toBeHidden();
+    expect(await line()).toEqual(anchor);
+    expect(await page.evaluate(()=>gpsPrompts.filter(t=>/turn (left|right)|Exit 7|Fixture Road/i.test(t)))).toEqual([]);
+    expect(state.routes.length).toBe(requests);
+    await page.evaluate(()=>{gpsOffset+=1000;testGps.emit({latitude:42.36,accuracy:5,heading:20});gpsOffset+=1000;testGps.emit({latitude:42.36});});
+    await expect(banner).not.toHaveAttribute('data-hold',/.+/);
+    await expect(page.locator('#banner-road')).toBeVisible();
+    await expect(page.locator('#speed-val')).toHaveText(/^\d+$/);
+    await expect(page.locator('.driving-vehicle')).not.toHaveClass(/uncertain/);
+    expect(state.errors).toEqual([]);
+});
+
 test('tilted junction camera fits consecutive turns and changes geometry colors on the live map',async({page})=>{
     const state=await startTilted(page,{chained:true,nearTurns:true});
     await page.evaluate(()=>testGps.emit({speed:0,heading:20}));
@@ -2698,7 +2809,11 @@ test('tilted junction camera fits consecutive turns and changes geometry colors 
         await page.screenshot({path:test.info().outputPath(`tilted-junction-${size.width}.png`)});
     }
     await page.evaluate(()=>testGps.emit({accuracy:120}));await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('driving-junctions').getData()).features.length)).toBe(0);
-    await expect(page.locator('#banner-road')).toBeHidden();expect(state.errors).toEqual([]);
+    await expect(page.locator('#mobile-turn-banner')).toHaveAttribute('data-hold','reference');
+    await expect(page.locator('#banner-road')).toHaveText('Fixture Road');
+    await expect(page.locator('#banner-sign')).toBeHidden();
+    await expect(page.locator('#banner-following')).toBeHidden();
+    expect(state.errors).toEqual([]);
 });
 test('tilted view releases its renderer for saver and PiP, resumes and recovers context loss to 2D',async({page})=>{
     const state=await startTilted(page);

@@ -120,9 +120,10 @@
         const el=$('arrival-pin-note');el.hidden=!(live&&Number.isFinite(remaining)&&remaining<=500&&end);
         if(el.hidden)return;
         const endpoint=root.ShadowRouter.getRouteEndpoint(route),gap=endpoint?root.ShadowRouter.calculateDistanceMeters(end.lat,end.lng,endpoint.lat,endpoint.lng):null;
-        const side=remaining<=300?root.DriveAssist?.side(route?.analyzed?.coordinates,end):'';
-        const prefix=side==='left'?t('핀은 왼쪽 · ','Pin on left · '):side==='right'?t('핀은 오른쪽 · ','Pin on right · '):'';
-        el.textContent=prefix+(end.entranceConfirmed?t('선택한 차량 입구로 접근 중 · 현장 진입 방향 확인','Approaching your confirmed entrance · check access direction on site'):t('선택한 도착점으로 접근 중 · 차량 입구 미확인','Approaching your arrival pin · vehicle entrance unverified'))+(gap>25?' · '+t(`경로 끝과 핀 ${root.NavigationUnits.distance(gap)} 차이`,`Route ends ${root.NavigationUnits.distance(gap)} from pin`):'');
+        const side=remaining<=200?root.DriveAssist?.side(route?.analyzed?.coordinates,end):'';
+        const prefix=side==='left'?t('목적지 왼쪽','Pin on left'):side==='right'?t('목적지 오른쪽','Pin on right'):t('목적지 근처','Near destination');
+        const entrance=end.entranceConfirmed?t('선택한 차량 입구','selected entrance'):t('차량 입구 미확인','vehicle entrance unverified');
+        el.textContent=prefix+' · '+entrance+(gap>25?' · '+t(`핀까지 ${root.NavigationUnits.distance(gap)}`,`${root.NavigationUnits.distance(gap)} from pin`):'');
     }
     // Layout measurements may cross the folding threshold during resize or
     // junction refinement. Preserve an explicit user opening across those
