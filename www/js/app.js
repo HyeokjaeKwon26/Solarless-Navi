@@ -414,7 +414,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function signalUncertain() {
         const ref=routeReference();
         return drivingFixRejected || !lastReliableFixAt || navigationRouteNeedsReliableOrigin ||
-            Date.now()-lastReliableFixAt>(ref?4000:10000) || !!(ref&&!navigationRouteProgress.result?.isSnapped);
+            Date.now()-lastReliableFixAt>(ref?NavigationGuidance.SIGNAL_GAP_MS:NavigationGuidance.EXPIRED_FIX_MS) ||
+            !!(ref&&!navigationRouteProgress.result?.isSnapped);
+    }
+
+    function holdingPosition(snap) {
+        return ['ambiguous','nearby-road-conflict','reacquiring','motion-conflict','inaccurate'].includes(snap?.reason);
+    }
+    function canReportGuidance() {
+        return isLiveNavActive && !isFreeDriveMode && !navigationSessionArrived && !liveDestinationBackup &&
+            !offRouteEvidence.confirmed && !offRouteRecoveryController && !signalUncertain() &&
+            !!navigationRouteProgress.result?.isSnapped;
     }
 
     // Recenter owns the GPS warning. Keep the existing banner for an established route.
@@ -721,6 +731,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function resetNavigationRouteProgress(route = null) {
         const banner=document.getElementById('mobile-turn-banner');
         if (banner) delete banner.dataset.hold;
+        resumeTripTotals();
         if (window.TTSVoice) TTSVoice.resetGuidance();
         if (route) DriveArchive.record('route', { id: route.id, coordinates: route.analyzed?.coordinates, maneuvers: route.maneuvers, distanceMeters: route.distanceMeters });
         offRouteEvidence = { lastAttempt: lastRerouteTime || undefined };
@@ -739,6 +750,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const fix = { lat, lng, heading,
             speedKmh: lastNavigationSpeedKmh, accuracy: lastProcessedNavigationAccuracy,
             timestamp: lastGpsTimestamp || Date.now() };
+        // Marker redraws can replay the request origin after a route swap.
+        // A redraw must never supply one of the two recovery measurements.
+        if (previous.recovering && (drivingFixRejected || !lastGpsTimestamp ||
+            Date.now()-lastGpsTimestamp>NavigationGuidance.SIGNAL_GAP_MS)) {
+            return {lat,lng,timestamp:fix.timestamp,isSnapped:false,reason:'reacquiring',remainingMeters:Infinity};
+        }
         let candidate = NavigationGuidance.match(route, fix, previous.snap);
         const nearby = NearbyRoads.assess(window.RoadPack?.graph, fix, candidate, previous.nearby);
         if (candidate.isSnapped && nearby.hold) {
@@ -1653,7 +1670,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // One synchronous render from the same raw sample and unit state.
         // An asynchronous country result never changes the label alone.
         currentSpeedUnit = NavigationUnits.speedUnit();
-        const stale=routeReference() && (drivingFixRejected || Date.now()-lastReliableFixAt>4000);
+        const stale=routeReference() && (drivingFixRejected || navigationRouteProgress.pending ||
+            Date.now()-lastReliableFixAt>NavigationGuidance.SIGNAL_GAP_MS);
         document.getElementById('speed-val').textContent = stale?'—':String(NavigationUnits.speed(lastDisplaySpeedKmh));
         document.getElementById('speed-unit-val').textContent = currentSpeedUnit;
         if (currentSpeedLimit !== null) {
@@ -1699,7 +1717,8 @@ document.addEventListener('DOMContentLoaded', () => {
         renderSpeedDisplay();
         document.querySelectorAll('[data-distance-meters]').forEach(element => setDistanceLabel(element, Number(element.dataset.distanceMeters), element.dataset.distanceLong === 'true', element.dataset.distancePrefix));
         const summary = document.getElementById('sum-dist');
-        if (!summary.dataset.distanceMeters) summary.textContent = `-- ${NavigationUnits.system() === 'imperial' ? 'mi' : 'km'}`;
+        if (summary.closest('[data-totals="paused"]')) summary.textContent='—';
+        else if (!summary.dataset.distanceMeters) summary.textContent = `-- ${NavigationUnits.system() === 'imperial' ? 'mi' : 'km'}`;
         document.getElementById('road-save-label').textContent = ko ? '선택 영역 저장/갱신' : 'Save / update selected area';
         placeSettings();
         for(const option of document.getElementById('offline-area-size').options){const side=NavigationUnits.distance(Number(option.value)*1000,{long:true});option.textContent=`${side} × ${side}`;}
@@ -1996,11 +2015,34 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const now=Date.now();
-        ref.holdSince??=Math.min(now,ref.at+4000);
-        const recent=ref.turn && ref.turn.type!=='arrive' && now>=ref.at && now-ref.holdSince<6000 &&
-            now-ref.at<10000 && navigationRouteProgress.result?.reason!=='opposite-direction';
-        TTSVoice.uncertainPosition(!!recent);
+        ref.holdSince??=Math.min(now,ref.at+NavigationGuidance.SIGNAL_GAP_MS);
+        const reason=navigationRouteProgress.result?.reason;
+        // Never restore a contradicted arrow after a weaker follow-up sample.
+        if(reason==='opposite-direction' || reason==='reacquiring')ref.retired=true;
+        const brief=now>=ref.at && now-ref.holdSince<6000 && now-ref.at<NavigationGuidance.EXPIRED_FIX_MS;
+        const recent=brief && !ref.retired && ref.turn && ref.turn.type!=='arrive';
+        TTSVoice.uncertainPosition(brief);
         showGuidanceHold(recent?'reference':'position',recent?ref.turn:null);
+    }
+
+    function resumeTripTotals() {
+        const summary=document.getElementById('route-summary-box');
+        if(summary?.dataset.totals)delete summary.dataset.totals;
+    }
+
+    function holdTripTotals(brief) {
+        const summary=document.getElementById('route-summary-box');
+        if(!summary || isFreeDriveMode)return;
+        const state=brief?'last':'paused';
+        if(summary.dataset.totals!==state)summary.dataset.totals=state;
+        if(brief)return;
+        for(const id of ['sum-time','sum-dist','sum-duration']){
+            const el=document.getElementById(id);
+            if(el.textContent!=='—')el.textContent='—';
+            if(el.hasAttribute('title'))el.removeAttribute('title');
+        }
+        const dist=document.getElementById('sum-dist');
+        if(dist.dataset.distanceMeters)delete dist.dataset.distanceMeters;
     }
 
     function showGuidanceHold(mode,turn=null) {
@@ -2008,9 +2050,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const banner=document.getElementById('mobile-turn-banner');
         // A brief drop must not move the camera's top inset while the driver
         // is still approaching the same turn. A new fix or a long loss releases it.
-        if(mode==='reference' && banner.dataset.hold!=='reference'){
+        if(!banner.dataset.hold && (mode==='reference' || mode==='position')){
             banner.style.setProperty('--last-turn-height',banner.getBoundingClientRect().height+'px');
         }
+        const acquiring=mode==='position' && !!navigationRouteProgress.pending && !drivingFixRejected &&
+            Date.now()-navigationRouteProgress.pending.timestamp<=NavigationGuidance.SIGNAL_GAP_MS;
+        holdTripTotals(mode==='reference');
+        banner.toggleAttribute('data-reacquiring',acquiring);
         lastTurnPresentation={maneuver:null,glare:0};
         document.body.classList.remove('near-turn');
         banner.classList.remove('hazard','junction-close');
@@ -2029,7 +2075,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ? ['fa-plug-circle-xmark',ko?'네트워크 없음':'No network',ko?'연결 시 자동 재탐색':'Will reroute when online']
             : mode==='retry'
             ? ['fa-route',ko?'경로 확인 대기':'Off route',ko?'새 경로 확인 후 안내합니다':'Waiting for a verified route']
-            : ['fa-circle-dot',ko?'경로 유지 중':'Route retained',ko?'도로 위치 확인 중':'Checking road position'];
+            : ['fa-circle-dot',acquiring?(ko?'위치 다시 잡는 중':'Updating location'):(ko?'경로 유지 중':'Route retained'),
+                ko?'도로 위치 확인 중':'Checking road position'];
         const html=turn?getManeuverIcon(turn.type,turn.modifier,turn):'<i class="fa-solid '+icon+'"></i>';
         const slot=document.getElementById('banner-turn-icon');
         if (turn || !slot.firstElementChild?.classList.contains(icon)) slot.innerHTML=html;
@@ -2040,7 +2087,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if(road.textContent!==detail)road.textContent=detail;
             road.hidden=false;
         }
-        updatePipHud(headline,undefined,'—',html);
+        updatePipHud(headline,'—','—',html,false,'—');
     }
 
     function renderProvisionalGuidanceBanner() {
@@ -2096,6 +2143,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!camera.close&&drivingFocus&&autoZoomToggle.checked)camera.zoom=driveBand==='fast'?15:driveBand==='city'?17:16;
         const junction=JunctionPresentation.present(nextManeuver,lastNavigationSpeedKmh,isKo);
         delete banner.dataset.hold;
+        banner.removeAttribute('data-reacquiring');
+        resumeTripTotals();
         banner.dataset.junctionPhase=junction.phase;
         let sign=document.getElementById('banner-sign');
         if(!sign){sign=document.createElement('div');sign.id='banner-sign';sign.className='banner-sign';bannerDesc.before(sign);}
@@ -3005,10 +3054,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function presentRouteAtLastFix(resuming=false) {
         if (!lastGpsPosition || !lastReliableFixAt || lastReliableFixAt !== lastGpsTimestamp ||
-            Date.now()-lastReliableFixAt > 10000 || drivingFixRejected || navigationRouteNeedsReliableOrigin) {
+            Date.now()-lastReliableFixAt > (resuming?NavigationGuidance.SIGNAL_GAP_MS:NavigationGuidance.EXPIRED_FIX_MS) ||
+            drivingFixRejected || navigationRouteNeedsReliableOrigin) {
             holdRoadRules();
             holdLiveGlare();
-            if (resuming) showGuidanceHold('position');
+            if (resuming) {
+                // The replacement route has no confirmed point yet. Its
+                // request origin predates the gap and cannot count as a fix.
+                navigationRouteProgress.recovering=true;
+                showGuidanceHold('position');
+            }
             else updateTurnBannerText(null,0);
             return;
         }
@@ -4469,6 +4524,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateRemainingSummary(remainingSec, remainingMeters) {
+        // Forecast refreshes and display-unit changes cannot turn an old ETA into a live one.
+        if(isLiveNavActive && !isFreeDriveMode && document.getElementById('route-summary-box').dataset.totals &&
+            !canReportGuidance())return;
         DriveExperience.arrival(isLiveNavActive&&!isFreeDriveMode,remainingMeters,currentEnd,selectedRouteObj);
         const isKo = I18n.getLanguage().startsWith('ko');
         const forecast = selectedRouteObj?.remainingForecast, snap = navigationRouteProgress.snap;
@@ -5866,16 +5924,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if(r.cancelled||!r.text||!isLiveNavActive||session!==navigationSessionStartedAt)return;
             const c=DriveAssist.command(r.text);
             if(!c){message('명령 미확인 · 내 위치, 안내 다시, 근처 주유소','Try “recenter”, “repeat” or “gas station”.');return;}
-            showApiNotice(String(r.text).slice(0,80));
+            if(!['repeat','eta'].includes(c.type) || canReportGuidance())showApiNotice(String(r.text).slice(0,80));
             switch(c.type){
                 case 'nearby':openTripEditor();await findAlongRoute(c.kind);break;
                 case 'stop':requestStop(c.query);break;
                 case 'cancel':stopQuoteCancel?.();journeyControls.alternatives.clear();break;
                 case 'skip':if(TripTools.get()?.pending.length)document.getElementById('btn-next-stop').click();else message('경유지가 없습니다.','No stops to skip.');break;
                 case 'repeat': {
-                    const reliable=lastGpsPosition && !isFreeDriveMode && !liveDestinationBackup && !drivingFixRejected &&
-                        !offRouteEvidence.confirmed && !navigationRouteNeedsReliableOrigin &&
-                        Date.now()-lastReliableFixAt<=10000 && navigationRouteProgress.result?.isSnapped;
+                    const reliable=lastGpsPosition && canReportGuidance();
                     const turn=reliable && findNextManeuver(lastGpsPosition.lat,lastGpsPosition.lng);
                     if(turn && turn.type!=='arrive')TTSVoice.announceTurnManeuver(turn,turn.distanceFromCar,lastNavigationSpeedKmh,true);
                     else TTSVoice.speak(ko?'현재 다시 들을 회전 안내가 없습니다.':'No current turn instruction to repeat.',true);
@@ -5884,7 +5940,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'mute':if(c.value!==TTSVoice.isMuted())document.getElementById('btn-toggle-voice').click();break;
                 case 'recenter':document.getElementById('btn-recenter-gps').click();break;
                 case 'zoom':if(drivingView?.active())drivingView.zoom(c.delta);else map.setZoom(Math.min(20,Math.max(3,map.getZoom()+c.delta)));break;
-                case 'eta':if(!isFreeDriveMode)TTSVoice.speak((ko?'도착 예정 ':'Estimated arrival ')+document.getElementById('sum-time').innerText,true);break;
+                case 'eta':
+                    if(!isFreeDriveMode){
+                        const eta=document.getElementById('sum-time').innerText;
+                        TTSVoice.speak(canReportGuidance() && /\d/.test(eta)
+                            ? (ko?'도착 예정 ':'Estimated arrival ')+eta
+                            : (ko?'도착 시간을 다시 확인 중입니다.':'Checking your arrival time.'),true);
+                    }
+                    break;
                 case 'alternatives':if(!isFreeDriveMode)document.getElementById('btn-compare-routes').click();break;
                 case 'glare':if(!isFreeDriveMode){const select=document.getElementById('route-preference');select.value='glareFree';select.dispatchEvent(new Event('change'));}break;
             }
@@ -6580,7 +6643,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (window.DebugLogger) window.DebugLogger.log('gps-secondary-provider-ignored', { source });
                 return true;
             }
-            if (ageMs > 2 * 60 * 1000 || timestamp + 1000 < lastProcessedNavigationTimestamp) {
+            // A delayed provider copy must not cancel a newer, verified turn.
+            const reference=routeReference();
+            const confirming=reference || navigationRouteProgress.recovering;
+            if (ageMs > 2 * 60 * 1000 || timestamp + 1000 < lastProcessedNavigationTimestamp ||
+                (confirming && (timestamp<=lastProcessedNavigationTimestamp || ageMs>NavigationGuidance.SIGNAL_GAP_MS || timestamp>Date.now()+2000))) {
                 if (window.DebugLogger) window.DebugLogger.log('gps-stale-ignored', { source, ageMs });
                 return true;
             }
@@ -6588,8 +6655,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? ShadowRouter.calculateDistanceMeters(lastProcessedNavigationPosition.lat, lastProcessedNavigationPosition.lng, lat, lng)
                 : Infinity;
             const incomingAccuracy = Number.isFinite(accuracy) && accuracy > 0 ? accuracy : Infinity;
+            if(confirming && navigationRouteProgress.pending && incomingAccuracy<=35 &&
+                timestamp-navigationRouteProgress.pending.timestamp<NavigationGuidance.CONFIRM_MS)return true;
             const sameFix = distanceFromLast <= 3 && Math.abs(timestamp - lastProcessedNavigationTimestamp) <= NAVIGATION_LOCATION_DEDUPE_WINDOW_MS;
-            if (sameFix) {
+            const confirmationDue=navigationRouteProgress.recovering &&
+                timestamp-lastProcessedNavigationTimestamp>=NavigationGuidance.CONFIRM_MS;
+            if (sameFix && !confirmationDue) {
                 const improvesAccuracy = incomingAccuracy + 0.5 < lastProcessedNavigationAccuracy;
                 const sourcePriority = String(source).startsWith('native') ? 2 : 1;
                 const priorSourcePriority = String(gpsLastFixSource).startsWith('native') ? 2 : 1;
@@ -6604,7 +6675,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const normalized = { coords: { ...coords, latitude: lat, longitude: lng, accuracy:coords.accuracy, speed:coords.speed, heading:coords.heading }, timestamp };
             const rawSpeedKmh = getPositionSpeedKmh(normalized);
-            lastNavigationSpeedKmh = rawSpeedKmh;
             const previousForValidation = navigationRouteNeedsReliableOrigin ? null :
                 (lastProcessedNavigationPosition && {
                     ...lastProcessedNavigationPosition,
@@ -6616,7 +6686,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     previousForValidation,
                     { lat, lng, timestamp, accuracy: incomingAccuracy, reportedSpeedKmh: rawSpeedKmh },
                     ShadowRouter.calculateDistanceMeters,
-                    { nowMs: Date.now() }
+                    { nowMs: Date.now(), maxAccuracyMeters:confirming?35:50 }
                 )
                 : { accepted: true };
             gpsSources.observe({source:sourceName,timestamp,accuracy:incomingAccuracy,accepted:fixEvaluation.accepted},Date.now());
@@ -6625,7 +6695,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 drivingFixRejected=true;syncDrivingView();
                 offRouteEvidence = { lastAttempt: offRouteEvidence.lastAttempt, confirmed:offRouteEvidence.confirmed };
                 navigationRouteProgress.fork=null;
-                if(routeReference()) {
+                if(confirming) {
                     navigationRouteProgress.recovering=true;
                     navigationRouteProgress.pending=null;
                     retainGuidance();
@@ -6648,6 +6718,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const hasHwHeading = coords.heading !== null && coords.heading !== undefined && Number.isFinite(Number(coords.heading)) && Number(coords.heading) >= 0;
             lastReliableFixAt = timestamp;
+            lastNavigationSpeedKmh = rawSpeedKmh;
             observeUpdateMotion(normalized);
             drivingFixRejected=false;
             if (hasHwHeading) hasValidGpsHeading = true;
@@ -6751,9 +6822,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             if (activeNavigationCoords) {
-                driveBand=DriveAssist.band(driveBand,rawSpeedKmh);
-                DriveExperience.moving(drivingFocus&&window.innerHeight<=740&&rawSpeedKmh>5);
-                const holding=['ambiguous','nearby-road-conflict','reacquiring','motion-conflict'].includes(navigationSnap?.reason);
+                if(!reference || navigationSnap?.isSnapped){
+                    driveBand=DriveAssist.band(driveBand,rawSpeedKmh);
+                    DriveExperience.moving(drivingFocus&&window.innerHeight<=740&&rawSpeedKmh>5);
+                }
+                const holding=holdingPosition(navigationSnap);
                 const status=document.getElementById('route-preview-status');
                 if(holding&&!isPipMode&&!routeReference()){
                     status.dataset.routeHold='1';status.hidden=false;
@@ -6774,7 +6847,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     timestamp: now, distanceMeters: offRouteDist, accuracy: incomingAccuracy, lat, lng, speedKmh:rawSpeedKmh,
                     forkConfirmed:navigationRouteProgress.fork?.confirmed,
                     oppositeDirection: navigationSnap && navigationSnap.reason === 'opposite-direction',
-                    uncertain: navigationSnap && ['ambiguous', 'nearby-road-conflict', 'reacquiring', 'motion-conflict'].includes(navigationSnap.reason),
+                    uncertain: holding,
                     // A verified route can still have optional analysis in flight.
                     // Only an uncommitted replacement must block a new recovery.
                     online: navigator.onLine !== false || !!RoadPack.graph, pending: !!pendingRouteRequestKey
@@ -6799,7 +6872,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (navigationSnap && !navigationSnap.isSnapped) {
                 // A provisional snap must not drag the map to a competing road.
-                if (routeReference() && ['ambiguous','nearby-road-conflict','reacquiring','motion-conflict'].includes(navigationSnap.reason)) {
+                if (routeReference() && navigationSnap.reason!=='opposite-direction' &&
+                    (holdingPosition(navigationSnap) || Date.now()-reference?.at<NavigationGuidance.EXPIRED_FIX_MS)) {
                     syncDrivingView();
                 } else {
                     updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, markerOptions);

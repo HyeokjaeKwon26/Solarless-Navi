@@ -2,6 +2,7 @@ package com.solaris.nav;
 
 /** Pure route matcher used by the background service and JVM regression tests. */
 final class NavigationProgress {
+    static final long SIGNAL_GAP_MS = 4000, EXPIRED_FIX_MS = 10000, CONFIRM_MS = 250;
     private final double[][] points;
     private final double[] meters;
     private double last = -1;
@@ -87,7 +88,12 @@ final class NavigationProgress {
     boolean followsRouteCourse;
     double match(double lon, double lat, double accuracy, double heading, double speed, long at, long now) {
         followsRouteCourse=false;
-        if (!finite(lon) || !finite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || !finite(speed) || speed < 0 || !finite(accuracy) || accuracy <= 0 || accuracy > 35 || now - at > 10000 || at - now > 2000 || at <= lastAt || (pending >= 0 && at <= pendingAt)) return Double.NaN;
+        if (now-at > (last>=0?SIGNAL_GAP_MS:EXPIRED_FIX_MS) || at-now>2000 || at<=lastAt || (pending>=0 && at<=pendingAt)) return Double.NaN;
+        if (!finite(lon) || !finite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || !finite(speed) || speed < 0 || !finite(accuracy) || accuracy <= 0 || accuracy > 35) {
+            if(last>=0)uncertain=true;
+            pending=-1;
+            return Double.NaN;
+        }
         boolean continuous = last >= 0 && at - lastAt <= 15000;
         while (!history.isEmpty() && (!continuous || at - history.get(0)[2] > 8000)) history.remove(0);
         double travelled = history.isEmpty() ? 0 : history.get(history.size()-1)[5] + distance(lon, lat, history.get(history.size()-1)[0], history.get(history.size()-1)[1]);
@@ -125,8 +131,13 @@ final class NavigationProgress {
             uncertain = true; pending = -1; return Double.NaN;
         }
         if(bestDistance>Math.min(40,Math.max(18,accuracy*1.5))) { if(motionConflict) uncertain=true; pending=-1; return Double.NaN; }
-        if (uncertain || (last >= 0 && at - lastAt > 15000)) {
+        // Keep this window aligned with NavigationGuidance.confirmMatch.
+        long gap=at-lastAt;
+        if (uncertain || (last>=0 && (gap>=EXPIRED_FIX_MS ||
+            (gap>SIGNAL_GAP_MS && (meters[meters.length-1]-progress<=65 || progress-last>20))))) {
+            uncertain=true;
             long elapsed = at - pendingAt;
+            if(pending>=0 && elapsed<CONFIRM_MS)return Double.NaN;
             double recoveryAllowance = Math.max(45, speed * Math.max(0, elapsed) / 1000 * 1.8 + accuracy * 2);
             if (!(pending >= 0 && elapsed > 0 && elapsed <= 5000 && progress >= pending - 20 && progress <= pending + recoveryAllowance)) {
                 pending = progress; pendingAt = at; return Double.NaN;

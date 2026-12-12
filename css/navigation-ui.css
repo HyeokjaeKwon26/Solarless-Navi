@@ -601,17 +601,33 @@ body.live-driving:has(#mobile-turn-banner.gps-unavailable) #sun-warning {display
 body.live-driving #mobile-turn-banner :is(.banner-info,#junction-heading,#banner-sign,#banner-lanes,#banner-following,#banner-road,#banner-desc) {
     min-width:0;overflow-wrap:anywhere;box-sizing:border-box;
 }
+/* The transparent frame keeps the current map inset. Only paint the content row. */
 body.live-driving:not(.pip-mode) #mobile-turn-banner.active:is([data-hold="reference"],[data-hold="position"]) {
-    border-left:3px solid #d97706;
+    align-content:start;isolation:isolate;pointer-events:none;background:transparent;box-shadow:none;
+    padding:0;gap:0;min-height:min(var(--last-turn-height,0px),30dvh);
+    --hold-inset:max(10px,env(safe-area-inset-top));
 }
-body.night-ui.live-driving:not(.pip-mode) #mobile-turn-banner.active:is([data-hold="reference"],[data-hold="position"]) {border-left-color:#f59e0b}
+body.live-driving:not(.pip-mode) #mobile-turn-banner:is([data-hold="reference"],[data-hold="position"])::after {
+    content:'';grid-column:1/-1;grid-row:1;align-self:stretch;z-index:-1;border-radius:inherit;
+    background:var(--drive-surface);box-shadow:var(--elevation);border-left:3px solid var(--drive-primary);
+}
+body.live-driving #mobile-turn-banner:is([data-hold="reference"],[data-hold="position"]) .banner-info {
+    grid-row:1;grid-column:2;margin:var(--hold-inset) 14px 10px 12px;
+}
+body.live-driving #mobile-turn-banner[data-hold="position"] #banner-dist {
+    font-size:19px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;
+}
+body.live-driving #mobile-turn-banner[data-hold="position"] #banner-desc {
+    color:var(--drive-muted);font-size:14px;
+}
 body.live-driving #mobile-turn-banner:is([data-hold="reference"],[data-hold="position"]) #banner-turn-icon {
+    grid-row:1;grid-column:1;margin:var(--hold-inset) 0 10px 14px;
     background:var(--drive-raised);color:var(--drive-ink);
 }
+body.live-driving #mobile-turn-banner[data-hold="position"][data-reacquiring] #banner-turn-icon {color:var(--drive-primary)}
+body.live-driving #route-summary-box[data-totals] :is(.stat-val,#sum-duration) {color:var(--drive-muted)}
+body.live-driving #route-summary-box[data-totals] :is(#eta-evidence,#eta-learning-badge,#arrival-pin-note) {display:none}
 #mobile-turn-banner[data-hold="reference"] #banner-turn-icon > * {opacity:.55}
-body.live-driving:not(.pip-mode) #mobile-turn-banner.active[data-hold="reference"] {
-    min-height:min(var(--last-turn-height,0px),30dvh)
-}
 body.live-driving #mobile-turn-banner[data-hold="reference"] #junction-heading {
     display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:6px;
 }

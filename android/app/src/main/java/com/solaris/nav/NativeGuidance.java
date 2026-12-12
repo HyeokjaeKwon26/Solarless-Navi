@@ -154,9 +154,10 @@ final class NativeGuidance {
     }
     synchronized void onLocation(Location location) {
         if (!background || progress == null) return;
-        if (location.getTime() <= lastLocationAt) return;
-        lastLocationAt = location.getTime();
         long now = System.currentTimeMillis();
+        if (location.getTime() <= lastLocationAt || location.getTime()-now>2000 ||
+            now-location.getTime()>NavigationProgress.SIGNAL_GAP_MS) return;
+        lastLocationAt = location.getTime();
         latest=new Location(location);
         double speed = location.hasSpeed() ? Math.max(0, location.getSpeed()) : 0;
         if(arrived) {
@@ -189,7 +190,6 @@ final class NativeGuidance {
         if (!matched) {
             if (!uncertain) {
                 NavigationSpeech.get(context).stop();
-                java.util.Arrays.fill(phases, 0);
                 uncertainSince=now;uncertainSpoken=false;
             }
             uncertain = true; arrivalSince=0;
@@ -203,6 +203,8 @@ final class NativeGuidance {
             return;
         }
         recovery.reset();
+        // A short signal blink must not repeat a turn phase that already played.
+        if (uncertain && now-uncertainSince>=6000)java.util.Arrays.fill(phases,0);
         uncertain = false;
         JSONObject endTurn=turns.optJSONObject(turns.length()-1);
         double[] end=coordinates[coordinates.length-1];

@@ -47,6 +47,24 @@ public class NavigationProgressTest {
         assertEquals(3,NavigationProgress.phase(55,28,true));
     }
     private NavigationProgress line() { return new NavigationProgress(new double[][]{{-71,40},{-70.99,40}}); }
+    @Test public void recoveryRequiresIndependentSamplesEvenWhenStationary() {
+        NavigationProgress p=line();
+        assertTrue(p.match(-70.999,40,5,90,0,100000,100000)>0);
+        assertTrue(Double.isNaN(p.match(-70.999,40,43,90,0,101000,101000)));
+        assertTrue(Double.isNaN(p.match(-70.999,40,5,90,0,102000,102000)));
+        assertTrue(Double.isNaN(p.match(-70.999,40,5,90,0,102040,102040)));
+        assertTrue(p.match(-70.999,40,5,90,0,102250,102250)>0);
+        assertTrue(Double.isNaN(p.match(-70.999,40,5,90,0,112250,112250)));
+        assertTrue(p.match(-70.999,40,5,90,0,113250,113250)>0);
+    }
+    @Test public void isolatedNearArrivalAfterSilenceStaysProvisional() {
+        for (long gap : new long[]{4100,6500,10000,11000,16000}) {
+            NavigationProgress p=line();
+            assertTrue(p.match(-70.99065,40,5,90,0,100000,100000)>0);
+            assertTrue(Double.isNaN(p.match(-70.9902,40,5,90,0,100000+gap,100000+gap)));
+            assertTrue(p.match(-70.9902,40,5,90,0,101000+gap,101000+gap)>0);
+        }
+    }
     @Test public void rejectsStaleInaccurateAndOppositeFixes() {
         assertTrue(Double.isNaN(line().match(-70.999,40,50,90,10,100000,100000)));
         assertTrue(Double.isNaN(line().match(-70.999,40,5,90,10,80000,100000)));

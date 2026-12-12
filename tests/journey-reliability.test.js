@@ -44,6 +44,32 @@ test('tunnel gap needs two consistent fixes; duplicate and old fixes cannot conf
     }
     assert.equal(track(fix(31000,0.0081)).isSnapped,true);
 });
+test('a single near-end reading after a gap cannot finish a route',()=>{
+    for(const gap of [4100,6500,9999,10000,11000,16000]){
+        const track=tracker();
+        track(fix(10000,.00949,{speedKmh:0}));
+        const candidate=track(fix(10000+gap,.0098,{speedKmh:0}));
+        assert.equal(candidate.reason,'reacquiring');
+        assert.equal(state.canConfirmArrival(22,candidate.remainingMeters,5,0),false);
+        assert.equal(track(fix(10000+gap+1000,.0098,{speedKmh:0})).isSnapped,true);
+    }
+});
+test('recovery accepts a stationary second measurement, never the same provider burst',()=>{
+    for(const sampleInterval of [250,500,1000,1500,3000]){
+        const track=tracker();track(fix(10000));
+        assert.equal(track(fix(11000,.001,{accuracy:43})).reason,'inaccurate');
+        assert.equal(track(fix(12000)).reason,'reacquiring');
+        for(const offset of [1,40,150,249])assert.equal(track(fix(12000+offset)).reason,'reacquiring');
+        assert.equal(track(fix(12000+sampleInterval)).isSnapped,true);
+    }
+});
+test('normal cadence stays live and a short pause away from turns does not add delay',()=>{
+    const track=tracker();
+    for(let i=0;i<50;i++)assert.equal(track(fix(10000+i*250,.001+i*.00002)).isSnapped,true);
+    assert.equal(track(fix(27000,.002)).isSnapped,true);
+    assert.equal(track(fix(37000,.002)).reason,'reacquiring');
+    assert.equal(track(fix(38000,.002)).isSnapped,true);
+});
 test('recovery rejects impossible second jump and expired confirmation',()=>{
     const track=tracker();track(fix(10000));
     assert.equal(track(fix(30000,0.003)).isSnapped,false);

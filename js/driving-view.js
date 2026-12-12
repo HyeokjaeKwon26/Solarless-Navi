@@ -218,6 +218,13 @@
                 map.getSource('driving-junctions').setData({type:'FeatureCollection',features:p.points.map(coordinates=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates}}))});
                 lastJunctionKey=junctionKey;
             }
+            // Losing the match removes the junction fit target. Do not animate
+            // to a different zoom or pitch until we have another verified fix.
+            // Explicit recenter/zoom and resize still redraw with force=true.
+            if(reference && cameraKey && !force){
+                for(const label of roadLabels)label.getElement().hidden=true;
+                return;
+            }
             if(state.panning)return;
             const size=viewSize||(viewSize=container.getBoundingClientRect());
             if(size.width<64||size.height<64)return;

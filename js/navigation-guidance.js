@@ -193,19 +193,29 @@
             timestamp: fix.timestamp, reason: 'matched',
             history: [...history, {point, timestamp: fix.timestamp, progressMeters: best.progressMeters, accuracy, travelled}].slice(-32) };
     }
+    // A delayed WebView copy is not independent evidence. A stationary, newer
+    // GPS measurement is useful during recovery even if its coordinates repeat.
+    const SIGNAL_GAP_MS=4000, EXPIRED_FIX_MS=10000, CONFIRM_MS=250;
+    function needsConfirmation(previous, candidate, timestamp) {
+        const last=previous.snap;
+        if(previous.recovering || ['ambiguous','nearby-road-conflict','reacquiring','motion-conflict','inaccurate'].includes(previous.result?.reason))return true;
+        if(!last) return false;
+        const gap=timestamp-last.timestamp;
+        return gap>=EXPIRED_FIX_MS || (gap>SIGNAL_GAP_MS &&
+            (candidate.remainingMeters<=65 || candidate.progressMeters-last.progressMeters>20));
+    }
     function confirmMatch(candidate, fix, previous = {}) {
-        const recovering = previous.recovering === true || previous.snap && fix.timestamp - previous.snap.timestamp > 15000 ||
-            ['ambiguous', 'nearby-road-conflict', 'reacquiring', 'motion-conflict'].includes(previous.result?.reason);
+        const recovering = needsConfirmation(previous,candidate,fix.timestamp);
         if (!candidate.isSnapped) return { result: candidate, pending: null,
-            recovering: !!recovering || ['ambiguous','nearby-road-conflict','motion-conflict'].includes(candidate.reason) };
+            recovering: !!recovering || ['ambiguous','nearby-road-conflict','motion-conflict','inaccurate'].includes(candidate.reason) };
         if (!recovering) return { result: candidate, pending: null, recovering: false };
         const pending = previous.pending;
         const elapsed = pending ? fix.timestamp - pending.timestamp : 0;
         const allowance = Math.max(45, Math.max(0, fix.speedKmh || 0) / 3.6 * elapsed / 1000 * 1.8 + Math.max(3, fix.accuracy || 10) * 2);
-        if (pending && elapsed > 0 && elapsed <= 5000 && candidate.progressMeters >= pending.progressMeters - 20 && candidate.progressMeters <= pending.progressMeters + allowance) {
+        if (pending && elapsed >= CONFIRM_MS && elapsed <= 5000 && candidate.progressMeters >= pending.progressMeters - 20 && candidate.progressMeters <= pending.progressMeters + allowance) {
             return { result: candidate, pending: null, recovering: false };
         }
-        return { recovering: true, pending: pending && elapsed <= 0 ? pending : candidate,
+        return { recovering: true, pending: pending && elapsed < CONFIRM_MS ? pending : candidate,
             result: { ...candidate, lat: fix.lat, lng: fix.lng, isSnapped: false, reason: 'reacquiring', remainingMeters: Infinity } };
     }
     function next(route, snap) {
@@ -345,5 +355,5 @@
         }
         return text;
     }
-    return { model, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
+    return { SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
 });

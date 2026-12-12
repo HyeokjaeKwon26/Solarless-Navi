@@ -2711,6 +2711,79 @@ test('arrival gap notice wraps inside the map in both languages without displaci
     expect(state.errors).toEqual([]);
 });
 
+test('GPS gap pauses repeat and ETA until two distinct stationary fixes restore guidance', async ({page})=>{
+    const state=await fixtures(page,{brokenMap:true,junctionExample:true,initialSpeed:10});
+    await page.clock.setFixedTime(new Date('2026-12-11T17:15:00Z'));
+    await page.goto('./');
+    await selectDestination(page,'Alpha');
+    await page.locator('#btn-map-start-nav').click();
+    await page.evaluate(()=>{
+        window.baseFixTime=Date.now()+2000;
+        window.gpsTime=baseFixTime;
+        Date.now=()=>gpsTime;
+        testGps.emit({heading:0,speed:10,accuracy:5});
+        window.spoken=[];
+        window.Capacitor={Plugins:{VoiceInput:{recognize:async()=>({text:window.voiceCommand})}}};
+        TTSVoice.announceTurnManeuver=()=>spoken.push('turn');
+        TTSVoice.speak=text=>{spoken.push(text);return true;};
+    });
+    const banner=page.locator('#mobile-turn-banner');
+    await expect(page.locator('#banner-road')).toContainText('Boylston');
+    await page.evaluate(()=>{window.gpsTime=baseFixTime+5100;});
+    await expect(banner).toHaveAttribute('data-hold','reference');
+    await expect(page.locator('#route-summary-box')).toHaveAttribute('data-totals','last');
+    for(const command of ['repeat','eta']){
+        await page.evaluate(c=>{window.voiceCommand=c;document.getElementById('drive-mic').click();},command);
+        await expect.poll(()=>page.evaluate(()=>spoken.at(-1))).toMatch(command==='repeat'?/No current turn/:/Checking your arrival/);
+    }
+    expect(await page.evaluate(()=>spoken)).not.toContain('turn');
+    await page.evaluate(()=>{window.gpsTime=baseFixTime+11000;});
+    await expect(banner).toHaveAttribute('data-hold','position');
+    await expect(page.locator('#sum-time, #sum-duration, #sum-dist')).toHaveText(['—','—','—']);
+    const fix=dt=>page.evaluate(dt=>{
+        window.gpsTime=baseFixTime+dt;
+        testGps.emit({speed:0,heading:0,accuracy:5});
+    },dt);
+    await fix(12000);
+    await expect(banner).toHaveAttribute('data-reacquiring','');
+    await fix(12040);
+    await expect(banner).toHaveAttribute('data-hold','position');
+    await fix(13000);
+    await expect(banner).not.toHaveAttribute('data-hold',/.+/);
+    await expect(page.locator('#sum-time')).toHaveText(/\d/);
+    await page.evaluate(()=>testGps.emit({latitude:42.36012,speed:8,accuracy:5},gpsTime-300));
+    await expect(page.locator('#banner-road')).toContainText('Boylston');
+    await expect(page.locator('#route-summary-box')).not.toHaveAttribute('data-totals',/.+/);
+    expect(state.errors).toEqual([]);
+});
+
+test('GPS gap near destination cannot end navigation on one isolated reading', async ({page})=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.clock.setFixedTime(new Date('2026-12-11T17:15:00Z'));
+    await page.goto('./');
+    await selectDestination(page,'Nearby');
+    await page.locator('#btn-map-start-nav').click();
+    await page.evaluate(()=>{
+        window.gpsTime=Date.now()+2000;
+        Date.now=()=>gpsTime;
+        testGps.emit({heading:20,speed:0,accuracy:5});
+        // Approach normally so the isolated reading is inside the motion
+        // envelope. A larger jump is already rejected by the speed check.
+        window.gpsTime+=3000;
+        testGps.emit({latitude:42.36024,longitude:-71.06988,speed:8,heading:20,accuracy:5});
+        window.atPin=()=>testGps.emit({latitude:42.36056,longitude:-71.06972,speed:0,heading:20,accuracy:5});
+        window.gpsTime+=11000;
+        atPin();
+    });
+    await expect(page.locator('#mobile-turn-banner')).toHaveAttribute('data-reacquiring','');
+    await expect(page.locator('#btn-arrival-summary')).toBeHidden();
+    await expect(page.locator('#btn-map-start-nav')).toContainText('Stop Nav');
+    await page.evaluate(()=>{window.gpsTime+=1000;atPin();});
+    await expect(page.locator('#btn-arrival-summary')).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+    expect(state.errors).toEqual([]);
+});
+
 test('GPS jump keeps the verified 3D path and last turn, expires the arrow, then reacquires',async({page})=>{
     const state=await startTilted(page,{chained:true,nearTurns:true});
     await page.evaluate(()=>testGps.emit({heading:20,speed:0}));
@@ -3071,7 +3144,7 @@ test('repeat guidance speaks decimal miles in the chosen language from the curre
     expect(state.errors).toEqual([]);
 });
 
-for(const stale of [false,true])test('taking the unselected fork interrupts optional analysis and checks the '+(stale?'stale':'fresh')+' fix before resuming',async({page})=>{
+for(const gapMs of [0,4200,11000])test('taking the unselected fork interrupts optional analysis and checks the '+(gapMs?'stale '+gapMs+' ms':'fresh')+' fix before resuming',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,junctionExample:true,initialSpeed:10});
     await captureJourneyControls(page);
     await page.goto('./');
@@ -3107,7 +3180,7 @@ for(const stale of [false,true])test('taking the unselected fork interrupts opti
             const wall=Date.now.bind(Date);
             let elapsed=0;
             Date.now=()=>wall()+elapsed;
-            window.ageFix=()=>{elapsed+=11000;};
+            window.ageFix=gap=>{elapsed+=gap;};
             window.northFix=north=>{
                 elapsed+=1000;
                 testGps.emit({latitude:42.36+north/111195,longitude:-71.07,heading:0,speed:10,accuracy:5});
@@ -3127,13 +3200,18 @@ for(const stale of [false,true])test('taking the unselected fork interrupts opti
         await expect(page.locator('#pip-mini-next')).toHaveText('Rerouting…');
         for(const id of ['banner-sign','banner-road','banner-lanes','banner-following'])await expect(page.locator('#'+id)).toBeHidden();
         expect(await page.evaluate(()=>optionalAnalysis)).toBe('cancelled');
-        if(stale)await page.evaluate(()=>ageFix());
+        if(gapMs)await page.evaluate(gap=>ageFix(gap),gapMs);
     }finally{finish();}
-    if(stale){
+    if(gapMs){
         await expect(page.locator('#mobile-turn-banner')).toHaveAttribute('data-hold','position');
         await expect(page.locator('#banner-road')).toBeHidden();
         expect(await page.evaluate(()=>prompts.some(t=>/New route\./.test(t)))).toBe(false);
         await page.evaluate(()=>northFix(120));
+        // The stale request origin cannot confirm a new route after a gap
+        // without GPS. Only fresh, corroborating points release the turn.
+        await expect(page.locator('#banner-road')).toBeHidden();
+        expect(await page.evaluate(()=>prompts.some(t=>/New route\./.test(t)))).toBe(false);
+        await page.evaluate(()=>northFix(130));
     }
     // In the fresh case we emit no further GPS. Match the last fix to the replacement.
     await expect(page.locator('#banner-road')).toHaveText('Boylston Street');
