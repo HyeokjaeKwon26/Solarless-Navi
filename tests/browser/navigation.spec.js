@@ -4513,3 +4513,67 @@ test('field validation reviews a full trace without revealing forecasts before a
     expect(Number(await scrub.inputValue())).toBeLessThan(10);
     expect(state.errors).toEqual([]);
 });
+test('field validation marks a moving fix with one tap and reopens it at the end of guidance',async({page})=>{
+    test.setTimeout(60000);
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await captureJourneyControls(page);
+    await page.goto('./');
+    const mark=page.locator('#field-mark');
+    await expect(mark).toBeHidden();
+    await unlockValidation(page);
+    await page.locator('#btn-close-about-modal').click();
+    await page.locator('#btn-open-search-modal').click();
+    await selectDestination(page,'Nearby');
+    await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    await page.evaluate(()=>{
+        const base=Date.now();Date.now=()=>base+2300;
+        testGps.emit({latitude:42.36012,longitude:-71.06994,speed:8,accuracy:4,heading:20});
+    });
+    await expect(mark).toBeVisible();
+    await mark.click();
+    await expect(mark).toHaveText(/Saved/);
+    await mark.click();
+    const marked=await page.evaluate(async()=>{
+        const trip=(await FieldJournal.list())[0],data=await FieldJournal.load(trip.started);
+        const row=data.rows[trip.marks[0].seq];
+        return [trip.marks.length,row.reviewMethod,row.glare,row.speed>0,FieldJournal.running(),journeyTestApi.state().live];
+    });
+    expect(marked).toEqual([1,'live',true,true,true,true]);
+    await driveToNearbyStop(page);
+    await expect(page.locator('#btn-arrival-summary')).toBeVisible();
+    await expect(mark).toBeHidden();
+    await validationPanel(page);await page.locator('#field-open').click();
+    await expect(page.locator('#field-mark-select')).toHaveValue('0');
+    await expect(page.locator('#field-yes')).toHaveAttribute('aria-pressed','true');
+    await page.locator('#field-no').click();
+    await expect(page.locator('#field-no')).toHaveAttribute('aria-pressed','true');
+    expect(state.errors).toEqual([]);
+});
+test('field validation retains time-only marks, debounces taps, preserves checkpoints and rejects stale fixes',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.goto('./');
+    const data=await page.evaluate(async()=>{
+        const j=FieldJournal,base=Date.now(),real=Date.now;
+        let t=0;Date.now=()=>base+t;
+        const disabled=await j.markGlare();
+        j.setEnabled(true);j.begin(null,'free');
+        const first=await j.markGlare(),duplicate=await j.markGlare();
+        function fix(i,accuracy){t=i*1000;j.sample({at:base+t,lat:42,lng:-71,accuracy,speed:45,heading:45,route:null});}
+        for(let i=1;i<=10;i++){fix(i,4);await new Promise(resolve=>setTimeout(resolve,1));}
+        t+=120;const linked=await j.markGlare();
+        t+=2700;const stale=await j.markGlare();
+        fix(15,20);const uncertain=await j.markGlare();
+        dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:true}}));
+        const pip=await j.markGlare();
+        dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:false}}));
+        t+=3000;const resumed=await j.markGlare();
+        j.finish('stopped');Date.now=real;
+        const {trip,rows}=await j.load(base);
+        return {statuses:[disabled,first,duplicate,linked,stale,uncertain,pip,resumed],marks:trip.marks.map(m=>m.seq),
+            labels:rows.filter(r=>r.glare).map(r=>r.seq),age:trip.marks[1].ageMs};
+    });
+    expect(data).toEqual({statuses:['inactive','time-only','duplicate','saved','time-only','time-only','inactive','time-only'],
+        marks:[null,9,null,null,null],labels:[9],age:120});
+    expect(state.errors).toEqual([]);
+});

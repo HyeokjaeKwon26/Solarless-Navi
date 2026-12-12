@@ -7,23 +7,72 @@
     const key='solarless_field_unlocked_v1';
     const version=id('about-app-version'),card=field('panel').parentElement;
     const chip=document.createElement('button');
-    chip.id='field-chip';chip.type='button';chip.hidden=true;
-    id('speedometer-bottom-left').append(chip);
+    chip.id='field-chip';chip.type='button';
+    const bar=document.createElement('div'),mark=document.createElement('button');
+    bar.id='field-actions';bar.hidden=true;
+    mark.id='field-mark';mark.type='button';
+    mark.setAttribute('aria-live','polite');
+    bar.append(chip,mark);
+    id('speedometer-bottom-left').append(bar);
+    let holding,feedback,feedbackTimer,activeId;
+    function cancelHold(){
+        clearTimeout(holding);holding=null;chip.classList.remove('holding');
+    }
+    function startHold(){
+        if(holding||bar.hidden)return;
+        chip.classList.add('holding');
+        holding=setTimeout(()=>{
+            cancelHold();
+            if(!bar.hidden&&J.running())J.finish('manual');
+        },1500);
+    }
+    chip.onpointerdown=e=>{if(e.isPrimary&&e.button===0)startHold();};
+    chip.onpointerup=chip.onpointercancel=chip.onpointerleave=chip.onblur=cancelHold;
+    chip.oncontextmenu=e=>e.preventDefault();
+    chip.onkeydown=e=>{if([' ','Enter'].includes(e.key)&&!e.repeat)startHold();};
+    chip.onkeyup=cancelHold;
+    mark.onclick=async e=>{
+        e.stopPropagation();
+        if(feedback||bar.hidden)return;
+        const session=activeId;
+        feedback='saving';render();
+        const status=await J.markGlare().catch(()=>'storage');
+        if(session!==activeId||bar.hidden)return;
+        feedback=['duplicate','inactive'].includes(status)?null:status;
+        render();
+        if(status==='saved'||status==='time-only'){
+            try{navigator.vibrate?.(30);}catch{}
+        }
+        clearTimeout(feedbackTimer);
+        feedbackTimer=setTimeout(()=>{feedback=null;render();},1500);
+    };
     let taps=0,last=0,loaded,unlocked=J.status().enabled,epoch=0;
     try{unlocked=unlocked||localStorage.getItem(key)==='1';}catch{}
     function render(){
         const {enabled,running,paused,sensor,count,camera,error}=J.status();
         field('open').hidden=!unlocked;
-        chip.hidden=!running||paused;
+        bar.hidden=!running||paused;
+        const session=J.status().started;
+        if(activeId!==session||bar.hidden){
+            cancelHold();activeId=session;feedback=null;clearTimeout(feedbackTimer);
+        }
         if(running){
-            const label=sensor?.cameraState==='active'?t('측정 + 카메라','Log + cam'):t('검증 중','Logging');
+            const label=(sensor?.cameraState==='active'?t('측정 + 카메라','Log + cam'):t('검증 중','Logging'))+
+                t('\n길게 종료','\nHold to stop');
             if(chip.textContent!==label)chip.textContent=label;
-            chip.title=t('검증 기록 중지','Stop field recording');
+            chip.title=t('1.5초 누르면 검증 기록 종료','Hold 1.5 s to end recording');
+            const title={saving:t('저장 중','Saving'),saved:t('✓ 저장됨','✓ Saved'),
+                'time-only':t('● 시각만','● Time only'),limit:t('한도 도달','Limit reached'),
+                storage:t('저장 실패','Save failed')}[feedback]||t('☀ 눈부심','☀ Glare');
+            if(mark.textContent!==title)mark.textContent=title;
+            mark.dataset.status=feedback||'ready';
         }
         set('open',enabled?'개발자 검증 · 켜짐':'개발자 검증',enabled?'Dev validation · On':'Dev validation');
         if(field('panel').hidden)return;
         set('title','개발자 검증','Dev validation');
         set('back','뒤로','Back');
+        field('stop').hidden=!running;
+        set('stop','이번 기록만 종료','End this recording');
         const state=error?t('저장하지 못했습니다. 기기 여유 공간을 확인하세요.','Storage unavailable. Check free space.')
             :running?t('주행 기록 중 · '+count+'건','Recording · '+count+' samples')
             :enabled?t('다음 주행부터 기록','Ready for the next drive'):t('수집 꺼짐','Recording off');
@@ -32,6 +81,7 @@
         field('status').textContent=state+info;
         set('notice','켜 두면 앱을 화면에 띄우고 안내 또는 자유주행을 할 때 정밀 위치, 시각, 기울기, 기압, 조도와 예측값을 기록합니다. 도착하거나 안내를 끝내면 저장합니다. 최근 5건, 주행당 최대 7,200개 표본을 이 기기에 보관합니다.',
             'Records precise GPS, time, tilt, pressure, light and predictions during visible navigation or free drive. Saves on arrival or stop. Keeps 5 trips on this device, up to 7,200 samples each.');
+        field('notice').textContent+=t(' 동승자는 주행 화면의 눈부심 버튼으로 시점을 표시할 수 있습니다. 운전 중에는 화면을 조작하지 마세요.',' A passenger can tap Glare to mark a moment. Do not operate while driving.');
         set('enable',enabled?'검증 끄기':'동의하고 검증 켜기',enabled?'Turn off validation':'Agree and enable');
         field('enable').setAttribute('aria-pressed',String(enabled));
         field('camera').checked=camera;
@@ -64,12 +114,16 @@
             loaded.points=R.layout(loaded.model,w,h);
             loaded.w=w;loaded.h=h;
         }
-        R.paint(sketch,loaded.points,+slider.value);
+        R.paint(sketch,loaded.points,+slider.value,loaded.markIndexes);
     }
     function seek(index,method='manual'){
         if(!loaded?.valid?.[index])return;
         slider.value=index;
         loaded.method=method;
+        if(method!=='mark'){
+            field('mark-select').value='';
+            field('mark-detail').textContent='';
+        }
         message('','');
         point();
     }
@@ -126,20 +180,55 @@
         const rows=data.rows;
         loaded.valid=rows.filter(r=>r.valid);
         loaded.model=R.project(loaded.valid);
+        const marks=data.trip.marks||[];
+        const indexes=new Map(loaded.valid.map((r,i)=>[r.seq,i]));
+        loaded.markIndexes=marks.map(m=>indexes.get(m.seq)).filter(Number.isInteger);
+        field('marks').hidden=!marks.length;
+        set('mark-title','주행 중 표시 · '+marks.length+'건','Live marks · '+marks.length);
+        field('mark-detail').textContent='';
+        field('mark-select').replaceChildren(new Option(t('표시한 시각 선택','Choose a mark'),''),...marks.map((m,i)=>{
+            const item=rows[m.seq];
+            return new Option(clock(m.at)+' · '+(m.seq==null?t('시각만 저장','Time only'):item?.street||t('눈부심','Glare')),i);
+        }));
         loaded.prompts=R.prompts(loaded.valid);
-        const labelled=loaded.valid.findIndex(r=>typeof r.glare==='boolean');
+        const labelled=loaded.markIndexes[0]??loaded.valid.findIndex(r=>typeof r.glare==='boolean');
         loaded.method=labelled<0&&loaded.prompts.length?'interval':'manual';
         field('review').hidden=!loaded.valid.length;
         sketch.hidden=!loaded.model.points;
         slider.max=Math.max(0,loaded.valid.length-1);
         slider.value=labelled>=0?labelled:loaded.prompts[0]??0;
         slider.disabled=loaded.valid.length<=1;
-        field('export').disabled=!rows.length;
+        field('export').disabled=!rows.length&&!marks.length;
         field('delete').disabled=false;
         for(const k of ['yes','no','skip'])field(k).disabled=false;
         field('result').hidden=false;
         stats();
+        if(marks.length){
+            const first=marks.findIndex(m=>indexes.has(m.seq));
+            field('mark-select').value=String(Math.max(0,first));
+            selectMark();
+        }
     }
+    function selectMark(){
+        const choice=field('mark-select').value;
+        const m=choice===''?null:loaded?.trip.marks?.[Number(choice)];
+        if(!m){field('mark-detail').textContent='';point();return;}
+        const idx=loaded.valid.findIndex(r=>r.seq===m.seq);
+        if(idx<0){
+            field('review').hidden=true;
+            set('mark-detail','위치가 불확실해 시각만 저장했습니다. 채점에서 제외합니다.',
+                'Uncertain position. Only the time was saved. Excluded from scoring.');
+        }else{
+            field('review').hidden=false;
+            seek(idx,'mark');
+            set('mark-detail','누르기 '+(m.ageMs/1000).toFixed(1)+'초 전 GPS 지점 · 주차 후 평가를 수정할 수 있습니다.',
+                'Fix '+(m.ageMs/1000).toFixed(1)+' s before the tap. You can correct the rating once parked.');
+        }
+    }
+    field('mark-select').onchange=()=>{
+        if(loaded?.valid.length)field('review').hidden=false;
+        selectMark();
+    };
     async function refresh(){
         const generation=++epoch;
         field('result').hidden=true;
@@ -163,7 +252,7 @@
     function close(){
         epoch++;loaded=null;
         field('panel').hidden=true;card.classList.remove('field-visible');
-        field('trips').replaceChildren();
+        field('trips').replaceChildren();field('mark-select').replaceChildren();
         field('sketch').width=1;field('time').textContent='';field('judgement').hidden=true;
         render();card.scrollTop=0;
     }
@@ -200,7 +289,7 @@
         try{localStorage.removeItem(key);}catch{}
         close();version.focus();
     };
-    chip.onclick=()=>{
+    field('stop').onclick=()=>{
         if(confirm(t('이번 주행의 검증 기록을 종료할까요? 길안내는 계속됩니다.','End this recording? Navigation will continue.')))J.finish('manual');
     };
     field('trips').onchange=()=>{message('','');review().catch(failure);};

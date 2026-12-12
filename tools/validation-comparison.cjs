@@ -26,7 +26,7 @@ function paired(rows){
 }
 function compareEvidence(rows){
     const s={evaluated:0,subcell:0,unknownShade:0,midpointChanges:0,clockChanges:0,
-        irradianceChanges:0,pitchChanges:0,openSkyChanges:0,intervalLabels:0,manualLabels:0,unknownMethod:0};
+        irradianceChanges:0,pitchChanges:0,openSkyChanges:0,intervalLabels:0,manualLabels:0,liveLabels:0,revisedLabels:0,unknownMethod:0};
     const shift=[],measured=[],baseline=[],interval=[],clock=[];
     for(const r of rows){
         if(!r.valid)continue;
@@ -41,6 +41,8 @@ function compareEvidence(rows){
             clock.push([aligned,plannedClock,r.glare]);
             if(r.reviewMethod==='interval'){interval.push([aligned,live,r.glare]);s.intervalLabels++;}
             else if(r.reviewMethod==='manual')s.manualLabels++;
+            else if(r.reviewMethod==='live')s.liveLabels++;
+            else if(r.reviewMethod==='revised')s.revisedLabels++;
             else s.unknownMethod++;
         }
         if(!finite(c?.risk))continue;

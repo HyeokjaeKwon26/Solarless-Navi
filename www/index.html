@@ -214,6 +214,7 @@
                         <div class="field-box">
                             <p id="field-notice"></p>
                             <button type="button" id="field-enable"></button>
+                            <button type="button" id="field-stop" hidden></button>
                             <label id="field-camera-line"><input id="field-camera" type="checkbox"><span></span></label>
                             <p id="field-camera-info"></p>
                         </div>
@@ -222,6 +223,11 @@
                             <select id="field-trips" aria-labelledby="field-recent"></select>
                             <div id="field-result" hidden>
                                 <div id="field-stats"></div>
+                                <div id="field-marks" hidden>
+                                    <label for="field-mark-select" id="field-mark-title"></label>
+                                    <select id="field-mark-select"></select>
+                                    <p id="field-mark-detail"></p>
+                                </div>
                                 <div id="field-review">
                                     <h3 id="field-observe"></h3>
                                     <p id="field-instruction"></p>

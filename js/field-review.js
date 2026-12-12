@@ -60,7 +60,7 @@
         }
         return found;
     }
-    function paint(canvas,points,index){
+    function paint(canvas,points,index,marks=[]){
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(!w||!h)return;
         const ratio=Math.min(2,globalThis.devicePixelRatio||1);
@@ -86,6 +86,9 @@
         dot(points[0],5,'#00534d');
         const last=points.at(-1);
         if(last){c.fillStyle='#263c58';c.fillRect(last.x-4,last.y-4,8,8);}
+        for(const k of marks){
+            dot(points[k],6,'#833808');dot(points[k],4,'#ffc43d');
+        }
         dot(points[index],11,'#0b253f');dot(points[index],9,'#ffffff');dot(points[index],6,'#007f76');
     }
     return {continuous,prompts,project,layout,nearest,paint};

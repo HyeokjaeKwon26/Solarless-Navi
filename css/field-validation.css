@@ -47,3 +47,23 @@ body:not(.live-driving) #field-chip{display:none}
 #field-panel #field-point::-webkit-slider-thumb {margin-top:-8px;width:22px;height:22px;background:#00776d;border:2px solid white;box-shadow:0 0 0 1px #00534d}
 #field-panel #field-point::-moz-range-track {height:6px;border-radius:4px;background:#98aebd}
 #field-panel #field-point:focus-visible {outline:2px solid #138c83;outline-offset:1px}
+#field-actions[hidden],body:not(.live-driving) #field-actions,body.pip-mode #field-actions {display:none!important}
+#field-actions {order:-1;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#field-actions :is(#field-chip,#field-mark) {
+    box-sizing:border-box;display:flex;align-items:center;justify-content:center;pointer-events:auto;
+    border-radius:14px;min-width:0;width:96px;height:48px;padding:2px 4px;line-height:1.15;
+    font:700 12px/1.15 system-ui,sans-serif;white-space:pre-line;text-align:center;
+    box-shadow:0 2px 8px #07192340;border:2px solid #fff;touch-action:manipulation;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;
+}
+#field-actions #field-chip.holding {background:#364153}
+#field-actions #field-mark {font-size:15px;font-weight:800;background:#ffca55;border-color:#503403;color:#2d2005}
+#field-actions #field-mark:active {background:#f9af24}
+#field-actions #field-mark[data-status=saved] {background:#e0f7ee;color:#005448;border-color:#005448}
+#field-actions #field-mark[data-status=time-only] {background:#ffe0c0;color:#803900;border-color:#803900;font-size:13px}
+#field-marks {display:grid;min-width:0;gap:6px}
+#field-panel #field-mark-title {min-height:0}
+#field-mark-detail:empty {display:none}
+@media (orientation:landscape),(max-height:570px) {
+    #field-actions {flex-direction:row}
+}

@@ -37,6 +37,15 @@ function decode(data){
         }
         last=r.at;
     }
+    const marks=session.marks??[];
+    if(!Array.isArray(marks)||marks.length>600)throw Error('Invalid live marks');
+    for(const mark of marks){
+        const row=rows[mark?.seq];
+        if(!Number.isFinite(mark?.at)||!['linked','no-fix','held','stale','uncertain'].includes(mark.reason)||
+           (mark.seq===null?mark.reason==='linked':!Number.isInteger(mark.seq)||mark.reason!=='linked'||
+            !row?.valid||mark.ageMs!==mark.at-row.at||mark.ageMs<0||mark.ageMs>2500))
+            throw Error('Invalid live mark');
+    }
     if(!session.precise&&routes.some(p=>'coordinates' in p))throw Error('Unexpected geometry');
     return {session,rows,routes};
 }
@@ -66,7 +75,10 @@ function analyze(trip){
         previous=r;
     }
     const boundaries=edges(rows,changes,events);
+    const liveMarks=(session.marks||[]).map(m=>({elapsedMs:m.at-session.started,seq:m.seq,ageMs:m.ageMs,
+        reason:m.reason,confirmed:m.seq==null?null:rows[m.seq].glare??null}));
     return {version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
+        liveMarkCount:liveMarks.length,timeOnlyCount:liveMarks.filter(m=>m.seq==null).length,liveMarks,
         geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,comparison:compareEvidence(rows),
         sensorStates:[...new Set(rows.map(r=>r.sensor.status))],gaps:gaps.slice(0,50),
         boundaryCandidates:boundaries.slice(0,50),reviewCount:candidates.length,
@@ -78,7 +90,7 @@ function compare(trips){
         if(seen.has(trip.session.started))throw Error('Duplicate trip');
         seen.add(trip.session.started);
         for(const r of trip.rows){
-            if(r.valid&&r.reviewMethod!=='revised'&&typeof r.glare==='boolean'&&r.live?.evidence===true&&Number.isFinite(r.live.risk))
+            if(r.valid&&!['revised','live'].includes(r.reviewMethod)&&typeof r.glare==='boolean'&&r.live?.evidence===true&&Number.isFinite(r.live.risk))
                 observations.push({glare:r.glare,timestamp:r.at,prediction:{...r.live,
                     roadHeading:r.live.heading,weatherModel:r.live.weather,occlusionRatio:r.live.occlusion,evidenceKnown:true}});
         }

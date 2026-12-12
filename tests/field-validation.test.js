@@ -218,3 +218,21 @@ test('paired diagnostics keep common denominators, withhold unobserved rates and
     assert.equal(out.intervalOnly.after.missRate,1);
     assert.equal(out.manualLabels,1);
 });
+test('live markers survive redacted export, stay separate from blind comparison and validate their fix age',()=>{
+    const {trip,rows}=fixture();
+    trip.marks=[{seq:1,at:start+1450,ageMs:450,reason:'linked',lat:42,lng:-71},
+        {seq:null,at:start+5000,ageMs:5000,reason:'stale'}];
+    rows[1].glare=true;rows[1].reviewMethod='live';
+    const item=decode(E.archive(trip,rows,false));
+    const stats=compare([item]);
+    assert.equal(item.session.marks[0].lat,undefined);
+    assert.equal(stats.comparison.liveLabels,1);
+    assert.equal(stats.comparison.intervalLabels,0);
+    assert.equal(stats.trips[0].timeOnlyCount,1);
+    assert.equal(stats.trips[0].liveMarks[0].ageMs,450);
+    assert.equal(stats.trips[0].liveMarks[0].confirmed,true);
+    trip.marks[0].ageMs=500;
+    assert.throws(()=>decode(E.archive(trip,rows,false)),/Invalid live mark/);
+    const noFix=decode(E.archive({...trip,marks:trip.marks.slice(1)},[],false));
+    assert.equal(compare([noFix]).trips[0].timeOnlyCount,1);
+});

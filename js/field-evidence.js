@@ -133,9 +133,11 @@
     // No free text, device identifiers, pixels, search history or destination names.
     function archive(trip,rows,precise){
         const session={schema,type,version:trip.version,code:trip.code,started:trip.started,ended:trip.ended,
-            reason:trip.reason,precise:!!precise,requestedCamera:trip.camera,vehicle:trip.vehicle,
+            reason:trip.reason,precise:!!precise,
+            marks:(trip.marks||[]).map(({at,seq,ageMs,reason})=>({at,seq,ageMs,reason})),
+            requestedCamera:trip.camera,vehicle:trip.vehicle,
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, Y 0-255, exposure ns',
-            source:'foreground GPS; rear camera sensor coordinates; driver labels collected after trip',
+            source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
             summary:summary(rows)};
         const samples=rows.map(row=>{
             const {lat,lng,street,...data}=row;

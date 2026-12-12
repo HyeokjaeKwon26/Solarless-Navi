@@ -7,7 +7,7 @@
     let enabled=false,camera=false,active=null,db,queue=Promise.resolve(),error='',pip=false;
     try{enabled=localStorage.getItem(pref)==='on';}catch{}
     function status(){return {enabled,camera,error,running:!!active,count:active?.count||0,
-        sensor:active?.sensor,paused:hidden(),keep,limit};}
+        sensor:active?.sensor,paused:hidden(),started:active?.id,keep,limit};}
     function notify(){root.dispatchEvent(new Event('field-status'));}
     function hidden(){return pip||document.hidden||document.body.classList.contains('pip-mode');}
     function stopSensors(){try{plugin()?.stop()?.catch(()=>{});}catch{}}
@@ -47,12 +47,16 @@
     },true);
     const list=()=>transact(trips=>trips.getAll()).then(rows=>rows.reverse());
     function write(job){queue=queue.then(job).catch(report);}
-    function checkpoint(s){
-        const batch=s.buffer.splice(0);
+    function checkpoint(s,mark){
+        // A tap can fall on either side of a 10-fix checkpoint. Include the linked
+        // row and trip metadata in one transaction even if that row was flushed.
+        // Keep in-flight rows available to late sensor replies.
+        const batch=mark?s.buffer.slice():s.buffer.splice(0);
+        if(mark?.row&&!batch.includes(mark.row))batch.push(mark.row);
         const savePlans=s.changed;
         s.changed=false;
         const meta={started:s.id,ended:s.ended||null,reason:s.reason||'interrupted',code:root.BuildInfo.versionCode,
-            version:root.BuildInfo.versionName,vehicle:s.vehicle,count:s.count,camera:s.requestedCamera};
+            version:root.BuildInfo.versionName,vehicle:s.vehicle,count:s.count,camera:s.requestedCamera,marks:s.marks.slice()};
         const routes=savePlans?s.plans.slice():null;
         write(()=>transact((trips,points,plans)=>{
             if(routes)plans.put({id:s.id,routes});
@@ -101,13 +105,33 @@
             if(active)finish('replaced');
             const id=Date.now();
             const s=active={id,plans:[],remaining:maxPlans,index:-1,buffer:[],count:0,
-                requestedCamera:camera,vehicle:root.DriverProfile.get(),changed:true};
+                requestedCamera:camera,vehicle:root.DriverProfile.get(),changed:true,marks:[]};
             setRoute(route,mode);
             checkpoint(s);
             write(async()=>{for(const old of (await list()).slice(keep))await remove(old.started);});
             if(!hidden())read().then(value=>{if(active===s&&value&&!s.count){s.sensor=value;notify();}});
             notify();
         }catch{report();}
+    }
+    async function markGlare(){
+        const s=active;
+        if(!enabled||!s||hidden())return 'inactive';
+        const at=Date.now();
+        const last=s.marks.at(-1);
+        if(last&&at-last.at<2000)return 'duplicate';
+        if(s.marks.length>=600)return 'limit';
+        const r=s.previous;
+        const lag=r?at-r.at:null;
+        const trusted=r?.valid===true&&lag>=0&&lag<=2500&&r.accuracy>0&&r.accuracy<=15&&
+            (r.snapDistance==null||r.snapDistance<=15)&&Number.isFinite(r.lat)&&Number.isFinite(r.lng);
+        const mark={at,seq:trusted?r.seq:null,ageMs:lag,reason:trusted?'linked':
+            !r?'no-fix':!r.valid?'held':lag<0||lag>2500?'stale':'uncertain'};
+        s.marks.push(mark);
+        if(trusted){r.glare=true;r.reviewMethod='live';}
+        checkpoint(s,{row:trusted?r:null});
+        await queue;
+        if(error)return 'storage';
+        return trusted?'saved':'time-only';
     }
     function finish(reason){
         const s=active;
@@ -217,7 +241,7 @@
     document.addEventListener('visibilitychange',pause);
     root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
-    root.FieldJournal={status,setEnabled,setCamera,begin,finish,sample,shown,running:()=>!!active,
+    root.FieldJournal={status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         label:async(row,value,method)=>{
