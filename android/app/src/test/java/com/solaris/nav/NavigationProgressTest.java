@@ -3,6 +3,14 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class NavigationProgressTest {
+    @Test public void localTangentDoesNotExtendAnApproachThroughAMissedCorner() {
+        NavigationProgress p=new NavigationProgress(new double[][]{{0,0},{.01,0},{.01,.01}});
+        p.match(.005,.00018,10,90,10,100000,100000);
+        assertTrue(p.followsRouteCourse);
+        p=new NavigationProgress(new double[][]{{0,0},{.01,0},{.01,.01}});
+        p.match(.01016,0,10,90,10,100000,100000);
+        assertFalse(p.followsRouteCourse);
+    }
     @Test public void nearbyParallelRoadsDeferGuidanceAndReacquireAfterTwoClearFixes() {
         NavigationProgress p=new NavigationProgress(new double[][]{{0,0},{.01,0}});
         p.setNearbyRoads(new double[][]{{0,0,.01,0,90,11},{0,.00016,.01,.00016,90,12}},200000);

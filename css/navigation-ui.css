@@ -479,6 +479,19 @@ body.night-ui #junction-schematic {--junction-ink:#2f95ff;--junction-neutral:#56
 .junction-primary {stroke:currentColor;stroke-width:5}
 .junction-next {stroke:currentColor;stroke-width:3;opacity:.72}
 .junction-arm {stroke:var(--junction-neutral);stroke-width:2.5}
+.simple-fork .junction-arm {stroke-width:4;stroke-linecap:butt}
+.simple-fork .junction-outline {stroke-width:8.4}
+.simple-fork .junction-primary {stroke-width:6}
+.fork-icon .fork-neutral,.fork-icon .fork-inactive {stroke-width:5.5}
+.fork-icon .fork-inactive {opacity:.45}
+.fork-icon .fork-head {fill:currentColor;stroke-width:2}
+#mobile-turn-banner[data-hold] #banner-turn-icon {background:#d97706;color:#111827}
+body.night-ui #mobile-turn-banner[data-hold] #banner-turn-icon {background:#f59e0b}
+#mobile-turn-banner[data-hold="pending"] #banner-turn-icon {background:#0d766d;color:white}
+@media (prefers-reduced-motion:no-preference) {
+    #mobile-turn-banner[data-hold="pending"] #banner-turn-icon i {animation:recover-turn 2.4s linear infinite}
+}
+@keyframes recover-turn {to {transform:rotate(360deg)}}
 .junction-origin {fill:var(--drive-raised);stroke:currentColor;stroke-width:2.5}
 
 /* Browsing keeps the map and its camera available without starting guidance. */

@@ -7,6 +7,17 @@ const routeState = require('../js/route-state.js');
 const route = (coordinates, maneuvers = []) => ({ analyzed: { coordinates }, maneuvers });
 const fix = (lng, lat, extra = {}) => ({ lng, lat, heading: 90, accuracy: 5, speedKmh: 36, timestamp: 10000, ...extra });
 
+test('a plausible forward road across a hairpin prevents a false reverse signal, without snapping to it',()=>{
+    const hairpin=route([[0,0],[.01,0],[.01,.00022],[0,.00022]]);
+    const beside=guidance.match(hairpin,fix(.005,.00018,{accuracy:10}));
+    assert.equal(beside.isSnapped,false);
+    assert.equal(beside.reason,'unmatched');
+    assert.equal(beside.followsRouteCourse,true);
+    assert.equal(guidance.match(hairpin,fix(.005,.00022,{accuracy:4})).reason,'opposite-direction');
+    const corner=route([[0,0],[.01,0],[.01,.01]]);
+    assert.equal(guidance.match(corner,fix(.01016,0,{accuracy:10})).followsRouteCourse,false);
+});
+
 test('road match treats north as a real heading and rejects travel against the route', () => {
     const r = route([[0, 0], [0, 0.01]]);
     assert.equal(guidance.match(r, fix(0, 0.001, { heading: 0 })).isSnapped, true);

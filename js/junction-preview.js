@@ -117,6 +117,27 @@
         const reach=Math.min(145, (next?.progressMeters??model.total)-turn.progressMeters-8);
         return {location:j.location,incoming,out,arms:exits,reach};
     }
+    // A schematic may spread a tight fork, but the straight road must remain
+    // straight whichever arm is selected. Do not distort geographic geometry.
+    function simpleFork(turn, first, chosen, other) {
+        if (!turn.junction || !/^(fork|off ramp|on ramp)$/.test(turn.type)) return null;
+        const incoming = (turn.junction.bearings[turn.junction.in] + 180) % 360;
+        const a = delta(chosen, incoming), b = delta(other, incoming);
+        if (Math.max(Math.abs(a),Math.abs(b)) > 45 || Math.abs(delta(first.incoming,incoming)) > 12) return null;
+        const selectedSide = Math.sign(a-b);
+        if ((/right/.test(turn.modifier) && selectedSide < 0) || (/left/.test(turn.modifier) && selectedSide > 0)) return null;
+        const symmetric = a*b < 0 && Math.min(Math.abs(a),Math.abs(b)) >= 8 && Math.abs(a+b) <= 12;
+        const mainline = Math.min(Math.abs(a),Math.abs(b)) <= 12 && Math.abs(Math.abs(a)-Math.abs(b)) >= 6;
+        if (!symmetric && !mainline) return null;
+        const takingRamp = Math.abs(a)>Math.abs(b);
+        const active = symmetric ? selectedSide*28 : takingRamp ? selectedSide*34 : 0;
+        const muted = symmetric ? -selectedSide*28 : takingRamp ? 0 : -selectedSide*34;
+        if (active && Math.sign(first.angle)!==Math.sign(active)) return null;
+        const split = [48,46];
+        const tip = (angle, y) => [48+Math.round((46-y)*Math.tan(angle*radians)),y];
+        return {kind:'branch',fork:true,points:[[48,69],split,tip(active,11)],
+            branches:[[split,tip(muted,15)]],successor:[]};
+    }
     function layout(model, turn, graph) {
         if (!model || model.coordinates.length < 2 || !Number.isFinite(model.total) || !Number.isFinite(turn?.progressMeters)) return null;
         const at = turn.progressMeters;
@@ -135,6 +156,10 @@
             Math.abs(delta(angle, (first.incoming + 180) % 360)) >= 15 &&
             arms.slice(0, i).every(other => Math.abs(delta(angle, other)) >= 6));
         const pass=turn.ordinalReliable&&turn.distanceFromCar>turn.cue?.passGap+6&&turn.distanceFromCar<turn.cue?.passGap+45;
+        if (!chain && !pass && distinct.length===1 && arms.length===1) {
+            const fork=simpleFork(turn,first,chosen,distinct[0]);
+            if (fork) return fork;
+        }
         const start = Math.max(0, at - (pass?turn.cue.passGap+24:40)), split = chain ? at + gap / 2 : Math.min(model.total, at + 48);
         const primary = routeSlice(model, start, split);
         const successor = chain ? routeSlice(model, split, Math.min(model.total, following.progressMeters + 40)) : [];

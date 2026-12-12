@@ -479,8 +479,7 @@
         };
     }
 
-    // Use elapsed evidence, not GPS frequency: native GPS can send four fixes
-    // per second. Accuracy is subtracted before testing road separation.
+    // Confirm departure from a known junction by motion, not just distance from a GPS ray.
     function observeFork(previous, choice, fix) {
         const {lat,lng,accuracy,speedKmh,timestamp,distanceMeters}=fix;
         if(fix.uncertain || ![lat,lng,accuracy,speedKmh,timestamp,distanceMeters].every(Number.isFinite) ||
@@ -491,7 +490,7 @@
             const x=(lng-node.location[0])*111195*Math.cos(lat*Math.PI/180),y=(lat-node.location[1])*111195;
             return {r:Math.hypot(x,y),angle:Math.atan2(x,y)*180/Math.PI};
         }
-        const diff=(a,b)=>(a-b+540)%360-180;
+        const diff=(a,b)=>(a-b+900)%360-180;
         if(choice && choice.reach>=25 && fix.matched){
             const p=relative(choice);
             if(p.r>=8 && p.r<=60 && Math.abs(diff(p.angle,(choice.incoming+180)%360))<=23)
@@ -501,14 +500,34 @@
         const p=relative(state.choice);
         if(p.r>state.choice.reach)return null;
         const arm=state.choice.arms.reduce((best,a)=>Math.abs(diff(p.angle,a))<Math.abs(diff(p.angle,best))?a:best);
-        const separation=Math.abs(diff(arm,state.choice.out));
-        const error=Math.abs(diff(p.angle,arm));
-        const movedOut=distanceMeters>Math.max(9,accuracy*1.35) && p.r>=14 &&
-            error<=Math.min(18,separation*.38) && p.r*Math.sin(error*Math.PI/180)<=Math.max(5,accuracy);
-        const continuous=movedOut && state.arm===arm && state.count>0 && p.r>state.range+0.3;
-        const since=continuous?state.since:timestamp;
-        const count=movedOut?(continuous?state.count+1:1):0;
-        return {...state,last:timestamp,arm,range:p.r,since,count,confirmed:count>=2&&timestamp-since>=1000};
+        const separation=diff(arm,state.choice.out);
+        const side=Math.sign(separation), error=diff(p.angle,arm);
+        const hasCourse=Number.isFinite(fix.heading) && fix.heading>=0 && fix.heading<360;
+        const course=hasCourse ? diff(fix.heading,arm) : null;
+        const straight=Math.abs(error)<=Math.min(18,Math.abs(separation)*.38) &&
+            p.r*Math.abs(Math.sin(error*Math.PI/180))<=Math.max(5,accuracy);
+        // A peeling ramp bends farther to the same side. Require a measured travel
+        // bearing consistent with the bend, and a fix near the initial exit ray.
+        const nearExit=hasCourse && p.r<=25 && side*error>=0 && side*error<=10 &&
+            side*course>=side*error-2 && side*course<=20;
+        const aligned=state.aligned===arm || (p.r>=5 && p.r<=50 && (straight||nearExit));
+        const bending=aligned && hasCourse && Math.abs(separation)<=70 &&
+            side*error>=0 && side*error<=30 && side*course>=side*error-4 && side*course<=45;
+        const diverging=!hasCourse || (!fix.followsRouteCourse && Math.abs(course)<=45 &&
+            side*diff(fix.heading,state.choice.out)>=Math.min(25,Math.abs(separation)*.55));
+        const outside=distanceMeters>Math.max(9,accuracy*1.35) && p.r>=14 && diverging && (straight||bending);
+        const continuing=outside && state.arm===arm && state.count>0 && p.r>state.range+.3;
+        const since=continuing?state.since:timestamp;
+        const fromOffset=continuing?state.fromOffset:distanceMeters;
+        const fromRange=continuing?state.fromRange:p.r;
+        const travel=p.r-fromRange;
+        const growth=travel*Math.sin(Math.min(90,Math.abs(separation))*Math.PI/180)*.28;
+        // A persistent lateral bias can intersect a fork ray for several seconds.
+        // Require net movement away from the selected road across the evidence window.
+        const confirmed=continuing && timestamp-since>=1000 && travel>=2 &&
+            distanceMeters-fromOffset>=Math.max(.55,Math.min(4,growth));
+        return {choice:state.choice,armed:state.armed,last:timestamp,arm,range:p.r,aligned:aligned?arm:null,
+            since,fromOffset,fromRange,count:outside?(continuing?state.count+1:1):0,confirmed};
     }
     function evaluateOffRoute(state = {}, sample = {}) {
         const now = Number(sample.timestamp);

@@ -1,7 +1,51 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const guidance=require('../js/navigation-guidance'),junction=require('../js/junction-preview'),state=require('../js/route-state');
 const replay=require('./fixtures/fork-replay.cjs');
+const motion=require('./fixtures/fork-motion.cjs');
 const api={guidance,junction,state};
+
+test('persistent GPS drift across a parallel ramp is not a missed fork, with or without course',()=>{
+    for(const angle of [-30,-20,-15,-12,-10,-8,8,10,12,15,20,30]){
+        for(const drift of [14,16,18,20])for(const useHeading of [false,true])
+            assert.equal(motion(api,{angle,drift,useHeading}),null,JSON.stringify({angle,drift,useHeading}));
+    }
+});
+
+test('curving exits on either side still require sustained movement off the route',()=>{
+    for(const angle of [-30,-12,-8,8,12,30])for(const step of [250,1000]){
+        const first=motion(api,{angle,bend:20,step});
+        assert.ok(first>=2 && first<=7,JSON.stringify({angle,step,first}));
+    }
+});
+
+test('tight fork keeps the mainline vertical, mirrors left and right, and never invents a prohibited road',()=>{
+    function diagram(a,b,allow=true,extra=false){
+        const at=angle=>[Math.sin(angle*Math.PI/180)*.001,Math.cos(angle*Math.PI/180)*.001];
+        const location=[0,0],bearings=[(a+360)%360,(b+360)%360,180];
+        if(extra)bearings.push(70);
+        const model=guidance.model({analyzed:{coordinates:[at(180),location,at(a)]},maneuvers:[{
+            type:'fork',modifier:!a?'straight':a<0?'slight left':'slight right',location,
+            junction:{location,bearings,in:2,out:0,entry:bearings.map((_,i)=>i===1?allow:i!==2)}
+        }]});
+        return junction.layout(model,model.maneuvers[0]);
+    }
+    for(const side of [-1,1]){
+        const exit=diagram(side*12,0),stay=diagram(0,side*12),y=diagram(side*10,-side*10);
+        for(const d of [exit,stay,y]){
+            assert.equal(d.fork,true);
+            assert.deepEqual(d.points[1],d.branches[0][0]);
+            assert.equal(d.points[0][0],48);
+        }
+        assert.equal(exit.branches[0][1][0],48);
+        assert.ok(side*(exit.points.at(-1)[0]-48)>=20);
+        assert.equal(stay.points.at(-1)[0],48);
+        assert.ok(side*(stay.branches[0][1][0]-48)>=18);
+        assert.ok(side*(y.points.at(-1)[0]-y.branches[0][1][0])>=32);
+    }
+    assert.equal(diagram(12,0,false).branches.length,0);
+    assert.equal(diagram(12,0,true,true).branches.length,2);
+    assert.equal(diagram(12,0,true,true).fork,undefined);
+});
 test('pass the first street requires the same permitted named approach on both maps',()=>{
     const at=(x,y)=>[x/111195,y/111195];
     const coords=[at(0,-70),at(0,0),at(0,35),at(80,35)];

@@ -141,7 +141,9 @@
         const allowance = Math.max(45, speed * Math.max(0, elapsed) * 1.8 + accuracy * 2);
         const candidates = [];
         let nearest = Infinity;
-        let oppositeNearby = false;
+        let oppositeDistance = Infinity, forwardDistance = Infinity;
+        let followsRouteCourse = false;
+        const courseRadius = Math.min(30, accuracy*2 + 3);
         let motionConflict = false;
         const start = continuous ? firstSegment(data.cumulative,previous.progressMeters-120) : 0;
         const endMeters = continuous ? previous.progressMeters+allowance : Infinity;
@@ -153,9 +155,13 @@
             const headingKnown = fix.heading !== null && fix.heading !== undefined && Number.isFinite(fix.heading) && speed >= 2.2;
             const difference = headingKnown ? Math.abs((fix.heading - data.headings[i] + 540) % 360 - 180) : 0;
             if (difference > 110) {
-                if (p.distance <= 20 && accuracy <= 20 && speed >= 2.8) oppositeNearby = true;
+                if (p.distance <= 20 && accuracy <= 20 && speed >= 2.8) oppositeDistance=Math.min(oppositeDistance,p.distance);
                 continue;
             }
+            if (difference<=35) forwardDistance=Math.min(forwardDistance,p.distance);
+            // The selected road itself may bend after the junction. Test the
+            // local tangent as well as the initial bearing of the fork.
+            if (headingKnown && difference<6 && p.distance<=courseRadius && p.t<1) followsRouteCourse=true;
             if (continuous && (progress < previous.progressMeters - 20 || progress > previous.progressMeters + allowance)) continue;
             // A string of individually plausible snaps must not creep onto a
             // later parallel/loop segment while the raw fixes barely move.
@@ -173,12 +179,16 @@
         const margin = Math.max(8, accuracy * 0.6);
         const ambiguous = best && candidates.some(c => Math.abs(c.progressMeters - best.progressMeters) > 60 && c.score - best.score < margin);
         const accepted = best && best.distance <= Math.min(40, Math.max(18, accuracy * 1.5)) && !ambiguous;
+        // Near a hairpin, a return segment can pass within GPS error of the
+        // forward leg. Neither proves reverse travel if both are plausible.
+        const oppositeNearby=Number.isFinite(oppositeDistance) &&
+            forwardDistance>Math.max(oppositeDistance+accuracy,courseRadius);
         const raw = { lat: fix.lat, lng: fix.lng, heading: fix.heading || 0, isSnapped: false,
-            distMeters: nearest, segmentIndex: -1, t: 0, remainingMeters: Infinity,
+            distMeters: nearest, segmentIndex: -1, t: 0, remainingMeters: Infinity, followsRouteCourse,
             reason: ambiguous ? 'ambiguous' : motionConflict ? 'motion-conflict' : oppositeNearby ? 'opposite-direction' : 'unmatched', timestamp: fix.timestamp };
         if (!accepted) return raw;
         return { lat: best.point[1], lng: best.point[0], heading: data.headings[best.segmentIndex],
-            isSnapped: true, distMeters: best.distance, segmentIndex: best.segmentIndex, t: best.t,
+            isSnapped: true, distMeters: best.distance, segmentIndex: best.segmentIndex, t: best.t, followsRouteCourse,
             progressMeters: best.progressMeters, remainingMeters: data.total - best.progressMeters,
             timestamp: fix.timestamp, reason: 'matched',
             history: [...history, {point, timestamp: fix.timestamp, progressMeters: best.progressMeters, accuracy, travelled}].slice(-32) };

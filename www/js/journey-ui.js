@@ -66,6 +66,7 @@
             if (layout?.kind) {
                 const label = layout.kind === 'chain' ? t('연속 회전 경로','Two successive turns') : t('교차로에서 선택한 경로','Selected route through the junction');
                 const svg = svgNode('svg', {viewBox:'0 0 96 80',role:'img','aria-label':label + t(' · 실제 차로 위치를 표시하지 않습니다',' · schematic, not lane position')});
+                if (layout.fork) svg.classList.add('simple-fork');
                 for (const branch of layout.branches) drawPath(svg, branch, 'junction-arm');
                 if (layout.successor.length) drawPath(svg, layout.successor, 'junction-next', true);
                 drawPath(svg, layout.points, 'junction-outline', true);

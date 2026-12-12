@@ -21,7 +21,7 @@ module.exports=function replay(api,angle,options={}){
         const distanceMeters=Math.abs(dx);
         if(t>=0&&distanceMeters>Math.max(9,fix.accuracy*1.35)&&firstGeometry===null)firstGeometry=t;
         const uncertain=!!options.uncertain||['motion-conflict','ambiguous','reacquiring'].includes(match.reason);
-        if(state.observeFork)pass=state.observeFork(pass,choice,{...fix,distanceMeters,matched:match.isSnapped,uncertain});
+        if(state.observeFork)pass=state.observeFork(pass,choice,{...fix,distanceMeters,matched:match.isSnapped,uncertain,followsRouteCourse:match.followsRouteCourse});
         evidence=state.evaluateOffRoute(evidence,{...fix,distanceMeters,uncertain,forkConfirmed:pass?.confirmed,pending:requests.length>0});
         if(evidence.shouldReroute)requests.push(t);
     }

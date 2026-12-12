@@ -5,6 +5,35 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class JunctionGuidanceTest {
+    @Test public void steadyGpsBiasDoesNotCountAsMovementOntoTheRamp() throws Exception {
+        for(int side:new int[]{-1,1})for(double bearing:new double[]{0,Double.NaN}){
+            JSONObject node=new JSONObject("{\"location\":[0,0],\"incoming\":0,\"out\":0,\"arms\":["+((360+side*12)%360)+"],\"reach\":145}");
+            ForkPass pass=new ForkPass();
+            assertFalse(pass.observe(node,0,-20./111195,10,10,0,1000,false,bearing));
+            for(int i=1;i<=13;i++)
+                assertFalse(pass.observe(null,side*16./111195,i*10./111195,10,10,16,3000+i*1000,false,bearing));
+        }
+    }
+    @Test public void outwardRampRequiresConsistentMotionAndAtLeastOneSecond() throws Exception {
+        for(int side:new int[]{-1,1})for(int hz:new int[]{1,4}){
+            JSONObject node=new JSONObject("{\"location\":[0,0],\"incoming\":0,\"out\":0,\"arms\":["+((360+side*12)%360)+"],\"reach\":145}");
+            ForkPass pass=new ForkPass();
+            assertFalse(pass.observe(node,0,-20./111195,10,10,0,1000,false,0));
+            double x=0,y=0;
+            int firstOutside=-1,detected=-1;
+            for(int i=1;i<=7*hz;i++){
+                double course=side*(12+20*Math.min(1,i/(5.*hz)));
+                x+=10.*Math.sin(Math.toRadians(course))/hz;
+                y+=10.*Math.cos(Math.toRadians(course))/hz;
+                if(Math.abs(x)>13.5&&firstOutside<0)firstOutside=i;
+                if(pass.observe(null,x/111195,y/111195,10,10,Math.abs(x),3000+i*1000/hz,false,(course+360)%360)){
+                    detected=i;break;
+                }
+            }
+            assertTrue(firstOutside>=0);
+            assertTrue(detected>=firstOutside+hz&&detected<=6*hz);
+        }
+    }
     @Test public void forkRequiresApproachAndTwoReliableDivergingFixes() throws Exception {
         JSONObject node=new JSONObject("{\"location\":[0,0],\"incoming\":0,\"out\":0,\"arms\":[45],\"reach\":145}");
         ForkPass pass=new ForkPass();

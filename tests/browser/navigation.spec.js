@@ -1889,7 +1889,9 @@ test('offline deviation pauses old turns and reconnect reroutes from the current
         await page.waitForTimeout(1100);
     }
     await expect(page.locator('#guidance-health')).toContainText('Offline');
-    await expect(page.locator('#banner-desc')).toContainText('turn guidance paused');
+    await expect(page.locator('#banner-dist')).toHaveText('No network');
+    await expect(page.locator('#banner-desc')).toHaveText('Will reroute when online');
+    await expect(page.locator('#pip-mini-next')).toHaveText('No network');
     expect(state.routes.length).toBe(before);
     await expect(page.locator('#btn-map-start-nav')).toHaveClass(/active/);
     await page.evaluate(() => {
@@ -2954,13 +2956,29 @@ test('repeat guidance speaks decimal miles in the chosen language from the curre
     expect(state.errors).toEqual([]);
 });
 
-test('taking the unselected fork starts recovery before the normal 45 metre margin and holds old turns',async({page})=>{
+for(const stale of [false,true])test('taking the unselected fork interrupts optional analysis and checks the '+(stale?'stale':'fresh')+' fix before resuming',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,junctionExample:true,initialSpeed:10});
     await captureJourneyControls(page);
-    await page.goto('./');await selectDestination(page,'Alpha');
+    await page.goto('./');
+    await page.evaluate(()=>{
+        const fetch=ShadowRouter.fetchAndAnalyzeRoutes;
+        window.prompts=[];
+        addEventListener('solarless:voice',e=>{if(e.detail.status==='requested') prompts.push(e.detail.text);});
+        ShadowRouter.fetchAndAnalyzeRoutes=async (a,b,c,d,options)=>{
+            ShadowRouter.fetchAndAnalyzeRoutes=fetch;
+            const result=await fetch(a,b,c,d,options);
+            // A verified route is already usable. Simulate optional analysis that
+            // won't finish before we reach the first junction.
+            window.optionalAnalysis='pending';
+            if(!options.signal.aborted) await new Promise(resolve=>options.signal.addEventListener('abort',resolve,{once:true}));
+            window.optionalAnalysis='cancelled';
+            return result;
+        };
+    });
+    await selectDestination(page,'Alpha');
     await page.locator('#btn-map-start-nav').click();
     await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return journeyTestApi.state().snapped;})).toBe(true);
-    await expect(page.locator('#route-summary-box')).toHaveAttribute('aria-busy','false');
+    await expect.poll(()=>page.evaluate(()=>window.optionalAnalysis)).toBe('pending');
     const requested=[];
     let finish;
     const gate=new Promise(resolve=>{finish=resolve;});
@@ -2974,6 +2992,7 @@ test('taking the unselected fork starts recovery before the normal 45 metre marg
             const wall=Date.now.bind(Date);
             let elapsed=0;
             Date.now=()=>wall()+elapsed;
+            window.ageFix=()=>{elapsed+=11000;};
             window.northFix=north=>{
                 elapsed+=1000;
                 testGps.emit({latitude:42.36+north/111195,longitude:-71.07,heading:0,speed:10,accuracy:5});
@@ -2987,8 +3006,25 @@ test('taking the unselected fork starts recovery before the normal 45 metre marg
         expect((lat-42.36)*111195-65).toBeGreaterThan(9);
         await page.evaluate(()=>northFix(110));
         await expect(page.locator('#junction-schematic')).toBeHidden();
-        await expect(page.locator('#banner-desc')).toContainText('turn guidance paused');
+        await expect(page.locator('#banner-dist')).toHaveText('Rerouting…');
+        await expect(page.locator('#banner-desc')).toHaveText('Calculating new route');
+        await expect(page.locator('#banner-turn-icon .fa-arrows-rotate')).toBeVisible();
+        await expect(page.locator('#pip-mini-next')).toHaveText('Rerouting…');
+        for(const id of ['banner-sign','banner-road','banner-lanes','banner-following'])await expect(page.locator('#'+id)).toBeHidden();
+        expect(await page.evaluate(()=>optionalAnalysis)).toBe('cancelled');
+        if(stale)await page.evaluate(()=>ageFix());
     }finally{finish();}
+    if(stale){
+        await expect(page.locator('#mobile-turn-banner')).toHaveAttribute('data-hold','position');
+        await expect(page.locator('#banner-road')).toBeHidden();
+        expect(await page.evaluate(()=>prompts.some(t=>/New route\./.test(t)))).toBe(false);
+        await page.evaluate(()=>northFix(120));
+    }
+    // In the fresh case we emit no further GPS. Match the last fix to the replacement.
+    await expect(page.locator('#banner-road')).toHaveText('Boylston Street');
+    await expect(page.locator('#banner-road')).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>prompts.filter(t=>/New route\. .*Boylston/.test(t)).length)).toBe(1);
+    expect(requested).toHaveLength(1);
     expect(state.errors).toEqual([]);
 });
 
@@ -4061,4 +4097,33 @@ test('driving notices and credit disclosure leave the HUD and camera clearance i
     await page.evaluate(()=>{JourneyUI.requestState(null);NaviUI.warning(0,{},false);});
     await expect(page.locator('#api-status-banner')).toBeHidden({timeout:6000});
     expect(await geometry()).toEqual(before);
+});
+
+test('narrow fork shows the selected arm even if there is no space for the diagram',async({page})=>{
+    await page.setViewportSize({width:412,height:915});
+    const state=await fixtures(page,{brokenMap:true,junctionExample:true});
+    await page.clock.setFixedTime(new Date('2026-12-11T17:15:00Z'));
+    await page.route('**/route/v1/driving/**',async r=>{
+        const [start,end]=decodeURIComponent(new URL(r.request().url()).pathname).split('/').pop().split(';').map(p=>p.split(',').map(Number));
+        const at=(x,y)=>[start[0]+x/(111195*Math.cos(start[1]*Math.PI/180)),start[1]+y/111195];
+        const j=at(0,75),mid=at(68,400);
+        const step=(type,name,poly,dist,details)=>({name,distance:dist,duration:dist/10,mode:'driving',geometry:{type:'LineString',coordinates:poly},maneuver:{type,location:poly[0],...details},intersections:[]});
+        const steps=[step('depart','Park Road',[start,j],75,{bearing_after:0}),step('fork','Main Street',[j,mid,end],900,{modifier:'slight right',bearing_before:0,bearing_after:12}),step('arrive','Main Street',[end,end],0,{})];
+        steps[1].intersections=[{location:j,bearings:[0,12,180],entry:[true,true,false],in:2,out:1}];
+        await r.fulfill({json:{code:'Ok',waypoints:[{location:start},{location:end}],routes:[{distance:975,duration:97.5,geometry:{type:'LineString',coordinates:[start,j,mid,end]},legs:[{steps,distance:975,duration:97.5}]}]}});
+    });
+    await page.goto('./');await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await page.clock.setSystemTime(new Date('2026-12-11T17:15:02Z'));
+    await page.evaluate(()=>testGps.emit({heading:0,speed:10}));
+    const card=page.locator('#junction-schematic'),banner=page.locator('#mobile-turn-banner');
+    await expect(banner).toContainText('Main Street');
+    await expect(banner).toHaveAttribute('data-junction-phase','prepare');
+    await expect(card).toBeVisible();
+    await expect(card.locator('.simple-fork')).toBeVisible();
+    await expect(page.locator('#banner-turn-icon .fork-right')).toBeVisible();
+    await expect(page.locator('#pip-mini-icon .fork-right')).toHaveCount(1);
+    await page.setViewportSize({width:320,height:740});
+    await expect(card).toBeHidden();
+    await expect(page.locator('#banner-turn-icon .fork-right')).toBeVisible();
+    expect(state.errors).toEqual([]);
 });

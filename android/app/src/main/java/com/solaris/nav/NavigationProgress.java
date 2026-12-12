@@ -84,7 +84,9 @@ final class NavigationProgress {
     }
     boolean positionAmbiguous(){return uncertain;}
     double matchedOffset;
+    boolean followsRouteCourse;
     double match(double lon, double lat, double accuracy, double heading, double speed, long at, long now) {
+        followsRouteCourse=false;
         if (!finite(lon) || !finite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || !finite(speed) || speed < 0 || !finite(accuracy) || accuracy <= 0 || accuracy > 35 || now - at > 10000 || at - now > 2000 || at <= lastAt || (pending >= 0 && at <= pendingAt)) return Double.NaN;
         boolean continuous = last >= 0 && at - lastAt <= 15000;
         while (!history.isEmpty() && (!continuous || at - history.get(0)[2] > 8000)) history.remove(0);
@@ -107,6 +109,7 @@ final class NavigationProgress {
             if (continuous && (p < last - 20 || p > last + allowance)) continue;
             double bearing = (Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360;
             double diff = finite(heading) && speed >= 2.2 ? Math.abs((heading - bearing + 540) % 360 - 180) : 0;
+            if(finite(heading)&&speed>=2.2&&diff<6&&d<=Math.min(30,accuracy*2+3)&&t<1)followsRouteCourse=true;
             if (diff > 110) continue;
             double moved = anchor == null ? 0 : travelled - anchor[5];
             if (anchor != null && Math.abs(p-anchor[3]) > moved*1.5 + accuracy + anchor[4] + 15) { motionConflict = true; continue; }

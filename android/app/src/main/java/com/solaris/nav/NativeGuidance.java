@@ -180,7 +180,8 @@ final class NativeGuidance {
         if(observeRecovery)lastRecoveryCheck=now;
         double offset=matched?progress.matchedOffset:observeRecovery?BackgroundRecovery.distanceToPath(location.getLongitude(),location.getLatitude(),coordinates):Double.NaN;
         boolean wrongFork=(matched||observeRecovery)&&(upcoming!=null||fork.active())&&fork.observe(upcoming,location.getLongitude(),location.getLatitude(),
-            accuracy,speed,offset,location.getTime(),progress.positionAmbiguous()||now-location.getTime()>10000||location.getTime()>now+2000);
+            accuracy,speed,offset,location.getTime(),progress.positionAmbiguous()||now-location.getTime()>10000||location.getTime()>now+2000,
+            location.hasBearing()?location.getBearing():Double.NaN,progress.followsRouteCourse);
         if(wrongFork||(!matched&&recovery.pending())||(matched&&recovery.pending()&&offset>accuracy)){
             if(wrongFork&&recovery.mayRequest(now))requestRecovery(location,now);
             return;
@@ -215,7 +216,7 @@ final class NativeGuidance {
         if(muted)return;
         for (int i = 0; i < turns.length(); i++) {
             JSONObject turn = turns.optJSONObject(i);
-            if (turn == null || "arrive".equals(turn.optString("type"))) continue;
+            if (turn == null || "arrive".equals(turn.optString("type")) || "depart".equals(turn.optString("type"))) continue;
             double distance = turn.optDouble("progressMeters", -1000) - at;
             if (distance < -8) continue;
             String speechKey=revision+":"+i;
@@ -266,9 +267,12 @@ final class NativeGuidance {
                     try {
                         result.put("destination",new JSONArray(end)).put("avoidTolls",toll).put("language",lang).put("unitSystem",units).put("preference",preference)
                             .put("revision",Math.max(revision+1,current*1000)).put("recoveredAt",current);
-                        NavigationSpeech.get(context).stop(); configure(result);resumedRoute=true;
+                        Location resumeFix=latest;
+                        NavigationSpeech.get(context).stop(); configure(result);resumedRoute=true;lastVoice=0;
                         DriveJournal.get(context).append("native-recovery",new JSONObject().put("timestamp",current).put("solarAnalysisPending",true));
                         DriveJournal.get(context).append("route",new JSONObject().put("coordinates",result.getJSONArray("coordinates")).put("maneuvers",result.getJSONArray("maneuvers")).put("distanceMeters",result.getDouble("geometryMeters")).put("nativeRecovery",true));
+                        // Re-match the latest fix on the new geometry before speaking a turn.
+                        if(resumeFix!=null)onLocation(resumeFix);
                     }catch(JSONException ignored) { }
                 }
             });
