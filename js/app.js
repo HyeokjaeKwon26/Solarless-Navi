@@ -2006,6 +2006,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function showGuidanceHold(mode,turn=null) {
         const ko=I18n.getLanguage().startsWith('ko');
         const banner=document.getElementById('mobile-turn-banner');
+        // A brief drop must not move the camera's top inset while the driver
+        // is still approaching the same turn. A new fix or a long loss releases it.
+        if(mode==='reference' && banner.dataset.hold!=='reference'){
+            banner.style.setProperty('--last-turn-height',banner.getBoundingClientRect().height+'px');
+        }
         lastTurnPresentation={maneuver:null,glare:0};
         document.body.classList.remove('near-turn');
         banner.classList.remove('hazard','junction-close');

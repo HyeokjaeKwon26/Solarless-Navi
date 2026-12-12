@@ -609,6 +609,9 @@ body.live-driving #mobile-turn-banner:is([data-hold="reference"],[data-hold="pos
     background:var(--drive-raised);color:var(--drive-ink);
 }
 #mobile-turn-banner[data-hold="reference"] #banner-turn-icon > * {opacity:.55}
+body.live-driving:not(.pip-mode) #mobile-turn-banner.active[data-hold="reference"] {
+    min-height:min(var(--last-turn-height,0px),30dvh)
+}
 body.live-driving #mobile-turn-banner[data-hold="reference"] #junction-heading {
     display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:6px;
 }
@@ -629,7 +632,7 @@ body.live-driving.position-uncertain :is(#arrival-pin-note,#eta-evidence,#sun-wa
 body.live-driving.position-uncertain #drive-status-layer #map-detail-status.arrival-gap,
 body.live-driving:not(.position-uncertain) #drive-status-layer:has(.arrival-gap:not([hidden])) #guidance-health,
 body.live-driving #drive-status-layer:has(#guidance-health:not([hidden])) #map-detail-status:not(.arrival-gap),
-body.live-driving #drive-status-layer:has(#sun-warning:not([hidden])) :is(#journey-request-status,#guidance-health,#map-detail-status),
+body.live-driving #drive-status-layer:has(#sun-warning:not([hidden])) :is(#guidance-health,#map-detail-status),
 body.live-driving #drive-status-layer:has(#journey-request-status:not([hidden])) :is(#guidance-health,#map-detail-status) {display:none}
 body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner.covers-vehicle {opacity:0;visibility:hidden}
 #recenter-toast-banner {box-sizing:border-box;max-width:calc(100% - 24px);padding:6px 8px}
