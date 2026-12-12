@@ -1,0 +1,36 @@
+/* Developer controls are only revealed through the version row in About. */
+#about-app-modal [hidden],#field-chip[hidden],body.pip-mode #field-chip {display:none!important}
+#about-app-version {background:transparent;border:0;cursor:pointer;min-height:46px;padding:4px 0;touch-action:manipulation;text-align:end;overflow-wrap:anywhere}
+#about-app-modal .field-visible > :not(#field-panel):not(#btn-close-about-modal){display:none!important}
+#about-app-modal .field-visible {display:block;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;padding:16px;scrollbar-gutter:stable}
+#field-panel,#field-open,#field-unlock {color:var(--drive-ink,#f8fafc);text-align:start;line-height:1.45}
+#field-unlock {display:block;background:var(--drive-raised);padding:8px;border-radius:10px}
+#field-panel {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-size:15px;overflow-wrap:anywhere}
+#field-panel .field-head {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#field-panel h2 {font-size:20px;font-weight:800;margin:0;color:inherit}
+#field-panel h3 {font-size:16px;margin:4px 0;color:inherit}
+#field-panel p {margin:0;font-size:14px;line-height:1.48;color:var(--drive-muted)}
+#field-panel :is(button,select),#field-open {
+    display:block;width:100%;max-width:100%;min-width:0;min-height:48px;height:auto;padding:10px 12px;
+    border-radius:12px;background:var(--drive-raised);border:1px solid var(--drive-line);color:var(--drive-ink);
+    font:inherit;font-weight:650;white-space:normal;line-height:1.35;text-align:center;cursor:pointer;
+}
+#field-panel select {font-size:15px;white-space:nowrap;text-align:start;overflow:hidden;text-overflow:ellipsis}
+#field-panel #field-back {width:auto}
+#field-panel :is(#field-export,#field-enable),#field-choices button[aria-pressed=true],#field-open {color:white;background:#08645e;border-color:transparent}
+#field-panel #field-enable[aria-pressed=true] {color:var(--drive-ink);background:var(--drive-raised);border:1px solid var(--drive-line)}
+#field-panel #field-delete {color:#b6232b;background:#fff2f2;border-color:#f7c9cc}
+#field-panel button:disabled {opacity:.58}
+#field-panel .field-box,#field-result {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#field-panel .field-box {border-radius:16px;padding:12px;background:var(--drive-surface);border:1px solid var(--drive-line)}
+#field-panel label {display:flex;gap:10px;align-items:center;min-height:48px;font-weight:650}
+#field-panel input {flex:0 0 22px;width:22px;height:22px;margin:0;accent-color:#08766d}
+#field-status,#field-stats {padding:10px 12px;border-radius:12px;background:var(--drive-raised);font-variant-numeric:tabular-nums;font-weight:650;white-space:pre-line}
+#field-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.4em),1fr));gap:5px}
+#field-panel #field-message:empty {display:none}
+#field-chip {order:-1;display:block;min-width:48px;min-height:48px;max-width:96px;padding:5px 8px;pointer-events:auto;
+    border:2px solid white;border-radius:14px;box-shadow:0 2px 8px #07192340;background:#075e59;color:white;
+    font-size:12px;line-height:1.2;font-weight:750;overflow-wrap:anywhere}
+body:not(.live-driving) #field-chip{display:none}
+#about-app-modal .field-visible {background:var(--drive-surface)}
+#field-unlock,#field-open {margin:10px 0}

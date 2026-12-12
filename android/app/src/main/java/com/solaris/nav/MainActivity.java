@@ -46,6 +46,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PipPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
         registerPlugin(VoiceInputPlugin.class);
+        registerPlugin(FieldValidationPlugin.class);
         super.onCreate(savedInstanceState);
         // Identify ordinary map-resource requests to public tile providers.
         android.webkit.WebSettings webSettings = getBridge().getWebView().getSettings();

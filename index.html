@@ -17,6 +17,7 @@
     <!-- Application Custom CSS -->
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="css/navigation-ui.css">
+    <link rel="stylesheet" href="css/field-validation.css">
 </head>
 <body>
     <div id="app-container">
@@ -182,7 +183,7 @@
                         </div>
                         <div class="about-row">
                             <span class="about-lbl" id="lbl-app-ver">버전 정보</span>
-                            <span class="about-val" id="about-app-version">Android 앱에서 확인 / Available in Android app</span>
+                            <button type="button" class="about-val" id="about-app-version">Android 앱에서 확인 / Available in Android app</button>
                         </div>
                         <div class="about-row">
                             <span class="about-lbl" id="lbl-app-dev">개발자 정보</span>
@@ -205,6 +206,38 @@
                             <span class="about-val" style="color:#60a5fa; font-weight:600;">GNU AGPL-3.0 (Open Source)</span>
                         </div>
                     </div>
+                    <small id="field-unlock" role="status" hidden></small>
+                    <button type="button" id="field-open" hidden></button>
+                    <section id="field-panel" aria-labelledby="field-title" hidden>
+                        <div class="field-head"><button type="button" id="field-back"></button><h2 id="field-title"></h2></div>
+                        <div id="field-status" role="status"></div>
+                        <div class="field-box">
+                            <p id="field-notice"></p>
+                            <button type="button" id="field-enable"></button>
+                            <label id="field-camera-line"><input id="field-camera" type="checkbox"><span></span></label>
+                            <p id="field-camera-info"></p>
+                        </div>
+                        <div class="field-box">
+                            <h3 id="field-recent"></h3>
+                            <select id="field-trips" aria-labelledby="field-recent"></select>
+                            <div id="field-result" hidden>
+                                <div id="field-stats"></div>
+                                <h3 id="field-observe"></h3>
+                                <select id="field-point" aria-labelledby="field-observe"></select>
+                                <div id="field-choices">
+                                    <button type="button" id="field-yes"></button>
+                                    <button type="button" id="field-no"></button>
+                                    <button type="button" id="field-skip"></button>
+                                </div>
+                                <label><input type="checkbox" id="field-precise"><span></span></label>
+                                <p id="field-privacy"></p>
+                                <button type="button" id="field-export"></button>
+                                <button type="button" id="field-delete"></button>
+                            </div>
+                            <p role="status" id="field-message"></p>
+                        </div>
+                        <button type="button" id="field-hide"></button>
+                    </section>
                     <p class="about-disclaimer" id="about-disclaimer">
                         NREL SPA·Bird 맑은하늘 기준, Open-Meteo 기상예보와 공개 장면 데이터로 계산한 실험용 추정값입니다. 실제 UV 선량·실내온도·의학적 보호효과가 아닙니다. 경로·기상·장소 조회를 위해 위치, 경로 표본과 검색어가 외부 공개 API로 전송될 수 있습니다.
                     </p>
@@ -975,6 +1008,9 @@
     <script src="js/drive-truth.js"></script>
     <script src="js/drive-truth-ui.js"></script>
     <script src="js/drive-lab.js"></script>
+    <script src="js/field-evidence.js"></script>
+    <script src="js/field-journal.js"></script>
+    <script src="js/field-validation.js"></script>
     <script src="js/drive-experience.js"></script>
     <script src="js/settings-layout.js"></script>
     <script src="js/navigation-ui.js"></script>

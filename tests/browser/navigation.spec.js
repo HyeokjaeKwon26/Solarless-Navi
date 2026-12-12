@@ -4320,3 +4320,116 @@ test('narrow fork shows the selected arm even if there is no space for the diagr
     await expect(page.locator('#banner-turn-icon .fork-right')).toBeVisible();
     expect(state.errors).toEqual([]);
 });
+
+async function validationPanel(page) {
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#settings-go-update').click();
+    await page.locator('#btn-about-app').click();
+    await expect(page.locator('#about-app-version')).toBeVisible();
+}
+async function unlockValidation(page) {
+    await validationPanel(page);
+    const version=page.locator('#about-app-version');
+    for(let i=0;i<6;i++)await version.click();
+    await expect(page.locator('#field-panel')).toBeHidden();
+    await version.click();
+    await expect(page.locator('#field-panel')).toBeVisible();
+    await expect(page.locator('#field-enable')).toHaveAttribute('aria-pressed','false');
+    await page.locator('#field-enable').click();
+    await expect(page.locator('#field-enable')).toHaveAttribute('aria-pressed','true');
+}
+test('field validation records a real navigation session, labels and exports only opted-in GPS',async({page})=>{
+    test.setTimeout(60000);
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await captureJourneyControls(page);
+    await page.goto('./');
+    await page.evaluate(()=>{
+        window.sense={reads:0,stops:0,exports:[]};
+        window.Capacitor={Plugins:{FieldValidation:{
+            enableRear:async()=>({granted:true}),
+            read:async({camera})=>{
+                sense.reads++;
+                return {lightAvailable:true,light:{at:Date.now(),lux:1000},cameraState:camera?'active':'off',
+                    image:camera?{at:Date.now(),centerBright:.15,brightFraction:.1,meanY:134}:undefined};
+            },
+            stop:async()=>{sense.stops++;},
+            saveZip:async({base64})=>{sense.exports.push(base64);return {saved:true};}
+        }}};
+    });
+    await unlockValidation(page);
+    await page.locator('#field-camera').check();
+    await expect(page.locator('#field-camera')).toBeChecked();
+    expect(await page.evaluate(()=>sense.reads)).toBe(0);
+    await page.locator('#btn-close-about-modal').click();
+    await page.locator('#btn-open-search-modal').click();
+    await selectDestination(page,'Nearby');
+    await page.locator('#btn-map-start-nav').click();
+    await expect(page.locator('#field-chip')).toBeVisible();
+    await establishMapFix(page);
+    await driveToNearbyStop(page);
+    await expect(page.locator('#btn-arrival-summary')).toBeVisible();
+    await expect(page.locator('#field-chip')).toBeHidden();
+    await validationPanel(page);
+    await page.locator('#field-open').click();
+    await expect(page.locator('#field-result')).toBeVisible();
+    await page.locator('#field-yes').click();
+    await expect(page.locator('#field-message')).toContainText('Observation saved');
+    await page.locator('#field-export').click();
+    await expect(page.locator('#field-message')).toContainText('ZIP saved');
+    await page.locator('#field-precise').check();
+    await page.locator('#field-export').click();
+    await expect.poll(()=>page.evaluate(()=>sense.exports.length)).toBe(2);
+    const {exports,reads,stops}=await page.evaluate(()=>sense);
+    expect(stops).toBeGreaterThan(0);expect(reads).toBeGreaterThan(1);
+    const [minimal,full]=exports.map(data=>{
+        const files=require('fflate').unzipSync(Buffer.from(data,'base64'));
+        expect(Object.keys(files).sort()).toEqual(['routes.json','samples.json','session.json','timeline.csv']);
+        return ['session','routes','samples'].map(k=>JSON.parse(Buffer.from(files[k+'.json']).toString()));
+    });
+    expect(minimal[0].precise).toBe(false);
+    expect(JSON.stringify(minimal)).not.toMatch(/"(lat|lng|coordinates|street)":/);
+    expect(full[1][0].coordinates.length).toBeGreaterThan(1);
+    expect(full[0].reason).toBe('arrived');
+    expect(full[0].summary.labels).toBe(1);
+    expect(full[0].summary.cameraFrames).toBeGreaterThan(0);
+    expect(full[2].some(p=>p.planned&&p.live&&p.at===p.live.passAt&&p.lat&&p.lng)).toBeTruthy();
+    await page.reload();
+    await validationPanel(page);await page.locator('#field-open').click();
+    await expect(page.locator('#field-camera')).not.toBeChecked();
+    await expect(page.locator('#field-yes')).toHaveAttribute('aria-pressed','true');
+    await page.locator('#field-delete').click();
+    await expect(page.locator('#field-result')).toBeHidden();
+    await page.locator('#field-hide').click();
+    await expect(page.locator('#field-open')).toBeHidden();
+    expect(await page.evaluate(()=>FieldJournal.list())).toEqual([]);
+    expect(state.errors).toEqual([]);
+});
+
+test('field validation stays dormant by default, tolerates denied camera and pauses in PiP',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.goto('./');
+    await page.evaluate(()=>{
+        window.senseCalls=0;
+        window.Capacitor={Plugins:{FieldValidation:{enableRear:async()=>({granted:false}),
+            read:async()=>{senseCalls++;return {cameraState:'off'};},stop:async()=>{}}}};
+        FieldJournal.begin(null,'free');
+    });
+    expect(await page.evaluate(()=>[senseCalls,FieldJournal.running()])).toEqual([0,false]);
+    await unlockValidation(page);
+    await page.locator('#field-camera-line').click();
+    await expect(page.locator('#field-message')).toContainText('Camera unavailable');
+    await expect(page.locator('#field-camera')).not.toBeChecked();
+    for(const [width,height] of [[320,640],[640,320],[412,915]]){
+        await page.setViewportSize({width,height});
+        expect(await page.locator('#field-panel').evaluate(p=>p.scrollWidth<=p.clientWidth+1)).toBeTruthy();
+    }
+    await page.evaluate(()=>{
+        FieldJournal.begin(null,'free');
+        dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:true}}));
+        FieldJournal.sample({at:Date.now(),lat:42,lng:-71,heading:0,accuracy:4,speed:0});
+    });
+    expect(await page.evaluate(()=>[senseCalls,FieldJournal.status().count])).toEqual([1,0]);
+    await page.evaluate(()=>{FieldJournal.setEnabled(false);});
+    expect(await page.evaluate(()=>FieldJournal.running())).toBe(false);
+    expect(state.errors).toEqual([]);
+});

@@ -6330,6 +6330,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function beginTripTiming(navStartTime) {
+        FieldJournal.begin(isFreeDriveMode?null:selectedRouteObj,isFreeDriveMode?'free':currentMode);
         const navStartDistanceMeters = selectedRouteObj ? (selectedRouteObj.distanceMeters || 0) : 0;
         navigationSessionStartedAt = navStartTime;
         startRouteEta(selectedRouteObj);
@@ -6339,6 +6340,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleDestinationArrival(navStartTime, navStartDistanceMeters) {
+        FieldJournal.finish('arrived');
         journeyControls?.invalidate();
         try{etaLearning.finish(selectedRouteObj,true);renderEtaSettings();}catch{renderEtaSettings(true);}
         tripEta=null;
@@ -6414,6 +6416,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const wasFreeDrive = isFreeDriveMode;
             journeyControls?.invalidate();
             DriveArchive.record('trip-end', {id:navigationSessionStartedAt,arrived:false});
+            FieldJournal.finish('stopped');
             etaLearning.cancel();tripEta=null;
             stopGpsWatch();
             stopQuoteCancel?.();driveBand='road';
@@ -6758,6 +6761,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? { knownSnap: navigationSnap, sampleTimestampMs: timestamp }
                 : { snapToRoute: false, sampleTimestampMs: timestamp };
             const recordedSegment = driveRecorder.active && navigationSnap?.isSnapped && currentGlareSegments(selectedRouteObj,navigationSnap)[navigationSnap.segmentIndex];
+            if (FieldJournal.running()) {
+                const blocked=!!(navigationRouteNeedsReliableOrigin||liveDestinationBackup||offRouteRecoveryController||offRouteEvidence.confirmed);
+                FieldJournal.sample({at:timestamp,lat,lng,speed:rawSpeedKmh,accuracy:incomingAccuracy,heading,
+                    altitude:coords.altitude,altitudeAccuracy:coords.altitudeAccuracy,
+                    route:isFreeDriveMode?null:selectedRouteObj,snap:navigationSnap,mode:currentMode,blocked});
+            }
             if (navigationSnap) driveRecorder.annotate(timestamp, {
                 snapReason: navigationSnap.reason, snapped: navigationSnap.isSnapped,
                 progressMeters: navigationSnap.progressMeters,
@@ -6884,6 +6893,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, markerOptions);
             const glareRisk = calculateLiveGlareRisk(lat, lng, currentHeading,navigationSnap);
+            if(FieldJournal.running())FieldJournal.shown(timestamp,liveGlareAssessment);
             const nextManeuver = findNextManeuver(lat, lng);
             updateTurnBannerText(nextManeuver, glareRisk);
             TTSVoice.announceTurnManeuver(nextManeuver, nextManeuver?.distanceFromCar, lastNavigationSpeedKmh);

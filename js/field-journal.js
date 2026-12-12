@@ -1,0 +1,218 @@
+/* Foreground-only field trials. Writes are serialized off the navigation path. */
+(function(root){
+    'use strict';
+    const E=root.FieldEvidence, limit=7200, maxPlans=12000, keep=5;
+    const plugin=()=>root.Capacitor?.Plugins?.FieldValidation;
+    const pref='solarless_field_optin_v1';
+    let enabled=false,camera=false,active=null,db,queue=Promise.resolve(),error='',pip=false;
+    try{enabled=localStorage.getItem(pref)==='on';}catch{}
+    function status(){return {enabled,camera,error,running:!!active,count:active?.count||0,
+        sensor:active?.sensor,paused:hidden(),keep,limit};}
+    function notify(){root.dispatchEvent(new Event('field-status'));}
+    function hidden(){return pip||document.hidden||document.body.classList.contains('pip-mode');}
+    function stopSensors(){try{plugin()?.stop()?.catch(()=>{});}catch{}}
+    function report(){
+        error='storage';
+        if(active){active=null;stopSensors();}
+        notify();
+    }
+    function connect(){
+        if(db)return db;
+        db=new Promise((resolve,reject)=>{
+            const req=indexedDB.open('solarless-field-1',1);
+            req.onupgradeneeded=()=>{
+                req.result.createObjectStore('trips',{keyPath:'started'});
+                req.result.createObjectStore('points',{keyPath:['id','seq']});
+                req.result.createObjectStore('plans',{keyPath:'id'});
+            };
+            req.onerror=()=>reject(req.error);
+            req.onsuccess=()=>resolve(req.result);
+        });
+        return db;
+    }
+    async function transact(fn,write=false){
+        const database=await connect();
+        return new Promise((resolve,reject)=>{
+            const tx=database.transaction(['trips','points','plans'],write?'readwrite':'readonly');
+            tx.onabort=()=>reject(tx.error);
+            tx.onerror=()=>reject(tx.error);
+            const get=name=>tx.objectStore(name);
+            const result=fn(get('trips'),get('points'),get('plans'));
+            tx.oncomplete=()=>resolve(result?.result);
+        });
+    }
+    const range=id=>IDBKeyRange.bound([id,0],[id,limit]);
+    const remove=id=>transact((trips,points,plans)=>{
+        trips.delete(id);points.delete(range(id));plans.delete(id);
+    },true);
+    const list=()=>transact(trips=>trips.getAll()).then(rows=>rows.reverse());
+    function write(job){queue=queue.then(job).catch(report);}
+    function checkpoint(s){
+        const batch=s.buffer.splice(0);
+        const savePlans=s.changed;
+        s.changed=false;
+        const meta={started:s.id,ended:s.ended||null,reason:s.reason||'interrupted',code:root.BuildInfo.versionCode,
+            version:root.BuildInfo.versionName,vehicle:s.vehicle,count:s.count,camera:s.requestedCamera};
+        const routes=savePlans?s.plans.slice():null;
+        write(()=>transact((trips,points,plans)=>{
+            if(routes)plans.put({id:s.id,routes});
+            for(const point of batch)points.put(point);
+            trips.put(meta);
+        },true));
+    }
+    function setEnabled(on){
+        try{localStorage.setItem(pref,on?'on':'off');}catch{report();return;}
+        enabled=on;
+        if(!on){camera=false;finish('disabled');}
+        else error='';
+        notify();
+    }
+    async function setCamera(on){
+        camera=false;
+        if(on && enabled && !active){
+            try{camera=(await plugin().enableRear()).granted===true && enabled && !active;}catch{}
+        }
+        notify();return camera;
+    }
+    function setRoute(route,mode){
+        const s=active;
+        if(!s||s.last===route)return;
+        const coords=route?.analyzed?.coordinates;
+        if(s.last && coords && s.last.analyzed?.coordinates?.length===coords.length &&
+           coords.every((p,i)=>s.last.analyzed.coordinates[i][0]===p[0]&&s.last.analyzed.coordinates[i][1]===p[1])){
+            s.last=route;return;
+        }
+        s.last=route;
+        s.index=-1;
+        if(!route||s.plans.length>=64)return;
+        const plan=E.plan(route,Date.now(),mode,s.remaining);
+        if(!plan)return;
+        s.remaining-=plan.segments.length;
+        s.index=s.plans.push(plan)-1;
+        s.changed=true;
+    }
+    async function read(){
+        try{return await plugin()?.read({active:true,camera:camera&&!document.body.classList.contains('battery-saver-active')});}catch{return null;}
+    }
+    function begin(route,mode){
+        if(!enabled)return;
+        try{
+            if(active)finish('replaced');
+            const id=Date.now();
+            const s=active={id,plans:[],remaining:maxPlans,index:-1,buffer:[],count:0,
+                requestedCamera:camera,vehicle:root.DriverProfile.get(),changed:true};
+            setRoute(route,mode);
+            checkpoint(s);
+            write(async()=>{for(const old of (await list()).slice(keep))await remove(old.started);});
+            if(!hidden())read().then(value=>{if(active===s&&value&&!s.count){s.sensor=value;notify();}});
+            notify();
+        }catch{report();}
+    }
+    function finish(reason){
+        const s=active;
+        if(!s)return;
+        active=null;
+        stopSensors();
+        s.ended=Date.now();s.reason=reason;
+        checkpoint(s);
+        notify();
+    }
+    function passage(route,snap,at,lat,lng,heading){
+        const date=new Date(at);
+        const sun=root.SunCalc.getPosition(date,lat,lng);
+        let segment;
+        if(!route){
+            const irradiance=root.SolarPhysics.birdClearSky(sun,date,{});
+            segment={...root.SolarPhysics.drivingGlare(heading,sun,irradiance,null),irradiance,passTime:at,heading};
+        }else{
+            const source=route.analyzed.segments?.[snap.segmentIndex];
+            if(!source)return null;
+            const p=(route.remainingForecast?.analyzed||route.analyzed).weatherProfile;
+            const age=at-Number(p?.weatherRetrievedAt);
+            // Recompute just this cell with the fix time, never rewrite the route forecast.
+            segment=root.ShadowRouter.refreshGlareSegments([source],0,snap.t||0,date,age>=0&&age<=1800000?p:null)[0];
+        }
+        return {...E.prediction(segment),sunAltitude:E.n(sun.altitude),sunAzimuth:E.n(sun.azimuth)};
+    }
+    function shown(at,assessment){
+        const row=active?.previous;
+        if(row?.at===at&&row.valid){
+            row.screenRisk=E.n(assessment?.risk);
+            row.warningRisk=E.n(assessment?.warningRisk);
+        }
+    }
+    function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy}){
+        const s=active;
+        if(!s||hidden()||!Number.isFinite(at)||at<=s.lastAt+800||s.count>=limit)return;
+        s.lastAt=at;
+        try{
+            setRoute(route,mode);
+            const valid=!blocked&&(!route||!!snap?.isSnapped)&&Number.isFinite(accuracy)&&accuracy>0&&accuracy<=35&&Math.abs(Date.now()-at)<4000;
+            const index=valid&&route?snap.segmentIndex:null;
+            const planned=s.plans[s.index]?.segments[index]||null;
+            const row={id:s.id,seq:s.count++,at,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
+                accuracy:E.n(accuracy,1),heading:E.n(heading,1),valid,reason:blocked?'held':snap?.reason||null,
+                route:s.index,segment:index,progress:valid?E.n(snap?.progressMeters,1):null,
+                fraction:valid?E.n(snap?.t):null,planned,live:null,screenRisk:null,
+                altitude:E.n(altitude,1),altitudeAccuracy:E.n(altitudeAccuracy,1),
+                sensor:E.mark(null,at),signal:'unknown'};
+            try{
+                if(valid){
+                    row.live=passage(route,snap,at,lat,lng,heading);
+                    if(route)row.street=String(root.NavigationGuidance.roadAt(route,snap)?.name||'').slice(0,100);
+                }
+            }catch{row.reason='prediction-unavailable';}
+            s.buffer.push(row);
+            const previous=s.previous;
+            s.previous=row;
+            // A delayed plugin reply cannot attach to a later point or another trip.
+            read().then(value=>{
+                if(active!==s||!s.buffer.includes(row)||hidden())return;
+                row.sensor=E.mark(value,at);
+                row.signal=E.classify(row,previous);
+                s.sensor=value;
+                if(s.buffer.length>=10)checkpoint(s);
+                notify();
+            }).catch(()=>{});
+            if(s.buffer.length>=16)checkpoint(s);
+            if(s.count>=limit)finish('limit');
+        }catch{report();}
+    }
+    async function load(id){
+        await queue;
+        const [trip,rows,plans]=await Promise.all([transact(t=>t.get(id)),
+            transact((t,p)=>p.getAll(range(id))),transact((t,p,r)=>r.get(id))]);
+        if(!trip)throw Error('NO_TRIP');
+        trip.routes=plans?.routes||[];
+        return {trip,rows};
+    }
+    async function save(trip,rows,precise){
+        const data=E.archive(trip,rows,precise);
+        if(plugin()?.saveZip){
+            let raw='';
+            for(let i=0;i<data.length;i+=16384)raw+=String.fromCharCode(...data.subarray(i,i+16384));
+            return (await plugin().saveZip({base64:btoa(raw)})).saved;
+        }
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(new Blob([data],{type:'application/zip'}));
+        link.download='SolarLess-Validation-'+trip.started+'.zip';link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+        return true;
+    }
+    function pause(){
+        if(!active)return;
+        if(hidden()){stopSensors();checkpoint(active);active.previous=null;}
+        notify();
+    }
+    document.addEventListener('visibilitychange',pause);
+    root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);}});
+    root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
+    root.FieldJournal={status,setEnabled,setCamera,begin,finish,sample,shown,running:()=>!!active,
+        list:async()=>{await queue;return list();},load,save,
+        remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
+        label:async(row,value)=>{
+            const next={...row,glare:value};
+            await transact((t,p)=>p.put(next),true);
+            row.glare=value;
+        }};
+})(window);
