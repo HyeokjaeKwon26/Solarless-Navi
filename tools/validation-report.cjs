@@ -6,13 +6,21 @@ const {decode, analyze} = require('./analyze-validation.cjs');
 
 function series(trip) {
     const {rows} = trip;
-    if (!rows.length) throw Error('Empty session');
+    if (!rows.length && !trip.session?.marks?.length) throw Error('Empty session');
     const summary = analyze(trip);
     const edges = new Map(summary.boundaryCandidates.map(b => [b.measuredSeq, b.offsetMeters]));
     const number = n => Number.isFinite(n) ? n : null;
+    const linked = new Map(summary.liveMarks.filter(m=>m.seq!=null).map(m=>[m.seq,m]));
     const points = rows.map(r => ({
         t: r.at - rows[0].at,
-        valid: r.valid, route: r.route,
+        valid: r.valid, route: r.route, resumed:r.resumed===true,
+        tap: linked.has(r.seq) ? {ageMs:linked.get(r.seq).ageMs, prior:linked.get(r.seq).prior3s} : null,
+        matched: r.valid ? number(r.matched?.risk) : null,
+        supported: r.matched?.evidence === true,
+        onlyTime: r.valid ? number(r.matched?.clockRisk) : null,
+        onlyFlat: r.valid ? number(r.matched?.flatRisk) : null,
+        onlySun: r.valid ? number(r.matched?.openRisk) : null,
+        pointDelta: r.valid && Number.isFinite(r.matched?.passAt) ? Math.round((r.at-r.matched.passAt)/1000) : null,
         plan: r.valid ? number(r.planned?.risk) : null,
         live: r.valid ? number(r.live?.risk) : null,
         screen: r.valid ? number(r.screenRisk) : null,
@@ -24,7 +32,10 @@ function series(trip) {
         scored: r.valid && r.live?.evidence === true && Number.isFinite(r.live?.risk),
         edge: number(edges.get(r.seq))
     }));
-    return {points, paired: summary.paired, miss: summary.live.miss, falseAlarm: summary.live.falseAlarm,
+    return {points, liveCount:summary.liveMarkCount,
+        unlinked:summary.liveMarks.filter(m=>m.seq==null).map(m=>m.elapsedMs),
+        common:summary.comparison.pointVsPassage,
+        paired: summary.paired, miss: summary.live.miss, falseAlarm: summary.live.falseAlarm,
         excluded: summary.live.excluded, labels: summary.labels};
 }
 
@@ -37,8 +48,28 @@ function display(data) {
     const value = x => x == null ? '—' : x.toFixed(2);
     const pct = x => x == null ? '—' : Math.round(x*100) + '%';
     const events = [];
+    $('marks').hidden = !data.liveCount;
+    $('marksTitle').textContent = '주행 중 표시 '+data.liveCount+'건';
+    $('unlinked').textContent = data.unlinked.length ?
+        'GPS 위치가 불확실해 채점에서 제외한 표시 '+data.unlinked.length+'건 · 출발 후 '+data.unlinked.map(fmt).join(', ') : '';
+    const linked=rows.flatMap((p,i)=>p.tap?[i]:[]);
+    $('jump').hidden = !linked.length;
+    $('caution').textContent = linked.length ?
+        '버튼을 누른 지점은 눈부심을 느낀 경우에 집중됩니다. 아래 건수만으로 전체 주행의 예측 정확도를 판단할 수 없습니다.' : '';
+    if (!rows.length) {
+        $('analysis').hidden=true;
+        $('marksTitle').textContent+=' · 위치 표본 없음';
+        return;
+    }
+    const matched = rows.some(p=>p.matched!=null);
+    $('details').hidden=!matched;
+    $('lineLabel').hidden=!matched;
+    $('common').textContent=data.common.count ?
+        '운전자 평가와 두 예측을 모두 비교할 수 있는 '+data.common.count+'곳 중 예정 시각에만 맞은 곳 '+data.common.beforeOnlyCorrect+'곳, 통과 시각에만 맞은 곳 '+data.common.afterOnlyCorrect+'곳입니다.' :
+        '같은 지점의 두 예측을 모두 채점할 운전자 평가가 없습니다.';
     for (const [i,r] of rows.entries()) {
         const notes = [];
+        if (r.tap) notes.push('☀ 주행 중 표시');
         if (r.label != null) notes.push(!r.scored ? '평가 제외' : r.label === (r.live > .45) ?
             (r.label ? '눈부심 일치' : '눈부심 없음 일치') : (r.label ? '놓친 눈부심' : '과다 예측'));
         if (r.edge != null) notes.push('그늘 경계 후보 ' + diff(r.edge,' m'));
@@ -56,7 +87,11 @@ function display(data) {
     $('zoom').disabled = rows[last].t <= 120000;
     const slider = $('position'), canvas = $('plot');
     slider.max = last;
-    slider.value = Math.max(0,rows.findIndex(r=>r.scored && r.label != null && r.label !== (r.live > .45)));
+    slider.value = linked[0] ?? Math.max(0,rows.findIndex(r=>r.scored && r.label != null && r.label !== (r.live > .45)));
+    $('jump').onclick = () => {
+        slider.value=linked.find(i=>i>+slider.value)??linked[0];
+        paint();
+    };
     const luxScale = Math.max(1,...rows.map(p=>Math.log10(1+Math.max(0,p.lux||0))));
     let t0,t1,width;
     function paint() {
@@ -65,6 +100,20 @@ function display(data) {
         slider.setAttribute('aria-valuetext',fmt(r.t));
         $('plan').textContent = value(r.plan);
         $('live').textContent = value(r.live);
+        $('aligned').textContent=value(r.matched);
+        $('only-time').textContent=value(r.onlyTime);
+        $('no-pitch').textContent=value(r.onlyFlat);
+        $('no-shade').textContent=value(r.onlySun);
+        $('sensitivity').textContent=r.matched==null?'이 표본에는 지점별 재계산이 없습니다.':
+            (r.supported?'':'근거 부족으로 채점에서 제외합니다. ')+
+            '예정 시각 대비 통과 시차 '+diff(r.pointDelta,'초')+' · 각 가정은 같은 지점의 예정 지수에서 조건 하나만 바꾼 결과입니다.';
+        $('tap').hidden=!r.tap;
+        if (r.tap) {
+            const prior=r.tap.prior;
+            const band=prior?.known>1?'직전 3초 안의 유효 지수 '+value(prior.minRisk)+' – '+value(prior.maxRisk)+
+                (prior.crossesThreshold?' · 이 시간 안에 판단이 바뀌었습니다.':''):'직전 3초 안에 비교할 예측값이 부족합니다.';
+            $('tap').textContent='☀ 버튼을 누르기 '+(r.tap.ageMs/1000).toFixed(2)+'초 전의 GPS 지점입니다. '+band;
+        }
         $('shown').textContent = value(r.screen);
         $('offset').textContent = diff(r.delta,'초');
         $('lux').textContent = r.lux == null ? '—' : Math.round(r.lux).toLocaleString('ko-KR') + ' lx';
@@ -100,7 +149,7 @@ function display(data) {
             for (const p of subset) {
                 if (p[field] == null) { prev=null; continue; }
                 const px = x(p), py = y-h*Math.min(1,Math.max(0,transform(p[field])));
-                if (!prev || p.t-prev.t>4000 || prev.route!==p.route) {
+                if (!prev || p.resumed || p.t-prev.t>4000 || prev.route!==p.route) {
                     g.moveTo(px,py);g.fillRect(px-1,py-1,2,2);
                 } else g.lineTo(px,py);
                 prev=p;
@@ -108,7 +157,12 @@ function display(data) {
             g.stroke();
         }
         g.setLineDash([5,4]);curve('plan',115,104,'#5954bd');g.setLineDash([]);
+        g.setLineDash([2,4]);curve('matched',115,104,'#b25209');g.setLineDash([]);
         curve('live',115,104,'#00796a');
+        for (const p of subset) if (p.tap) {
+            g.fillStyle='#ffc34d';g.strokeStyle='#8d4d00';g.lineWidth=1.5;
+            g.beginPath();g.arc(x(p),23,6,0,Math.PI*2);g.fill();g.stroke();
+        }
         curve('lux',200,54,'#b66700',v=>Math.log10(1+Math.max(0,v))/luxScale);
         curve('center',248,32,'#2b69a6');
         for (const p of subset) if(p.label != null) {
@@ -143,6 +197,10 @@ main{width:min(100%,980px);margin:auto;padding:clamp(12px,3vw,32px)}
 header{font-weight:700;letter-spacing:.04em;color:#006e61}
 h1{margin:4px 0 18px;font-size:clamp(24px,4vw,32px);letter-spacing:-.04em}
 section{background:white;border:1px solid #d6e1e6;border-radius:18px;padding:clamp(12px,3vw,24px);margin-bottom:14px}
+[hidden]{display:none!important}#marks{background:#fff8e7;border-color:#efca81}
+#jump{cursor:pointer;background:#714700;border:0;border-radius:10px;color:white;min-height:44px;padding:8px 15px;font:inherit}
+#tap{background:#fff6df;color:#744800;font-size:14px;padding:10px 14px;border-radius:10px}
+#details{margin-top:14px;padding-top:14px;border-top:1px solid #d6e1e6}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;color:#465f74;font-size:14px}
 b{display:block;color:#102e44;font-size:19px;font-variant-numeric:tabular-nums}
 section.grid b{font-size:25px}#miss,#extra{color:#ad3b24}
@@ -154,21 +212,26 @@ small,p{display:block;color:#496073;font-size:13px;margin:12px 0 0}span{font-wei
 </style>
 <main><header>SOLARLESS NAVI　 /　주행 검증</header>
 <h1>어느 구간에서 예측과 체감이 달랐을까?</h1>
-<section class="grid">
+<section id="marks" hidden><div class="bar"><b id="marksTitle"></b><button id="jump">다음 표시로 이동</button></div><p id="unlinked"></p><p id="caution"></p></section>
+<div id="analysis"><section class="grid">
 <div>예측 비교 / 전체 표본<b id="paired"></b></div><div>채점 가능 / 내 평가<b id="labels"></b></div>
 <div>놓친 눈부심<b id="miss"></b></div><div>눈부심 과다 예측<b id="extra"></b></div></section>
 <section>
 <div class="bar"><strong id="elapsed"></strong><select id="events" aria-label="검토 구간"></select><label><input id="zoom" type="checkbox"> 2분 확대</label></div>
-<p><span style="color:#5954bd">┄ 경로 선택 시 예측</span>　<span style="color:#00796a">━ 통과 시각 재계산</span>　<span style="color:#ad3b24">● 눈부셨음</span>　● 없었음</p>
+<p><span style="color:#5954bd">┄ 경로 선택 시 예측</span>　<span id="lineLabel" style="color:#874400">┈ 같은 지점의 예정 시각</span>　<span style="color:#00796a">━ 통과 시각 재계산</span>　<span style="color:#ad3b24">● 눈부셨음</span>　● 없었음</p>
+<p id="tap" hidden></p>
 <canvas id="plot" aria-label="눈부심 지수와 조도, 카메라 밝기 추이"></canvas>
 <input type="range" min="0" id="position" aria-label="표본 선택">
 <div class="grid"><div>경로 선택 시 지수<b id="plan"></b></div><div>통과 시각 지수<b id="live"></b></div>
-<div>화면용 지수<b id="shown"></b></div><div>계획 대비 통과 시차<b id="offset"></b></div>
+<div>화면용 지수<b id="shown"></b></div><div>구간 중간점 대비 시차<b id="offset"></b></div>
 <div>주변 조도<b id="lux"></b></div><div>카메라 중앙 밝은 면적<b id="camera"></b></div>
 <div>차광 추정 비율<b id="shade"></b></div><div>내 평가<b id="label"></b></div></div>
+<div id="details"><div class="grid"><div>같은 지점 예정 지수<b id="aligned"></b></div><div>통과 시각만 적용<b id="only-time"></b></div>
+<div>평지로 가정<b id="no-pitch"></b></div><div>차광이 없다고 가정<b id="no-shade"></b></div></div>
+<p id="sensitivity"></p><p id="common"></p></div>
 </section>
 <small>첫 표본부터의 경과 시간입니다. 그래프를 누르거나 막대를 움직여 표본을 살펴보세요. 확대해도 막대로 전체 주행을 탐색할 수 있습니다. 빈 구간은 측정이 없거나 연결할 수 없는 곳입니다.</small>
-<p>놓침과 과다 예측은 근거가 충분한 통과 시각 지수와 운전자 평가를 비교한 건수입니다. 수평 점선은 지수 0.45입니다. 센서 밝기는 판단을 돕는 자료입니다. 평가가 없으면 성능을 판단할 수 없습니다.</p></main>
+<p>놓침과 과다 예측은 근거가 충분한 통과 시각 지수와 운전자 평가를 비교한 건수입니다. 수평 점선은 지수 0.45입니다. 센서 밝기는 판단을 돕는 자료입니다. 평가가 없으면 성능을 판단할 수 없습니다. 버튼을 누르지 않은 구간은 미평가로 남습니다.</p></div></main>
 <script>(${display.toString()})(${payload});</script></html>`;
 }
 if (require.main === module) {

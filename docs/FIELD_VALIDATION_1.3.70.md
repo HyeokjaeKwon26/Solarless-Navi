@@ -1,5 +1,7 @@
 # 주행 기록으로 눈부심 예측 검증하기
 
+> 이 문서는 1.3.70 기준입니다. 1.3.71부터 노란 버튼을 누르면 눈부심을 표시합니다. 이번 기록을 끝내려면 녹색 상태 버튼을 1.5초간 누르거나 설정에서 종료하세요. [최신 화면과 사용법](LIVE_GLARE_1.3.71.md)
+
 [Android 1.3.70 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.70/SolarLessNavi-1.3.70.apk) · [배포 검증](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/49017352706) · [앱 소개](../README.md)
 
 목표는 같은 도로에서 눈부심을 놓치거나 과하게 예측하는 이유를 찾아 공통 계산식을 개선하는 것입니다. 일반 주행에는 검증용 센서가 필요하지 않습니다. 한 번의 주행 결과로 경로 추천이나 경고 기준이 자동으로 바뀌지 않습니다.

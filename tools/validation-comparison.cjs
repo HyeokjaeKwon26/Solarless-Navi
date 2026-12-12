@@ -27,7 +27,7 @@ function paired(rows){
 function compareEvidence(rows){
     const s={evaluated:0,subcell:0,unknownShade:0,midpointChanges:0,clockChanges:0,
         irradianceChanges:0,pitchChanges:0,openSkyChanges:0,intervalLabels:0,manualLabels:0,liveLabels:0,revisedLabels:0,unknownMethod:0};
-    const shift=[],measured=[],baseline=[],interval=[],clock=[];
+    const shift=[],measured=[],baseline=[],interval=[],clock=[],liveOnly=[];
     for(const r of rows){
         if(!r.valid)continue;
         const p=r.planned,c=r.matched,b=r.live;
@@ -41,7 +41,7 @@ function compareEvidence(rows){
             clock.push([aligned,plannedClock,r.glare]);
             if(r.reviewMethod==='interval'){interval.push([aligned,live,r.glare]);s.intervalLabels++;}
             else if(r.reviewMethod==='manual')s.manualLabels++;
-            else if(r.reviewMethod==='live')s.liveLabels++;
+            else if(r.reviewMethod==='live'){liveOnly.push([aligned,live,r.glare]);s.liveLabels++;}
             else if(r.reviewMethod==='revised')s.revisedLabels++;
             else s.unknownMethod++;
         }
@@ -61,7 +61,7 @@ function compareEvidence(rows){
     const mid=Math.floor(shift.length/2);
     return {...s,medianSignedOffsetSec:shift.length?n((shift[mid]+shift[shift.length-1-mid])/2,1):null,
         originalVsPassage:paired(baseline),pointVsPassage:paired(measured),
-        pointVsClockOnly:paired(clock),intervalOnly:paired(interval)};
+        pointVsClockOnly:paired(clock),intervalOnly:paired(interval),liveOnly:paired(liveOnly)};
 }
 
 // Locate a light event on the recorded route at the sensor timestamp. A timestamp
@@ -100,4 +100,25 @@ function edges(rows,changes,events){
     }
     return boundaries;
 }
-module.exports={compareEvidence,edges};
+// Keep the button timestamp and GPS fix distinct. Show a short lookback for
+// response-time sensitivity, never move a label to the most convenient fix.
+function inspectMark(rows,mark){
+    const current=rows[mark.seq];
+    if(mark.seq==null||!current?.valid)return null;
+    const history=[];
+    for(let i=mark.seq;i>=0;i--){
+        const r=rows[i];
+        if(!r.valid||mark.at-r.at>3000||mark.at<r.at||r.accuracy>15||
+           (i!==mark.seq&&!continuous(r,rows[i+1])))break;
+        history.push(r);
+    }
+    const scores=history.filter(r=>r.live?.evidence===true&&finite(r.live.risk)).map(r=>r.live.risk);
+    const span=history.length>1?current.at-history.at(-1).at:0;
+    const meters=span&&finite(current.progress)&&finite(history.at(-1).progress)?
+        n(current.progress-history.at(-1).progress,1):null;
+    return {samples:history.length,known:scores.length,spanMs:span,meters,
+        firstSeq:history.at(-1)?.seq??null,
+        minRisk:scores.length?Math.min(...scores):null,maxRisk:scores.length?Math.max(...scores):null,
+        crossesThreshold:scores.length<2?null:scores.some(above)&&scores.some(v=>!above(v))};
+}
+module.exports={compareEvidence,edges,inspectMark};

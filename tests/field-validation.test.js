@@ -236,3 +236,32 @@ test('live markers survive redacted export, stay separate from blind comparison 
     const noFix=decode(E.archive({...trip,marks:trip.marks.slice(1)},[],false));
     assert.equal(compare([noFix]).trips[0].timeOnlyCount,1);
 });
+
+test('a live mark retains its GPS point even when the model changed during the preceding 3 seconds',()=>{
+    const {trip,rows}=fixture();
+    rows[0].live.risk=.8;rows[1].live.risk=.7;
+    rows[2].glare=true;rows[2].reviewMethod='live';
+    trip.marks=[{seq:2,at:start+2400,ageMs:400,reason:'linked'}];
+    const data=()=>decode(E.archive(trip,rows,false));
+    const mark=compare([data()]).trips[0].liveMarks[0];
+    assert.equal(mark.seq,2);
+    assert.deepEqual(mark.prior3s,{samples:3,known:3,spanMs:2000,meters:20,firstSeq:0,minRisk:.1,maxRisk:.8,crossesThreshold:true});
+    assert.equal(series(data()).points[2].tap.prior.crossesThreshold,true);
+    rows[2].resumed=true;
+    assert.equal(compare([data()]).trips[0].liveMarks[0].prior3s.crossesThreshold,null);
+    rows[2].resumed=false;rows[1].route=-1;
+    assert.equal(compare([data()]).trips[0].liveMarks[0].prior3s.samples,1);
+    rows[1].route=0;rows[1].live.evidence=false;rows[0].live.evidence=false;
+    assert.equal(compare([data()]).trips[0].liveMarks[0].prior3s.known,1);
+    assert.equal(report(data()).includes(String(start)),false);
+});
+
+test('time-only HTML report carries relative mark times and no invented risk or raw coordinates',()=>{
+    const {trip}=fixture();
+    trip.marks=[{seq:null,at:start+1100,ageMs:null,reason:'no-fix'}];
+    const d=decode(E.archive(trip,[],true));
+    assert.deepEqual(series(d).unlinked,[1100]);
+    assert.deepEqual(series(d).points,[]);
+    assert.equal(report(d).includes(String(start)),false);
+    assert.equal(compare([d]).trips[0].liveMarks[0].prior3s,null);
+});

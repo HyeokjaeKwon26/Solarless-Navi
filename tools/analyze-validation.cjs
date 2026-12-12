@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const zip=require('fflate');
 const E=require('../js/field-evidence.js');
 const feedback=require('../js/glare-feedback.js');
-const {edges,compareEvidence}=require('./validation-comparison.cjs');
+const {edges,compareEvidence,inspectMark}=require('./validation-comparison.cjs');
 
 function decode(data){
     if(data.length>9*1024*1024)throw Error('Archive too large');
@@ -76,7 +76,7 @@ function analyze(trip){
     }
     const boundaries=edges(rows,changes,events);
     const liveMarks=(session.marks||[]).map(m=>({elapsedMs:m.at-session.started,seq:m.seq,ageMs:m.ageMs,
-        reason:m.reason,confirmed:m.seq==null?null:rows[m.seq].glare??null}));
+        reason:m.reason,confirmed:m.seq==null?null:rows[m.seq].glare??null,prior3s:inspectMark(rows,m)}));
     return {version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
         liveMarkCount:liveMarks.length,timeOnlyCount:liveMarks.filter(m=>m.seq==null).length,liveMarks,
         geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,comparison:compareEvidence(rows),
