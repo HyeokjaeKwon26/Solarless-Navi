@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const zip=require('fflate');
 const E=require('../js/field-evidence.js');
 const feedback=require('../js/glare-feedback.js');
+const {edges,compareEvidence}=require('./validation-comparison.cjs');
 
 function decode(data){
     if(data.length>9*1024*1024)throw Error('Archive too large');
@@ -27,7 +28,11 @@ function decode(data){
            (r.glare!=null&&typeof r.glare!=='boolean'))throw Error('Invalid sample '+i);
         if(!session.precise&&('lat' in r||'lng' in r||'street' in r))throw Error('Unexpected location field');
         if(r.route!==-1&&(!Number.isInteger(r.route)||!routes[r.route]))throw Error('Unknown route');
-        for(const p of [r.planned,r.live]){
+        for(const field of ['clockRisk','lightRisk','openRisk','flatRisk']){
+            const value=r.matched?.[field];
+            if(value!=null&&(!Number.isFinite(value)||value<0||value>1))throw Error('Invalid diagnostic risk');
+        }
+        for(const p of [r.planned,r.live,r.matched]){
             if(p?.risk!=null&&(!Number.isFinite(p.risk)||p.risk<0||p.risk>1))throw Error('Invalid risk');
         }
         last=r.at;
@@ -60,22 +65,9 @@ function analyze(trip){
             timingSec:Number.isFinite(a?.passAt)?Math.round((r.at-a.passAt)/1000):null});
         previous=r;
     }
-    // Pair only isolated, same-direction transitions on the same route.
-    // Proximity is a diagnostic lead, never proof of an occlusion error.
-    const boundaries=[];
-    for(const r of events){
-        const nearby=changes.filter(c=>c.row.route===r.route&&c.direction===r.signal&&Math.abs(c.row.at-r.at)<=6000);
-        if(nearby.length!==1)continue;
-        const edge=nearby[0].row;
-        if(!Number.isFinite(edge.progress)||!Number.isFinite(r.progress))continue;
-        if(events.filter(e=>e.route===r.route&&e.signal===r.signal&&Math.abs(e.at-edge.at)<=6000).length!==1)continue;
-        const slice=rows.slice(Math.min(r.seq,edge.seq),Math.max(r.seq,edge.seq)+1);
-        if(slice.some((p,i)=>!p.valid||p.accuracy>15||p.route!==r.route||(i&&p.at-slice[i-1].at>4000)))continue;
-        boundaries.push({direction:r.signal,measuredSeq:r.seq,predictedSeq:edge.seq,
-            offsetMeters:E.n(r.progress-edge.progress,1),offsetMs:r.at-edge.at});
-    }
+    const boundaries=edges(rows,changes,events);
     return {version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
-        geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,
+        geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,comparison:compareEvidence(rows),
         sensorStates:[...new Set(rows.map(r=>r.sensor.status))],gaps:gaps.slice(0,50),
         boundaryCandidates:boundaries.slice(0,50),reviewCount:candidates.length,
         review:candidates.sort((a,b)=>Number(b.observed!==null)-Number(a.observed!==null)).slice(0,60)};
@@ -86,16 +78,16 @@ function compare(trips){
         if(seen.has(trip.session.started))throw Error('Duplicate trip');
         seen.add(trip.session.started);
         for(const r of trip.rows){
-            if(r.valid&&typeof r.glare==='boolean'&&r.live?.evidence&&Number.isFinite(r.live.risk))
+            if(r.valid&&r.reviewMethod!=='revised'&&typeof r.glare==='boolean'&&r.live?.evidence===true&&Number.isFinite(r.live.risk))
                 observations.push({glare:r.glare,timestamp:r.at,prediction:{...r.live,
                     roadHeading:r.live.heading,weatherModel:r.live.weather,occlusionRatio:r.live.occlusion,evidenceKnown:true}});
         }
         return analyze(trip);
     });
-    return {trips:reports,driverLabelsByCondition:feedback.stratify(observations),
+    return {trips:reports,comparison:compareEvidence(trips.flatMap(t=>t.rows)),driverLabelsByCondition:feedback.stratify(observations),
         thresholdEvaluation:new Set(reports.map(r=>r.version)).size===1?feedback.evaluateThreshold(observations):
             {eligible:false,reason:'mixed-versions'},automaticCalibration:false,
-        interpretation:'Only driver labels score glare. Sensor and shadow transitions are review candidates. Positive distance means the measured change came later along the route.'};
+        interpretation:'Only driver labels score glare. Factor changes are model sensitivity checks, not proof of cause. Sensor and shadow transitions are review candidates. Positive distance means the measured change came later along the route.'};
 }
 if(require.main===module){
     try {

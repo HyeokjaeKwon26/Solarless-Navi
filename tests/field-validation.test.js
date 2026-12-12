@@ -127,3 +127,94 @@ test('multiple exported drives reject a spurious threshold when the later days d
     assert.equal(shifted.thresholdEvaluation.recommendedThreshold,null);
     assert.equal(compare([...training,day(2),day(3,false,'other')]).thresholdEvaluation.reason,'mixed-versions');
 });
+
+const R=require('../js/field-review.js');
+const {compareEvidence}=require('../tools/validation-comparison.cjs');
+
+test('the original forecast stays intact when a single OSRM edge crosses a shadow',()=>{
+    const physics=require('../js/solar-physics.js');
+    const saved=globalThis.SolarPhysics;
+    globalThis.SolarPhysics=physics;
+    try{
+        const api={RoadLight:require('../js/road-light.js'),SolarPhysics:physics,
+            SunCalc:{getPosition:()=>({azimuth:90,altitude:7})}};
+        const s={...segment,p1:[42,-71],segmentDurationSec:40,lightSpan:{length:200,parts:[
+            {from:0,to:100,at:start,ratio:0,pitch:0,source:'scene'},
+            {from:100,to:200,at:start,ratio:1,pitch:0,source:'scene'}
+        ]}};
+        const [cell]=E.freezeCells([s],1);
+        s.lightSpan.parts[1].ratio=0;
+        s.passTime=new Date(0);
+        const live={sunAltitude:7,sunAzimuth:90,dni:0};
+        const first=E.matchPoint(cell,.25,live,api);
+        const second=E.matchPoint(cell,.75,live,api);
+        assert.equal(first.passAt,start-10000);
+        assert.equal(second.passAt,start+10000);
+        assert.equal(first.evidence,true);
+        assert.ok(first.risk>.45);
+        assert.equal(first.clockRisk,first.risk);
+        assert.equal(first.lightRisk,0);
+        assert.equal(second.risk,0);
+        assert.equal(second.openRisk,first.risk);
+        assert.equal(E.matchPoint(cell,.51,live,api).evidence,false);
+        assert.equal(E.matchPoint(cell,1.1,live,api),null);
+        assert.equal(E.matchPoint(cell,.1,null,api),null);
+        assert.equal(s.glareRisk,.1);
+    }finally{globalThis.SolarPhysics=saved;}
+});
+test('geometry lookup survives skipped degenerate edges without assigning the neighbouring road',()=>{
+    const segments=[{geometryIndex:0},{geometryIndex:2},{geometryIndex:3}];
+    assert.deepEqual([0,1,2,3,4].map(i=>E.lookup(segments,i)),[0,null,1,2,null]);
+    assert.equal(E.lookup([{},{}],1),1);
+});
+test('blind prompts and route taps ignore future risks and never bridge lost fixes or a resume',()=>{
+    const rows=Array.from({length:240},(_,seq)=>({seq,route:0,at:start+seq*1000,accuracy:5,valid:true,lat:30,lng:40+seq/10000}));
+    const prompts=R.prompts(rows);
+    assert.equal(prompts.length,6);
+    assert.deepEqual(R.prompts(rows.map((r,i)=>({...r,signal:i%2?'bright-center':'darker',glare:false,live:{risk:i/300}}))),prompts);
+    rows[12].resumed=true;
+    rows.splice(5,1);
+    const p=R.layout(R.project(rows),300,150);
+    assert.equal(p[5].link,false);
+    assert.equal(p[11].link,false);
+    assert.equal(p[12].link,true);
+    assert.equal(R.nearest(p,p[40].x,p[40].y,0),40);
+    assert.equal(R.nearest(p,0,0,0),-1);
+    assert.deepEqual(R.prompts([]),[]);
+    assert.deepEqual(R.layout(R.project([]),0,0),[]);
+});
+test('light edge position uses the sensor clock, rejects gaps and does not invent motion while stopped',()=>{
+    const {trip,rows}=fixture();
+    rows[2].sensor.light.at-=750;
+    const examine=()=>compare([decode(E.archive(trip,rows,false))]).trips[0].boundaryCandidates;
+    const [edge]=examine();
+    assert.equal(edge.receiptOffsetMeters,10);
+    assert.equal(edge.offsetMeters,2.5);
+    assert.equal(edge.sensorLagMs,750);
+    assert.equal(edge.withinGpsAccuracy,true);
+    rows[2].resumed=true;
+    assert.deepEqual(examine(),[]);
+    rows[2].resumed=false;
+    rows[0].accuracy=20;
+    assert.deepEqual(examine(),[]);
+    rows[0].accuracy=5;
+    rows.forEach(r=>r.progress=5);
+    assert.deepEqual(examine(),[]);
+});
+test('paired diagnostics keep common denominators, withhold unobserved rates and separate voluntary labels',()=>{
+    const {rows}=fixture();
+    for(const r of rows)r.matched={...r.planned,risk:.8,clockRisk:.1,clockEvidence:true,occlusion:0};
+    rows[0].glare=true;rows[0].reviewMethod='interval';
+    rows[1].live.evidence=false;rows[1].glare=false;
+    rows[2].glare=false;rows[2].reviewMethod='manual';
+    const out=compareEvidence(rows);
+    assert.equal(out.pointVsPassage.count,2);
+    assert.equal(out.pointVsPassage.excluded,1);
+    assert.equal(out.pointVsPassage.beforeOnlyCorrect,1);
+    assert.equal(out.pointVsPassage.afterOnlyCorrect,1);
+    assert.equal(out.pointVsClockOnly.count,3);
+    assert.equal(out.intervalOnly.count,1);
+    assert.equal(out.intervalOnly.before.falseAlarmRate,null);
+    assert.equal(out.intervalOnly.after.missRate,1);
+    assert.equal(out.manualLabels,1);
+});

@@ -1,6 +1,6 @@
 (function(root){
     'use strict';
-    const J=root.FieldJournal, id=name=>document.getElementById(name), field=name=>id('field-'+name);
+    const J=root.FieldJournal, R=root.FieldReview, id=name=>document.getElementById(name), field=name=>id('field-'+name);
     const ko=()=>root.I18n?.getLanguage()?.startsWith('ko'), t=(a,b)=>ko()?a:b;
     const set=(key,a,b)=>{field(key).textContent=t(a,b);};
     const clock=ms=>new Date(ms).toLocaleTimeString(ko()?'ko-KR':'en-US',{hour12:false});
@@ -40,24 +40,72 @@
         set('camera-info','선택 사항입니다. 영상은 저장하지 않습니다. 앱을 다시 실행하면 카메라는 꺼집니다. 발열·절전 시 측정이 제한됩니다.',
             'Optional. No images saved. Camera permission is requested separately. Resets at app restart. Heat or low power can pause capture.');
         set('recent','이 기기의 주행 기록','Trips on this device');
-        set('observe','기억나는 시점의 눈부심','Glare you remember');
+        set('observe','눈부심 평가','Glare review');
+        set('instruction','주차 후 기억나는 위치를 누르거나 시간을 옮겨 보세요. 평가를 누르면 바로 저장됩니다.',
+            'Once parked, tap the route or move through time. Tap a rating to save it.');
+        set('prev','−10초','−10 sec');
+        set('next','+10초','+10 sec');
         set('yes','눈부셨음','Glare');
-        set('no','없었음','None');
+        set('no','없었음','No glare');
         set('skip','모름','Unsure');
         field('precise').nextElementSibling.textContent=t('ZIP에 정밀 위치와 경로 포함','Include precise GPS and route in ZIP');
         set('privacy','검증 기록은 자동으로 전송하지 않습니다. 좌표를 빼도 시각과 이동 정보는 남습니다.','No automatic uploads of these records. Time and motion data remain even without coordinates.');
         set('export','ZIP 내보내기','Export ZIP');
         set('delete','이 기록 삭제','Delete this trip');
         set('hide','검증 끄고 메뉴 숨기기','Disable and hide validation');
+        if(loaded)point();
     }
     function message(a,b){set('message',a,b);}
     const failure=()=>message('처리하지 못했습니다. 저장 공간을 확인해 주세요.','Operation failed. Check device storage.');
-    function point(){
-        const r=loaded?.rows[Number(field('point').value)];
-        for(const [k,value] of [['yes',true],['no',false],['skip',null]]){
-            field(k).disabled=!r?.valid;
-            field(k).setAttribute('aria-pressed',String(!!r&&(r.glare??null)===value));
+    function draw(){
+        if(!loaded||!sketch.clientWidth||!loaded.valid.length)return;
+        const w=sketch.clientWidth,h=sketch.clientHeight;
+        if(loaded.w!==w||loaded.h!==h){
+            loaded.points=R.layout(loaded.model,w,h);
+            loaded.w=w;loaded.h=h;
         }
+        R.paint(sketch,loaded.points,+slider.value);
+    }
+    function seek(index,method='manual'){
+        if(!loaded?.valid?.[index])return;
+        slider.value=index;
+        loaded.method=method;
+        message('','');
+        point();
+    }
+    function point(){
+        if(!loaded?.valid?.length)return;
+        const index=+slider.value,r=loaded.valid[index];
+        if(!r)return;
+        const elapsed=Math.max(0,Math.round((r.at-loaded.trip.started)/1000));
+        const mmss=Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
+        const time=clock(r.at)+' · +'+mmss+(r.street?'\n'+r.street:'');
+        field('time').textContent=time;
+        slider.style.setProperty('--done',(100*index/Math.max(1,loaded.valid.length-1))+'%');
+        slider.setAttribute('aria-valuetext',time+' · '+(index+1)+' / '+loaded.valid.length);
+        field('prev').disabled=!index;
+        field('next').disabled=index===loaded.valid.length-1;
+        const pending=loaded.prompts.filter(i=>!Object.hasOwn(loaded.valid[i],'glare')).length;
+        field('prompt').hidden=!pending;
+        set('prompt','다음 평가 지점 · '+pending+'곳 남음','Next review point · '+pending+' left');
+        for(const [k,value] of [['yes',true],['no',false],['skip',null]]){
+            field(k).setAttribute('aria-pressed',String(r.glare===value));
+        }
+        const saved=Object.hasOwn(r,'glare');
+        const note=field('judgement');
+        note.hidden=!saved;
+        if(saved){
+            const label=r.glare==null?t('모름','Unsure'):r.glare?t('눈부셨음','Glare'):t('없었음','No glare');
+            const estimate=p=>!p?.evidence||!Number.isFinite(p.risk)?t('근거 부족','Insufficient data'):
+                p.risk>.45?t('눈부심 예상','Glare expected'):t('낮음','Low');
+            note.textContent=t('저장됨 · ','Saved · ')+label;
+            if(r.glare!=null){
+                note.textContent+='\n'+t('경로 선택 시 · ','Route plan · ')+estimate(r.planned);
+                if(r.matched)note.textContent+='\n'+t('같은 지점의 예정 시각 · ','Planned at point · ')+estimate(r.matched);
+                note.textContent+='\n'+t('실제 통과 시각 · ','At passage · ')+estimate(r.live);
+            }
+        }else note.textContent='';
+        if(!loaded.raf)loaded.raf=requestAnimationFrame(()=>{if(loaded){loaded.raf=null;draw();}});
     }
     function stats(){
         const s=root.FieldEvidence.summary(loaded.rows);
@@ -75,18 +123,20 @@
         const data=await J.load(+field('trips').value);
         if(generation!==epoch)return;
         loaded=data;
-        const options=[],rows=loaded.rows;
-        let lastAdded=-Infinity;
-        for(const r of rows){
-            if(!r.valid)continue;
-            const event=r.signal==='brighter'||r.signal==='darker'||r.signal==='bright-center';
-            if(r.glare==null&&r.at-lastAdded<(event?5000:20000))continue;
-            lastAdded=r.at;
-            options.push(new Option(clock(r.at)+(r.street?' · '+r.street:''),r.seq));
-        }
-        field('point').replaceChildren(...options);
-        field('point').hidden=field('choices').hidden=field('observe').hidden=!options.length;
+        const rows=data.rows;
+        loaded.valid=rows.filter(r=>r.valid);
+        loaded.model=R.project(loaded.valid);
+        loaded.prompts=R.prompts(loaded.valid);
+        const labelled=loaded.valid.findIndex(r=>typeof r.glare==='boolean');
+        loaded.method=labelled<0&&loaded.prompts.length?'interval':'manual';
+        field('review').hidden=!loaded.valid.length;
+        sketch.hidden=!loaded.model.points;
+        slider.max=Math.max(0,loaded.valid.length-1);
+        slider.value=labelled>=0?labelled:loaded.prompts[0]??0;
+        slider.disabled=loaded.valid.length<=1;
         field('export').disabled=!rows.length;
+        field('delete').disabled=false;
+        for(const k of ['yes','no','skip'])field(k).disabled=false;
         field('result').hidden=false;
         stats();
     }
@@ -97,7 +147,8 @@
         if(generation!==epoch)return;
         const trips=rows.filter(r=>r.ended||!J.status().running);
         field('trips').replaceChildren(...trips.map(r=>new Option(
-            new Date(r.started).toLocaleString(ko()?'ko-KR':'en-US')+' · '+r.count+
+            new Date(r.started).toLocaleString(ko()?'ko-KR':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})+' · '+
+            (r.ended?Math.max(1,Math.round((r.ended-r.started)/60000))+t('분',' min'):r.count)+
             (!r.ended?t(' · 일부 저장',' · Partial'):r.reason==='limit'?t(' · 기록 한도',' · Limit'):''),
             r.started)));
         field('trips').hidden=!trips.length;
@@ -112,7 +163,8 @@
     function close(){
         epoch++;loaded=null;
         field('panel').hidden=true;card.classList.remove('field-visible');
-        field('point').replaceChildren();field('trips').replaceChildren();
+        field('trips').replaceChildren();
+        field('sketch').width=1;field('time').textContent='';field('judgement').hidden=true;
         render();card.scrollTop=0;
     }
     version.addEventListener('click',()=>{
@@ -152,14 +204,57 @@
         if(confirm(t('이번 주행의 검증 기록을 종료할까요? 길안내는 계속됩니다.','End this recording? Navigation will continue.')))J.finish('manual');
     };
     field('trips').onchange=()=>{message('','');review().catch(failure);};
-    field('point').onchange=point;
+    const slider=field('point'),sketch=field('sketch');
+    slider.oninput=()=>seek(Number(slider.value));
+    function step(seconds){
+        if(!loaded)return;
+        const rows=loaded.valid,i=+slider.value;
+        if(!rows[i])return;
+        const target=rows[i].at+seconds*1000;
+        let k=i;
+        for(let j=i+Math.sign(seconds);j>=0&&j<rows.length;j+=Math.sign(seconds)){
+            if(k!==i&&Math.abs(rows[j].at-target)>Math.abs(rows[k].at-target))break;
+            k=j;
+        }
+        seek(k);
+    }
+    field('prev').onclick=()=>step(-10);
+    field('next').onclick=()=>step(10);
+    field('prompt').onclick=()=>{
+        if(!loaded)return;
+        const choices=loaded.prompts.filter(i=>!Object.hasOwn(loaded.valid[i],'glare'));
+        const next=choices.find(i=>i>Number(slider.value))??choices[0];
+        if(next!=null)seek(next,'interval');
+    };
+    sketch.onclick=e=>{
+        if(!loaded)return;
+        const bounds=sketch.getBoundingClientRect();
+        const index=R.nearest(loaded.points||[],e.clientX-bounds.left,e.clientY-bounds.top,Number(slider.value));
+        if(index>=0)seek(index);
+    };
+    if(root.ResizeObserver)new ResizeObserver(draw).observe(sketch);
+    else root.addEventListener('resize',draw);
     for(const [name,value] of [['yes',true],['no',false],['skip',null]]){
         field(name).onclick=async()=>{
             if(!loaded)return;
             const current=loaded;
-            try{await J.label(current.rows[+field('point').value],value);
+            const r=current.valid[+slider.value];
+            if(!r||current.busy)return;
+            const method=typeof r.glare==='boolean'&&r.glare!==value?'revised':r.reviewMethod||current.method;
+            current.busy=true;
+            for(const k of ['yes','no','skip'])field(k).disabled=true;
+            field('export').disabled=true;field('delete').disabled=true;
+            try{
+                await J.label(r,value,method);
                 if(current===loaded){stats();message('평가를 저장했습니다.','Observation saved.');}
             }catch{failure();}
+            finally{
+                current.busy=false;
+                if(current===loaded){
+                    field('export').disabled=false;field('delete').disabled=false;
+                    for(const k of ['yes','no','skip'])field(k).disabled=false;
+                }
+            }
         };
     }
     field('delete').onclick=async()=>{
@@ -167,7 +262,7 @@
         try{await J.remove(loaded.trip.started);message('삭제했습니다.','Deleted.');await refresh();}catch{failure();}
     };
     field('export').onclick=async()=>{
-        if(!loaded)return;
+        if(!loaded||loaded.busy)return;
         const precise=field('precise').checked;
         if(precise&&!confirm(t('이 ZIP에 출발지와 목적지를 포함한 정밀 좌표와 경로가 들어갑니다. 계속할까요?','Include precise locations, including route endpoints, in this ZIP?')))return;
         field('export').disabled=true;

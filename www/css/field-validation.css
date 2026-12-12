@@ -34,3 +34,16 @@
 body:not(.live-driving) #field-chip{display:none}
 #about-app-modal .field-visible {background:var(--drive-surface)}
 #field-unlock,#field-open {margin:10px 0}
+#field-review {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#field-sketch {display:block;width:100%;height:clamp(112px,19dvh,170px);background:#ebf3f7;border-radius:12px;cursor:crosshair;touch-action:manipulation}
+#field-panel #field-point {width:100%;min-height:44px;padding:0;margin:0;background:none;accent-color:#00867c;cursor:pointer}
+#field-panel #field-time {text-align:center;white-space:pre-line;line-height:1.35;font-weight:650;font-variant-numeric:tabular-nums}
+#field-seek {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#field-judgement {background:var(--drive-raised);padding:10px 12px;border-radius:12px;white-space:pre-line;font-size:14px}
+#field-choices button[aria-pressed=true]::before {content:"✓ "}
+#field-panel #field-prompt {font-size:14px}
+#field-panel #field-choices button {padding-inline:6px}
+#field-panel #field-point::-webkit-slider-runnable-track {height:6px;border-radius:4px;background:linear-gradient(to right,#00877d var(--done,0%),#98aebd var(--done,0%))}
+#field-panel #field-point::-webkit-slider-thumb {margin-top:-8px;width:22px;height:22px;background:#00776d;border:2px solid white;box-shadow:0 0 0 1px #00534d}
+#field-panel #field-point::-moz-range-track {height:6px;border-radius:4px;background:#98aebd}
+#field-panel #field-point:focus-visible {outline:2px solid #138c83;outline-offset:1px}

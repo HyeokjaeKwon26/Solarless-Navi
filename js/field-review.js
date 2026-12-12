@@ -1,0 +1,92 @@
+/* Post-drive review. No tiles, requests, risk scores or brightness-derived cues. */
+(function(root,factory){
+    const api=factory();
+    if(typeof module==='object'&&module.exports)module.exports=api;
+    else root.FieldReview=api;
+})(globalThis,function(){
+    'use strict';
+    function continuous(a,b){
+        return !!a&&!!b&&a.valid&&b.valid&&a.route===b.route&&a.seq+1===b.seq&&
+            b.at>a.at&&b.at-a.at<=4000&&!b.resumed;
+    }
+    // Equal time bins, with one real fix at most in each bin. Do not move a
+    // prompt towards a high reading, alert, exposed street or a known label.
+    function prompts(rows){
+        if(!rows.length)return [];
+        const t=rows[0].at,span=rows.at(-1).at-t;
+        const count=Math.min(6,Math.max(1,Math.floor(span/30000)));
+        const picks=[];
+        for(let j=0;j<count;j++){
+            const center=t+span*(j+.5)/count;
+            let index=-1,error=Infinity;
+            for(let i=0;i<rows.length;i++){
+                const d=Math.abs(rows[i].at-center);
+                if(d<=span/(2*count)&&d<error&&rows[i].accuracy<=15&&rows[i].accuracy>0&&
+                   (!picks.length||rows[i].at-rows[picks.at(-1)].at>=20000)){
+                    index=i;error=d;
+                }
+            }
+            if(index>=0)picks.push(index);
+        }
+        return picks;
+    }
+    function project(rows){
+        let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
+        const origin=rows.find(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
+        if(!origin)return {};
+        const cos=Math.cos(origin.lat*Math.PI/180);
+        const points=rows.map((r,i)=>{
+            if(!Number.isFinite(r.lat)||!Number.isFinite(r.lng))return null;
+            const x=(((r.lng-origin.lng)+540)%360-180)*cos,y=origin.lat-r.lat;
+            left=Math.min(left,x);right=Math.max(right,x);bottom=Math.min(bottom,y);top=Math.max(top,y);
+            return {x,y,link:continuous(rows[i-1],r)};
+        });
+        // Preserve north-up scale. Break the trace across pauses, reroutes and rejected fixes.
+        const w=right-left,h=top-bottom;
+        return {points,w,h,cx:(left+right)/2,cy:(top+bottom)/2};
+    }
+    function layout(model,width,height){
+        if(!model.points)return [];
+        const scale=Math.min((width-36)/Math.max(1e-6,model.w),(height-36)/Math.max(1e-6,model.h));
+        return model.points.map(p=>p&&({x:width/2+(p.x-model.cx)*scale,y:height/2+(p.y-model.cy)*scale,link:p.link}));
+    }
+    function nearest(points,x,y,active){
+        let best=24*24,found=-1;
+        for(let i=0;i<points.length;i++){
+            const p=points[i];
+            if(!p)continue;
+            const d=(p.x-x)**2+(p.y-y)**2;
+            if(d<best||d===best&&Math.abs(i-active)<Math.abs(found-active)){found=i;best=d;}
+        }
+        return found;
+    }
+    function paint(canvas,points,index){
+        const w=canvas.clientWidth,h=canvas.clientHeight;
+        if(!w||!h)return;
+        const ratio=Math.min(2,globalThis.devicePixelRatio||1);
+        canvas.width=w*ratio;canvas.height=h*ratio;
+        const c=canvas.getContext('2d');
+        c.scale(ratio,ratio);
+        c.lineCap='round';c.lineJoin='round';c.lineWidth=3.5;
+        function path(stop,color){
+            c.beginPath();c.strokeStyle=color;
+            for(let i=0;i<=stop;i++){
+                const p=points[i];if(!p)continue;
+                if(p.link&&points[i-1])c.lineTo(p.x,p.y);
+                else c.moveTo(p.x,p.y);
+            }
+            c.stroke();
+        }
+        function dot(p,r,color){
+            if(!p)return;
+            c.fillStyle=color;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);c.fill();
+        }
+        path(points.length-1,'#91a9ba');
+        path(index,'#006f69');
+        dot(points[0],5,'#00534d');
+        const last=points.at(-1);
+        if(last){c.fillStyle='#263c58';c.fillRect(last.x-4,last.y-4,8,8);}
+        dot(points[index],11,'#0b253f');dot(points[index],9,'#ffffff');dot(points[index],6,'#007f76');
+    }
+    return {continuous,prompts,project,layout,nearest,paint};
+});

@@ -222,12 +222,23 @@
                             <select id="field-trips" aria-labelledby="field-recent"></select>
                             <div id="field-result" hidden>
                                 <div id="field-stats"></div>
-                                <h3 id="field-observe"></h3>
-                                <select id="field-point" aria-labelledby="field-observe"></select>
-                                <div id="field-choices">
-                                    <button type="button" id="field-yes"></button>
-                                    <button type="button" id="field-no"></button>
-                                    <button type="button" id="field-skip"></button>
+                                <div id="field-review">
+                                    <h3 id="field-observe"></h3>
+                                    <p id="field-instruction"></p>
+                                    <canvas id="field-sketch" aria-hidden="true"></canvas>
+                                    <div id="field-time"></div>
+                                    <input type="range" id="field-point" min="0" step="1" aria-labelledby="field-observe">
+                                    <div id="field-seek">
+                                        <button type="button" id="field-prev"></button>
+                                        <button type="button" id="field-next"></button>
+                                    </div>
+                                    <button type="button" id="field-prompt"></button>
+                                    <div id="field-choices">
+                                        <button type="button" id="field-yes"></button>
+                                        <button type="button" id="field-no"></button>
+                                        <button type="button" id="field-skip"></button>
+                                    </div>
+                                    <div id="field-judgement" role="status" hidden></div>
                                 </div>
                                 <label><input type="checkbox" id="field-precise"><span></span></label>
                                 <p id="field-privacy"></p>
@@ -1010,6 +1021,7 @@
     <script src="js/drive-lab.js"></script>
     <script src="js/field-evidence.js"></script>
     <script src="js/field-journal.js"></script>
+    <script src="js/field-review.js"></script>
     <script src="js/field-validation.js"></script>
     <script src="js/drive-experience.js"></script>
     <script src="js/settings-layout.js"></script>

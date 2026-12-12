@@ -4433,3 +4433,83 @@ test('field validation stays dormant by default, tolerates denied camera and pau
     expect(await page.evaluate(()=>FieldJournal.running())).toBe(false);
     expect(state.errors).toEqual([]);
 });
+async function seedFieldTrial(page) {
+    return page.evaluate(async()=>{
+        const real=Date.now;
+        const base=Date.UTC(2026,8,20,21,35);
+        let time=base;
+        Date.now=()=>time;
+        const times=[base-1000,base+360000],cloud=[0,0];
+        const node={requestedLat:42.35,requestedLng:-71.1,
+            radiation:{times,dni:[650,650],direct:[130,130],diffuse:[110,110],shortwave:[240,240]},
+            cloud:{times,total:cloud,low:cloud,mid:cloud,high:cloud}};
+        const path=[[-71.1,42.35],[-71.104,42.35],[-71.105,42.3528],[-71.109,42.3535],[-71.1085,42.3564],
+            [-71.112,42.357],[-71.113,42.3595],[-71.116,42.36],[-71.117,42.3575]];
+        const analyzed=ShadowRouter.analyzeRouteSegments(path,new Date(base),240,null,null,{weatherRetrievedAt:base,locations:[node]});
+        const route={analyzed};
+        for(const [i,s] of analyzed.segments.entries()){
+            s.lightSpan={length:300,parts:[
+                {from:0,to:100,ratio:0,pitch:0,at:base+30000*i+5000,source:'scene'},
+                {from:100,to:190,ratio:1,pitch:0,at:base+30000*i+14000,source:'scene'},
+                {from:190,to:300,ratio:0,pitch:0,at:base+30000*i+24000,source:'scene'}]};
+            s.occlusionRatio=null;s.shadeBoundary=true;
+        }
+        try{
+            FieldJournal.begin(route,'glare');
+            for(let i=0;i<240;i++){
+                time=base+i*1000;
+                const j=Math.floor(i/30),t=(i%30+.5)/30;
+                const [x,y]=path[j],[x1,y1]=path[j+1];
+                const snap={isSnapped:true,segmentIndex:j,t,progressMeters:i*10,distMeters:1};
+                FieldJournal.sample({at:time,lat:y+t*(y1-y),lng:x+t*(x1-x),speed:36,accuracy:4,heading:270,route,snap,mode:'glare',blocked:i>=85&&i<90});
+                await Promise.resolve();await Promise.resolve();await Promise.resolve();
+            }
+            FieldJournal.finish('arrived');
+            const {rows}=await FieldJournal.load(base);
+            return {paired:rows.filter(r=>r.matched).length,valid:rows.filter(r=>r.valid).length,
+                scored:rows.filter(r=>r.matched?.evidence).length,passage:rows.filter(r=>r.live?.evidence).length,
+                midpoint:rows.filter(r=>r.planned?.evidence).length};
+        }finally{Date.now=real;}
+    });
+}
+test('field validation reviews a full trace without revealing forecasts before a rating',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.goto('./');
+    await unlockValidation(page);
+    await page.locator('#field-back').click();
+    const result=await seedFieldTrial(page);
+    expect(result.paired).toBe(235);
+    expect(result.scored).toBeGreaterThan(100);
+    expect(result.midpoint).toBe(0);
+    await page.locator('#field-open').click();
+    const scrub=page.locator('#field-point'),judgement=page.locator('#field-judgement');
+    await expect(scrub).toHaveAttribute('max','234');
+    await expect(judgement).toBeHidden();
+    const first=Number(await scrub.inputValue());
+    await page.locator('#field-next').click();
+    expect(Number(await scrub.inputValue())).toBe(first+10);
+    await page.locator('#field-prev').click();
+    expect(Number(await scrub.inputValue())).toBe(first);
+    await page.locator('#field-prompt').click();
+    expect(Number(await scrub.inputValue())).toBeGreaterThan(first);
+    await page.locator('#field-no').click();
+    await expect(judgement).toContainText('At passage');
+    await page.locator('#field-next').click();
+    await expect(judgement).toBeHidden();
+    await expect(page.locator('#field-skip')).toHaveAttribute('aria-pressed','false');
+    await page.locator('#field-skip').click();
+    await expect(judgement).toContainText('Unsure');
+    await expect(judgement).not.toContainText('At passage');
+    await scrub.press('End');
+    expect(await scrub.inputValue()).toBe('234');
+    const pos=await page.evaluate(async()=>{
+        const {rows}=await FieldJournal.load((await FieldJournal.list())[0].started);
+        const canvas=document.querySelector('#field-sketch');
+        const trace=FieldReview.project(rows.filter(r=>r.valid));
+        const p=FieldReview.layout(trace,canvas.clientWidth,canvas.clientHeight)[5];
+        return {x:p.x,y:p.y};
+    });
+    await page.locator('#field-sketch').click({position:pos});
+    expect(Number(await scrub.inputValue())).toBeLessThan(10);
+    expect(state.errors).toEqual([]);
+});

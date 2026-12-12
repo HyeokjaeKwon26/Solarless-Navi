@@ -83,10 +83,11 @@
             s.last=route;return;
         }
         s.last=route;
-        s.index=-1;
+        s.index=-1;s.cells=null;
         if(!route||s.plans.length>=64)return;
         const plan=E.plan(route,Date.now(),mode,s.remaining);
         if(!plan)return;
+        s.cells=E.freezeCells(route.analyzed.segments,plan.segments.length);
         s.remaining-=plan.segments.length;
         s.index=s.plans.push(plan)-1;
         s.changed=true;
@@ -117,20 +118,21 @@
         checkpoint(s);
         notify();
     }
-    function passage(route,snap,at,lat,lng,heading){
+    function passage(route,snap,at,lat,lng,heading,index){
         const date=new Date(at);
-        const sun=root.SunCalc.getPosition(date,lat,lng);
-        let segment;
+        let segment,sun;
         if(!route){
+            sun=root.SunCalc.getPosition(date,lat,lng);
             const irradiance=root.SolarPhysics.birdClearSky(sun,date,{});
             segment={...root.SolarPhysics.drivingGlare(heading,sun,irradiance,null),irradiance,passTime:at,heading};
         }else{
-            const source=route.analyzed.segments?.[snap.segmentIndex];
+            const source=route.analyzed.segments?.[index];
             if(!source)return null;
             const p=(route.remainingForecast?.analyzed||route.analyzed).weatherProfile;
             const age=at-Number(p?.weatherRetrievedAt);
             // Recompute just this cell with the fix time, never rewrite the route forecast.
             segment=root.ShadowRouter.refreshGlareSegments([source],0,snap.t||0,date,age>=0&&age<=1800000?p:null)[0];
+            sun={altitude:segment.sunAltitude,azimuth:segment.sunAzimuth};
         }
         return {...E.prediction(segment),sunAltitude:E.n(sun.altitude),sunAzimuth:E.n(sun.azimuth)};
     }
@@ -148,20 +150,25 @@
         try{
             setRoute(route,mode);
             const valid=!blocked&&(!route||!!snap?.isSnapped)&&Number.isFinite(accuracy)&&accuracy>0&&accuracy<=35&&Math.abs(Date.now()-at)<4000;
-            const index=valid&&route?snap.segmentIndex:null;
+            const index=valid&&route?E.lookup(route.analyzed?.segments,snap.segmentIndex):null;
             const planned=s.plans[s.index]?.segments[index]||null;
-            const row={id:s.id,seq:s.count++,at,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
+            const row={id:s.id,seq:s.count++,at,resumed:s.resumed||undefined,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
                 accuracy:E.n(accuracy,1),heading:E.n(heading,1),valid,reason:blocked?'held':snap?.reason||null,
-                route:s.index,segment:index,progress:valid?E.n(snap?.progressMeters,1):null,
+                route:s.index,segment:index,geometryIndex:valid&&route?snap.segmentIndex:null,
+                snapDistance:valid?E.n(snap?.distMeters,1):null,progress:valid?E.n(snap?.progressMeters,1):null,
                 fraction:valid?E.n(snap?.t):null,planned,live:null,screenRisk:null,
                 altitude:E.n(altitude,1),altitudeAccuracy:E.n(altitudeAccuracy,1),
                 sensor:E.mark(null,at),signal:'unknown'};
             try{
                 if(valid){
-                    row.live=passage(route,snap,at,lat,lng,heading);
+                    row.live=passage(route,snap,at,lat,lng,heading,index);
+                    if(route && s.cells?.[index] && row.live){
+                        row.matched=E.matchPoint(s.cells[index],snap.t,row.live,root);
+                    }
                     if(route)row.street=String(root.NavigationGuidance.roadAt(route,snap)?.name||'').slice(0,100);
                 }
             }catch{row.reason='prediction-unavailable';}
+            s.resumed=false;
             s.buffer.push(row);
             const previous=s.previous;
             s.previous=row;
@@ -184,6 +191,9 @@
             transact((t,p)=>p.getAll(range(id))),transact((t,p,r)=>r.get(id))]);
         if(!trip)throw Error('NO_TRIP');
         trip.routes=plans?.routes||[];
+        // Classify in fix order even if native replies arrived out of order.
+        if(rows.some(r=>r.resumed||r.geometryIndex!==undefined))
+            rows.forEach((r,i)=>{r.signal=E.classify(r,rows[i-1]);});
         return {trip,rows};
     }
     async function save(trip,rows,precise){
@@ -201,18 +211,18 @@
     }
     function pause(){
         if(!active)return;
-        if(hidden()){stopSensors();checkpoint(active);active.previous=null;}
+        if(hidden()){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}
         notify();
     }
     document.addEventListener('visibilitychange',pause);
-    root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);}});
+    root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
     root.FieldJournal={status,setEnabled,setCamera,begin,finish,sample,shown,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
-        label:async(row,value)=>{
-            const next={...row,glare:value};
+        label:async(row,value,method)=>{
+            const next={...row,glare:value,reviewMethod:method};
             await transact((t,p)=>p.put(next),true);
-            row.glare=value;
+            row.glare=value;row.reviewMethod=method;
         }};
 })(window);

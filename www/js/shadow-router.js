@@ -1515,7 +1515,7 @@ window.ShadowRouter = (function () {
             const shadeFresh = Number.isFinite(shadeAt) && Math.abs(passTime.getTime() - shadeAt) <= shadeLifetime(segment);
             const occlusion = shadeFresh && typeof segment.occlusionRatio === 'number' && Number.isFinite(segment.occlusionRatio) ? segment.occlusionRatio : null;
             const irradiance = forecast || clear;
-            return { ...segment, sunAltitude:sun.altitude, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
+            return { ...segment, sunAltitude:sun.altitude, sunAzimuth:sun.azimuth, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
                 confirmedShade: occlusion === 1, shadeState: occlusion === null ? 'uncertain' : segment.shadeState,
                 ...(segment.lightSpan?window.RoadLight.glare:window.SolarPhysics.drivingGlare)(segment.heading, sun, irradiance, occlusion,segment.roadPitch) };
         });

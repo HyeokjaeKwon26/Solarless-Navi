@@ -12,7 +12,8 @@
         const scene=s.sceneOcclusion;
         const occlusion=n(s.occlusionRatio), risk=n(s.glareRisk);
         const model=s.irradiance?.model||null;
-        return {risk,passAt:time(s.passTime),heading:n(s.heading),pitch:n(s.roadPitch??scene?.pitch),
+        return {geometryIndex:Number.isInteger(s.geometryIndex)?s.geometryIndex:undefined,
+            risk,passAt:time(s.passTime),heading:n(s.heading),pitch:n(s.roadPitch??scene?.pitch),
             sunAltitude:n(s.sunAltitude),dni:n(s.irradiance?.dni,1),weather:model,
             occlusion,occlusionAt:time(s.occlusionAt),shade:s.shadeState||null,source:s.shadeSource||null,
             building:scene?.buildingBlocked??null,terrain:scene?.terrainBlocked??null,
@@ -22,9 +23,61 @@
         const a=route?.analyzed;
         if(!a?.segments?.length)return null;
         const count=Math.min(a.segments.length,limit);
+        const lastIndex=a.segments[count-1]?.geometryIndex;
+        const points=Number.isInteger(lastIndex)?Math.min(lastIndex+2,count+1024):count+1;
         return {at,mode,segments:a.segments.slice(0,count).map(prediction),
-            coordinates:(a.coordinates||[]).slice(0,count?count+1:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
-            truncated:a.segments.length>count};
+            coordinates:(a.coordinates||[]).slice(0,count?points:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
+            truncated:a.segments.length>count||(a.coordinates?.length||0)>points};
+    }
+    // The route card uses an edge midpoint. Keep this separate from the point-specific
+    // reconstruction. The snapshot lives only for the active plan, never in the exported ZIP.
+    function freezeCells(segments,count){
+        return segments.slice(0,count).map(s=>{
+            const span=s.lightSpan;
+            return {p1:s.p1?.slice(),heading:s.heading,seconds:n(s.segmentDurationSec),
+                atmosphere:{...s.atmosphereOptions},passAt:time(s.passTime),
+                dni:n(s.irradiance?.dni),weather:s.irradiance?.model,
+                occlusionRatio:n(s.occlusionRatio),roadPitch:n(s.roadPitch),shadeSource:s.shadeSource,
+                shadeBoundary:!!s.shadeBoundary,occlusionAt:time(s.occlusionAt),
+                lightSpan:span?{length:span.length,parts:span.parts.map(p=>({...p}))}:null};
+        });
+    }
+
+    // One factor at a time, with the same irradiance, heading and occlusion. These
+    // hypothetical scores never feed back into navigation, route order or warnings.
+    function matchPoint(cell,fraction,live,api){
+        if(!cell||!Number.isFinite(fraction)||fraction<0||fraction>1||!Number.isFinite(cell.passAt)||
+           !Number.isFinite(cell.dni)||!Number.isFinite(cell.heading)||cell.p1?.length!==2||!cell.p1.every(Number.isFinite)||
+           !Number.isFinite(live?.sunAltitude)||!Number.isFinite(live?.sunAzimuth))return null;
+        const part=cell.lightSpan ? api.RoadLight.current(cell,fraction) : cell;
+        const passAt=cell.passAt+Math.round((fraction-.5)*Math.max(0,cell.seconds||0)*1000);
+        const sun=api.SunCalc.getPosition(new Date(passAt),cell.p1[0],cell.p1[1],cell.atmosphere);
+        const now={altitude:live.sunAltitude,azimuth:live.sunAzimuth};
+        const glare=cell.lightSpan ? api.RoadLight.glare : api.SolarPhysics.drivingGlare;
+        const score=(position,dni,shade,pitch)=>glare(cell.heading,position,{dni},shade,pitch);
+        const shade=n(part.occlusionRatio),pitch=n(part.roadPitch);
+        const projected=score(sun,cell.dni,shade,pitch);
+        const clock=score(now,cell.dni,shade,pitch);
+        const withLight=Number.isFinite(live.dni)?score(now,live.dni,shade,pitch):null;
+        const known=shade!==null&&!part.shadeBoundary&&cell.weather==='OPEN_METEO_FORECAST';
+        return {passAt,subcell:!!cell.lightSpan,occlusion:shade,shadeAt:time(part.occlusionAt),
+            pitch,source:part.shadeSource||null,risk:n(projected.glareRisk),sunAltitude:n(sun.altitude),
+            sunAzimuth:n(sun.azimuth),clockRisk:n(clock.glareRisk),lightRisk:n(withLight?.glareRisk),
+            flatRisk:n(score(sun,cell.dni,shade,0).glareRisk),openRisk:n(score(sun,cell.dni,0,pitch).glareRisk),
+            evidence:known&&!projected.peripheralGlare,clockEvidence:known&&!clock.peripheralGlare};
+    }
+    function lookup(segments,geometryIndex){
+        if(!Number.isInteger(geometryIndex)||!segments)return null;
+        const direct=segments[geometryIndex];
+        if(direct&&(direct.geometryIndex==null||direct.geometryIndex===geometryIndex))return geometryIndex;
+        let lo=0,hi=segments.length-1;
+        while(lo<=hi){
+            const mid=(lo+hi)>>1,k=segments[mid].geometryIndex;
+            if(k===geometryIndex)return mid;
+            if(k<geometryIndex)lo=mid+1;
+            else hi=mid-1;
+        }
+        return null;
     }
     function fresh(reading,t,limit){
         return Number.isFinite(reading?.at)&&Math.abs(t-reading.at)<=limit;
@@ -41,9 +94,9 @@
         if(!row.valid)return 'unknown';
         const {image,light,imageFresh,lightFresh}=row.sensor;
         const earlier=previous?.sensor;
-        if(lightFresh && earlier?.lightFresh && previous.valid && row.at-previous.at<=4000 &&
-           row.at>previous.at && light.at>earlier.light.at && Number.isFinite(light.lux) &&
-           Number.isFinite(earlier.light.lux) && Math.max(light.lux,earlier.light.lux)>=200){
+        if(lightFresh && earlier?.lightFresh && previous.valid && !row.resumed && row.route===previous.route && row.at-previous.at<=4000 &&
+           row.at>previous.at && light.at>earlier.light.at && light.at-earlier.light.at<=4000 && Number.isFinite(light.lux) && light.lux>=0 &&
+           Number.isFinite(earlier.light.lux) && earlier.light.lux>=0 && Math.max(light.lux,earlier.light.lux)>=200){
             const ratio=(light.lux+1)/(earlier.light.lux+1);
             if(ratio<.35)return 'darker';
             if(ratio>2.85)return 'brighter';
@@ -99,5 +152,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,plan,prediction,mark,classify,summary,archive};
+    return {type,schema,n,plan,prediction,freezeCells,matchPoint,lookup,mark,classify,summary,archive};
 });
