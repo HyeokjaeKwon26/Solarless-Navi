@@ -311,6 +311,8 @@ window.I18n = (function () {
         if (translations[lang]) {
             currentLang = lang;
             applyUiLanguage();
+            // Notify dynamic views only after committing the locale, independently of click listener order.
+            window.dispatchEvent(new Event('solarless:languagechange'));
         }
     }
 

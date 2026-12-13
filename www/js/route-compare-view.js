@@ -360,7 +360,7 @@
         modal.innerHTML = `
             <section class="map-review-card">
                 <header class="compare-heading">
-                    <h3 id="route-compare-title">${t('경로별 눈부심 비교','Compare route glare')}</h3>
+                    <h3 id="route-compare-title"><i class="fa-solid fa-route" aria-hidden="true"></i>${t('경로별 눈부심 비교','Compare route glare')}</h3>
                     <button id="route-compare-close" aria-label="${t('닫기','Close')}">×</button>
                 </header>
                 <section id="trip-planner" hidden>
@@ -375,13 +375,13 @@
                     <p id="plan-method"></p>
                 </section>
                 <button id="flex-offer" type="button" hidden></button>
-                <div id="compare-tabs"><button id="route-tab" aria-pressed="true">${t('경로 비교','Routes')}</button></div>
-                <div id="compare-cards"></div>
+                <div id="compare-tabs" role="group" aria-labelledby="route-compare-title"><button id="route-tab" aria-pressed="true">${t('경로 비교','Routes')}</button></div>
+                <div id="compare-cards" role="group" aria-labelledby="route-tab"></div>
                 <select id="route-compare-select" aria-labelledby="route-compare-title"></select>
                 <div class="compare-mode">
-                    <p id="route-compare-summary"></p>
+                    <p id="route-compare-summary" role="status"></p>
                     <span id="departure-arrival" hidden></span>
-                    <button id="departure-toggle" aria-expanded="false" aria-controls="departure-window">${t('출발 시각 비교','Compare departures')}</button>
+                    <button id="departure-toggle" aria-pressed="false" aria-expanded="false" aria-controls="departure-window">${t('출발 시각 비교','Compare departures')}</button>
                 </div>
                 <section id="departure-window" hidden>
                     <button id="plan-open" hidden>${t('경로와 출발 시각 함께 비교','Compare routes and departure times')} ›</button>

@@ -3500,6 +3500,40 @@ test('glare timeline seeks a road, preserves progress on refinement and never ch
     expect(state.errors).toEqual([]);
 });
 
+test('route comparison keeps the selected route and start button visible on a short landscape screen',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('./');
+    const actionColor=await page.locator('#btn-start-free-drive').evaluate(el=>getComputedStyle(el).backgroundColor);
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await expect(page.locator('#route-summary-box')).toHaveAttribute('aria-busy','false',{timeout:15000});
+    await page.locator('#quick-compare').click();
+    const start=page.locator('#compare-start'),map=page.locator('#route-compare-map');
+    const choice=page.locator('#compare-cards [aria-pressed=true]');
+    await expect(start).toHaveCSS('background-color',actionColor);
+    await expect(page.locator('#route-tab')).toHaveAttribute('aria-pressed','true');
+    await expect(choice).toHaveCount(1);
+    for(const size of [{width:320,height:640},{width:640,height:320}]){
+        await page.setViewportSize(size);
+        await expect(start).toBeInViewport({ratio:1});
+        await expect(choice).toBeInViewport({ratio:1});
+        await expect(map).toBeInViewport({ratio:1});
+        expect(await page.locator('.map-review-card').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    const bounds=await map.boundingBox();
+    expect(bounds.x+bounds.width).toBeLessThanOrEqual((await choice.boundingBox()).x);
+    await page.locator('#glare-overview').click();
+    await expect(map).toBeInViewport({ratio:1});
+    await page.locator('#departure-toggle').click();
+    await expect(page.locator('#departure-toggle')).toHaveAttribute('aria-pressed','true');
+    await expect(start).toBeInViewport({ratio:1});
+    await page.locator('#route-tab').click();
+    await expect(choice).toHaveCount(1);
+    await page.locator('#route-compare-close').click();
+    expect(state.errors).toEqual([]);
+});
+
 test('Korean glare review switches between real Chicago itineraries without changing the detour limit',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});
     await page.goto('./');
@@ -4533,8 +4567,31 @@ test('field validation marks a moving fix with one tap and reopens it at the end
         testGps.emit({latitude:42.36012,longitude:-71.06994,speed:8,accuracy:4,heading:20});
     });
     await expect(mark).toBeVisible();
+    // A language change must render both controls even while sensor events are paused.
+    await page.evaluate(()=>{
+        window.freezeField=e=>e.stopImmediatePropagation();
+        window.addEventListener('field-status',window.freezeField,true);
+    });
+    const language=page.locator('#btn-toggle-lang'),chip=page.locator('#field-chip');
+    await language.click();
+    expect(await mark.textContent()).toContain('눈부심 기록');
+    expect(await chip.textContent()).toContain('검증 중');
+    await language.click();
+    expect(await mark.textContent()).toContain('Glare');
+    expect(await chip.textContent()).toContain('Logging');
+    await page.evaluate(()=>window.removeEventListener('field-status',window.freezeField,true));
     for(const size of [{width:320,height:640},{width:640,height:320},{width:412,height:915}]){
         await page.setViewportSize(size);
+        if(size.width>size.height){
+            for(const id of ['btn-toggle-voice','drive-mic','btn-toggle-lang']){
+                const control=page.locator('#'+id);
+                await control.click({trial:true,timeout:3000});
+                const box=await control.boundingBox();
+                expect(box.width).toBeGreaterThanOrEqual(44);
+                expect(box.height).toBeGreaterThanOrEqual(44);
+                expect(box.y).toBeGreaterThanOrEqual(0);
+            }
+        }
         for(const id of ['field-mark','field-chip','btn-map-start-nav','btn-recenter-gps']){
             await page.locator('#'+id).click({trial:true,timeout:3000});
         }

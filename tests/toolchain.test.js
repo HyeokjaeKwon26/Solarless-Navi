@@ -17,3 +17,21 @@ test('patched Capacitor CLI extracts its real Android plugin template with the i
         await fs.rm(destination, { recursive: true, force: true });
     }
 });
+
+test('Capacitor CLI cleanup supports sync and async glob patterns with its locked dependencies', async () => {
+    const fromCli = require('node:module').createRequire(require.resolve('@capacitor/cli/package.json'));
+    const remove = fromCli('tslib').__importDefault(fromCli('rimraf')).default;
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'solarless-cli-'));
+    try {
+        for (const name of ['keep.txt', 'plugin.tmp', 'plugin.cache']) {
+            await fs.writeFile(path.join(directory, name), name);
+        }
+        const options = { glob: { cwd: directory, absolute: true } };
+        remove.sync('*.tmp', options);
+        assert.deepEqual((await fs.readdir(directory)).sort(), ['keep.txt', 'plugin.cache']);
+        await remove('*.cache', options);
+        assert.deepEqual(await fs.readdir(directory), ['keep.txt']);
+    } finally {
+        await fs.rm(directory, { recursive: true, force: true });
+    }
+});

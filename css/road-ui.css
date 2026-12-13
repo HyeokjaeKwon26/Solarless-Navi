@@ -200,39 +200,157 @@ body.live-driving:not(.pip-mode) #field-actions {
     body:not(.live-driving) .app-header button:not(.logo-group) {border-radius:50%}
 }
 @media (max-height:735px){#start-search-modal #home-solar:not([hidden]){visibility:hidden}}
-/* Comparison cards are native controls and work with keyboard, screen readers and touch. */
+/* Use the same surfaces as search and guidance. Route colors identify lines, never selection. */
+#route-compare-modal {
+    --choice-ink:#005952;--choice-line:#00786f;--choice-fill:#e6f3ed;
+    --route-fast:#124ee2;--route-alt:#00796e;
+    --compare-pad:clamp(12px,4vw,20px);
+}
+body:is(.night-ui,.battery-saver-active) #route-compare-modal {
+    --choice-ink:#adf3dc;--choice-line:#73d2bc;--choice-fill:#113936;
+}
+body #route-compare-modal .map-review-card {
+    padding:0 var(--compare-pad);background:var(--home);border:0;overscroll-behavior:contain;
+    scroll-padding-block:132px 98px;
+}
+#route-compare-modal .compare-heading {
+    margin:0 calc(-1 * var(--compare-pad));padding:6px var(--compare-pad);
+    background:var(--home);min-height:56px;
+}
+#route-compare-title {display:flex;align-items:center;gap:10px;letter-spacing:-.03em;font-size:20px;font-weight:800}
+#route-compare-title i {color:var(--choice-ink);font-size:20px}
+#route-compare-modal #route-compare-close {
+    flex:none;display:grid;place-content:center;height:44px;background:var(--mint);color:var(--choice-ink);border:0;
+}
 #route-compare-modal .map-review-card:not(.comparing-departures) #route-compare-map {
-    height:clamp(174px,32dvh,368px);min-height:0;flex:none;border-radius:18px;
+    height:clamp(185px,28dvh,340px);min-height:0;flex:none;border-radius:20px;
 }
 #route-compare-map .leaflet-tile-pane {filter:saturate(.34) contrast(.87) brightness(1.09)}
-#route-compare-modal #compare-cards {gap:9px;padding-bottom:2px}
+body:is(.night-ui,.battery-saver-active) #route-compare-map .leaflet-tile-pane {
+    filter:invert(1) hue-rotate(180deg) saturate(.48) contrast(.84);
+}
+#route-compare-map .route-eta-flag {border:0;background:transparent;box-shadow:none;padding:0;pointer-events:none}
+#route-compare-map .route-eta-flag span {
+    padding:6px 11px;color:white;border:2px solid white;border-radius:11px;
+    box-shadow:var(--elevation);font-size:13px;font-weight:750;
+}
+#route-compare-map .route-eta-flag::before {display:none}
+#route-compare-modal #compare-tabs {
+    position:sticky;top:56px;isolation:isolate;margin:0 -2px;background:var(--home);
+    gap:3px;padding:13px 5px;grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#route-compare-modal #compare-tabs::before {
+    content:"";position:absolute;inset:9px 0;z-index:-1;background:var(--mint);border-radius:27px;
+}
+#route-compare-modal #compare-tabs button {
+    background:transparent;border:0;border-radius:24px;min-width:0;min-height:44px;
+    padding:6px;font-size:14px;line-height:1.25;font-weight:700;color:var(--secondary);
+}
+#route-compare-modal #compare-tabs button[aria-pressed=true] {
+    background:var(--paper)!important;color:var(--choice-ink)!important;box-shadow:0 1px 6px #08252120;
+}
+#route-compare-modal button:focus-visible {outline:3px solid var(--choice-line);outline-offset:-4px}
+#route-compare-modal #compare-cards {gap:9px;padding:1px 0 2px;margin:0;scroll-snap-type:x proximity}
 #route-compare-modal #compare-cards button {
-    flex:1 0 47%;min-width:135px;white-space:normal;text-align:start;border-radius:17px;padding:10px;
-    font-size:13px;color:var(--ink)!important;border:1px solid var(--line);font-variant-numeric:tabular-nums;
+    display:flex;flex-direction:column;align-items:stretch;justify-content:start;gap:0;
+    flex:1 0 46%;min-width:132px;scroll-snap-align:start;text-align:start;
+    background:var(--paper);white-space:normal;border-radius:18px;padding:12px;
+    font-size:13px;font-weight:600;color:var(--ink)!important;border:1px solid var(--line);
+    font-variant-numeric:tabular-nums;line-height:1.35;
 }
 #route-compare-modal #compare-cards button[aria-pressed=true] {
-    box-shadow:inset 0 0 0 1px var(--select);border-color:var(--select)!important;background:var(--tint)!important;
+    box-shadow:inset 0 0 0 1px var(--choice-line);
+    border-color:var(--choice-line)!important;background:var(--choice-fill)!important;
 }
-#compare-cards .route-name {display:block;font-weight:750;margin-bottom:4px}
+#compare-cards .route-name {display:flex;align-items:center;gap:6px;min-height:21px;font-weight:750;margin-bottom:3px}
 #compare-cards .route-name::before {
-    content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#008376;margin-inline-end:6px;
+    content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--route-alt);
 }
-#compare-cards .fastest-card .route-name::before {background:#124ee2}
+#compare-cards .fastest-card .route-name::before {background:var(--route-fast)}
 #compare-cards [aria-pressed=true] .route-name::after {
-    content:"✓";float:right;display:grid;place-content:center;width:19px;height:19px;
-    background:#124ee2;color:white;border-radius:50%;
+    content:"✓";display:grid;place-content:center;flex:none;margin-left:auto;width:19px;height:19px;
+    background:var(--action);color:white;border-radius:50%;font-weight:900;
 }
-#compare-cards strong {font-size:23px;letter-spacing:-.03em}
-#compare-cards [aria-pressed=true] strong {color:var(--select)}
+#compare-cards strong {font-size:24px;letter-spacing:-.04em}
+#compare-cards [aria-pressed=true] strong {color:var(--choice-ink)}
 #compare-cards .route-glare {display:block;font-weight:650;border-top:1px solid var(--line);margin-top:6px;padding-top:7px}
-#compare-cards .route-glare::before {content:"\f185";font:900 14px "Font Awesome 6 Free";color:#c56a00;margin-right:6px}
-#route-compare-modal .compare-key .key-base::before {background:#124ee2}
-#route-compare-modal .compare-key .key-other::before {background:#00796e}
-#route-compare-modal #comparison-action #compare-start:enabled {
-    border-radius:17px;font-size:17px;min-height:54px;background:#124ee2!important;
+#compare-cards .route-glare::before {content:"\f185";font:900 14px "Font Awesome 6 Free";color:#cf6800;margin-right:6px}
+#route-compare-modal #compare-cards .route-glare small {display:block;color:var(--brown)!important;font-size:12px}
+#route-compare-modal .compare-key .key-base {--line:var(--route-fast)}
+#route-compare-modal .compare-key .key-other {--line:var(--route-alt)}
+#route-compare-modal .compare-mode {padding:9px 2px;margin:0;background:none;font-size:14px;font-weight:650}
+#route-compare-modal #route-compare-summary:not(:empty)::before {
+    content:"\f017";font:900 14px "Font Awesome 6 Free";color:var(--choice-ink);margin-right:7px;
 }
-#route-compare-modal .compare-mode {background:var(--soft)}
-#route-compare-modal #glare-total {font-weight:700}
+#route-compare-modal #glare-review {
+    border:1px solid var(--line);border-radius:18px;margin:0;padding:12px;color:var(--ink);
+}
+#route-compare-modal #glare-total {font-weight:750;font-size:14px;line-height:1.4}
+#route-compare-modal .glare-track canvas {background:var(--line);height:9px;top:17px}
+#route-compare-modal #glare-scrubber::-webkit-slider-thumb {
+    background:var(--action);border:2px solid white;height:20px;border-radius:50%;box-shadow:0 1px 4px #00343166;
+}
+#route-compare-modal #glare-position {display:block;min-height:0;color:var(--secondary)!important;line-height:1.4;font-size:13px}
+#route-compare-modal .glare-actions {margin:10px 0 0;flex-wrap:wrap;gap:6px}
+#route-compare-modal .glare-actions button,
+#route-compare-modal :is(#plan-open,#departure-suggest:enabled,#plan-back) {
+    border:0;border-radius:22px;background:var(--mint);color:var(--choice-ink);font-weight:700;
+}
+#route-compare-modal .glare-actions button {min-width:86px;font-size:13px}
+#route-compare-modal #comparison-action {
+    margin:8px calc(-1 * var(--compare-pad)) 0;padding:10px var(--compare-pad) max(12px,env(safe-area-inset-bottom));
+    background:var(--home);border-top:1px solid var(--line);
+}
+#route-compare-modal #comparison-action #compare-start {
+    border-radius:28px;font-size:17px;min-height:54px;background:var(--action)!important;
+    color:white!important;border:0;font-weight:750;
+}
+#route-compare-modal #compare-start:enabled::before {
+    content:"\f124";font:900 16px "Font Awesome 6 Free";margin-right:10px;
+}
+#route-compare-modal #comparison-action #compare-start:disabled {opacity:.6}
+#route-compare-modal :is(#departure-window,#compare-details) {border-radius:16px}
+#route-compare-modal #plan-list .plan-card {background:var(--paper);color:var(--ink);border-color:var(--line)}
+#route-compare-modal #plan-list .recommended {background:var(--choice-fill);border-color:var(--choice-line)}
+#route-compare-modal #plan-list :is(.plan-label,.plan-arrow) {color:var(--choice-ink)}
+#route-compare-modal #plan-list .plan-road {color:var(--secondary)}
+#route-compare-modal #plan-limits [aria-pressed=true] {
+    color:var(--choice-ink)!important;border-color:var(--choice-line)!important;background:var(--choice-fill)!important;
+}
+@media(max-width:360px) {
+    #route-compare-modal #compare-cards button {padding:9px;font-size:12px}
+    #route-compare-modal #compare-tabs button {font-size:13px}
+    #route-compare-modal #compare-cards strong {font-size:21px}
+}
+@media(orientation:landscape) and (max-height:540px) {
+    #route-compare-modal #compare-tabs {position:relative;top:auto}
+    #route-compare-modal .map-review-card {scroll-padding-top:62px}
+    #route-compare-modal #comparison-action {padding-block:5px}
+    #route-compare-modal #comparison-action #compare-start {min-height:46px}
+}
+/* Keep the map in sight while the landscape details scroll past it. */
+@media(orientation:landscape) and (min-width:560px) and (max-height:540px) {
+    body #route-compare-modal .map-review-card:not(.planning) {
+        --compare-pad:12px;
+        width:min(100%,1060px);display:grid;grid-template-columns:minmax(0,1fr) minmax(284px,1.08fr);
+        column-gap:14px;grid-auto-rows:max-content;scroll-padding-block:62px 70px;align-content:start;
+    }
+    #route-compare-modal .map-review-card:not(.planning) > * {grid-column:2;min-width:0}
+    #route-compare-modal .map-review-card:not(.planning) .compare-heading {
+        position:sticky;grid-area:1 / 1 / 2 / -1;
+    }
+    #route-compare-modal .map-review-card:not(.planning) #route-compare-map {
+        /* Leaflet sets position:relative inline at initialization. */
+        position:sticky!important;top:56px;height:calc(100dvh - 68px);grid-area:2 / 1 / span 12 / 2;
+        align-self:start;border-radius:16px;
+    }
+    #route-compare-modal #comparison-action {position:sticky;margin-inline:-3px;padding-inline:3px}
+    #route-compare-modal #compare-tabs {padding-block:4px;margin-bottom:6px}
+    #route-compare-modal #compare-tabs::before {inset:0}
+    #route-compare-modal #compare-cards button {padding:8px;font-size:12px}
+    #route-compare-modal #compare-cards strong {font-size:21px}
+    #route-compare-modal #compare-cards .route-glare {margin-top:3px;padding-top:4px}
+}
 /* Settings */
 #sidebar-panel .settings-navigation {box-shadow:none;border-bottom:1px solid var(--line)}
 #sidebar-panel .settings-shortcuts button {
@@ -342,13 +460,10 @@ body.live-driving:not(.pip-mode) #field-actions {
         color:var(--select)!important;border-bottom:3px solid var(--select)!important;
     }
     #sidebar-panel .settings-shortcuts button {border-radius:0!important;background:none!important}
-    #route-compare-modal #compare-cards button {align-content:start;min-height:120px}
 }
 #about-app-modal #field-panel #field-events button[aria-pressed=true] {background:var(--mint)!important;color:var(--ink)!important}
 #about-app-modal #field-panel button:is(#field-enable,#field-prompt){background:var(--action)!important;color:white!important}
 #about-app-modal .field-visible #field-panel :is(#field-notice,#field-instruction,#field-camera-info) {text-wrap:pretty;word-break:keep-all}
-#route-compare-modal #compare-cards button {display:flex;flex-direction:column;justify-content:start;align-items:stretch;line-height:1.35;gap:0}
-#route-compare-modal #compare-cards .route-metrics {white-space:normal}
 body.live-driving:not(.pip-mode) #mobile-turn-banner.active[data-hold] {background:transparent;box-shadow:none}
 body.live-driving #route-summary-box[data-totals] :is(#sum-duration,#sum-dist,#sum-time) {color:#c9dfdc!important}
 @media(max-width:360px){
@@ -356,10 +471,6 @@ body.live-driving #route-summary-box[data-totals] :is(#sum-duration,#sum-dist,#s
     body.live-driving #field-actions #field-chip {font-size:11px}
 }
 
-#route-compare-modal #compare-cards .route-glare small {display:block;color:var(--brown)!important;font-size:12px}
-#route-compare-map .route-eta-flag {border:0;background:transparent;box-shadow:none;padding:0;pointer-events:none}
-#route-compare-map .route-eta-flag span {padding:6px 11px;color:white;border:2px solid white;border-radius:11px;box-shadow:var(--elevation);font-size:13px;font-weight:750}
-#route-compare-map .route-eta-flag::before {display:none}
 #start-search-modal:not(.editing-address) #recent-history-list {background:none!important;border:0!important}
 #field-panel #field-judgement {white-space:pre-line}
 @media(orientation:portrait) and (max-height:700px){
@@ -390,4 +501,23 @@ body.live-driving #route-summary-box[data-totals] :is(#sum-duration,#sum-dist,#s
     body.live-driving:not(.pip-mode) #speedometer-bottom-left #speed-val {font-size:24px}
     body.live-driving:not(.pip-mode) #mobile-turn-banner.active:not([data-hold]) {max-height:calc(100dvh - 154px);overflow:auto}
 
+}
+
+/* Keep the short landscape header on the same 44 px touch grid as the microphone. */
+@media (orientation:landscape) {
+    body:not(.pip-mode) .app-header #btn-toggle-voice,
+    body:not(.pip-mode) .app-header #drive-mic {
+        width:44px;height:44px;min-height:44px;min-width:44px;flex:none;
+        padding:0;align-items:center;justify-content:center;font-size:17px;
+    }
+    body:not(.pip-mode) .app-header #btn-toggle-lang {min-height:44px;justify-content:center}
+}
+@media (orientation:landscape) and (max-height:540px) {
+    body:not(.pip-mode) .app-header {
+        padding-block:0;border-bottom:0;box-shadow:inset 0 -1px var(--drive-line);
+    }
+    body:not(.pip-mode) .app-header .header-voice-controls {align-items:center}
+    body:not(.pip-mode) .app-header .logo-group {min-width:0;overflow:hidden}
+    body:not(.pip-mode) .app-header .logo-text {min-width:0}
+    body:not(.pip-mode) .app-header .logo-text h1 {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 }

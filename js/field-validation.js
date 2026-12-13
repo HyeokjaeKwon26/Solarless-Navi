@@ -412,7 +412,7 @@
     id('btn-about-app').addEventListener('click',()=>{taps=0;field('unlock').hidden=true;close();});
     id('btn-close-about-modal').addEventListener('click',close);
     root.addEventListener('field-status',render);
-    id('btn-toggle-lang').addEventListener('click',()=>queueMicrotask(render));
+    root.addEventListener('solarless:languagechange',render);
     root.addEventListener('DOMContentLoaded',()=>{
         if(!root.Capacitor?.Plugins?.AppUpdate)version.textContent=root.BuildInfo.versionName+' ('+root.BuildInfo.versionCode+')';
         render();
