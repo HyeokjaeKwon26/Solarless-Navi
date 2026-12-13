@@ -3401,7 +3401,12 @@ test('map cache persists across reload, honors no-store and survives storage fai
 });
 
 test('map tile fetch is cancellable and limited to four concurrent transfers',async({page})=>{
-    const state=await fixtures(page,{brokenMap:true});await page.goto('./');
+    const state=await fixtures(page,{brokenMap:true});
+    // Use the shipped cache and browser storage, but no live map competing for the same four slots.
+    await page.route('**/tile-queue-test.html',route=>route.fulfill({
+        contentType:'text/html',body:'<!doctype html><script src="./js/map-cache.js"></script>'
+    }));
+    await page.goto('./tile-queue-test.html');
     await page.evaluate(()=>{
         window.Capacitor={isNativePlatform:()=>true};window.cacheTransfers={active:0,max:0,calls:0};window.tileControllers=[];
         window.CapacitorWebFetch=(_url,{signal})=>new Promise((_resolve,reject)=>{
