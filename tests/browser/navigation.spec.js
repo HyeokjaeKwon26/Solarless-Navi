@@ -1711,7 +1711,9 @@ test('GPS recovery pauses turns until two consistent new fixes and preference ch
     await page.locator('#navigation-units').selectOption('metric');
     await expect(page.locator('#banner-desc')).toContainText('Checking road position');
     await page.evaluate(()=>{window.testTimeOffset+=1000;window.testGps.emit({latitude:42.36015,accuracy:5});});
-    await expect(page.locator('#banner-desc')).toContainText('Fixture Road');
+    await expect(page.locator('#banner-desc')).toHaveText('Bear right');
+    await expect(page.locator('#banner-road')).toBeVisible();
+    await expect(page.locator('#banner-road')).toHaveText('Fixture Road');
     expect(state.errors).toEqual([]);
 });
 
@@ -2469,8 +2471,8 @@ test('moving driver can skip to the final stop and both guidance panels follow d
             return ['mobile-turn-banner','route-summary-box','banner-dist'].map((id,i)=>getComputedStyle(document.getElementById(id))[i===2?'color':'backgroundColor']);
         });}finally{document.body.className=orig;}
     });
-    expect(panels).toEqual([['rgb(255, 255, 255)','rgb(255, 255, 255)','rgb(15, 23, 42)'],
-        ['rgb(15, 27, 38)','rgb(15, 27, 38)','rgb(248, 250, 252)'],['rgb(0, 0, 0)','rgb(0, 0, 0)','rgb(248, 250, 252)']]);
+    expect(panels).toEqual([['rgb(0, 77, 73)','rgb(0, 77, 73)','rgb(223, 255, 137)'],
+        ['rgb(10, 48, 47)','rgb(10, 48, 47)','rgb(202, 242, 134)'],['rgb(0, 0, 0)','rgb(0, 0, 0)','rgb(202, 242, 134)']]);
     await page.locator('#btn-map-start-nav').click();await page.locator('#stop-choice-next').click();
     await expect(page.locator('#stop-choice')).toBeHidden();
     expect(await page.evaluate(()=>[journeyTestApi.state().name,TripTools.get(),testGps.watchers()])).toEqual(['Charlie',null,1]);
@@ -4531,6 +4533,13 @@ test('field validation marks a moving fix with one tap and reopens it at the end
         testGps.emit({latitude:42.36012,longitude:-71.06994,speed:8,accuracy:4,heading:20});
     });
     await expect(mark).toBeVisible();
+    for(const size of [{width:320,height:640},{width:640,height:320},{width:412,height:915}]){
+        await page.setViewportSize(size);
+        for(const id of ['field-mark','field-chip','btn-map-start-nav','btn-recenter-gps']){
+            await page.locator('#'+id).click({trial:true,timeout:3000});
+        }
+    }
+    await page.evaluate(()=>testGps.emit({latitude:42.36012,longitude:-71.06994,speed:8,accuracy:4,heading:20}));
     await mark.click();
     await expect(mark).toHaveText(/Saved/);
     await mark.click();
@@ -4545,9 +4554,14 @@ test('field validation marks a moving fix with one tap and reopens it at the end
     await expect(mark).toBeHidden();
     await validationPanel(page);await page.locator('#field-open').click();
     await expect(page.locator('#field-mark-select')).toHaveValue('0');
+    const entry=page.locator('#field-events button').first();
+    await expect(entry).toHaveAttribute('aria-pressed','true');
+    await expect(entry.locator('time')).toHaveText(/^\d\d:\d\d:\d\d$/);
+    await expect(page.locator('#field-timeline .current')).toHaveCount(1);
     await expect(page.locator('#field-yes')).toHaveAttribute('aria-pressed','true');
     await page.locator('#field-no').click();
     await expect(page.locator('#field-no')).toHaveAttribute('aria-pressed','true');
+    await expect(entry).toContainText('No glare');
     expect(state.errors).toEqual([]);
 });
 test('field validation retains time-only marks, debounces taps, preserves checkpoints and rejects stale fixes',async({page})=>{

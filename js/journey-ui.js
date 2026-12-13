@@ -52,6 +52,7 @@
         if (!visible || !turn || !route?.analyzed?.coordinates?.length ||
             !(root.NavigationGuidance.complexTurn(turn) || turn.junction?.bearings?.length >= 3)) {
             canDraw = false;
+            heading.classList.remove('with-diagram');
             schematic.hidden = true;
             fitText = null;
             return;
@@ -78,6 +79,8 @@
             fitText = null;
         }
         canDraw = !!cached.kind;
+        // Reserve space before measuring. Leave the full width for long street names.
+        heading.classList.toggle('with-diagram',canDraw&&$('banner-road').textContent.length<=20);
         const signature = heading.textContent;
         if (signature !== fitText) {
             fitText = signature;

@@ -13,7 +13,7 @@
     mark.id='field-mark';mark.type='button';
     mark.setAttribute('aria-live','polite');
     bar.append(chip,mark);
-    id('speedometer-bottom-left').append(bar);
+    id('map-perspective-wrapper').append(bar);
     let holding,feedback,feedbackTimer,activeId;
     function cancelHold(){
         clearTimeout(holding);holding=null;chip.classList.remove('holding');
@@ -49,10 +49,10 @@
     let taps=0,last=0,loaded,unlocked=J.status().enabled,epoch=0;
     try{unlocked=unlocked||localStorage.getItem(key)==='1';}catch{}
     function render(){
-        const {enabled,running,paused,sensor,count,camera,error}=J.status();
+        const {enabled,running,paused,sensor,count,camera,error,marks,started}=J.status();
         field('open').hidden=!unlocked;
         bar.hidden=!running||paused;
-        const session=J.status().started;
+        const session=started;
         if(activeId!==session||bar.hidden){
             cancelHold();activeId=session;feedback=null;clearTimeout(feedbackTimer);
         }
@@ -61,9 +61,9 @@
                 t('\n길게 종료','\nHold to stop');
             if(chip.textContent!==label)chip.textContent=label;
             chip.title=t('1.5초 누르면 검증 기록 종료','Hold 1.5 s to end recording');
-            const title={saving:t('저장 중','Saving'),saved:t('✓ 저장됨','✓ Saved'),
+            const title={saving:t('저장 중','Saving'),saved:t('✓ '+marks+'건 기록','✓ Saved · '+marks),
                 'time-only':t('● 시각만','● Time only'),limit:t('한도 도달','Limit reached'),
-                storage:t('저장 실패','Save failed')}[feedback]||t('☀ 눈부심','☀ Glare');
+                storage:t('저장 실패','Save failed')}[feedback]||t('☀ 눈부심 기록','☀ Glare');
             if(mark.textContent!==title)mark.textContent=title;
             mark.dataset.status=feedback||'ready';
         }
@@ -81,7 +81,9 @@
         field('status').textContent=state+info;
         set('notice','켜 두면 앱을 화면에 띄우고 안내 또는 자유주행을 할 때 정밀 위치, 시각, 기울기, 기압, 조도와 예측값을 기록합니다. 도착하거나 안내를 끝내면 저장합니다. 최근 5건, 주행당 최대 7,200개 표본을 이 기기에 보관합니다.',
             'Records precise GPS, time, tilt, pressure, light and predictions during visible navigation or free drive. Saves on arrival or stop. Keeps 5 trips on this device, up to 7,200 samples each.');
-        field('notice').textContent+=t(' 동승자는 주행 화면의 눈부심 버튼으로 시점을 표시할 수 있습니다. 운전 중에는 화면을 조작하지 마세요.',' A passenger can tap Glare to mark a moment. Do not operate while driving.');
+        set('demo-label','눈부심 기록','Glare');
+        set('passenger','동승자가 한 번 눌러 눈부신 순간을 표시해요. 운전자는 주차 후 기록을 확인하세요.',
+            'A passenger can tap Glare to mark a moment. Drivers should review only when parked.');
         set('enable',enabled?'검증 끄기':'동의하고 검증 켜기',enabled?'Turn off validation':'Agree and enable');
         field('enable').setAttribute('aria-pressed',String(enabled));
         field('camera').checked=camera;
@@ -114,7 +116,7 @@
             loaded.points=R.layout(loaded.model,w,h);
             loaded.w=w;loaded.h=h;
         }
-        R.paint(sketch,loaded.points,+slider.value,loaded.markIndexes);
+        R.paint(sketch,loaded.points,+slider.value,loaded.markIndexes,loaded.numbers);
     }
     function seek(index,method='manual'){
         if(!loaded?.valid?.[index])return;
@@ -122,6 +124,7 @@
         loaded.method=method;
         if(method!=='mark'){
             field('mark-select').value='';
+            highlightMark();
             field('mark-detail').textContent='';
         }
         message('','');
@@ -161,6 +164,45 @@
         }else note.textContent='';
         if(!loaded.raf)loaded.raf=requestAnimationFrame(()=>{if(loaded){loaded.raf=null;draw();}});
     }
+    function highlightMark(){
+        const index=field('mark-select').value;
+        for(const node of field('events').children)node.setAttribute('aria-pressed',String(node.value===index));
+        for(const node of field('timeline').children)node.classList.toggle('current',node.dataset.mark===index);
+    }
+    // A missing fix has no row. Never assign it the preceding or following observation.
+    function eventList(){
+        const events=field('events'),line=field('timeline');
+        events.replaceChildren();
+        line.replaceChildren();
+        const {trip,rows}=loaded;
+        const end=trip.ended || Math.max(rows.at(-1)?.at||0,trip.marks?.at(-1)?.at||0);
+        const span=Math.max(1,end-trip.started);
+        for(const [i,m] of (trip.marks||[]).entries()){
+            const row=loaded.valid[loaded.indexes.get(m.seq)];
+            const button=document.createElement('button');
+            button.type='button';
+            button.value=String(i);
+            const dot=document.createElement('i');
+            dot.dataset.mark=String(i);
+            dot.style.left=Math.max(0,Math.min(100,100*(m.at-trip.started)/span))+'%';
+            dot.classList.toggle('missing',!row);
+            line.append(dot);
+            const badge=document.createElement('b'),time=document.createElement('time'),rating=document.createElement('span'),detail=document.createElement('small');
+            badge.textContent=String(i+1);
+            time.textContent=new Date(m.at).toLocaleTimeString('en-GB',{hour12:false});
+            rating.textContent=!row?t('시각만 저장','Time only'):row.glare==null?t('모름','Unsure'):row.glare?t('눈부셨음','Glare'):t('없었음','No glare');
+            detail.textContent=row?t('위치 확인','GPS fix'):t('위치 불확실','No fix');
+            button.classList.toggle('missing',!row);
+            button.append(badge,time,rating,detail);
+            button.onclick=()=>{
+                field('mark-select').value=button.value;
+                field('mark-select').dispatchEvent(new Event('change'));
+                field('mark-detail').scrollIntoView({block:'nearest'});
+            };
+            events.append(button);
+        }
+        highlightMark();
+    }
     function stats(){
         const s=root.FieldEvidence.summary(loaded.rows);
         field('stats').textContent=t(
@@ -182,7 +224,10 @@
         loaded.model=R.project(loaded.valid);
         const marks=data.trip.marks||[];
         const indexes=new Map(loaded.valid.map((r,i)=>[r.seq,i]));
+        loaded.indexes=indexes;
         loaded.markIndexes=marks.map(m=>indexes.get(m.seq)).filter(Number.isInteger);
+        loaded.numbers=new Map(marks.map((m,i)=>[indexes.get(m.seq),i+1]));
+        eventList();
         field('marks').hidden=!marks.length;
         set('mark-title','주행 중 표시 · '+marks.length+'건','Live marks · '+marks.length);
         field('mark-detail').textContent='';
@@ -210,6 +255,7 @@
         }
     }
     function selectMark(){
+        highlightMark();
         const choice=field('mark-select').value;
         const m=choice===''?null:loaded?.trip.marks?.[Number(choice)];
         if(!m){field('mark-detail').textContent='';point();return;}
@@ -253,6 +299,7 @@
         epoch++;loaded=null;
         field('panel').hidden=true;card.classList.remove('field-visible');
         field('trips').replaceChildren();field('mark-select').replaceChildren();
+        field('events').replaceChildren();field('timeline').replaceChildren();
         field('sketch').width=1;field('time').textContent='';field('judgement').hidden=true;
         render();card.scrollTop=0;
     }
@@ -335,7 +382,7 @@
             field('export').disabled=true;field('delete').disabled=true;
             try{
                 await J.label(r,value,method);
-                if(current===loaded){stats();message('평가를 저장했습니다.','Observation saved.');}
+                if(current===loaded){eventList();stats();message('평가를 저장했습니다.','Observation saved.');}
             }catch{failure();}
             finally{
                 current.busy=false;

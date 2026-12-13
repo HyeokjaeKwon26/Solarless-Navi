@@ -974,7 +974,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const distanceSize=parseFloat(getComputedStyle(document.getElementById('banner-dist')).fontSize);
             banner.classList.toggle('large-guidance',distanceSize>(window.innerHeight<=340?28:36));
             const button=document.getElementById('btn-recenter-gps').getBoundingClientRect();
-            const available=bounds.bottom-height-28-Math.max(bounds.top,turn.bottom);
+            const logBar=document.getElementById('field-actions');
+            const reserve=logBar?.offsetHeight?68:0;
+            const available=bounds.bottom-height-28-Math.max(bounds.top,turn.bottom)-reserve;
             const landscape=window.matchMedia('(orientation:landscape) and (max-height:540px)').matches;
             // Preserve a usable map and full-size tap targets even with enlarged system text.
             if (isLiveNavActive && !isPipMode && window.innerHeight<=740) {
@@ -993,7 +995,7 @@ document.addEventListener('DOMContentLoaded', () => {
             wrapper.style.setProperty('--map-tools-height', Math.max(112,available)+'px');
             // On narrow phones keep consecutive turns clear of the tool rail,
             // even when a transient notice disappears and frees vertical space.
-            const narrowJunction = bounds.width <= 360 && document.getElementById('banner-following')?.offsetHeight > 0;
+            const narrowJunction = bounds.width <= 540 && document.getElementById('banner-following')?.offsetHeight > 0;
             DriveExperience.setConstrained(!!(isLiveNavActive && !isPipMode && (landscape ? bounds.width<700 && turn.height>0 && distanceSize>28 :
                 (narrowJunction || available < 6 * (button.height || 48) + 30))));
             protectVehicleFromNotice();
@@ -1002,6 +1004,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof ResizeObserver !== 'undefined') {
             const observer = new ResizeObserver(update);
             observer.observe(stack);
+            const logBar=document.getElementById('field-actions');
+            if(logBar)observer.observe(logBar);
             observer.observe(wrapper);
             observer.observe(document.getElementById('mobile-turn-banner'));
             observer.observe(document.getElementById('drive-status-layer'));
@@ -1318,7 +1322,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!visible||!view.model)return;
         const data=NavigationMap.arrowData(view.model,turn,true);
         flatArrows=L.layerGroup().addTo(map);
-        for(const [color,width] of [['#0f172a',10],['#ffffff',6]]){
+        for(const [color,width] of [['#09244a',12],['#ffffff',7]]){
             L.geoJSON(data,{interactive:false,style:f=>({color,weight:width-(f.properties.following?2:0),pane:'turnArrows'})}).addTo(flatArrows);
         }
     }
@@ -2151,7 +2155,8 @@ document.addEventListener('DOMContentLoaded', () => {
         sign.textContent=junction.sign;sign.hidden=!junction.sign||junction.compact;
         banner.classList.toggle('junction-close', camera.close);
         const roadElement=document.getElementById('banner-road');
-        roadElement.textContent=camera.close?JunctionPresentation.road(nextManeuver,!sign.hidden,isKo):'';
+        const showRoad=camera.close||(nextManeuver?.type!=='arrive'&&nextManeuver?.distanceFromCar<=500);
+        roadElement.textContent=showRoad?JunctionPresentation.road(nextManeuver,!sign.hidden,isKo):'';
         roadElement.hidden=!roadElement.textContent;
         if (isLiveNavActive && !drivingView?.active() && !isUserMapPanning && !isPipMode && autoZoomToggle.checked && map && Date.now() - lastJunctionZoom >= 5000) {
             lastJunctionZoom = Date.now();
@@ -2174,7 +2179,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!followingElement.hidden){
             const words=document.createElement('span');words.textContent=followingElement.textContent;
             const icon=document.createElement('span');icon.className='banner-following-icon';icon.setAttribute('aria-hidden','true');
-            icon.innerHTML=getManeuverIcon(following.type,following.modifier,following);followingElement.replaceChildren(icon,words);
+            icon.innerHTML=getManeuverIcon(following.type,following.modifier,following);const compact=document.createElement('span');
+            compact.className='turn-short';compact.setAttribute('aria-hidden','true');
+            compact.textContent=[NavigationUnits.distance(following.distanceAfter),NavigationGuidance.shortRoad(following,isKo)].filter(Boolean).join(' · ');
+            words.className='turn-long';
+            followingElement.replaceChildren(icon,words,compact);
+            followingElement.dataset.then=isKo?'이어서':'Then';
         }
         laneElement.hidden = !lanes;
         laneElement.textContent = lanes ? (isKo
@@ -2190,7 +2200,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 if(i===laneHint?.preferred)chip.classList.add('lane-preferred');
                 chip.textContent = arrow || String(i); chips.appendChild(chip);
             }
-            laneElement.appendChild(chips);
+            const advice=document.createElement('span');
+            advice.textContent=laneElement.textContent;
+            advice.className='lane-detail';
+            const label=document.createElement('strong');
+            label.setAttribute('aria-hidden','true');
+            const single=lanes.valid.length===1&&lanes.total>1?lanes.valid[0]:0;
+            label.textContent=single===1?(isKo?'왼쪽 차로':'Left lane'):
+                single===lanes.total?(isKo?'오른쪽 차로':'Right lane'):
+                (isKo?'왼쪽부터 '+lanes.valid.join('·')+'차로':'From left · '+lanes.valid.join(', '));
+            laneElement.replaceChildren(advice,chips,label);
         }
         if (nextManeuver && nextManeuver.type !== 'arrive') {
             const dist = nextManeuver.distanceFromCar || 0;
@@ -2215,8 +2234,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // Glare overlay warning
-            if((camera.close&&roadElement.textContent)||junction.compact)descText=turnText;
-            const instruction = descText;
+            const instruction = (showRoad&&roadElement.textContent)||junction.compact ? turnText : descText;
+            // PiP has only one line for the instruction and no separate street label.
+            if(junction.compact||camera.close)descText=instruction;
             if (glareRisk > 0.45) {
                 descText += isKo ? ' ☀️ 눈부심 예상' : ' ☀️ Glare predicted';
                 banner.classList.add('hazard');
@@ -2564,7 +2584,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const rawName = fav.name || '';
         if (id === 'home' || rawName.includes('집') || rawName.includes('Home')) return isKo ? '🏠 집' : '🏠 Home';
         if (id === 'work' || rawName.includes('회사') || rawName.includes('Work') || rawName.includes('Office')) return isKo ? '🏢 회사' : '🏢 Work';
-        if (id === 'mart' || rawName.includes('마트') || rawName.includes('Mart') || rawName.includes('쇼핑몰') || rawName.includes('Mall') || rawName.includes('Supermarket')) return isKo ? '🛒 마트/쇼핑몰' : '🛒 Supermarket';
+        if (id === 'mart' || rawName.includes('마트') || rawName.includes('Mart') || rawName.includes('쇼핑몰') || rawName.includes('Mall') || rawName.includes('Supermarket')) return isKo ? '🛒 마트' : '🛒 Supermarket';
         return rawName;
     }
 
@@ -2745,7 +2765,13 @@ document.addEventListener('DOMContentLoaded', () => {
             historyIcon.className = 'fa-solid fa-clock-rotate-left';
             const historyName = document.createElement('span');
             historyName.className = 'history-item-name';
-            historyName.textContent = String(item.name || '');
+            const [name,...place]=String(item.name||'').split(/,\s*/);
+            historyName.textContent=name;
+            if(place.length){
+                const area=document.createElement('small');
+                area.textContent=place.join(', ');
+                historyName.append(area);
+            }
             info.append(historyIcon, historyName);
             const removeButton = document.createElement('button');
             removeButton.type = 'button';
@@ -4452,8 +4478,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        let sunsetAvailable=false;
         try {
             const times = SunCalc.getTimes(dateObj, centerLat, centerLng);
+            sunsetAvailable=Number.isFinite(times.sunset?.getTime());
             if (times.sunrise && times.solarNoon && times.sunset) {
                 gpsSunTimes.sunriseMins = times.sunrise.getHours() * 60 + times.sunrise.getMinutes();
                 gpsSunTimes.noonMins = times.solarNoon.getHours() * 60 + times.solarNoon.getMinutes();
@@ -4486,6 +4514,14 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (az >= 202.5 && az < 247.5) cardinal = "SW";
         else if (az >= 247.5 && az < 292.5) cardinal = "W";
         else if (az >= 292.5 && az < 337.5) cardinal = "NW";
+
+        const solar=document.getElementById('home-solar');
+        solar.hidden=!(currentStart&&isRealTimeMode&&sunsetAvailable&&sunPos.altitude>0&&Number.isFinite(gpsSunTimes.sunsetMins));
+        if(!solar.hidden){
+            const direction=isKo?({N:'북',NE:'북동',E:'동',SE:'남동',S:'남',SW:'남서',W:'서',NW:'북서'})[cardinal]+'쪽':cardinal;
+            solar.querySelector('strong').textContent=direction+' '+Math.round(sunPos.altitude)+'°';
+            solar.querySelector('small').textContent=(isKo?'일몰 ':'Sunset ')+formatTime(gpsSunTimes.sunsetMins);
+        }
 
         document.getElementById('sun-azimuth-val').innerText = `${az}° (${cardinal})`;
         document.getElementById('sun-elevation-val').innerText = `${sunPos.altitude.toFixed(1)}°`;

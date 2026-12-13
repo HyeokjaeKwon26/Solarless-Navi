@@ -60,7 +60,7 @@
         }
         return found;
     }
-    function paint(canvas,points,index,marks=[]){
+    function paint(canvas,points,index,marks=[],numbers=new Map()){
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(!w||!h)return;
         const ratio=Math.min(2,globalThis.devicePixelRatio||1);
@@ -81,15 +81,31 @@
             if(!p)return;
             c.fillStyle=color;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);c.fill();
         }
-        path(points.length-1,'#91a9ba');
-        path(index,'#006f69');
-        dot(points[0],5,'#00534d');
+        path(points.length-1,'#79aaff');
+        path(index,'#59ddbe');
+        dot(points[0],5,'#ffffff');
         const last=points.at(-1);
-        if(last){c.fillStyle='#263c58';c.fillRect(last.x-4,last.y-4,8,8);}
-        for(const k of marks){
-            dot(points[k],6,'#833808');dot(points[k],4,'#ffc43d');
+        if(last){c.fillStyle='#eef5ff';c.fillRect(last.x-4,last.y-4,8,8);}
+        const occupied=[];
+        function marker(k){
+            const p=points[k];
+            if(!p)return;
+            const active=k===index;
+            const number=numbers.get(k);
+            if(!active&&occupied.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<23)){
+                if(!occupied.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<15))dot(p,3,'#ffbe53');
+                return;
+            }
+            occupied.push(p);
+            dot(p,active?13:11,'#ffffff');dot(p,active?11:9,active?'#ffca55':'#24435e');
+            if(number){
+                c.textAlign='center';c.textBaseline='middle';c.font='bold '+(number>=100?9:12)+'px sans-serif';
+                c.fillStyle=active?'#102035':'white';
+                c.fillText(String(number),p.x,p.y+.5);
+            }
         }
-        dot(points[index],11,'#0b253f');dot(points[index],9,'#ffffff');dot(points[index],6,'#007f76');
+        marker(index);
+        for(const k of marks)if(k!==index)marker(k);
     }
     return {continuous,prompts,project,layout,nearest,paint};
 });

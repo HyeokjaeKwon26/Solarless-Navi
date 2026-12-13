@@ -3478,8 +3478,8 @@ test('free drive starts without a destination and can transition into routed gui
     assert.ok(appSource.includes('freeDrive: true'));
     assert.ok(appSource.includes('setFreeDriveUi(false);'));
     assert.ok(css.includes('body.free-drive-active .route-summary-floating .summary-stats-wrapper'));
-    assert.ok(i18n.includes('freeDriveStart: "목적지 없이 자유 주행"'));
-    assert.ok(i18n.includes('freeDriveStart: "Free drive without destination"'));
+    assert.ok(i18n.includes('freeDriveStart: "자유 주행 시작"'));
+    assert.ok(i18n.includes('freeDriveStart: "Start free drive"'));
 });
 
 test('foreground driving detection can automatically enter free drive without prompting', () => {

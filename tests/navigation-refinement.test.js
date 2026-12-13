@@ -57,6 +57,17 @@ test('road labels use current and next road, and hide uncertain or distant turns
  assert.deepEqual(nav.focusLabels(s).map(l=>l.name),['Current','Next · Exit 12']);assert.deepEqual(nav.focusLabels({...s,reliable:false}),[]);
  assert.equal(nav.focusLabels({...s,maneuver:{...s.maneuver,distanceFromCar:501}}).length,1);
 });
+test('numbered fork captions respect sequence, confidence and distance',()=>{
+ const model={coordinates:[[0,0],[.002,0],[.004,0]],cumulative:[0,222,444]};
+ const m={name:'Clarendon',distanceFromCar:212,progressMeters:222,following:{name:'James',ref:'MA 9',distanceAfter:91}};
+ const s={model,reliable:true,progress:10,maneuver:m};
+ const labels=nav.focusLabels(s);
+ assert.deepEqual(labels.map(l=>[l.number,l.name]),[[1,'Clarendon'],[2,'MA 9']]);
+ assert.ok(labels[1].position[0]>labels[0].position[0]);
+ assert.deepEqual(nav.focusLabels({...s,reliable:false}),[]);
+ for (const following of [{distanceAfter:5},{distanceAfter:181},{type:'arrive'}, {name:'',ref:''}])
+    assert.ok(!nav.focusLabels({...s,maneuver:{...m,following:{...m.following,...following}}}).some(l=>l.number));
+});
 const route=coords=>({analyzed:{coordinates:coords}});
 test('comparison groups only identical geometry and distinguishes cross streets and reverse travel',()=>{
  const a=route([[0,0],[.001,0],[.002,0]]),same=route([[0,0],[.001,0],[.002,0]]),cross=route([[.001,-.001],[.001,.001]]),reverse=route([[.002,0],[0,0]]);

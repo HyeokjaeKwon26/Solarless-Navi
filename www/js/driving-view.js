@@ -143,16 +143,16 @@
                     const routeCasing=ink.edge;
                     const routeColor=['match',['get','color'],window.RoutePresentation.colors.normal,ink.normal,['get','color']];
                     map.addSource('driving-route-ahead',{type:'geojson',data:empty()});
-                    map.addLayer({id:'driving-ahead-casing',type:'line',source:'driving-route-ahead',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':10,'line-opacity':.9}});
+                    map.addLayer({id:'driving-ahead-casing',type:'line',source:'driving-route-ahead',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':14,'line-opacity':.9}});
                     for(const dashed of [false,true])map.addLayer({id:dashed?'driving-ahead-uncertain':'driving-ahead-solid',type:'line',source:'driving-route-ahead',
-                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeColor,'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
+                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeColor,'line-width':10,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
                     map.addSource('driving-route',{type:'geojson',data:empty()});
-                    map.addLayer({id:'driving-route-casing',type:'line',source:'driving-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':10,'line-opacity':.9}});
+                    map.addLayer({id:'driving-route-casing',type:'line',source:'driving-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeCasing,'line-width':14,'line-opacity':.9}});
                     for(const dashed of [false,true])map.addLayer({id:dashed?'driving-route-uncertain':'driving-route-solid',type:'line',source:'driving-route',
-                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeColor,'line-width':7,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
+                        filter:['==',['get','uncertain'],dashed],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':routeColor,'line-width':10,...(dashed?{'line-dasharray':[1.5,1.5]}:{})}});
                     map.addSource('driving-junctions',{type:'geojson',data:empty()});
                     map.addLayer({id:'driving-junctions',type:'circle',source:'driving-junctions',paint:{'circle-radius':8,'circle-color':'#f8fafc','circle-stroke-color':'#0369a1','circle-stroke-width':3}});
-                    vehicle=new gl.Marker({element:makeMarker('driving-vehicle','▲'),rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(state.position).addTo(map);
+                    vehicle=new gl.Marker({element:makeMarker('driving-vehicle','▲'),rotationAlignment:'map',pitchAlignment:'viewport'}).setLngLat(state.position).addTo(map);
                     end=new gl.Marker({element:makeMarker('driving-end','⚑')}).setLngLat(state.position).addTo(map);
                     details=window.NavigationMap?.create(map,{dark:theme===window.MapProvider?.OPENFREEMAP_STYLES.dark,onStatus:options.onDetailStatus});
                     ready=true;activate(true);draw(true);
@@ -178,7 +178,14 @@
                 labelAt=now;labelKey=nextLabelKey;
                 const labels=state.details?.style!==false&&!state.panning?window.NavigationMap?.focusLabels(state)||[]:[];
                 while(roadLabels.length<labels.length)roadLabels.push(new gl.Marker({element:makeMarker('driving-road-label',''),anchor:'bottom',offset:[0,-12]}).setLngLat(state.position).addTo(map));
-                roadLabels.forEach((m,i)=>{const l=labels[i],el=m.getElement();el.hidden=!l;el.textContent=l?.name||'';if(l){el.classList.toggle('next-road',l.kind==='next');m.setLngLat(l.position);}});
+                roadLabels.forEach((m,i)=>{
+                    const l=labels[i],el=m.getElement();
+                    if(!l){el.hidden=true;el.textContent='';delete el.dataset.turn;return;}
+                    if(el.textContent!==l.name)el.textContent=l.name;
+                    if(l.number)el.dataset.turn=l.number;else delete el.dataset.turn;
+                    el.classList.toggle('next-road',l.kind==='next');
+                    m.setLngLat(l.position);
+                });
             }
             const interval=cadence(state,performanceState),turn=JSON.stringify([state.maneuver?.location,p.close]);
             const reference=state.reliable?null:state.referencePoint;
@@ -211,6 +218,9 @@
                 map.getSource('driving-route').setData(origin?routeData(state.segments,state.index,origin,options.color,options.uncertain,(chunk+1)*CHUNK_SIZE):empty());
                 lastReference=reference;
                 lastSegments=state.segments;lastIndex=state.index;lastReliable=state.reliable;lastDataAt=now;lastPoint=state.position.slice();
+            }
+            if(state.autoZoom&&state.reliable&&roadLabels[1]?.getElement().dataset.turn&&roadLabels[1].getElement().textContent){
+                p.points=roadLabels.map(label=>label.getLngLat().toArray());
             }
             const junctionKey=JSON.stringify(p.points);
             if(junctionKey!==lastJunctionKey){
@@ -259,12 +269,28 @@
             // Project at the current camera; keep names clear of HUD/controls
             // and prefer the next road when the two labels would collide.
             let occupied=null;
-            for(const marker of roadLabels.slice().reverse()){
+            const numbered=roadLabels[0]?.getElement().dataset.turn;
+            for(const marker of numbered?roadLabels:roadLabels.slice().reverse()){
                 const el=marker.getElement();if(!el.textContent)continue;const pos=map.project(marker.getLngLat()),w=el.offsetWidth||180,h=el.offsetHeight||44;
-                const box={x:pos.x-w/2,y:pos.y-h-12,w,h};
-                const collides=occupied&&box.x<occupied.x+occupied.w&&box.x+box.w>occupied.x&&box.y<occupied.y+occupied.h&&box.y+box.h>occupied.y;
-                el.hidden=!state.reliable||state.details?.style===false||box.x<left||box.x+w>size.width-right||box.y<top+12||box.y+h>size.height-bottom-12||!!collides;
-                if(!el.hidden)occupied=box;
+                const shift=numbered?Math.round(Math.min(size.width-right-w/2,Math.max(left+w/2,pos.x))-pos.x):0;
+                const offset=Math.max(-w/2,Math.min(w/2,shift));
+                let dy=-16;
+                const box={x:pos.x+offset-w/2,y:pos.y-h+dy,w,h};
+                const overlaps=r=>r&&box.x<r.x+r.w+5&&box.x+w>r.x-5&&box.y<r.y+r.h+5&&box.y+h>r.y-5;
+                // Place the second caption beyond the arrow if both bends project onto one row.
+                if(numbered&&overlaps(occupied)){
+                    dy=h+26;
+                    box.y=pos.y+26;
+                }
+                const hide=!state.reliable||state.details?.style===false||box.x<left-1||box.x+w>size.width-right+1||
+                    box.y<top+12||box.y+h>size.height-bottom-12||overlaps(occupied)||overlaps({x:size.width/2-31,y:y-32,w:62,h:64});
+                if(!hide){
+                    if(marker.labelOffset!==offset||marker.labelHeight!==dy){
+                        marker.labelOffset=offset;marker.labelHeight=dy;marker.setOffset([offset,dy]);
+                    }
+                    occupied=box;
+                }
+                el.hidden=!!hide;
             }
         }
         function update(next){

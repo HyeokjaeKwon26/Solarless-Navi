@@ -428,8 +428,7 @@
                     <span class="key-glare">${t('강한 눈부심 예상','Strong glare predicted')}</span>
                     <span class="key-possible">${t('눈부심 가능 · 기상 또는 차폐 자료 부족','Possible glare · limited weather or shade data')}</span>
                     <span class="key-base">${t('최단시간','Fastest')}</span>
-                    <span class="key-other">${t('다른 구간','Different')}</span>
-                    <span class="key-shared">${t('겹치는 구간','Shared')}</span>
+                    <span class="key-other">${t('다른 경로','Alternative')}</span>
                 </div>
                 <p id="compare-details"></p>
             </section>`;
@@ -439,6 +438,17 @@
         const tab=el('route-tab'), timeTab=el('departure-toggle');
         el('compare-tabs').append(timeTab);
         el('compare-tabs').after(el('flex-offer'));
+        const overviewMap=el('route-compare-map');
+        const overviewSlot=document.createComment('map during departure comparison');
+        overviewMap.before(overviewSlot);
+        el('compare-tabs').before(overviewMap);
+        // The time scrubber stays adjacent to the same Leaflet instance when switching tabs.
+        timeTab.addEventListener('click',()=>queueMicrotask(()=>{
+            if(!modal)return;
+            if(timeTab.getAttribute('aria-expanded')==='true')overviewSlot.after(overviewMap);
+            else el('compare-tabs').before(overviewMap);
+            resize();
+        }));
         modal.querySelector('.map-review-card').append(el('comparison-action'));
         tab.onclick=()=>{if(!el('departure-window').hidden)timeTab.click();};
         const longest = el('glare-longest'), overview = el('glare-overview');
@@ -461,14 +471,42 @@
         let groups, route, timeline, marker, manualChoice = false;
         const points = coords => coords.map(p => [p[1],p[0]]);
         let overviewActive=true;
+        // Project a small sample after fitting. Never label two overlapping corridors as separate roads.
+        const captions=root.L.layerGroup().addTo(map);
+        let paths=[];
+        function labelPaths(){
+            captions.clearLayers();
+            if(!overviewActive||!modal||timeTab.getAttribute('aria-expanded')==='true'||paths.length!==2)return;
+            const size=map.getSize(),taken=[];
+            const samples=paths.map(({latlngs})=>Array.from({length:25},(_,i)=>{
+                const coord=latlngs[Math.round((latlngs.length-1)*i/24)];
+                return {coord,...map.latLngToContainerPoint(coord)};
+            }));
+            paths.forEach(({r,color},i)=>{
+                const minutes=Math.round((actions?.quote?.(r)?.seconds??r.durationSec)/60)+t('분',' min');
+                const text=minutes+' · '+root.NavigationUnits.distance(r.distanceMeters,{long:true});
+                const half=Math.max(57,text.length*4.8);
+                const candidates=samples[i].slice(3,-3).filter(p=>p.x>=half&&p.x+half<=size.x&&p.y>41&&p.y<size.y-24&&
+                    !taken.some(q=>Math.abs(q.x-p.x)<q.half+half&&Math.abs(q.y-p.y)<46));
+                const score=p=>Math.min(...samples[1-i].map(q=>Math.hypot(q.x-p.x,q.y-p.y)));
+                const best=candidates.sort((a,b)=>score(b)-score(a))[0];
+                if(!best||score(best)<32)return;
+                taken.push({...best,half});
+                const label=document.createElement('span');
+                label.style.backgroundColor=color;label.textContent=text;
+                root.L.tooltip({permanent:true,direction:'top',className:'route-eta-flag',opacity:1,interactive:false})
+                    .setLatLng(best.coord).setContent(label).addTo(captions);
+            });
+        }
         const fit = bounds => map.fitBounds(bounds, {padding:[24,24],maxZoom:17,animate:false});
         function resize() {
             if (!modal || !el('trip-planner').hidden) return;
             map.invalidateSize({animate:false});
             if (overviewActive && layer.getLayers().length) fit(layer.getBounds());
+            labelPaths();
         }
-        map.on('dragstart',()=>{overviewActive=false;});
-        map.on('zoomstart',event=>{if(event.originalEvent) overviewActive=false;});
+        map.on('dragstart',()=>{overviewActive=false;captions.clearLayers();});
+        map.on('zoomstart',event=>{if(event.originalEvent){overviewActive=false;captions.clearLayers();}});
         if (root.ResizeObserver) {
             observer=new ResizeObserver(resize);
             observer.observe(el('route-compare-map'));
@@ -497,11 +535,12 @@
                 : sample.high ? (sample.uncertain ? '#eab308' : '#f59e0b') : '#0284c7'});
             if (follow && !map.getBounds().pad(-.12).contains(location)) map.panTo(location,{animate:false});
         }
-        slider.oninput = () => seek(Number(slider.value), true);
-        overview.onclick = () => { overviewActive=true; fit(layer.getBounds()); };
+        slider.oninput = () => {captions.clearLayers();seek(Number(slider.value), true);};
+        overview.onclick = () => { overviewActive=true; fit(layer.getBounds());labelPaths(); };
         function focusRun(run) {
             if (!run) return;
             overviewActive=false;
+            captions.clearLayers();
             const segments = route.analyzed.segments.slice(run.first, run.last + 1);
             fit(root.L.latLngBounds([segments[0].p1, ...segments.map(s => s.p2)]));
             seek(run.start, false);
@@ -556,16 +595,34 @@
             }
             const keep = keepPosition && previousId === route.id;
             layer.clearLayers();
-            root.L.polyline(points(baseline.analyzed.coordinates), {color:'#64748b',weight:7,opacity:.8}).addTo(layer);
-            const sections = route.id === baseline.id ? [{shared:true,coordinates:route.analyzed.coordinates}]
-                : root.RouteComparison.differences(route,baseline);
-            for (const section of sections) {
-                root.L.polyline(points(section.coordinates), {color:section.shared?'#a855f7':'#0284c7',weight:5}).addTo(layer);
+            paths=[];
+            const fastest=groups.find(g=>g.members.some(m=>m.id===baseline.id));
+            const other=(fastest?.route===route?groups.find(g=>g.route!==route):fastest)?.route;
+            const addPath=(r,selected)=>{
+                const latlngs=points(r.analyzed.coordinates);
+                const color=r===fastest?.route?'#124ee2':'#00796e';
+                if(latlngs.length)paths.push({r,color,latlngs});
+                root.L.polyline(latlngs,{color:'#fff',weight:selected?11:9,interactive:false}).addTo(layer);
+                root.L.polyline(latlngs,{color,weight:selected?7:5,interactive:false}).addTo(layer);
+            };
+            if(other)addPath(other,false);
+            addPath(route,true);
+            const end=route.analyzed.coordinates.at(-1);
+            if(end)root.L.circleMarker([end[1],end[0]],{radius:7,color:'white',weight:3,fillColor:'#102239',fillOpacity:1}).addTo(layer);
+            for(const [i,b] of Array.from(el('compare-cards').children).entries()){
+                b.classList.toggle('map-alternative',groups[i].route===other);
             }
             const value = root.JourneyPolicy.solarTradeoff(baseline,route);
             const time = (delta > 0 ? '+' : delta < 0 ? '−' : '') + duration(Math.abs(delta));
             el('route-compare-summary').textContent = (personal?t('내 기록 예상시간 · 기준 대비 ','Personal ETA vs baseline '):
                 t('최단시간 대비 ','Time vs baseline ')) + time;
+            if(other&&route===fastest?.route){
+                const extra=(actions?.quote?.(other)?.seconds??other.durationSec)-selectedEta.seconds;
+                el('route-compare-summary').textContent=(personal?t('내 기록 기준 · ','Personal ETA · '):'')+
+                    (extra===0?t('두 경로의 예상 시간이 같습니다.','Both routes have the same ETA.'):
+                    t('다른 경로는 ','Other route · ')+duration(Math.abs(extra))+
+                    (extra>0?t(' 더 걸려요.',' longer'):t(' 짧아요.',' faster')));
+            }
             const ease = root.JourneyUpgrades.complexity(route);
             const details = [];
             if (personal) {
@@ -670,15 +727,31 @@
             for (const [i, group] of groups.entries()) {
                 const option = document.createElement('option');
                 option.value = i;
-                const isSelected = group.members.some(r => r.id === chosen?.id);
                 const isFastest = group.members.some(r => r.id === fastest.id);
-                const label = isSelected && isFastest ? t('✓ 최단시간','✓ Fastest')
-                    : isSelected ? t('선택 경로','Selected') : isFastest ? t('최단시간','Fastest') : t('경로 ','Route ') + (i+1);
-                option.textContent = [label, Math.round(group.route.durationSec/60) + t('분',' min'),
+                const label=isFastest?t('최단시간','Fastest'):groups.length===2?t('다른 경로','Alternative'):t('경로 ','Route ')+(i+1);
+                const eta=actions?.quote?.(group.route);
+                const minutes=Math.round((eta?.seconds??group.route.durationSec)/60)+t('분',' min');
+                option.textContent = [label, minutes,
                     root.NavigationUnits.distance(group.route.distanceMeters,{long:true})].join(' · ');
                 select.append(option);
                 const b=document.createElement('button');
-                b.type='button'; b.value=i; b.textContent=option.textContent.split(' · ').join('\n');
+                b.type='button'; b.value=i;
+                b.classList.toggle('fastest-card',isFastest);
+                const name=document.createElement('span'),time=document.createElement('strong'),distance=document.createElement('span'),risk=document.createElement('span');
+                name.className='route-name';name.textContent=label;
+                time.textContent=minutes;
+                distance.textContent=' '+root.NavigationUnits.distance(group.route.distanceMeters,{long:true});
+                const metrics=root.RoutePresentation.glareTimeline(group.route.analyzed.segments||[]);
+                risk.className='route-glare';
+                risk.textContent=t('강한 역광 ','Strong glare ')+(metrics.total?duration(metrics.strongSeconds):t('정보 없음','N/A'));
+                if(metrics.uncertainSeconds){
+                    const flag=document.createElement('small');
+                    flag.textContent=t('자료 제한 ','Limited data ')+duration(metrics.uncertainSeconds);
+                    risk.append(flag);
+                }
+                const metricsLine=document.createElement('span');
+                metricsLine.className='route-metrics';metricsLine.append(time,distance);
+                b.append(name,metricsLine,risk);
                 b.onclick=()=>{select.value=b.value;select.onchange();};
                 el('compare-cards').append(b);
             }

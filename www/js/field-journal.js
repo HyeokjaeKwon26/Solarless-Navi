@@ -6,7 +6,7 @@
     const pref='solarless_field_optin_v1';
     let enabled=false,camera=false,active=null,db,queue=Promise.resolve(),error='',pip=false;
     try{enabled=localStorage.getItem(pref)==='on';}catch{}
-    function status(){return {enabled,camera,error,running:!!active,count:active?.count||0,
+    function status(){return {enabled,camera,error,running:!!active,count:active?.count||0,marks:active?.marks.length||0,
         sensor:active?.sensor,paused:hidden(),started:active?.id,keep,limit};}
     function notify(){root.dispatchEvent(new Event('field-status'));}
     function hidden(){return pip||document.hidden||document.body.classList.contains('pip-mode');}
