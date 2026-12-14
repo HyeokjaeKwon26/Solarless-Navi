@@ -30,10 +30,10 @@
             req.onsuccess=()=>{if(settled){req.result.close();return;}settled=true;clearTimeout(timer);req.result.onversionchange=()=>req.result.close();resolve(req.result);};req.onerror=()=>{settled=true;clearTimeout(timer);reject(req.error);};
         }).catch(error=>{storageFailed=true;throw error;});return dbPromise;
     }
-    async function read(key){
+    async function read(key,timeoutMs=500){
         try{const db=await database();return await new Promise((resolve,reject)=>{
             const tx=db.transaction(['meta','data'],'readwrite'),meta=tx.objectStore('meta'),r=meta.get(key);let result=null;
-            const timer=setTimeout(()=>{try{tx.abort();}catch{}resolve(null);},500);
+            const timer=setTimeout(()=>{try{tx.abort();}catch{}resolve(null);},timeoutMs);
             r.onsuccess=()=>{try{const row=r.result;if(!row)return;if(row.expires<=Date.now()){if(!root.StorageBudget?.protected()){meta.delete(key);tx.objectStore('data').delete(key);}return;}
                 const body=tx.objectStore('data').get(key);body.onsuccess=()=>{try{if(body.result){result={...row,body:body.result};meta.put({...row,used:Date.now()});}}catch{tx.abort();}};}catch{tx.abort();}};
             tx.oncomplete=()=>{clearTimeout(timer);resolve(result);};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error);};
@@ -90,7 +90,16 @@
     function terrainStore(){
         if(!enabled())return null;
         const token=generation;
-        return {get:async id=>(await read(id))?.body,put(id,bytes){
+        // These reads already run beside the route fetch. Allow cold WebViews
+        // to drain the startup queue without slowing normal map tile reads.
+        return {get:async id=>(await read(id,2000))?.body,async put(id,bytes){
+            // A burst of ordinary map tiles can fill every write slot. Give
+            // terrain a short chance to persist, without exceeding four writes
+            // or restoring anything after clear/disable.
+            for(let i=0;i<10&&pendingWrites>=4;i++){
+                if(token!==generation||!enabled())return;
+                await new Promise(resolve=>setTimeout(resolve,35));
+            }
             const expires=Date.now()+MAX_AGE;
             return write(id,bytes,{expires,freshUntil:expires},token);
         }};

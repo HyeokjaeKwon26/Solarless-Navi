@@ -458,7 +458,7 @@ window.ShadowRouter = (function () {
         // missing flag remains compatible with small hand-built test scenes,
         // but scene metadata alone must never claim precision when the
         // occlusion implementation is unavailable.
-        if (!scene || !window.SceneShadow || typeof window.SceneShadow.getSegmentOcclusion !== 'function') return 'heuristic';
+        if (!scene || scene.terrainOnly || !window.SceneShadow || typeof window.SceneShadow.getSegmentOcclusion !== 'function') return 'heuristic';
         if (scene.precisionReady !== false) return 'scene';
         const coverage = scene.coverage || {};
         return scene.partial === true && Number(coverage.coveredSegments || 0) > 0
@@ -588,7 +588,7 @@ window.ShadowRouter = (function () {
                 : calculateSolarUvIntensity(segSunPos.altitude);
 
             const heading = calculateBearing(p1[0], p1[1], p2[0], p2[1]);
-            const sceneResult = useScene && window.SceneShadow
+            const sceneResult = (useScene || (scene?.terrainOnly && scene.lightHits)) && window.SceneShadow
                 ? scene?.lightHits?.[i] || window.SceneShadow.getSegmentOcclusion(p1, p2, segSunPos, scene, i)
                 : null;
             const estimatedShadePotential = estimateSegmentShade(p1, p2, segSunPos);
@@ -598,7 +598,7 @@ window.ShadowRouter = (function () {
             const confirmedOcclusion = sceneResult && Number.isFinite(sceneResult.occlusionRatio)
                 ? Math.max(0, Math.min(1, Number(sceneResult.occlusionRatio)))
                 : null;
-            const {glareRisk, peripheralGlare} = (sceneResult?.pitch && window.RoadLight?.glare(heading,segSunPos,irradiance,confirmedOcclusion,sceneResult.pitch)) || window.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
+            const {glareRisk, peripheralGlare} = (sceneResult?.pitch && window.RoadLight?.glare(heading,segSunPos,irradiance,confirmedOcclusion,sceneResult.pitch,sceneResult.terrainTrial)) || window.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
                 || {glareRisk:calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion)};
             // Solar exposure is independent of windshield glare. Confirmed
             // building/terrain/tunnel occlusion removes direct exposure;
@@ -1053,8 +1053,8 @@ window.ShadowRouter = (function () {
                 // used to leave shaded roads orange after precision finished.
                 ...(axis?window.RoadLight.glare:window.SolarPhysics.drivingGlare)(segment.heading,
                     SunCalc.getPosition(new Date(segment.passTime), segment.p1[0], segment.p1[1], precision.atmosphereOptions || {}),
-                    precision.irradiance, precision.occlusionRatio,precision.sceneOcclusion?.pitch),
-                ...(lightSpan?{lightSpan,roadPitch:precision.sceneOcclusion?.pitch||0}:{}),
+                    precision.irradiance, precision.occlusionRatio,precision.sceneOcclusion?.pitch,precision.sceneOcclusion?.terrainTrial),
+                ...(lightSpan?{lightSpan,terrainTrial:precision.sceneOcclusion?.terrainTrial,roadPitch:precision.sceneOcclusion?.pitch||0}:{}),
                 shadeScore: precision.shadeScore,
                 shadeState: precision.shadeState,
                 confirmedShade: precision.confirmedShade,
@@ -1516,9 +1516,9 @@ window.ShadowRouter = (function () {
             const shadeFresh = Number.isFinite(shadeAt) && Math.abs(passTime.getTime() - shadeAt) <= shadeLifetime(segment);
             const occlusion = shadeFresh && typeof segment.occlusionRatio === 'number' && Number.isFinite(segment.occlusionRatio) ? segment.occlusionRatio : null;
             const irradiance = forecast || clear;
-            return { ...segment, sunAltitude:sun.altitude, sunAzimuth:sun.azimuth, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
+            return { ...segment, shadeFresh, sunAltitude:sun.altitude, sunAzimuth:sun.azimuth, passTime, occlusionAt: shadeAt, irradiance, occlusionRatio: occlusion,
                 confirmedShade: occlusion === 1, shadeState: occlusion === null ? 'uncertain' : segment.shadeState,
-                ...(segment.lightSpan?window.RoadLight.glare:window.SolarPhysics.drivingGlare)(segment.heading, sun, irradiance, occlusion,segment.roadPitch) };
+                ...(segment.lightSpan?window.RoadLight.glare:window.SolarPhysics.drivingGlare)(segment.heading, sun, irradiance, occlusion,segment.roadPitch,segment.terrainTrial) };
         });
     }
 
@@ -2044,9 +2044,15 @@ window.ShadowRouter = (function () {
         const adaptive=window.RoadLight && options.adaptiveLight!==false &&
             !window.document?.body?.classList.contains('battery-saver-active') &&
             selection.precisionCandidates.every(r=>r.distanceMeters<=16000&&r.raw.geometry.coordinates.length<=4000);
-        const localTerrain=adaptive && !options.precomputedManifestUrl && window.GradeTiles?.preload(
-            selection.precisionCandidates.filter(r=>r.analyzed.segments.some(s=>s.sunAltitude>0&&s.sunAltitude<=35))
-                .map(r=>r.raw.geometry.coordinates),options.sceneSignal||options.signal);
+        const roadTiles={};
+        const terrainLines=adaptive&&!options.precomputedManifestUrl
+            ? selection.precisionCandidates.filter(r=>r.analyzed.segments.some(s=>s.sunAltitude>0&&s.sunAltitude<=35))
+                .map(r=>r.raw.geometry.coordinates) : [];
+        const terrainSignal=options.sceneSignal||options.signal;
+        const terrainTrial=options.terrainTrial===true;
+        const compareTerrain=terrainTrial||window.FieldJournal?.status?.().enabled===true;
+        const localTerrain=terrainLines.length?window.GradeTiles?.preload(terrainLines,terrainSignal,compareTerrain?roadTiles:null):null;
+        const worldTiles=compareTerrain&&terrainLines.length?window.WorldTerrain?.preload(terrainLines,terrainSignal):null;
         let weatherProfile = null;
         let weatherFallbackReason = null;
         if (window.WeatherRadiation && typeof window.WeatherRadiation.fetchForecastForRoutes === 'function' &&
@@ -2093,7 +2099,7 @@ window.ShadowRouter = (function () {
                 segment && segment.passTime instanceof Date &&
                 SunCalc.getPosition(segment.passTime, segment.p1[0], segment.p1[1]).altitude <= 0);
         }
-        let sharedTerrain;
+        let sharedTerrain,sharedRoads,sharedWorld;
         const refineRoute = async route => {
             if (options.signal && options.signal.aborted) throw createAbortError();
             let scene = null;
@@ -2151,28 +2157,40 @@ window.ShadowRouter = (function () {
                         // Preserve its concrete failure code when live public
                         // APIs also fail instead of reducing both to a generic
                         // SCENE_DATA_UNAVAILABLE label.
-                        throw precomputedError || liveError;
+                        fallbackReason=sceneFallbackReason(precomputedError||liveError);
                     }
                 }
-                if (isPrecisionScene(scene)) {
+                // Freeze one snapshot for all candidates, without waiting on extra tiles.
+                if(adaptive&&sharedTerrain===undefined){
+                    const snapshot=tiles=>tiles&&Object.keys(tiles).length?{...tiles}:null;
+                    sharedTerrain=snapshot(localTerrain);
+                    sharedRoads=snapshot(roadTiles);
+                    sharedWorld=snapshot(worldTiles);
+                }
+                if(compareTerrain&&!isPrecisionScene(scene)&&(sharedTerrain||sharedRoads||sharedWorld)){
+                    fallbackReason??=precomputedError?sceneFallbackReason(precomputedError):'SCENE_DATA_UNAVAILABLE';
+                    scene={terrainOnly:true,source:'terrain-only',origin:{lat:rawCoordinates[0][1],lng:rawCoordinates[0][0]},
+                        coverage:{buildings:false,terrain:false,tunnels:false,buildingGround:false}};
+                }
+                if (isPrecisionScene(scene)||scene?.terrainOnly) {
                     let lightInput=null;
                     if(adaptive){
                         const axis=[0];
                         for(let j=1;j<rawCoordinates.length;j++)axis.push(axis[j-1]+geometryPointDistanceMeters(rawCoordinates[j-1],rawCoordinates[j]));
-                        // Snapshot once so download order cannot give the last candidate a finer grid.
-                        if(sharedTerrain===undefined)sharedTerrain=localTerrain&&Object.keys(localTerrain).length?{...localTerrain}:null;
                         const excluded=[];
                         for(const step of route.routeSteps||[]){
-                            const elevated=step.bridge||stepLooksLikeTunnel(step)||[...(step.classes||[]),...(step.intersections||[]).flatMap(i=>i.classes||[])]
-                                .some(c=>/bridge|elevated|ferry/i.test(c));
+                            const flags=[...(step.classes||[]),...(step.intersections||[]).flatMap(i=>i.classes||[])];
+                            const kind=stepLooksLikeTunnel(step)?'tunnel':step.mode==='ferry'||flags.some(c=>/elevated|ferry/i.test(c))?'elevated':
+                                step.bridge||flags.some(c=>/bridge/i.test(c))?'bridge':null;
+                            const elevated=!!kind;
                             const points=step.geometry?.coordinates;
                             if(elevated&&points?.length){
                                 const distances=[points[0],points.at(-1)].map(p=>nearestRouteDistanceForPoint(p,rawCoordinates,axis));
-                                excluded.push([Math.min(...distances)-25,Math.max(...distances)+25]);
+                                excluded.push([Math.min(...distances)-25,Math.max(...distances)+25,kind]);
                             }else if(elevated)excluded.push([0,axis.at(-1)]);
                         }
-                        lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,excluded,
-                            elevationTiles:sharedTerrain,
+                        lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,excluded,shadowOnly:!terrainTrial,compareTerrain,
+                            elevationTiles:sharedTerrain,roadTiles:sharedRoads,worldTiles:sharedWorld,
                             times:Array.from(buildStepTimeLookup(rawCoordinates,route.routeSteps,route.durationSec)),
                             localGrid:rawCoordinates.some(([x,y])=>x>=-71.154&&x<=-71.118&&y>=42.332&&y<=42.346)};
                     }
@@ -2184,7 +2202,7 @@ window.ShadowRouter = (function () {
                         sampledAnalysis, route.analyzed, rawCoordinates, precisionSampling
                     );
                 } else {
-                    fallbackReason = precomputedError ? sceneFallbackReason(precomputedError) : 'SCENE_DATA_UNAVAILABLE';
+                    fallbackReason ??= precomputedError ? sceneFallbackReason(precomputedError) : 'SCENE_DATA_UNAVAILABLE';
                 }
             } catch (sceneError) {
                 if ((options.sceneSignal && options.sceneSignal.aborted) || (options.signal && options.signal.aborted)) throw sceneError;
@@ -2194,6 +2212,8 @@ window.ShadowRouter = (function () {
             // Forecast irradiance is still useful when a scene tile is
             // unavailable. Re-analyse without scene occlusion so every segment
             // remains conservatively exposed; this cannot fabricate shade.
+            const observations=scene?.terrainOnly&&!terrainTrial?refinedAnalyzed?.segments:null;
+            if(observations)refinedAnalyzed=null;
             if (!refinedAnalyzed && weatherProfile) {
                 const weatherOnly = await analyzeRouteSegmentsAsync(
                     precisionCoordinates, dateObj, route.durationSec, route.routeSteps,
@@ -2203,11 +2223,21 @@ window.ShadowRouter = (function () {
                     weatherOnly, route.analyzed, rawCoordinates, precisionSampling
                 );
             }
+            // If the whole scene is unavailable, only attach observations.
+            // Keep the original weather-only / heuristic analysis and ranking.
+            if(observations){
+                for(const target of [route.analyzed,refinedAnalyzed]){
+                    target?.segments?.forEach((s,i)=>{
+                        const src=observations[i];
+                        if(src?.geometryIndex===s.geometryIndex&&src?.lightSpan)s.terrainObservations=src.lightSpan;
+                    });
+                }
+            }
             const result = {
                 route, refinedAnalyzed, fallbackReason,
                 ready: !!refinedAnalyzed && (
                     ['scene', 'hybrid-scene'].includes(refinedAnalyzed.analysisMode) ||
-                    refinedAnalyzed.weatherMode === 'forecast'
+                    refinedAnalyzed.weatherMode === 'forecast' || !!(scene?.terrainOnly&&refinedAnalyzed.lightAxis)
                 )
             };
             if (refinedAnalyzed) route.sceneAnalysis = refinedAnalyzed;

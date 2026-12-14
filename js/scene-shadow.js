@@ -2019,7 +2019,7 @@
         return {...scene,roadTunnelLines,tunnels:roadTunnelLines.length?scene.tunnels:[]};
     }
 
-    function getSegmentOcclusion(p1, p2, sunPosition, scene, segmentIndex) {
+    function getSegmentOcclusion(p1, p2, sunPosition, scene, segmentIndex, frame = null) {
         if (!scene || !sunPosition || !finite(sunPosition.altitude) || !finite(sunPosition.azimuth)) return null;
         if (sunPosition.altitude <= -6) return { shadeScore: 1, occlusionRatio: 1, shadeState: 'night', source: 'night', buildingBlocked: false, terrainBlocked: false, tunnel: false };
         const origin = scene.origin;
@@ -2028,6 +2028,9 @@
         const direction = { x: Math.sin(Number(sunPosition.azimuth) * RAD), y: Math.cos(Number(sunPosition.azimuth) * RAD) };
         const segmentCoverage = getSegmentCoverage(scene, segmentIndex);
         const roadElevation = nearestTerrainElevation(point, scene);
+        const paired = Number.isFinite(frame?.roadZ) && typeof frame?.ground==='function';
+        let pairedBuildings=0, legacyBuildings=0, nearestBlockM=null;
+        const observe=(d)=>{if(Number.isFinite(d)&&(nearestBlockM==null||d<nearestBlockM))nearestBlockM=d;};
         // Relative to the local road DEM, never GPS altitude. A block must
         // survive plausible seated eye heights and modest lane/snap offsets.
         const preset=Number.isFinite(scene.driverEye)&&scene.driverEye>=1.1&&scene.driverEye<=2.1;
@@ -2059,14 +2062,24 @@
                 // that case use the building's explicitly supplied ground as
                 // a conservative local reference; never use an unrelated
                 // first sample or an implicit zero for fetched buildings.
-                const roadZ = finite(roadElevation) ? Number(roadElevation) : Number(building.ground);
+                // Rebase both endpoints or neither. A NAVD88 road must never be
+                // compared with the absolute base of a building in a legacy DEM.
+                let groundZ = Number(building.ground);
+                let roadZ = finite(roadElevation) ? Number(roadElevation) : groundZ;
+                if(paired){
+                    const foot=unprojectPoint(point.x+direction.x*hitDistance,point.y+direction.y*hitDistance,origin);
+                    const adjusted=frame.ground(foot.lng,foot.lat);
+                    if(Number.isFinite(adjusted)){
+                        groundZ=adjusted;roadZ=frame.roadZ;pairedBuildings++;
+                    }else legacyBuildings++;
+                }
                 const lineZ = roadZ + eye + slope * hitDistance;
                 const heightLower = finite(building.heightLower) ? Number(building.heightLower) : Number(building.height || 0);
                 const heightUpper = finite(building.heightUpper) ? Number(building.heightUpper) : Number(building.height || 0);
                 const minHeightLower = finite(building.minHeightLower) ? Number(building.minHeightLower) : Number(building.minHeight || 0);
                 const minHeightUpper = finite(building.minHeightUpper) ? Number(building.minHeightUpper) : Number(building.minHeight || 0);
-                const lowerMargin = Number(building.ground) + heightLower - lineZ;
-                const upperMargin = Number(building.ground) + heightUpper - lineZ;
+                const lowerMargin = groundZ + heightLower - lineZ;
+                const upperMargin = groundZ + heightUpper - lineZ;
                 const sceneTerrainError = Number(scene.uncertaintyModel && scene.uncertaintyModel.terrain &&
                     scene.uncertaintyModel.terrain.relativeVerticalErrorM);
                 const groundRelativeErrorM = finite(building.groundVerticalErrorM)
@@ -2080,8 +2093,8 @@
                 // same relative-error specification.
                 const robustLowerMargin = lowerMargin - groundRelativeErrorM - (highEye - eye) - offset * slope;
                 const possibleUpperMargin = upperMargin + groundRelativeErrorM + (eye - lowEye) + offset * slope;
-                const robustBottom = Number(building.ground) + minHeightUpper + groundRelativeErrorM;
-                const possibleBottom = Number(building.ground) + minHeightLower - groundRelativeErrorM;
+                const robustBottom = groundZ + minHeightUpper + groundRelativeErrorM;
+                const possibleBottom = groundZ + minHeightLower - groundRelativeErrorM;
                 const rayAboveRobustBottom = lineZ - (eye - lowEye) - offset * slope >= robustBottom - 1.5;
                 const rayAbovePossibleBottom = lineZ + (highEye - eye) + offset * slope >= possibleBottom - 1.5;
                 buildingClearanceMarginM = buildingClearanceMarginM === null
@@ -2094,15 +2107,15 @@
                     if (offset && ![-offset, offset].every(d => {
                         const p = {x:point.x - direction.y*d, y:point.y + direction.x*d};
                         const hit = intersectRayWithPolygon(p, direction, building.polygon, MAX_SHADOW_RAY_DISTANCE_METERS);
-                        return hit !== null && roadZ + highEye + slope*(hit + offset) + 1.5 <= Number(building.ground) + heightLower - groundRelativeErrorM
+                        return hit !== null && roadZ + highEye + slope*(hit + offset) + 1.5 <= groundZ + heightLower - groundRelativeErrorM
                             && roadZ + lowEye + slope*(hit - offset) >= robustBottom - 1.5;
                     })) { buildingUncertain = true; continue; }
-                    buildingBlocked = true;
+                    observe(hitDistance);buildingBlocked = true;
                     break;
                 }
                 // The ray intersects the plausible height envelope, so neither
                 // clear nor shaded may be claimed from this building.
-                if (rayAbovePossibleBottom && possibleUpperMargin >= -1.5) buildingUncertain = true;
+                if (rayAbovePossibleBottom && possibleUpperMargin >= -1.5) { observe(hitDistance);buildingUncertain = true; }
             }
         }
 
@@ -2121,7 +2134,20 @@
             terrainUncertain = terrainDecision.uncertain;
             terrainClearanceMarginM = terrainDecision.maxClearanceM;
         }
+        // Never manufacture clear sky when a fine ray ends at a tile edge.
+        // Keep the old long-range decision with its own matching ground datum.
+        const ray = frame?.ray;
+        if(ray && Number.isFinite(ray.angle)){
+            if(!frame.advisory && ray.complete && segmentCoverage.terrain && Number.isFinite(ray.margin)){
+                const buffer=2+(highEye-eye)+offset*slope;
+                terrainBlocked=ray.margin>buffer;
+                terrainUncertain=!terrainBlocked&&ray.margin>=-buffer;
+                terrainClearanceMarginM=ray.margin;
+            } else if(!terrainBlocked && ray.angle>=sunPosition.altitude-.5) terrainUncertain=true;
+            if(terrainBlocked||terrainUncertain)observe(ray.distance);
+        }
         const uncertainty = {
+            ...(frame?{pairedBuildings,legacyBuildings,nearestBlockM}:{}),
             eyeHeightM: eye, positionMarginM: offset, buildingUncertain, terrainUncertain,
             buildingClearanceMarginM, buildingGroundRelativeErrorM, terrainClearanceMarginM,
             model: scene.uncertaintyModel && scene.uncertaintyModel.version || 'legacy'

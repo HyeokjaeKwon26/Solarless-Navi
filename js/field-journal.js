@@ -143,6 +143,7 @@
         const s=active;
         if(!s)return;
         active=null;
+        s.terrain?.stop();
         stopSensors();
         s.ended=Date.now();s.reason=reason;
         checkpoint(s);
@@ -162,9 +163,29 @@
             const age=at-Number(p?.weatherRetrievedAt);
             // Recompute just this cell with the fix time, never rewrite the route forecast.
             segment=root.ShadowRouter.refreshGlareSegments([source],0,snap.t||0,date,age>=0&&age<=1800000?p:null)[0];
+            if(source.terrainObservations){
+                const sample=root.RoadLight.current({lightSpan:source.terrainObservations},snap.t||0);
+                segment.surface=sample.surface;
+            }
             sun={altitude:segment.sunAltitude,azimuth:segment.sunAzimuth};
         }
-        return {...E.prediction(segment),sunAltitude:E.n(sun.altitude),sunAzimuth:E.n(sun.azimuth)};
+        const result={...E.prediction(segment),sunAltitude:E.n(sun.altitude),sunAzimuth:E.n(sun.azimuth)};
+        const g=segment.surface,model=root.SolarPhysics;
+        if(g&&Number.isFinite(segment.heading)&&segment.irradiance){
+            // Shadow comparison only. Use identical time, light and road bearing.
+            const pitchDeg=g.trialPitch??segment.roadPitch??0;
+            result.viewAngle=E.n(model.sunViewAngleDegrees(segment.heading,sun,pitchDeg),2);
+            if(g.shadow){
+                result.trialOcclusion=segment.shadeFresh&&!segment.shadeBoundary?E.n(g.trialRatio):null;
+                result.spatialRisk=E.n(model.drivingGlare(segment.heading,sun,segment.irradiance,segment.occlusionRatio,{pitchDeg}).glareRisk);
+                result.trialRisk=E.n(root.RoadLight.glare(segment.heading,sun,segment.irradiance,result.trialOcclusion,pitchDeg,true).glareRisk);
+                result.probeOffsetM=E.n(g.offsetM,1);
+                result.previousRisk=E.n(segment.glareRisk);
+                result.previousPitch=E.n(segment.roadPitch,2);
+                result.previousOcclusion=E.n(segment.occlusionRatio);
+            }
+        }
+        return result;
     }
     function shown(at,assessment){
         const row=active?.previous;
@@ -196,6 +217,17 @@
             try{
                 if(valid){
                     row.live=passage(route,snap,at,lat,lng,heading,index);
+                    // An isolated world pixel is terrain context only. It
+                    // cannot identify a road level, deck, grade, or exposure.
+                    if(row.live&&!row.live.groundSource&&row.live.sunAltitude>0&&row.live.sunAltitude<=35&&
+                        !document.body.classList.contains('battery-saver-active')&&root.WorldTerrain?.observer){
+                        try{
+                            s.terrain??=root.WorldTerrain.observer();
+                            const z=s.terrain.sample(lng,lat,at);
+                            if(Number.isFinite(z))Object.assign(row.live,{groundM:E.n(z,2),
+                                groundSource:'world-context',gradeQuality:'diagnostic'});
+                        }catch{/* optional coverage only */}
+                    }
                     if(route && s.cells?.[index] && row.live){
                         row.matched=E.matchPoint(s.cells[index],snap.t,row.live,root);
                     }

@@ -13,6 +13,8 @@ function series(trip) {
     const linked = new Map(summary.liveMarks.filter(m=>m.seq!=null).map(m=>[m.seq,m]));
     const diagnostic = new Map(summary.motionWindows.filter(m=>m.linked).map(m=>[m.seq,m]));
     const points = rows.map(r => ({
+        previous:number(r.live?.previousRisk),spatial:number(r.live?.spatialRisk),trial:number(r.live?.trialRisk),horizon:number(r.live?.horizonDeg),
+        approach:number(r.live?.approachDeg),exit:number(r.live?.exitDeg),angle:number(r.live?.viewAngle),
         ground:number(r.live?.groundM),grade:number(r.live?.gradeDeg),course:number(r.motion?.course),
         raised:r.motion?.raised===true,replay:number(diagnostic.get(r.seq)?.replay?.score),
         span:number(diagnostic.get(r.seq)?.window?.samples),
@@ -105,6 +107,13 @@ function display(data) {
         $('plan').textContent = value(r.plan);
         $('live').textContent = value(r.live);
         $('aligned').textContent=value(r.matched);
+        const fmt=(v,d=2,unit='°')=>v==null?'—':v.toFixed(d)+unit;
+        $('oldScore').textContent=fmt(r.previous,3,'');
+        $('newScore').textContent=fmt(r.spatial,3,'');
+        $('trialScore').textContent=fmt(r.trial,3,'');
+        $('nearSky').textContent=fmt(r.horizon);
+        $('viewAngle').textContent=fmt(r.angle);
+        $('slopeSides').textContent=fmt(r.approach)+' / '+fmt(r.exit);
         $('ground').textContent=r.ground==null?'—':r.ground.toFixed(1)+' m';
         $('grade').textContent=r.grade==null?'—':r.grade.toFixed(2)+'°';
         $('course').textContent=value(r.course);
@@ -241,6 +250,10 @@ small,p{display:block;color:#496073;font-size:13px;margin:12px 0 0}span{font-wei
 <div>평지로 가정<b id="no-pitch"></b></div><div>차광이 없다고 가정<b id="no-shade"></b></div></div>
 <div class="grid"><div>지면 추정 고도<b id="ground"></b></div><div>추정 도로 경사<b id="grade"></b></div>
 <div>이동 방향 직사광 지수<b id="course"></b></div><div>표시 지점 재생 지수<b id="replay"></b></div></div>
+<div class="grid"><div>이전 경사·차광 방식<b id="oldScore"></b></div><div>3차원 시선 지수<b id="newScore"></b></div><div>지형 보정 비교값<b id="trialScore"></b></div>
+<div>지형 최고각<b id="nearSky"></b></div><div>태양과 시선 각도<b id="viewAngle"></b></div>
+<div>진입 / 진출 경사<b id="slopeSides"></b></div></div>
+<small>동일 시각의 도로 방향으로 계산한 비교값입니다. 실제 경고에는 회전, 정보 신뢰도, 기존 경고 유지 조건이 추가로 적용됩니다.</small>
 <p id="window" hidden></p>
 <p id="sensitivity"></p><p id="common"></p></div>
 </section>

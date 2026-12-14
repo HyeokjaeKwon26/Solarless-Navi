@@ -193,16 +193,20 @@
         return Math.abs(((Number(a) - Number(b) + 540) % 360) - 180);
     }
 
-    function sunViewAngleDegrees(vehicleHeadingDeg, sunPosition) {
+    function sunViewAngleDegrees(vehicleHeadingDeg, sunPosition, pitchDeg = 0) {
         if (!finite(vehicleHeadingDeg) || !sunPosition || !finite(sunPosition.azimuth) || !finite(sunPosition.altitude)) return 180;
         const horizontal = angularDifferenceDegrees(vehicleHeadingDeg, sunPosition.azimuth) * DEG;
         const elevation = Number(sunPosition.altitude) * DEG;
-        const cosTheta = Math.cos(elevation) * Math.cos(horizontal);
+        // Dot product of the true solar direction and the pitched road tangent.
+        // The apparent altitude used for irradiance and occlusion stays unchanged.
+        const pitch = Number.isFinite(pitchDeg) ? clamp(pitchDeg, -7, 7) * DEG : 0;
+        const cosTheta = Math.sin(pitch) * Math.sin(elevation) +
+            Math.cos(pitch) * Math.cos(elevation) * Math.cos(horizontal);
         return Math.acos(clamp(cosTheta, -1, 1)) / DEG;
     }
 
     function disabilityGlare(vehicleHeadingDeg, sunPosition, irradiance, occlusionRatio = 0, options = {}) {
-        const theta = sunViewAngleDegrees(vehicleHeadingDeg, sunPosition);
+        const theta = sunViewAngleDegrees(vehicleHeadingDeg, sunPosition, options.pitchDeg);
         const occlusion = finite(occlusionRatio) ? clamp(occlusionRatio, 0, 1) : 0;
         const dni = irradiance && finite(irradiance.dni) ? Number(irradiance.dni) : 0;
         if (dni <= 0 || occlusion >= 1 || theta >= 100 || Number(sunPosition.altitude) <= 0) {
@@ -224,15 +228,15 @@
     // Policy sensitivity band, separate from the straight-ahead photometric
     // model. Test a glance toward low sun. Never promote the extra component
     // to a confirmed warning, or override opaque shade or a dim forecast.
-    function drivingGlare(heading, sun, light, occlusion) {
-        const direct = disabilityGlare(heading, sun, light, occlusion).normalizedPotential;
+    function drivingGlare(heading, sun, light, occlusion, options = {}) {
+        const direct = disabilityGlare(heading, sun, light, occlusion, options).normalizedPotential;
         const delta = ((Number(sun.azimuth) - heading) % 360 + 540) % 360 - 180;
         const sweep = 12 * clamp((20 - sun.altitude) / 10, 0, 1)
             * clamp((light?.dni - 150) / 200, 0, 1);
         if (!(direct > 0 && sweep > 0 && Math.abs(delta) < 55))
             return { glareRisk: direct, peripheralGlare: false };
         const gaze = Number(heading) + Math.sign(delta) * Math.min(Math.abs(delta), sweep);
-        const potential = disabilityGlare(gaze, sun, light, occlusion).normalizedPotential;
+        const potential = disabilityGlare(gaze, sun, light, occlusion, options).normalizedPotential;
         // A glance is only a sensitivity test. Bound its contribution to
         // route ranking so a possible side exposure never outweighs direct sun.
         const glareRisk = Math.max(direct, Math.min(.60, potential));

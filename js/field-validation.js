@@ -211,6 +211,13 @@
         if(s.groundSamples)field('stats').textContent+=t(
             '\n지형 고도 '+s.groundSamples+' · 경사 추정 '+s.gradeSamples,
             '\nElevation '+s.groundSamples+' · Grade '+s.gradeSamples);
+        if(s.terrain?.world)field('stats').textContent+=t(
+            '\n세계 지형 참고값 '+s.terrain.world,'\nGlobal terrain samples '+s.terrain.world);
+        if(s.terrain?.road||s.terrain?.deck||s.terrain?.paired)field('stats').textContent+=t(
+            '\n정밀 도로 '+s.terrain.road+' · 교량 상판 '+s.terrain.deck+' · 경사 보류 '+s.terrain.held+
+            '\n기존 방식과 비교 '+s.terrain.paired+' · 기준 통과 여부 변경 '+s.terrain.thresholdChanges,
+            '\nFine road '+s.terrain.road+' · Bridge deck '+s.terrain.deck+' · Grade held '+s.terrain.held+
+            '\nPaired scores '+s.terrain.paired+' · Threshold changes '+s.terrain.thresholdChanges);
         point();
     }
     async function review(){
@@ -325,7 +332,7 @@
     field('back').onclick=()=>{close();field('open').focus();};
     field('enable').onclick=()=>{
         const on=!J.status().enabled;
-        if(on&&!confirm(t('앞으로 화면에 앱을 띄우고 주행할 때 정밀 위치와 센서값을 이 기기에 저장할까요?','Save precise location and sensor readings on this device during future foreground drives?')))return;
+        if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치와 센서값을 이 기기에 저장할까요? 지형 조회 시 GitHub 또는 AWS에 주변 타일 번호를 보냅니다.','Save precise location and sensor readings on this device during future foreground drives? Terrain requests send area tile IDs to GitHub or AWS.')))return;
         J.setEnabled(on);refresh().catch(failure);
     };
     field('camera').onchange=async e=>{

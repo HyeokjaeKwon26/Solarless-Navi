@@ -11,8 +11,11 @@
     const clear=s=>s?.occlusionRatio===0&&!s.shadeBoundary&&s.shadeSource!=='tunnel';
     const daylight=s=>s?.sunAltitude>0&&s.sunAltitude<=20&&angle(s.sunAzimuth)&&s.irradiance?.dni>=250;
     function direct(s,h){
-        return root.SolarPhysics.disabilityGlare(h,{azimuth:s.sunAzimuth,altitude:s.sunAltitude},
-            s.irradiance,s.occlusionRatio).normalizedPotential;
+        const sun={azimuth:s.sunAzimuth,altitude:s.sunAltitude},pitchDeg=s.roadPitch??s.sceneOcclusion?.pitch;
+        const value=angle=>root.SolarPhysics.disabilityGlare(h,sun,s.irradiance,s.occlusionRatio,
+            {pitchDeg:angle}).normalizedPotential;
+        // A downhill estimate alone cannot cancel a previously supported warning.
+        return (s.terrainTrial||s.sceneOcclusion?.terrainTrial)&&pitchDeg>0?Math.max(value(0),value(pitchDeg)):value(0);
     }
     // Examine the signed arc (including north crossings), not a fictitious
     // line through the junction. A U-turn with unknown turn side is ambiguous.

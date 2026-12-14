@@ -7,7 +7,7 @@
     const type='solarless-validation',schema=1;
     const n=(x,places=4)=>Number.isFinite(x)?Number(x.toFixed(places)):null;
     const time=value=>value==null?null:n(new Date(value).getTime(),0);
-    function prediction(s){
+    function prediction(s,details=true){
         if(!s)return null;
         const scene=s.sceneOcclusion;
         const ground=Object.hasOwn(s,'surface')?s.surface:scene?.surface;
@@ -15,7 +15,13 @@
         const model=s.irradiance?.model||null;
         return {geometryIndex:Number.isInteger(s.geometryIndex)?s.geometryIndex:undefined,
             risk,passAt:time(s.passTime),heading:n(s.heading),pitch:n(s.roadPitch??scene?.pitch),
-            ...(ground?{groundM:n(ground.z,2),groundSource:ground.source,gradeDeg:n(ground.pitch,2)}:{}),
+            ...(ground&&details?{groundM:n(ground.z,2),groundSource:ground.source,gradeDeg:n(ground.pitch,2),
+                gradeWindowM:n(ground.half*2,1),gradeQuality:ground.quality,gradeReason:ground.reason,
+                approachDeg:n(ground.approach,2),exitDeg:n(ground.exit,2),
+                horizonDeg:n(ground.horizon,2),nearHorizonDeg:n(ground.nearAngle,2),
+                rayAzimuth:n(ground.horizonAzimuth,2),rayComplete:ground.fullRay,eyeM:n(ground.eye,2),
+                blocker:ground.obstacle,blockerM:n(ground.obstacleDistance,1),peakM:n(ground.horizonDistance,1),
+                groundPair:ground.datum,rebasedBuildings:ground.pairedBuildings,legacyBuildings:ground.legacyBuildings}:{}),
             sunAltitude:n(s.sunAltitude),dni:n(s.irradiance?.dni,1),weather:model,
             occlusion,occlusionAt:time(s.occlusionAt),shade:s.shadeState||null,source:s.shadeSource||null,
             building:scene?.buildingBlocked??null,terrain:scene?.terrainBlocked??null,
@@ -27,7 +33,7 @@
         const count=Math.min(a.segments.length,limit);
         const lastIndex=a.segments[count-1]?.geometryIndex;
         const points=Number.isInteger(lastIndex)?Math.min(lastIndex+2,count+1024):count+1;
-        return {at,mode,segments:a.segments.slice(0,count).map(prediction),
+        return {at,mode,segments:a.segments.slice(0,count).map(s=>prediction(s,false)),
             coordinates:(a.coordinates||[]).slice(0,count?points:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
             truncated:a.segments.length>count||(a.coordinates?.length||0)>points};
     }
@@ -132,6 +138,13 @@
             medianPassOffsetSec:drift.length?n(drift[Math.floor(drift.length/2)]/1000,1):null,
             groundSamples:count(r=>r.valid&&Number.isFinite(r.live?.groundM)),
             gradeSamples:count(r=>r.valid&&Number.isFinite(r.live?.gradeDeg)),
+            terrain:{world:count(r=>r.valid&&['world12','world-context'].includes(r.live?.groundSource)),
+                road:count(r=>r.valid&&r.live?.groundSource==='road1'),deck:count(r=>r.valid&&r.live?.groundSource==='deck17'),
+                held:count(r=>r.valid&&r.live?.gradeQuality==='held'),
+                horizon:count(r=>r.valid&&Number.isFinite(r.live?.horizonDeg)),
+                paired:count(r=>r.valid&&Number.isFinite(r.live?.previousRisk)&&Number.isFinite(r.live?.trialRisk)),
+                thresholdChanges:count(r=>r.valid&&Number.isFinite(r.live?.previousRisk)&&Number.isFinite(r.live?.trialRisk)&&
+                    (r.live.previousRisk>.45)!==(r.live.trialRisk>.45))},
             planned:metrics(rows,'planned'),live:metrics(rows,'live'),guidance:metrics(rows,'guidance')};
     }
     // No free text, device identifiers, pixels, search history or destination names.

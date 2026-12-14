@@ -132,6 +132,8 @@ self.onmessage = function (e) {
     let { id, coordinates, startTimestamp, durationSec, timeLookup: timeLookupArr, scene, weatherProfile } = e.data;
     const input=e.data.lightInput;
     if(input?.elevationTiles&&!self.GradeTiles)try{importScripts('fflate.js','grade-tiles.js');}catch(_){}
+    if(input?.worldTiles&&!self.WorldTerrain)try{importScripts('fflate.js','world-terrain.js');}catch(_){}
+    if(input?.roadTiles&&!self.RoadTerrain)try{importScripts('fflate.js','road-terrain.js');}catch(_){}
     if(input?.localGrid&&!self.BrooklineGrid)try{importScripts('fflate.js','brookline-grid.js');}catch(_){}
     const light=input&&self.RoadLight?.prepare(input,scene,startTimestamp,getSunPosition);
     if(light){coordinates=light.coordinates;timeLookupArr=light.lookup;}
@@ -145,7 +147,7 @@ self.onmessage = function (e) {
         typeof self.SceneShadow.getSegmentOcclusion === 'function';
     const partialScene = !!scene && scene.precisionReady === false && scene.partial === true &&
         Number(scene.coverage && scene.coverage.coveredSegments || 0) > 0;
-    const useScene = !!scene && !!sceneApiAvailable && (scene.precisionReady !== false || partialScene);
+    const useScene = !!scene && !scene.terrainOnly && !!sceneApiAvailable && (scene.precisionReady !== false || partialScene);
     const analysisMode = !useScene ? 'heuristic' : (partialScene ? 'hybrid-scene' : 'scene');
 
     const n = coordinates.length;
@@ -223,7 +225,7 @@ self.onmessage = function (e) {
             ? self.SolarPhysics.normalizedDirectExposure(irradiance, 0)
             : calculateSolarUvIntensity(segSunPos.altitude);
         const heading = calculateBearing(p1[0], p1[1], p2[0], p2[1]);
-        const sceneResult = useScene && self.SceneShadow
+        const sceneResult = (useScene || (scene?.terrainOnly && light)) && self.SceneShadow
             ? light?.hits[i] || self.SceneShadow.getSegmentOcclusion(p1, p2, segSunPos, scene, i)
             : null;
         const estimatedShadePotential = estimateSegmentShade(p1, p2, segSunPos);
@@ -233,7 +235,7 @@ self.onmessage = function (e) {
         const confirmedOcclusion = sceneResult && Number.isFinite(sceneResult.occlusionRatio)
             ? Math.max(0, Math.min(1, Number(sceneResult.occlusionRatio)))
             : null;
-        const {glareRisk, peripheralGlare} = (sceneResult?.pitch && self.RoadLight?.glare(heading,segSunPos,irradiance,confirmedOcclusion,sceneResult.pitch)) || self.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
+        const {glareRisk, peripheralGlare} = (sceneResult?.pitch && self.RoadLight?.glare(heading,segSunPos,irradiance,confirmedOcclusion,sceneResult.pitch,sceneResult.terrainTrial)) || self.SolarPhysics?.drivingGlare?.(heading, segSunPos, irradiance, confirmedOcclusion)
             || {glareRisk:calculateSegmentGlare(heading, segSunPos, irradiance, confirmedOcclusion)};
         const directSolarExposure = self.SolarPhysics && typeof self.SolarPhysics.normalizedDirectExposure === 'function'
             ? self.SolarPhysics.normalizedDirectExposure(irradiance, confirmedOcclusion)

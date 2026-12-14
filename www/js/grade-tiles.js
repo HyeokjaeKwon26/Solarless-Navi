@@ -40,13 +40,14 @@
         const digest=new Uint8Array(await root.crypto.subtle.digest('SHA-256',body));
         return Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')===entry[1];
     }
-    async function load(key,signal){
-        const index=root.GradeIndex,entry=index.entries[key];
+    async function load(cell,signal,roads=false){
+        const index=roads?root.RoadTerrainIndex:root.GradeIndex,entry=index.entries[cell];
+        const key=(roads?'road:':'dem:')+cell;
         if(!entry||signal?.aborted)return;
         if(cache.has(key))return cache.get(key);
         if(pending.has(key))return pending.get(key);
         if(retry.get(key)>Date.now())return;
-        const id='3dep:'+entry[1],store=root.MapCache?.terrainStore?.();
+        const id=(roads?'road1:':'3dep:')+entry[1],store=root.MapCache?.terrainStore?.();
         const job=(async()=>{
             const prev=await store?.get(id);
             if(await verify(prev,entry))return new Uint8Array(prev);
@@ -54,23 +55,23 @@
             const ctrl=new AbortController(),stop=()=>ctrl.abort(),timeout=setTimeout(stop,5500);
             signal?.addEventListener('abort',stop,{once:true});
             try{
-                const url='https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/'+index.tag+'/dem-'+key+'.bin';
+                const url='https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/'+index.tag+(roads?'/road-':'/dem-')+cell+'.bin';
                 const res=await root.fetch(url,{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
                 if(!res.ok||Number(res.headers?.get('content-length'))>entry[0])throw Error('DEM response');
                 const body=await res.arrayBuffer();
                 if(!await verify(body,entry))throw Error('DEM checksum');
-                store?.put(id,body);
+                try{await store?.put(id,body);}catch{/* cache is optional */}
                 return new Uint8Array(body);
             }finally{clearTimeout(timeout);signal?.removeEventListener('abort',stop);}
         })().then(bytes=>{
-            if(bytes){cache.set(key,bytes);if(cache.size>6)cache.delete(cache.keys().next().value);}
+            if(bytes){cache.set(key,bytes);if(cache.size>10)cache.delete(cache.keys().next().value);}
             return bytes;
         }).catch(()=>{if(!signal?.aborted)retry.set(key,Date.now()+300000);}).finally(()=>pending.delete(key));
         pending.set(key,job);
         return job;
     }
     // Begin alongside the scene fetch. A slow terrain server must never hold up a route.
-    function preload(lines,signal){
+    function preload(lines,signal,roads=null){
         const tiles={};
         if(!root.GradeIndex||!root.crypto?.subtle||!root.Capacitor?.isNativePlatform?.()||
             root.navigator?.connection?.saveData||signal?.aborted)return tiles;
@@ -79,11 +80,26 @@
             const p=position(x,y);
             if(p&&keys.size<4)keys.add(p.key);
         }
-        const list=[...keys];
+        // Two concurrent requests shared by both layers. Alternate route starts so
+        // an earlier candidate cannot take the entire road budget for itself.
+        const extra=new Set(),index=root.RoadTerrainIndex;
+        if(roads&&index){
+            let budget=1800000;
+            const n=lines.reduce((max,l)=>Math.max(max,l.length),0);
+            for(let i=0;i<n&&extra.size<6;i++)for(const line of lines){
+                if(i>=line.length||extra.size>=6)continue;
+                const [lon,lat]=line[i],key=Math.floor((lon+72)*40+1e-10)+'-'+Math.floor((43-lat)*40+1e-10);
+                const size=index.entries[key]?.[0];
+                if(!extra.has(key)&&size>0&&size<=budget){extra.add(key);budget-=size;}
+            }
+        }
+        const list=[...keys].map(k=>[k,false]);
+        list.splice(1,0,...[...extra].slice(0,1).map(k=>[k,true]));
+        for(const k of [...extra].slice(1))list.push([k,true]);
         async function next(){
             while(list.length&&!signal?.aborted){
-                const key=list.shift(),bytes=await load(key,signal);
-                if(bytes)tiles[key]=bytes;
+                const [key,isRoad]=list.shift(),bytes=await load(key,signal,isRoad);
+                if(bytes)(isRoad?roads:tiles)[key]=bytes;
             }
         }
         for(let i=0;i<2;i++)next().catch(()=>{});
