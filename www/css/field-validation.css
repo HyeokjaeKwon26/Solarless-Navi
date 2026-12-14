@@ -28,6 +28,7 @@
 #field-status,#field-stats {padding:10px 12px;border-radius:12px;background:var(--drive-raised);font-variant-numeric:tabular-nums;font-weight:650;white-space:pre-line}
 #field-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.4em),1fr));gap:5px}
 #field-panel #field-message:empty {display:none}
+#field-panel #field-receipt {padding:12px;border-radius:12px;background:var(--drive-raised);white-space:pre-line;overflow-wrap:anywhere;line-height:1.45}
 #field-chip {order:-1;display:block;min-width:48px;min-height:48px;max-width:96px;padding:5px 8px;pointer-events:auto;
     border:2px solid white;border-radius:14px;box-shadow:0 2px 8px #07192340;background:#075e59;color:white;
     font-size:12px;line-height:1.2;font-weight:750;overflow-wrap:anywhere}

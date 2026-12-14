@@ -26,6 +26,14 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Environment;
+import android.provider.MediaStore;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 
 @CapacitorPlugin(name="FieldValidation", permissions={
@@ -152,33 +160,136 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
     @Override protected void handleOnPause() { stopSensors(); }
     @Override protected void handleOnDestroy() { stopSensors(); }
 
+    @Override public void load() {
+        // Also clean up after a picker was abandoned during process termination.
+        File cache = getContext().getCacheDir();
+        getBridge().execute(() -> ValidationZip.cleanCache(cache, System.currentTimeMillis()));
+    }
+
+    @PluginMethod public void exportOptions(PluginCall call) {
+        JSObject options = new JSObject();
+        options.put("downloads", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
+        call.resolve(options);
+    }
+
     @PluginMethod public void saveZip(PluginCall call) {
-        String data=call.getString("base64","");
-        if (!data.startsWith("UEsDB") || data.length()>12*1024*1024) {
+        // Capacitor serializes the full activity call twice in onSaveInstanceState.
+        // Remove the payload before launching any activity, even for small trips.
+        String data = call.getString("base64", "");
+        call.getData().remove("base64");
+        if (!data.startsWith("UEsDB") || data.length() > 12 * 1024 * 1024) {
             call.reject("INVALID_ARCHIVE"); return;
         }
-        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("application/zip");
-        i.putExtra(Intent.EXTRA_TITLE,"SolarLess-Validation-"+System.currentTimeMillis()+".zip");
-        startActivityForResult(call,i,"saveResult");
-    }
-    @ActivityCallback private void saveResult(PluginCall call, ActivityResult result) {
-        if (call==null) return;
-        JSObject response=new JSObject();
-        if(result.getResultCode()!=Activity.RESULT_OK || result.getData()==null || result.getData().getData()==null) {
-            response.put("saved",false);call.resolve(response);return;
+        ValidationZip zip;
+        try {
+            zip = new ValidationZip(Base64.decode(data, Base64.NO_WRAP));
+            if (zip.bytes.length != call.getInt("bytes", -1) || !zip.digest.equals(call.getString("sha256"))) {
+                call.reject("INVALID_ARCHIVE"); return;
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            call.reject("INVALID_ARCHIVE"); return;
         }
-        android.net.Uri target=result.getData().getData();
-        if (!"content".equals(target.getScheme())) { call.reject("INVALID_TARGET"); return; }
-        getBridge().execute(() -> {
+        String name = "SolarLess-Validation-" + System.currentTimeMillis() + ".zip";
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Boolean.TRUE.equals(call.getBoolean("picker"))) {
+            saveDownload(call, zip, name);
+            return;
+        }
+        File staging;
+        try {
+            staging = zip.stage(getContext().getCacheDir());
+        } catch (IOException | RuntimeException e) {
+            call.reject("STAGE_FAILED"); return;
+        }
+        call.getData().put("staged", staging.getName());
+        call.getData().put("filename", name);
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        getActivity().runOnUiThread(() -> {
             try {
-                try (OutputStream stream=getContext().getContentResolver().openOutputStream(target,"wt")) {
-                    if (stream==null) throw new java.io.IOException();
-                    stream.write(Base64.decode(call.getString("base64",""),Base64.NO_WRAP));
-                }
-                response.put("saved",true);call.resolve(response);
-            } catch (Exception e) { call.reject("SAVE_FAILED"); }
+                startActivityForResult(call, intent, "saveResult");
+            } catch (RuntimeException e) {
+                staging.delete();
+                call.reject("PICKER_FAILED");
+            }
         });
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private void saveDownload(PluginCall call, ValidationZip zip, String name) {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/SolarLess");
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri target;
+        try {
+            target = getContext().getContentResolver().insert(
+                MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        } catch (RuntimeException e) {
+            call.reject("DOWNLOAD_UNAVAILABLE"); return;
+        }
+        if (target == null) { call.reject("DOWNLOAD_UNAVAILABLE"); return; }
+        writeZip(call, zip, target, true, name);
+    }
+
+    @ActivityCallback private void saveResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        getBridge().execute(() -> {
+            File staging = null;
+            try {
+                staging = ValidationZip.staged(getContext().getCacheDir(), call.getString("staged", ""));
+                if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                    JSObject response = new JSObject();
+                    response.put("saved", false);
+                    call.resolve(response); return;
+                }
+                Uri target = result.getData().getData();
+                if (target == null || !"content".equals(target.getScheme())) {
+                    call.reject("INVALID_TARGET"); return;
+                }
+                ValidationZip zip = ValidationZip.restore(staging, call.getString("sha256"));
+                writeZip(call, zip, target, false, call.getString("filename"));
+            } catch (IOException | RuntimeException e) {
+                call.reject("STAGE_FAILED");
+            } finally {
+                if (staging != null) staging.delete();
+            }
+        });
+    }
+
+    private void writeZip(PluginCall call, ValidationZip zip, Uri target, boolean pending, String name) {
+        ContentResolver resolver = getContext().getContentResolver();
+        try {
+            zip.save(new ValidationZip.Destination() {
+                @Override public OutputStream write() throws IOException {
+                    return resolver.openOutputStream(target, pending ? "w" : "wt");
+                }
+                @Override public InputStream read() throws IOException {
+                    return resolver.openInputStream(target);
+                }
+                @Override public void publish() throws IOException {
+                    if (pending && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ContentValues ready = new ContentValues();
+                        ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        if (resolver.update(target, ready, null, null) != 1) throw new IOException("Cannot publish");
+                    }
+                }
+                @Override public void discardPending() {
+                    // Never delete any user-selected document, only our own new, unpublished row.
+                    if (pending) resolver.delete(target, null, null);
+                }
+            });
+        } catch (IOException | RuntimeException e) {
+            call.reject("ZIP_NOT_VERIFIED"); return;
+        }
+        JSObject response = new JSObject();
+        response.put("saved", true);
+        response.put("verified", true);
+        response.put("bytes", zip.bytes.length);
+        response.put("sha256", zip.digest);
+        if (pending) response.put("name", name);
+        call.resolve(response);
     }
 }

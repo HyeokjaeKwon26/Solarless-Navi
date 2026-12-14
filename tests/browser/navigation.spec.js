@@ -4394,7 +4394,11 @@ test('field validation records a real navigation session, labels and exports onl
                     image:camera?{at:Date.now(),centerBright:.15,brightFraction:.1,meanY:134}:undefined};
             },
             stop:async()=>{sense.stops++;},
-            saveZip:async({base64})=>{sense.exports.push(base64);return {saved:true};}
+            exportOptions:async()=>({downloads:true}),
+            saveZip:async({base64,bytes,sha256,picker})=>{
+                sense.exports.push({base64,bytes,sha256,picker});
+                return {saved:true,verified:true,bytes,sha256,name:picker?undefined:'SolarLess-Validation-123.zip'};
+            }
         }}};
     });
     await unlockValidation(page);
@@ -4416,14 +4420,19 @@ test('field validation records a real navigation session, labels and exports onl
     await page.locator('#field-yes').click();
     await expect(page.locator('#field-message')).toContainText('Observation saved');
     await page.locator('#field-export').click();
-    await expect(page.locator('#field-message')).toContainText('ZIP saved');
+    await expect(page.locator('#field-receipt')).toContainText('ZIP saved and verified');
+    await expect(page.locator('#field-receipt')).toContainText('Download/SolarLess/SolarLess-Validation-123.zip');
     await page.locator('#field-precise').check();
-    await page.locator('#field-export').click();
+    await page.locator('#field-choose').click();
     await expect.poll(()=>page.evaluate(()=>sense.exports.length)).toBe(2);
     const {exports,reads,stops}=await page.evaluate(()=>sense);
     expect(stops).toBeGreaterThan(0);expect(reads).toBeGreaterThan(1);
-    const [minimal,full]=exports.map(data=>{
-        const files=require('fflate').unzipSync(Buffer.from(data,'base64'));
+    expect(exports.map(e=>e.picker)).toEqual([false,true]);
+    const [minimal,full]=exports.map(({base64,bytes,sha256})=>{
+        const data=Buffer.from(base64,'base64');
+        expect(data.length).toBe(bytes);
+        expect(require('node:crypto').createHash('sha256').update(data).digest('hex')).toBe(sha256);
+        const files=require('fflate').unzipSync(data);
         expect(Object.keys(files).sort()).toEqual(['routes.json','samples.json','session.json','timeline.csv']);
         return ['session','routes','samples'].map(k=>JSON.parse(Buffer.from(files[k+'.json']).toString()));
     });
@@ -4651,5 +4660,84 @@ test('field validation retains time-only marks, debounces taps, preserves checkp
     });
     expect(data).toEqual({statuses:['inactive','time-only','duplicate','saved','time-only','time-only','inactive','time-only'],
         marks:[null,9,null,null,null],labels:[9],age:120});
+    expect(state.errors).toEqual([]);
+});
+
+test('failed, cancelled and retried ZIP exports preserve pre-update drives and live marks',async({page})=>{
+    test.setTimeout(60000);
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.goto('./');
+    await unlockValidation(page);
+    const original=await page.evaluate(async()=>{
+        const j=FieldJournal,now=Date.now;
+        const id=window.protectedId=now()-200000;
+        Date.now=()=>id;
+        j.begin(null,'free');
+        for(let i=0;i<3;i++){
+            Date.now=()=>id+i*4000;
+            j.sample({at:Date.now(),lat:42,lng:-71,accuracy:5,speed:32,heading:42,route:null});
+            await j.markGlare();
+        }
+        j.finish('stopped');Date.now=now;
+        const [item]=await j.list();
+        const db=await new Promise(resolve=>{
+            const request=indexedDB.open('solarless-field-1',1);
+            request.onsuccess=()=>resolve(request.result);
+        });
+        const write=db.transaction('trips','readwrite');
+        write.objectStore('trips').put({...item,code:77,version:'1.3.73'});
+        await new Promise((resolve,reject)=>{write.oncomplete=resolve;write.onabort=reject;});db.close();
+        const before=await j.load(id);
+        for(let i=1;i<=7;i++){
+            Date.now=()=>id+i*10000;
+            j.begin(null,'free');j.finish('stopped');
+        }
+        Date.now=now;
+        return {before,total:(await j.list()).length};
+    });
+    expect(original.before.trip.marks).toHaveLength(3);
+    expect(original.total).toBe(6);
+    await page.reload();
+    await page.evaluate(()=>{
+        window.Capacitor={Plugins:{FieldValidation:{
+            exportOptions:async()=>({downloads:true}),
+            saveZip:async ({bytes,sha256,picker})=>{
+                const result={saved:true,bytes,sha256,verified:true};
+                switch(window.fault){
+                    case 'rejected': throw Error('ZIP_NOT_VERIFIED');
+                    case 'cancel': return {saved:false};
+                    case 'empty': return {...result,bytes:0};
+                    case 'mismatch': return {...result,sha256:'wrong'};
+                    case 'unverified': return {saved:true};
+                    case 'delayed': return new Promise(r=>window.completeExport=()=>r(result));
+                    default: throw Error('unexpected call');
+                }
+            }
+        }}};
+    });
+    await page.setViewportSize({width:320,height:640});
+    await validationPanel(page);await page.locator('#field-open').click();
+    const trips=page.locator('#field-trips');
+    await trips.selectOption(String(original.before.trip.started));
+    await expect(trips.locator('option:checked')).toContainText('Protected');
+    await expect(page.locator('#field-mark-title')).toContainText('Live marks · 3');
+    const save=page.locator('#field-export'),receipt=page.locator('#field-receipt');
+    for(const fault of ['rejected','empty','mismatch','unverified','cancel','delayed']){
+        await page.evaluate(v=>window.fault=v,fault);
+        await page.locator('#field-precise').check();
+        await save.click();
+        if(fault==='delayed'){
+            await expect(page.locator('#field-delete')).toBeDisabled();
+            await expect(page.locator('#field-choose')).toBeDisabled();
+            await expect(trips).toBeDisabled();
+            await page.waitForFunction(()=>typeof window.completeExport==='function');
+            await page.evaluate(()=>window.completeExport());
+        }
+        await expect(receipt).toContainText(fault==='cancel'?'Save cancelled':fault==='delayed'?'ZIP saved and verified':'could not be verified');
+        await expect(page.locator('#field-precise')).not.toBeChecked();
+        await expect(save).toBeEnabled();
+        expect(await page.evaluate(id=>FieldJournal.load(id),original.before.trip.started)).toEqual(original.before);
+    }
+    expect(await page.locator('#field-panel').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
     expect(state.errors).toEqual([]);
 });
