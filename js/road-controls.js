@@ -18,7 +18,8 @@
         if(kind==='stop'&&country==='JP')return ko?'일시정지 · 止まれ':'Stop · 止まれ';
         return labels[kind]?.[ko?0:1]||'';
     }
-    const grid=new Map(), jobs=new Map();
+    const grid=new Map(), jobs=new Map(), routeCache=new WeakMap();
+    let revision=0;
     const cell=(x,y)=>Math.floor(x*2)+'_'+Math.floor(y*2);
     const bucket=(x,y)=>x*200000+y;
     function register(key,rows){
@@ -28,7 +29,7 @@
             if(!map.has(id))map.set(id,[]);
             map.get(id).push(row);
         }
-        grid.set(key,map);
+        grid.set(key,map);revision++;
         if(grid.size>10)grid.delete(grid.keys().next().value);
     }
     async function read(key,signal){
@@ -120,5 +121,44 @@
         if(!h||h.at-m>Math.min(300,Math.max(95,speed*3)))return null;
         return {...h,distance:h.at-m};
     }
-    return {kinds,label,preload,register,match,plan,ahead};
+    // Cells may finish loading after the route selection deadline. Only refresh
+    // visual/approach evidence, leaving the chosen route's cost and ETA intact.
+    function onRoute(route) {
+        if (!route) return [];
+        const line=route.analyzed?.coordinates;
+        const old=routeCache.get(route);
+        if (old && old.line===line && old.version===revision && old.source===route.controls) return old.items;
+        const items=[...(route.controls||[])];
+        const ids=new Set(items.map(identity));
+        for(const hit of match(line)) if(!ids.has(identity(hit))) items.push(hit);
+        items.sort((a,b)=>a.at-b.at);
+        routeCache.set(route,{line,version:revision,source:route.controls,items});
+        return items;
+    }
+    function identity(h) {
+        return h.kind+':'+h.lon.toFixed(5)+':'+h.lat.toFixed(5);
+    }
+    const sign=h=>['signal','stop','all'].includes(h.kind);
+    function pins(items,progress,cue) {
+        const list=Number.isFinite(progress)?items.filter(h=>sign(h)&&h.at>=progress):[];
+        if(cue && !list.some(h=>identity(h)===identity(cue))) list.push(cue);
+        return list;
+    }
+    function icon(kind){
+        if(kind==='signal')return '<span class="signal-housing"><i></i><i></i><i></i></span>';
+        if(kind==='stop'||kind==='all')return '<span class="stop-face">STOP</span>';
+        return ({yield:'▽',rail:'×',bump:'⌒',round:'↻'})[kind]||'!';
+    }
+    // Both map engines keep DOM markers only for visible parts of the route.
+    function sync(markers,list,inside,create){
+        const seen=new Set();
+        for(const h of list){
+            if(!inside(h))continue;
+            const id=identity(h);
+            seen.add(id);
+            if(!markers.has(id))markers.set(id,create(h,icon(h.kind)));
+        }
+        for(const [id,marker] of markers)if(!seen.has(id)){marker.remove();markers.delete(id);}
+    }
+    return {kinds,label,preload,register,match,plan,ahead,onRoute,sign,pins,icon,sync};
 });

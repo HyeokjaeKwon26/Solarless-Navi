@@ -205,24 +205,50 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
     expect(state.errors).toEqual([]);
 });
 
-test('directional road cue follows the active route and clears with unreliable GPS',async({page})=>{
+test('directional road cue includes distant signals and STOP without distance badges, clears on GPS loss',async({page})=>{
     const state=await fixtures(page,{holdWatchFix:true});
     await captureJourneyControls(page);
     await page.goto('./');
-    await page.evaluate(()=>RoadControls.register('-143_84',[[-71069750,42360500,0,20]]));
+    await page.evaluate(()=>RoadControls.register('-143_84',[[-71069750,42360500,0,20],[-71068000,42364000,0,20],[-71067000,42366000,1,20]]));
     await selectDestination(page,'Alpha');
     await page.locator('#btn-map-start-nav').click();
     await establishMapFix(page);
     await expect.poll(()=>page.evaluate(()=>{
         testGps.emit({heading:20,speed:0});
-        return document.getElementById('road-control-hud').textContent;
-    })).toContain('Signal');
+        return journeyTestApi.state().route.controls.length;
+    })).toBe(3);
     const badge=page.locator('#road-control-hud');
-    await expect(badge).toBeVisible();
-    await expect(page.locator('#map .road-control-pin.kind-signal')).toHaveCount(1);
-    await page.evaluate(()=>testGps.emit({accuracy:180}));
     await expect(badge).toBeHidden();
+    await expect(page.locator('#map .kind-signal .signal-housing').first()).toBeVisible();
+    const colors=await page.locator('#map .kind-signal .signal-housing').first().locator('i').evaluateAll(els=>els.map(e=>getComputedStyle(e).backgroundColor));
+    expect(colors).toEqual(['rgb(255, 72, 77)','rgb(255, 206, 41)','rgb(51, 223, 130)']);
+    await page.evaluate(()=>testGps.emit({accuracy:180}));
     await expect(page.locator('#map .road-control-pin')).toHaveCount(0);
+    expect(state.errors).toEqual([]);
+});
+
+test('rotary header reflects circulation and exit while 3D shows the approach beyond the first signal',async({page})=>{
+    const state=await fixtures(page,{pitched:true,nearTurns:true,rotary:true,holdWatchFix:true});
+    await captureDrivingMap(page);await captureJourneyControls(page);await page.goto('./');
+    await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    await expect(page.locator('#banner-turn-icon [data-flow="ccw"]')).toBeVisible();
+    await expect(page.locator('#banner-desc')).toHaveText('Roundabout · exit 2');
+    await page.evaluate(()=>{
+        RoadControls.register('-143_84',[[-71069750,42360500,0,20],[-71068000,42364000,0,20],[-71067000,42366000,1,20]]);
+        testGps.emit({heading:20,speed:0});
+    });
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:20,speed:0});return drivingTestState.controls?.length;})).toBe(3);
+    await page.evaluate(()=>{
+        drivingTestMap.fire('dragstart');
+        drivingTestMap.jumpTo({center:[-71.068,42.364],zoom:14,pitch:0,padding:{top:0,left:0,bottom:0,right:0}});
+    });
+    await expect(page.locator('#driving-map .kind-signal')).toHaveCount(2);
+    await expect(page.locator('#driving-map .kind-stop')).toHaveText('STOP');
+    await expect(page.locator('#road-control-hud')).toBeHidden();
+    await page.evaluate(()=>testGps.emit({accuracy:180}));
+    await expect(page.locator('#driving-map .road-control-pin')).toHaveCount(0);
     expect(state.errors).toEqual([]);
 });
 
@@ -891,7 +917,7 @@ const style = {
     ]
 };
 
-async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, initialSpeed = pitched ? 0 : 12, nearTurns = false, junctionExample = false, everydaySettings = false, coldHeading = false } = {}) {
+async function fixtures(page, { brokenMap = false, holdBravo = false, chained = false, initialAccuracy = 5, holdWatchFix = false, pitched = false, initialSpeed = pitched ? 0 : 12, nearTurns = false, rotary = false, junctionExample = false, everydaySettings = false, coldHeading = false } = {}) {
     const state = { routes: [], errors: [], releaseBravo: null, bravoFinished: false };
     page.on('pageerror', error => state.errors.push(error.stack || error.message));
     page.on('dialog', dialog => dialog.accept().catch(error => {
@@ -986,7 +1012,8 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
                         maneuver: { type: 'depart', location: start, bearing_after: 45 }, intersections: [] },
                     { name: coldHeading?'Boylston Street':'Fixture Road', ref:coldHeading?'MA 9':'', exits: coldHeading?'':'7', destinations: 'Downtown', distance: chained ? (nearTurns ? 180 : 240) : 1800, duration: chained ? 30 : 225, mode: 'driving',
                         geometry: { type: 'LineString', coordinates: coordinates.slice(10) },
-                        maneuver: { type: 'turn', modifier: 'slight right', location: coordinates[nearTurns ? 2 : 10], bearing_after: 45 },
+                        driving_side: 'right',
+                        maneuver: { type: rotary?'rotary':'turn', exit:rotary?2:undefined, modifier: 'slight right', location: coordinates[nearTurns ? 2 : 10], bearing_after: 45 },
                         intersections: [{ location: coordinates[10], lanes: [{ valid: false, indications:['left'] }, { valid: true, indications:['straight','slight right'] }, { valid: true, indications:['slight right'] }] }] },
                     ...(chained ? [{ name: 'Second Street', distance: 1560, duration: 195, mode: 'driving',
                         geometry: { type: 'LineString', coordinates: coordinates.slice(14) },
@@ -2293,6 +2320,38 @@ async function startTilted(page,options={}){
     try{await expect(page.locator('#driving-map')).toHaveClass(/ready/);}catch(e){console.log(await page.evaluate(()=>({...drivingTestState,segments:drivingTestState?.segments?.length,failed:drivingTestController.failed()})));throw e;}
     await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);return state;
 }
+
+test('last approach fits the turn before the pin and recovers close zoom as distance falls',async({page})=>{
+    const state=await startTilted(page,{holdWatchFix:true});
+    const samples=await page.evaluate(()=>{
+        const base={...drivingTestState,autoZoom:true,panning:false,reducedMotion:true,heading:0,bearing:0,
+            speed:25,reliable:true,model:null,details:{...drivingTestState.details,arrival:true}};
+        const [x,y]=base.position, dir=m=>[x,y+m/111195];
+        const end=[x+.002,dir(35)[1]];
+        const clock=Date.now;
+        let time=clock();
+        Date.now=()=>time;
+        const sample=(position,remaining,maneuver=null,autoZoom=true)=>{
+            time+=1000;
+            drivingTestController.update({...base,position,remaining,end,destination:end,maneuver,autoZoom});
+            return {zoom:drivingTestMap.getZoom(),pitch:drivingTestMap.getPitch()};
+        };
+        const first=sample(dir(-120),320,{type:'turn',distanceFromCar:155,location:dir(35)});
+        const turn=sample(dir(0),200,{type:'turn',distanceFromCar:35,location:dir(35)});
+        base.bearing=90;
+        const far=sample(dir(35),165);
+        const near=sample([x+.0013,dir(35)[1]],57,{type:'arrive',distanceFromCar:57});
+        const manual=sample(dir(35),165,null,false);
+        Date.now=clock;
+        return {first,turn,far,near,manual};
+    });
+    expect(samples.turn.zoom).toBeGreaterThan(17.4);
+    expect(samples.near.zoom).toBeGreaterThan(samples.far.zoom);
+    expect(samples.near.zoom).toBeGreaterThan(18);
+    expect(samples.near.pitch).toBeLessThan(30);
+    expect(samples.manual.zoom).toBe(samples.near.zoom);
+    expect(state.errors).toEqual([]);
+});
 
 async function expectFollowVehicle(page, selector) {
     await expect.poll(() => page.evaluate(sel => {

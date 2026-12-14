@@ -239,6 +239,24 @@
         const complex = complexTurn(maneuver);
         return { preview: clamp(speed * (complex ? 30 : 25), 250, complex ? 1200 : 1000), prepare: clamp(speed * (complex ? 14 : 10), 90, complex ? 450 : 400), execute: clamp(speed * 2, 20, 60) };
     }
+    // The modifier describes the exit relative to the approach, not circulation.
+    function clockwise(turn, country) {
+        if (turn?.drivingSide === 'left' || turn?.drivingSide === 'right') return turn.drivingSide === 'left';
+        const path = turn?.circleShape || [];
+        let bend = 0, last;
+        for (let i = 1; i < path.length; i++) {
+            const [x,y] = path[i-1], [u,v] = path[i];
+            if (distance(path[i-1], path[i]) < 1) continue;
+            const bearing = Math.atan2((u-x)*Math.cos(y*rad), v-y)/rad;
+            if (last !== undefined) {
+                const delta = (bearing-last+540)%360-180;
+                if (Math.abs(delta) < 105) bend += delta;
+            }
+            last = bearing;
+        }
+        if (Math.abs(bend) >= 35) return bend > 0;
+        return /^(GB|UK|IE|JP|AU|NZ|ZA|IN|SG|MY|TH|ID|HK|MO|CY|MT|PK|BD|LK|KE|TZ|UG|ZM|ZW|BW|NA|MU|JM|TT|NP|BT|BN|FJ)$/i.test(country || '');
+    }
     function complexTurn(m) { return !!(m.lanes || /ramp|fork|roundabout|rotary/.test(m.type || '') || m.following?.distanceAfter <= 180); }
     function laneArrows(indications) {
         const arrows = {straight:'↑','slight left':'↖',left:'←','sharp left':'↙','slight right':'↗',right:'→','sharp right':'↘',uturn:'↶'};
@@ -302,7 +320,9 @@
         const road=String(m.name||m.ref||'').split(';')[0].trim(), sign=String(m.destinations||'').split(';')[0].trim();
         const verb=right?'우회전': '좌회전';
         let basic,prepare,pass,lane;
-        if(/roundabout|rotary/.test(m.type)){
+        if(/^exit (roundabout|rotary)$/.test(m.type)){
+            basic=pick('회전교차로에서 나가세요.','Exit the roundabout.');
+        }else if(/roundabout|rotary/.test(m.type)){
             basic=m.exit?pick(`회전교차로에서 ${m.exit}번째 출구로 나가세요.`,`At the roundabout, take exit ${m.exit}.`):pick('회전교차로로 진입하세요.','Enter the roundabout.');
         }else if(m.modifier==='uturn'){
             basic=pick('유턴하세요.','Make a U-turn.');
@@ -355,5 +375,5 @@
         }
         return text;
     }
-    return { SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
+    return { SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, clockwise, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
 });

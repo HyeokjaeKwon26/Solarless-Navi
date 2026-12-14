@@ -1377,8 +1377,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const prior=followFrame;
         if(view.visible) followFrame=DrivingView.followFrame(view,wrapper.height,prior,performance.now());
         view.frame=followFrame;
-        view.control=reliable&&isLiveNavActive?roadCue:null;
-        if(!reliable&&roadCue)showRoadCue(null);
+        view.controls=reliable&&isLiveNavActive&&!isPipMode?roadPins:null;
+        if(!view.controls&&(roadCue||roadPins.length))showRoadCue(null);
         drivingView.update(view);
         updateFlatArrows(view);
         if(renderingFlat!==true && !drivingView.active() && !view.panning && view.visible && view.live && currentSmoothLat!==null &&
@@ -1991,9 +1991,24 @@ document.addEventListener('DOMContentLoaded', () => {
         return svg('<path class="fork-neutral" d="M32 54V43Q32 35 27.5 29L14 11M32 43Q32 35 36.5 29L50 11M12 23L14 11L26 12.5M52 23L50 11L38 12.5"/>');
     }
 
+    function bannerAction(turn, ko) {
+        if (/^exit (roundabout|rotary)$/.test(turn.type)) return ko?'회전교차로 진출':'Exit roundabout';
+        if (!/roundabout|rotary/.test(turn.type)) return TTSVoice.getManeuverText(turn.type, turn.modifier);
+        const n=Number(turn.exit);
+        return Number.isInteger(n)&&n>0
+            ? (ko?'회전교차로 '+n+'번째 출구':'Roundabout · exit '+n)
+            : (ko?'회전교차로':'Roundabout');
+    }
+
     function getManeuverIcon(type, modifier, turn) {
         if (type === 'arrive') return '<i class="fa-solid fa-flag-checkered"></i>';
-        if (type === 'roundabout' || type === 'rotary') return '<i class="fa-solid fa-rotate-right"></i>';
+        if (/^(roundabout|rotary|roundabout turn)$/.test(type)) {
+            const cw=NavigationGuidance.clockwise(turn,currentCountryCode||currentCountry);
+            // Enter from below. In screen coordinates a decreasing arc goes up the right side.
+            return '<svg class="maneuver-icon circle-arrow" data-flow="'+(cw?'cw':'ccw')+
+                '" viewBox="0 0 64 64" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
+                '<g transform="'+(cw?'translate(64 0) scale(-1 1)':'')+'"><path d="M32 59V48A19 19 0 1 0 13 29M5 21L13 30L22 21"/></g></svg>';
+        }
         if (type === 'merge') return '<i class="fa-solid fa-code-merge"></i>';
         const normalizedModifier = String(modifier || '').trim().toLowerCase();
         if (type === 'fork') return forkIcon(normalizedModifier,turn);
@@ -2148,6 +2163,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const laneElement = document.getElementById('banner-lanes');
         const camera = JourneyPolicy.camera(nextManeuver, lastNavigationSpeedKmh);
         if(!camera.close&&drivingFocus&&autoZoomToggle.checked)camera.zoom=driveBand==='fast'?15:driveBand==='city'?17:16;
+        const approachingEnd=isLiveNavActive&&!isFreeDriveMode&&DrivingView.finalApproach({
+            maneuver:nextManeuver,reliable:matched?.isSnapped&&!signalUncertain()&&!offRouteEvidence.confirmed,
+            end:selectedRouteObj?.analyzed?.coordinates?.at(-1),remaining:matched?.remainingMeters,
+            speed:lastNavigationSpeedKmh,autoZoom:true
+        });
+        if(approachingEnd)camera.zoom=matched.remainingMeters<=115?19:18;
         const junction=JunctionPresentation.present(nextManeuver,lastNavigationSpeedKmh,isKo);
         delete banner.dataset.hold;
         banner.removeAttribute('data-reacquiring');
@@ -2161,7 +2182,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const showRoad=camera.close||(nextManeuver?.type!=='arrive'&&nextManeuver?.distanceFromCar<=500);
         roadElement.textContent=showRoad?JunctionPresentation.road(nextManeuver,!sign.hidden,isKo):'';
         roadElement.hidden=!roadElement.textContent;
-        if (isLiveNavActive && !drivingView?.active() && !isUserMapPanning && !isPipMode && autoZoomToggle.checked && map && Date.now() - lastJunctionZoom >= 5000) {
+        if (isLiveNavActive && !drivingView?.active() && !isUserMapPanning && !isPipMode && autoZoomToggle.checked && map && Date.now() - lastJunctionZoom >= (approachingEnd||camera.close?1000:5000)) {
             lastJunctionZoom = Date.now();
             if (map.getZoom() !== camera.zoom) map.setZoom(camera.zoom, { animate: false });
         }
@@ -2174,11 +2195,12 @@ document.addEventListener('DOMContentLoaded', () => {
             followingElement.className = 'banner-following';
             laneElement.after(followingElement);
         }
-        const following = junction.following;
+        const following = /roundabout|rotary/.test(nextManeuver?.type) && /^exit (roundabout|rotary)$/.test(junction.following?.type)
+            ? null : junction.following;
         followingElement.hidden = !following || following.distanceAfter > 300;
         followingElement.textContent = followingElement.hidden ? '' : (isKo
-            ? `이어서 ${NavigationUnits.distance(following.distanceAfter)} 후 ${TTSVoice.getManeuverText(following.type, following.modifier)} · ${NavigationGuidance.shortRoad(following, true)}`
-            : `Then in ${NavigationUnits.distance(following.distanceAfter)}, ${TTSVoice.getManeuverText(following.type, following.modifier)} · ${NavigationGuidance.shortRoad(following, false)}`);
+            ? `이어서 ${NavigationUnits.distance(following.distanceAfter)} 후 ${bannerAction(following,isKo)} · ${NavigationGuidance.shortRoad(following, true)}`
+            : `Then in ${NavigationUnits.distance(following.distanceAfter)}, ${bannerAction(following,isKo)} · ${NavigationGuidance.shortRoad(following, false)}`);
         if(!followingElement.hidden){
             const words=document.createElement('span');words.textContent=followingElement.textContent;
             const icon=document.createElement('span');icon.className='banner-following-icon';icon.setAttribute('aria-hidden','true');
@@ -2222,7 +2244,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (bannerDist) bannerDist.innerText = distPrefix;
 
             // Turn instruction text
-            const turnText = TTSVoice.getManeuverText(nextManeuver.type, nextManeuver.modifier);
+            const turnText = bannerAction(nextManeuver,isKo);
             const roadName = !sign.hidden?JunctionPresentation.road(nextManeuver,true,isKo):NavigationGuidance.roadLabel(nextManeuver, isKo);
 
             let descText;
@@ -2260,8 +2282,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('sum-dist')?.innerText || '--'
             );
         } else {
-            // No upcoming maneuver or arrived — show glare/safe status
-            const formattedDist = '—';
+            const formattedDist = approachingEnd ? NavigationUnits.distance(matched.remainingMeters) : '—';
             if (bannerDist) bannerDist.innerText = formattedDist;
 
             if (glareRisk > 0.45) {
@@ -2271,9 +2292,10 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 if (bannerDesc) bannerDesc.innerText = liveGlareAssessment.uncertain&&AlertSettings.allows('glare','visual')
                     ? (isKo ? '눈부심 가능 · 차폐/기상 미확인' : 'Possible glare · shade/weather unverified')
+                    : approachingEnd ? (isKo?'목적지 부근':'Near destination')
                     : (isKo ? '전방 도로를 확인하세요' : 'Observe the road ahead');
                 banner.classList.remove('hazard');
-                if (bannerIcon) bannerIcon.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+                if (bannerIcon) bannerIcon.innerHTML = approachingEnd ? getManeuverIcon('arrive') : '<i class="fa-solid fa-arrow-up"></i>';
             }
             updatePipHud(
                 bannerDesc ? bannerDesc.innerText : '--',
@@ -4618,7 +4640,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay);
         if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
         if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
-        setDistanceLabel(distanceEl, remainingMeters+(itinerary?.meters||0), true);
+        const tripMeters=remainingMeters+(itinerary?.meters||0);
+        setDistanceLabel(distanceEl,tripMeters,tripMeters>=161);
         // Avoid the ambiguous single-letter "m", which is normally read as
         // metres in a driving HUD. Korean uses its full minute unit as well.
         if (durationEl) durationEl.innerText = window.RouteState && typeof RouteState.formatRemainingDuration === 'function'
@@ -6133,33 +6156,43 @@ document.addEventListener('DOMContentLoaded', () => {
             name:street?.name, ref:street?.ref, routeKey:selectedRouteObj.id || verifiedRouteRequestKey};
     }
 
-    let roadCue=null,controlMarker=null,nearbyControls=[],lastControlAt=0;
-    const spokenControls=new Set();
-    function showRoadCue(cue){
+    let roadCue=null,roadPins=[],nearbyControls=[],lastControlAt=0;
+    const spokenControls=new Set(),flatControlMarkers=new Map();
+    let pinMap=null;
+    function drawFlatControls(){
+        const bounds=roadPins.length&&map?.getBounds().pad(.15);
+        RoadControls.sync(flatControlMarkers,roadPins,h=>bounds.contains([h.lat,h.lon]),(h,symbol)=>{
+            const icon=L.divIcon({className:'control-anchor',
+                html:'<span class="road-control-pin kind-'+h.kind+'">'+symbol+'</span>',
+                iconSize:[0,0],iconAnchor:[0,0]});
+            return L.marker([h.lat,h.lon],{icon,interactive:false,keyboard:false,zIndexOffset:-100}).addTo(map);
+        });
+    }
+    function showRoadCue(cue,items=[],progress){
         const box=document.getElementById('road-control-hud');
+        const visual=AlertSettings.allows('road','visual');
+        roadCue=visual?cue:null;
+        roadPins=visual?RoadControls.pins(items,progress,roadCue):[];
+        if(pinMap!==map&&map){
+            pinMap?.off('moveend',drawFlatControls);
+            pinMap=map;
+            map.on('moveend',drawFlatControls);
+        }
+        drawFlatControls();
         if(!box)return;
-        roadCue=cue&&AlertSettings.allows('road','visual')?cue:null;
-        box.hidden=!roadCue;
-        if(!roadCue){controlMarker?.remove();controlMarker=null;return;}
+        box.hidden=!roadCue||RoadControls.sign(roadCue);
+        if(box.hidden){box.textContent='';return;}
         const ko=I18n.getLanguage().startsWith('ko');
         const name=RoadControls.label(cue.kind,ko,(currentCountryCode||currentCountry).toUpperCase());
         const meter=NavigationUnits.distance(Math.max(5,Math.round(cue.distance/5)*5));
         box.dataset.kind=cue.kind;
         box.textContent=name+' · '+meter;
-        cue.symbol=({signal:'⋮',stop:'STOP',all:'STOP',yield:'▽',rail:'×',bump:'⌒',round:'↻'})[cue.kind]||'!';
-        if(controlMarker?.controlId!==cue.id){
-            controlMarker?.remove();controlMarker=null;
-            if(map&&window.L?.divIcon){
-                const icon=L.divIcon({className:'road-control-pin kind-'+cue.kind,html:cue.symbol,iconSize:[26,26],iconAnchor:[13,34]});
-                controlMarker=L.marker([cue.lat,cue.lon],{icon,interactive:false,keyboard:false,zIndexOffset:-100}).addTo(map);
-                controlMarker.controlId=cue.id;
-            }
-        }
     }
     function approachControls(lat,lng,heading,speed,snap,at){
         if(!isLiveNavActive||isPipMode||signalUncertain()||liveDestinationBackup||offRouteRecoveryController||
             (!isFreeDriveMode&&(!snap?.isSnapped||offRouteEvidence.confirmed)))return showRoadCue(null);
-        let cue=isFreeDriveMode?null:RoadControls.ahead(selectedRouteObj?.controls,snap.progressMeters,speed);
+        const items=isFreeDriveMode?[]:RoadControls.onRoute(selectedRouteObj);
+        let cue=isFreeDriveMode?null:RoadControls.ahead(items,snap.progressMeters,speed);
         if(!cue&&Number.isFinite(heading)){
             let best=105;
             for(const h of nearbyControls){
@@ -6171,7 +6204,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         if(cue)cue.id=cue.kind+':'+cue.lat.toFixed(5)+':'+cue.lon.toFixed(5);
-        showRoadCue(cue);
+        showRoadCue(cue,items,snap?.progressMeters);
     }
     function announceControl(turn,speed,glare){
         const h=roadCue,now=Date.now();

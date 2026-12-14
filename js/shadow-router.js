@@ -1711,6 +1711,10 @@ window.ShadowRouter = (function () {
                             location: step.maneuver.location, bearingBefore: step.maneuver.bearing_before,
                             bearingAfter: step.maneuver.bearing_after, name: step.name || '', ref: step.ref || '',
                             exits: step.exits || null, destinations: step.destinations || null, exit: step.maneuver.exit || null,
+                            ...(/roundabout|rotary/.test(step.maneuver.type) ? {
+                                drivingSide: step.driving_side,
+                                circleShape: step.geometry?.coordinates?.slice(0, 48)
+                            } : {}),
                             distance: step.distance, duration: step.duration, cumulativeDistance: cumulativeStepDist,
                             junction: step.intersections?.[0]?.bearings ? step.intersections[0] : null,
                             approachJunction: previousStep?.intersections?.length>1 ? previousStep.intersections.at(-1) : null,

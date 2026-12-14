@@ -51,9 +51,17 @@
         }).filter(Number.isFinite);
         return bearings.some((b,i)=>i>0&&Math.abs((b-bearings[i-1]+540)%360-180)>30);
     }
+    function finalApproach(s){
+        return !!(s.autoZoom && s.reliable && valid(s.end) && Number.isFinite(s.remaining) &&
+            s.remaining>=0 && s.remaining<=220 && s.speed<70 && (!s.maneuver||s.maneuver.type==='arrive'));
+    }
     function policy(s){
         const m=s.maneuver, distance=m?.distanceFromCar;
         const close=!!(s.reliable&&s.autoZoom&&m&&m.type!=='arrive'&&Number.isFinite(distance)&&distance>=0&&distance<=Math.max(150,Math.min(500,(s.speed||0)/3.6*12)));
+        if(finalApproach(s)){
+            const near=Math.max(0,Math.min(1,(220-s.remaining)/145));
+            return {pitch:38-14*near,zoom:17.35+near,close:false,points:[]};
+        }
         if(!close&&s.band&&!curve(s)&&s.speed>=3){
             const fast=s.band==='fast',city=s.band==='city';
             return {pitch:fast?54:city?44:49,zoom:fast?16:city?17.3:16.8,close,points:[]};
@@ -95,7 +103,22 @@
         let lastAlternative=null;
         let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20,lastPoint=null;
         let lastReference=null;
-        let control=null;
+        const controls=new Map();
+        let pinSource=null,pinAt=0;
+        function drawControls(){
+            const items=state?.reliable?state.controls:null;
+            if(!items?.length&&!controls.size)return;
+            const now=Date.now();
+            if(items===pinSource&&now-pinAt<300&&!state.panning)return;
+            pinAt=now;pinSource=items;
+            const bounds=map.getBounds();
+            window.RoadControls.sync(controls,items||[],h=>bounds.contains([h.lon,h.lat]),(h,symbol)=>{
+                const element=makeMarker('control-anchor','');
+                element.innerHTML='<span class="road-control-pin kind-'+h.kind+'">'+symbol+'</span>';
+                return new gl.Marker({element,anchor:'center',pitchAlignment:'viewport',rotationAlignment:'viewport'})
+                    .setLngLat([h.lon,h.lat]).addTo(map);
+            });
+        }
         let active=false,viewSize=null,lastChunk=-1,lastJunctionKey='',roadLabels=[],labelAt=0,labelKey='';
         let performanceState={},appliedRatio=0,heldBearing=null,pendingRender=null,renderLatencies=[],lastSpeed=null,lastTurn='',cameraKey='',lastRenderAt=0,details=null;
         function markRender(){if(pendingRender===null)pendingRender=performance.now();}
@@ -106,7 +129,8 @@
         }
         const activate=value=>{if(active===value)return;active=value;container.classList.toggle('ready',value);onActive(value);};
         function destroy(){
-            control?.remove();control=null;
+            for(const pin of controls.values())pin.remove();
+            controls.clear();pinSource=null;pinAt=0;
             roadLabels.forEach(m=>m.remove());roadLabels=[];labelAt=0;labelKey='';
             details?.dispose();details=null;options.onDetailStatus?.({});
             pendingRender=null;renderLatencies=[];performanceState={};lastSpeed=null;lastTurn='';cameraKey='';heldBearing=null;appliedRatio=0;
@@ -157,6 +181,7 @@
                     vehicle=new gl.Marker({element:makeMarker('driving-vehicle','▲'),rotationAlignment:'map',pitchAlignment:'viewport'}).setLngLat(state.position).addTo(map);
                     end=new gl.Marker({element:makeMarker('driving-end','⚑')}).setLngLat(state.position).addTo(map);
                     details=window.NavigationMap?.create(map,{dark:theme===window.MapProvider?.OPENFREEMAP_STYLES.dark,onStatus:options.onDetailStatus});
+                    map.on('moveend',drawControls);
                     ready=true;activate(true);draw(true);
                     }catch{fail();}
                 });
@@ -164,15 +189,7 @@
         }
         function draw(force=false){
             if(!ready||!map||!state)return;
-            const cue=state.reliable?state.control:null;
-            if(control?.controlId!==cue?.id){
-                control?.remove();control=null;
-                if(cue){
-                    const element=makeMarker('road-control-pin kind-'+cue.kind,cue.symbol);
-                    control=new gl.Marker({element,anchor:'bottom',offset:[0,-8]}).setLngLat([cue.lon,cue.lat]).addTo(map);
-                    control.controlId=cue.id;
-                }
-            }
+            if(state.panning || !state.reliable)drawControls();
             const alternative=state.alternative||null;
             if(lastAlternative!==alternative){
                 map.getSource('driving-alternative').setData(alternative?
@@ -263,20 +280,31 @@
             // easeTo animations on every GPS interpolation frame.
             const dt=Math.min(1,(now-lastCameraAt)/500);lastCameraAt=now;
             const pitch=force||state.reducedMotion?p.pitch:map.getPitch()+(p.pitch-map.getPitch())*dt;
-            const key=JSON.stringify([p.points,details?.arrival()?[state.end,state.destination]:null,size.width,size.height,top,bottom,left,Math.round(y/16)]);
+            // Fit the turn first. A distant pin across the junction must not keep
+            // the camera wide through the turn. Re-evaluate as we move and rotate.
+            const final=finalApproach(state);
+            const fitEnd=final&&!p.points.length;
+            const fitPoints=fitEnd?[state.end]:p.points;
+            const range=fitEnd?state.remaining:state.maneuver?.distanceFromCar;
+            const key=JSON.stringify([fitPoints,Math.floor(range/12),Math.round(desired/15),
+                size.width,size.height,top,bottom,left,Math.round(y/16)]);
             if(key!==fitKey){fitKey=key;fitCeiling=20;}
-            const targetZoom=Math.min(details?.arrival()?18:Math.min(18.5,Math.max(14,p.zoom+zoomBias)),fitCeiling);
+            const targetZoom=Math.min(18.5,Math.max(14,p.zoom+zoomBias),fitCeiling);
             const zoom=state.autoZoom?(force||state.reducedMotion?targetZoom:map.getZoom()+(targetZoom-map.getZoom())*dt):map.getZoom();
             const nextCameraKey=JSON.stringify([camera.center.map(v=>v.toFixed(7)),camera.bearing.toFixed(1),pitch.toFixed(1),zoom.toFixed(2),padding]);
             if(force||nextCameraKey!==cameraKey){cameraKey=nextCameraKey;markRender();map.jumpTo({...camera,pitch,zoom});}
             // Check the actual pitched projection: next and chained turns must
             // stay clear of HUD panels. Do not assume flat fitBounds geometry.
-            if(p.points.length||details?.arrival()){
-                const points=[state.position,...p.points,...(details?.arrival()?[state.end,state.destination].filter(valid):[])];let z=map.getZoom();
-                while(z>13.5&&points.some(pos=>{const v=map.project(pos);return v.x<left||v.x>size.width-right||v.y<top+12||v.y>size.height-bottom-12;})){
-                    z-=.25;fitCeiling=z;markRender();map.jumpTo({zoom:z});
+            if(state.autoZoom&&fitPoints.length){
+                const points=[state.position,...fitPoints];let z=map.getZoom();
+                // Keep local detail on curved approaches even if the endpoint
+                // is behind the car. The pin layer itself remains visible.
+                const floor=final?17.25:13.5;
+                while(z>floor&&points.some(pos=>{const v=map.project(pos);return v.x<left||v.x>size.width-right||v.y<top+12||v.y>size.height-bottom-12;})){
+                    z=Math.max(floor,z-.25);fitCeiling=z;markRender();map.jumpTo({zoom:z});
                 }
             }
+            drawControls();
             // Project at the current camera; keep names clear of HUD/controls
             // and prefer the next road when the two labels would collide.
             let occupied=null;
@@ -317,5 +345,5 @@
         return {update,resize,zoom:delta=>{if(map&&ready){if(state?.autoZoom){zoomBias=Math.max(-2,Math.min(2,zoomBias+delta));draw(true);}else map.setZoom(map.getZoom()+delta);}},recenter:()=>{zoomBias=0;if(state){state.panning=false;draw(true);}},retry:()=>{failed=false;},
             metrics:()=>({samples:renderLatencies.length,renderLatencyMs:active&&Date.now()-lastRenderAt<=5000&&renderLatencies.length?renderLatencies.at(-1):null,reduced:!!performanceState.reduced,interval:state?cadence(state,performanceState):null}),active:()=>active,failed:()=>failed,dispose:()=>{observer.disconnect();destroy();}};
     }
-    return {followFrame,policy,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};
+    return {followFrame,policy,finalApproach,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};
 });
