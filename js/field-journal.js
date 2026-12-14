@@ -226,10 +226,7 @@
             rows.forEach((r,i)=>{r.signal=E.classify(r,rows[i-1]);});
         return {trip,rows};
     }
-    async function supportsDownloads(){
-        try{return (await plugin()?.exportOptions?.())?.downloads===true;}catch{return false;}
-    }
-    async function save(trip,rows,precise,picker=false){
+    async function save(trip,rows,precise){
         if(trip.count!==rows.length || (!rows.length&&!trip.marks?.length))throw Error('INCOMPLETE_TRIP');
         const data=E.archive(trip,rows,precise);
         if(plugin()?.saveZip){
@@ -238,18 +235,32 @@
             const sha256=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
             let raw='';
             for(let i=0;i<data.length;i+=16384)raw+=String.fromCharCode(...data.subarray(i,i+16384));
-            const result=await plugin().saveZip({base64:btoa(raw),bytes:data.length,sha256,picker});
+            const result=await plugin().saveZip({base64:btoa(raw),bytes:data.length,sha256});
             if(result?.saved===false)return {cancelled:true};
-            if(result?.saved!==true || !result.verified || result.bytes!==data.length || result.sha256!==sha256)
+            if(result?.saved!==true || result.verified!==true || result.bytes!==data.length || result.sha256!==sha256)
                 throw Error('ZIP_NOT_VERIFIED');
-            return {verified:true,bytes:result.bytes,name:result.name};
+            return {verified:true,bytes:result.bytes};
         }
         if(root.Capacitor?.isNativePlatform?.())throw Error('NO_EXPORT_PLUGIN');
-        const link=document.createElement('a');
-        link.href=URL.createObjectURL(new Blob([data],{type:'application/zip'}));
-        link.download='SolarLess-Validation-'+trip.started+'.zip';link.click();
-        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
-        return {requested:true};
+        if(!root.showSaveFilePicker)throw Error('NO_SAVE_PICKER');
+        let file;
+        try{
+            file=await root.showSaveFilePicker({
+                suggestedName:'SolarLess-Validation-'+trip.started+'.zip',
+                types:[{description:'ZIP',accept:{'application/zip':['.zip']}}]
+            });
+        }catch(e){
+            if(e?.name==='AbortError')return {cancelled:true};
+            throw e;
+        }
+        const stream=await file.createWritable();
+        try{await stream.write(data);await stream.close();}
+        catch(e){try{await stream.abort();}catch{}throw e;}
+        const saved=await file.getFile();
+        if(saved.size!==data.length)throw Error('ZIP_NOT_VERIFIED');
+        const copy=new Uint8Array(await saved.arrayBuffer());
+        if(copy.length!==data.length||copy.some((v,i)=>v!==data[i]))throw Error('ZIP_NOT_VERIFIED');
+        return {verified:true,bytes:copy.length};
     }
     function pause(){
         if(!active)return;
@@ -260,7 +271,7 @@
     root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
     root.FieldJournal={status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
-        list:async()=>{await queue;return list();},load,save,supportsDownloads,protectedTrip,
+        list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         label:async(row,value,method)=>{
             const next={...row,glare:value,reviewMethod:method};

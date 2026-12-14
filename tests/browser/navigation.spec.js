@@ -4394,10 +4394,9 @@ test('field validation records a real navigation session, labels and exports onl
                     image:camera?{at:Date.now(),centerBright:.15,brightFraction:.1,meanY:134}:undefined};
             },
             stop:async()=>{sense.stops++;},
-            exportOptions:async()=>({downloads:true}),
-            saveZip:async({base64,bytes,sha256,picker})=>{
-                sense.exports.push({base64,bytes,sha256,picker});
-                return {saved:true,verified:true,bytes,sha256,name:picker?undefined:'SolarLess-Validation-123.zip'};
+            saveZip:async payload=>{
+                sense.exports.push(payload);
+                return {saved:true,verified:true,bytes:payload.bytes,sha256:payload.sha256};
             }
         }}};
     });
@@ -4419,15 +4418,17 @@ test('field validation records a real navigation session, labels and exports onl
     await expect(page.locator('#field-result')).toBeVisible();
     await page.locator('#field-yes').click();
     await expect(page.locator('#field-message')).toContainText('Observation saved');
+    await expect(page.locator('#field-choose')).toHaveCount(0);
+    await expect(page.locator('#field-export')).toHaveText('Save as…');
     await page.locator('#field-export').click();
     await expect(page.locator('#field-receipt')).toContainText('ZIP saved and verified');
-    await expect(page.locator('#field-receipt')).toContainText('Download/SolarLess/SolarLess-Validation-123.zip');
+    await expect(page.locator('#field-receipt')).not.toContainText('Download/');
     await page.locator('#field-precise').check();
-    await page.locator('#field-choose').click();
+    await page.locator('#field-export').click();
     await expect.poll(()=>page.evaluate(()=>sense.exports.length)).toBe(2);
     const {exports,reads,stops}=await page.evaluate(()=>sense);
     expect(stops).toBeGreaterThan(0);expect(reads).toBeGreaterThan(1);
-    expect(exports.map(e=>e.picker)).toEqual([false,true]);
+    for(const payload of exports)expect(Object.keys(payload).sort()).toEqual(['base64','bytes','sha256']);
     const [minimal,full]=exports.map(({base64,bytes,sha256})=>{
         const data=Buffer.from(base64,'base64');
         expect(data.length).toBe(bytes);
@@ -4700,8 +4701,7 @@ test('failed, cancelled and retried ZIP exports preserve pre-update drives and l
     await page.reload();
     await page.evaluate(()=>{
         window.Capacitor={Plugins:{FieldValidation:{
-            exportOptions:async()=>({downloads:true}),
-            saveZip:async ({bytes,sha256,picker})=>{
+            saveZip:async ({bytes,sha256})=>{
                 const result={saved:true,bytes,sha256,verified:true};
                 switch(window.fault){
                     case 'rejected': throw Error('ZIP_NOT_VERIFIED');
@@ -4728,7 +4728,7 @@ test('failed, cancelled and retried ZIP exports preserve pre-update drives and l
         await save.click();
         if(fault==='delayed'){
             await expect(page.locator('#field-delete')).toBeDisabled();
-            await expect(page.locator('#field-choose')).toBeDisabled();
+            await expect(save).toBeDisabled();
             await expect(trips).toBeDisabled();
             await page.waitForFunction(()=>typeof window.completeExport==='function');
             await page.evaluate(()=>window.completeExport());
@@ -4738,6 +4738,34 @@ test('failed, cancelled and retried ZIP exports preserve pre-update drives and l
         await expect(save).toBeEnabled();
         expect(await page.evaluate(id=>FieldJournal.load(id),original.before.trip.started)).toEqual(original.before);
     }
+    // A web preview must not silently switch to an automatic download either.
+    await page.evaluate(()=>{
+        window.Capacitor=undefined;
+        window.showSaveFilePicker=undefined;
+        window.zipOptions=[];
+    });
+    await save.click();
+    await expect(receipt).toContainText('Save as is unavailable');
+    await page.evaluate(()=>{
+        window.showSaveFilePicker=async options=>{
+            zipOptions.push(options.suggestedName);
+            if(zipOptions.length===1)throw new DOMException('Cancelled','AbortError');
+            let copy;
+            return {
+                createWritable:async()=>({
+                    write:async data=>{copy=data.slice();},
+                    close:async()=>{if(zipOptions.length===2)copy[0]^=1;}
+                }),
+                getFile:async()=>new Blob([copy])
+            };
+        };
+    });
+    for(const status of ['Save cancelled','could not be verified','ZIP saved and verified']){
+        await save.click();
+        await expect(receipt).toContainText(status);
+    }
+    expect(await page.evaluate(()=>window.zipOptions)).toEqual(Array(3).fill('SolarLess-Validation-'+original.before.trip.started+'.zip'));
+    expect(await page.evaluate(id=>FieldJournal.load(id),original.before.trip.started)).toEqual(original.before);
     expect(await page.locator('#field-panel').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
     expect(state.errors).toEqual([]);
 });

@@ -27,10 +27,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.net.Uri;
-import android.os.Environment;
-import android.provider.MediaStore;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -166,12 +163,6 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
         getBridge().execute(() -> ValidationZip.cleanCache(cache, System.currentTimeMillis()));
     }
 
-    @PluginMethod public void exportOptions(PluginCall call) {
-        JSObject options = new JSObject();
-        options.put("downloads", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
-        call.resolve(options);
-    }
-
     @PluginMethod public void saveZip(PluginCall call) {
         // Capacitor serializes the full activity call twice in onSaveInstanceState.
         // Remove the payload before launching any activity, even for small trips.
@@ -190,10 +181,6 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
             call.reject("INVALID_ARCHIVE"); return;
         }
         String name = "SolarLess-Validation-" + System.currentTimeMillis() + ".zip";
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !Boolean.TRUE.equals(call.getBoolean("picker"))) {
-            saveDownload(call, zip, name);
-            return;
-        }
         File staging;
         try {
             staging = zip.stage(getContext().getCacheDir());
@@ -201,7 +188,6 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
             call.reject("STAGE_FAILED"); return;
         }
         call.getData().put("staged", staging.getName());
-        call.getData().put("filename", name);
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/zip");
@@ -214,24 +200,6 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
                 call.reject("PICKER_FAILED");
             }
         });
-    }
-
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
-    private void saveDownload(PluginCall call, ValidationZip zip, String name) {
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/SolarLess");
-        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-        Uri target;
-        try {
-            target = getContext().getContentResolver().insert(
-                MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-        } catch (RuntimeException e) {
-            call.reject("DOWNLOAD_UNAVAILABLE"); return;
-        }
-        if (target == null) { call.reject("DOWNLOAD_UNAVAILABLE"); return; }
-        writeZip(call, zip, target, true, name);
     }
 
     @ActivityCallback private void saveResult(PluginCall call, ActivityResult result) {
@@ -250,7 +218,7 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
                     call.reject("INVALID_TARGET"); return;
                 }
                 ValidationZip zip = ValidationZip.restore(staging, call.getString("sha256"));
-                writeZip(call, zip, target, false, call.getString("filename"));
+                writeZip(call, zip, target);
             } catch (IOException | RuntimeException e) {
                 call.reject("STAGE_FAILED");
             } finally {
@@ -259,26 +227,15 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
         });
     }
 
-    private void writeZip(PluginCall call, ValidationZip zip, Uri target, boolean pending, String name) {
+    private void writeZip(PluginCall call, ValidationZip zip, Uri target) {
         ContentResolver resolver = getContext().getContentResolver();
         try {
             zip.save(new ValidationZip.Destination() {
                 @Override public OutputStream write() throws IOException {
-                    return resolver.openOutputStream(target, pending ? "w" : "wt");
+                    return resolver.openOutputStream(target, "wt");
                 }
                 @Override public InputStream read() throws IOException {
                     return resolver.openInputStream(target);
-                }
-                @Override public void publish() throws IOException {
-                    if (pending && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        ContentValues ready = new ContentValues();
-                        ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                        if (resolver.update(target, ready, null, null) != 1) throw new IOException("Cannot publish");
-                    }
-                }
-                @Override public void discardPending() {
-                    // Never delete any user-selected document, only our own new, unpublished row.
-                    if (pending) resolver.delete(target, null, null);
                 }
             });
         } catch (IOException | RuntimeException e) {
@@ -289,7 +246,6 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
         response.put("verified", true);
         response.put("bytes", zip.bytes.length);
         response.put("sha256", zip.digest);
-        if (pending) response.put("name", name);
         call.resolve(response);
     }
 }

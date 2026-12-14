@@ -46,7 +46,7 @@
         clearTimeout(feedbackTimer);
         feedbackTimer=setTimeout(()=>{feedback=null;render();},1500);
     };
-    let taps=0,last=0,loaded,unlocked=J.status().enabled,epoch=0,downloads=false,exporting=false;
+    let taps=0,last=0,loaded,unlocked=J.status().enabled,epoch=0,exporting=false;
     try{unlocked=unlocked||localStorage.getItem(key)==='1';}catch{}
     function render(){
         const {enabled,running,paused,sensor,count,camera,error,marks,started}=J.status();
@@ -102,9 +102,7 @@
         set('skip','모름','Unsure');
         field('precise').nextElementSibling.textContent=t('ZIP에 정밀 위치와 경로 포함','Include precise GPS and route in ZIP');
         set('privacy','검증 기록은 자동으로 전송하지 않습니다. 좌표를 빼도 시각과 이동 정보는 남습니다.','No automatic uploads of these records. Time and motion data remain even without coordinates.');
-        set('export',downloads?'ZIP 내보내기 · 다운로드/SolarLess':'ZIP 내보내기',downloads?'Export ZIP to Downloads/SolarLess':'Export ZIP');
-        set('choose','다른 위치에 저장…','Save as…');
-        field('choose').hidden=!downloads;
+        set('export','다른 이름으로 저장…','Save as…');
         set('delete','이 기록 삭제','Delete this trip');
         set('hide','검증 끄고 메뉴 숨기기','Disable and hide validation');
         if(loaded)point();
@@ -246,7 +244,7 @@
         slider.max=Math.max(0,loaded.valid.length-1);
         slider.value=labelled>=0?labelled:loaded.prompts[0]??0;
         slider.disabled=loaded.valid.length<=1;
-        field('export').disabled=field('choose').disabled=exporting||(!rows.length&&!marks.length);
+        field('export').disabled=exporting||(!rows.length&&!marks.length);
         field('delete').disabled=exporting;
         for(const k of ['yes','no','skip'])field(k).disabled=false;
         field('result').hidden=false;
@@ -297,7 +295,6 @@
     function open(){
         field('panel').hidden=false;card.classList.add('field-visible');
         message('','');render();card.scrollTop=0;field('back').focus();
-        J.supportsDownloads().then(value=>{downloads=value;if(!field('panel').hidden)render();});
         refresh().catch(failure);
     }
     function close(){
@@ -384,7 +381,7 @@
             const method=typeof r.glare==='boolean'&&r.glare!==value?'revised':r.reviewMethod||current.method;
             current.busy=true;
             for(const k of ['yes','no','skip'])field(k).disabled=true;
-            field('export').disabled=field('choose').disabled=true;field('delete').disabled=true;
+            field('export').disabled=true;field('delete').disabled=true;
             try{
                 await J.label(r,value,method);
                 if(current===loaded){eventList();stats();message('평가를 저장했습니다.','Observation saved.');}
@@ -392,7 +389,7 @@
             finally{
                 current.busy=false;
                 if(current===loaded){
-                    field('export').disabled=field('choose').disabled=false;field('delete').disabled=false;
+                    field('export').disabled=false;field('delete').disabled=false;
                     for(const k of ['yes','no','skip'])field(k).disabled=false;
                 }
             }
@@ -402,32 +399,32 @@
         if(!loaded||loaded.busy||exporting||!confirm(t('이 주행 기록과 평가를 삭제할까요?','Delete this trip and its observations?')))return;
         try{await J.remove(loaded.trip.started);message('삭제했습니다.','Deleted.');await refresh();}catch{failure();}
     };
-    field('export').onclick=()=>exportTrip(!downloads);
-    field('choose').onclick=()=>exportTrip(true);
-    async function exportTrip(picker){
+    field('export').onclick=exportTrip;
+    async function exportTrip(){
         if(!loaded||loaded.busy||exporting)return;
         const current=loaded,receipt=field('receipt');
         const precise=field('precise').checked;
         if(precise&&!confirm(t('이 ZIP에 출발지와 목적지를 포함한 정밀 좌표와 경로가 들어갑니다. 계속할까요?','Include precise locations, including route endpoints, in this ZIP?')))return;
         exporting=true;
-        const controls=['export','choose','precise','trips','delete','yes','no','skip'];
+        const controls=['export','precise','trips','delete','yes','no','skip'];
         for(const k of controls)field(k).disabled=true;
         message('','');
         receipt.hidden=false;
         set('receipt','ZIP을 저장하고 확인하는 중…','Saving and verifying ZIP…');
         try{
-            const result=await J.save(current.trip,current.rows,precise,picker);
+            const result=await J.save(current.trip,current.rows,precise);
             if(current!==loaded)return;
             if(result.cancelled)set('receipt','저장을 취소했습니다. 원본은 그대로입니다.','Save cancelled. Your trip is unchanged.');
-            else if(result.requested)set('receipt','다운로드를 요청했습니다. 파일 크기를 확인하세요.','Download requested. Check the file size.');
             else {
                 const size=result.bytes.toLocaleString(ko()?'ko-KR':'en-US');
-                const location=result.name?'\nDownload/SolarLess/'+result.name:'';
-                set('receipt','✓ 저장 확인 · '+size+'바이트'+location,'✓ ZIP saved and verified · '+size+' bytes'+location);
+                set('receipt','✓ 저장 확인 · '+size+'바이트','✓ ZIP saved and verified · '+size+' bytes');
             }
         }catch(e){
             if(current!==loaded)return;
-            if(['INCOMPLETE_TRIP','INVALID_ARCHIVE'].includes(e?.message))
+            if(e?.message==='NO_SAVE_PICKER')
+                set('receipt','이 브라우저는 다른 이름으로 저장을 지원하지 않습니다. Android 앱에서 저장하세요.',
+                    'Save as is unavailable in this browser. Use the Android app to save your ZIP.');
+            else if(['INCOMPLETE_TRIP','INVALID_ARCHIVE'].includes(e?.message))
                 set('receipt','기록을 확인할 수 없어 내보내지 못했습니다. 원본은 유지됩니다. 기록을 다시 열어 주세요.',
                     'Cannot verify this trip. Your original is unchanged. Reopen the trip and retry.');
             else set('receipt','저장을 확인하지 못했습니다. 원본은 유지됩니다. 저장 공간을 확인하거나 다른 위치에 다시 저장하세요.',

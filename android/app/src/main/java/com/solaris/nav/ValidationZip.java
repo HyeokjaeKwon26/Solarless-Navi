@@ -65,37 +65,28 @@ final class ValidationZip {
     interface Destination {
         OutputStream write() throws IOException;
         InputStream read() throws IOException;
-        void publish() throws IOException;
-        void discardPending();
     }
 
     // A provider can acknowledge a write yet leave a zero-length or incomplete file.
-    // Reopen the destination after close, then and only then expose a pending download.
+    // Only report success after reading the selected document back in full.
     void save(Destination target) throws IOException {
-        boolean complete = false;
-        try {
-            try (OutputStream out = target.write()) {
-                if (out == null) throw new IOException("No output stream");
-                out.write(bytes);
-                out.flush();
-            }
-            try (InputStream in = target.read()) {
-                if (in == null) throw new IOException("No input stream");
-                byte[] chunk = new byte[BUFFER];
-                int offset = 0;
-                while (offset < bytes.length) {
-                    int n = in.read(chunk, 0, Math.min(chunk.length, bytes.length - offset));
-                    if (n <= 0) throw new IOException("Incomplete ZIP");
-                    for (int i = 0; i < n; i++) {
-                        if (chunk[i] != bytes[offset++]) throw new IOException("ZIP mismatch");
-                    }
+        try (OutputStream out = target.write()) {
+            if (out == null) throw new IOException("No output stream");
+            out.write(bytes);
+            out.flush();
+        }
+        try (InputStream in = target.read()) {
+            if (in == null) throw new IOException("No input stream");
+            byte[] chunk = new byte[BUFFER];
+            int offset = 0;
+            while (offset < bytes.length) {
+                int n = in.read(chunk, 0, Math.min(chunk.length, bytes.length - offset));
+                if (n <= 0) throw new IOException("Incomplete ZIP");
+                for (int i = 0; i < n; i++) {
+                    if (chunk[i] != bytes[offset++]) throw new IOException("ZIP mismatch");
                 }
-                if (in.read() != -1) throw new IOException("Unexpected trailing data");
             }
-            target.publish();
-            complete = true;
-        } finally {
-            if (!complete) target.discardPending();
+            if (in.read() != -1) throw new IOException("Unexpected trailing data");
         }
     }
 

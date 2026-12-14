@@ -35,7 +35,7 @@ public class ValidationZipTest {
 
     private static final class Store implements ValidationZip.Destination {
         final String fault;
-        boolean closed, published, discarded;
+        boolean closed, reopened;
         byte[] stored;
         Store(String fault) { this.fault = fault; }
 
@@ -53,7 +53,7 @@ public class ValidationZipTest {
         }
         public InputStream read() {
             assertTrue(closed);
-            assertFalse(published);
+            reopened = true;
             switch (fault) {
                 case "no-input": return null;
                 case "empty": stored = new byte[0]; break;
@@ -64,25 +64,17 @@ public class ValidationZipTest {
             }
             return new ByteArrayInputStream(stored);
         }
-        public void publish() throws IOException {
-            if (fault.equals("publish")) throw new IOException();
-            published = true;
-        }
-        public void discardPending() { discarded = true; }
     }
 
-    @Test public void neverPublishEmptyPartialCorruptOrUnreadableCopies() throws IOException {
+    @Test public void rejectEmptyPartialCorruptOrUnreadableCopies() throws IOException {
         ValidationZip zip = new ValidationZip(archive(10000));
-        for (String fault : new String[]{"no-output","denied","close","no-input","empty","partial","extra","corrupt","publish"}) {
+        for (String fault : new String[]{"no-output","denied","close","no-input","empty","partial","extra","corrupt"}) {
             Store store = new Store(fault);
             assertThrows(fault, IOException.class, () -> zip.save(store));
-            assertFalse(fault, store.published);
-            assertTrue(fault, store.discarded);
         }
         Store retry = new Store("ok");
         zip.save(retry);
-        assertTrue(retry.published);
-        assertFalse(retry.discarded);
+        assertTrue(retry.reopened);
         assertArrayEquals(zip.bytes, retry.stored);
     }
 
