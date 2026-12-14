@@ -3047,6 +3047,7 @@ document.addEventListener('DOMContentLoaded', () => {
         passiveGpsWatchId = watcher;
     }
 
+    const glareTracker=window.GlareMotion?.create();
     let liveGlareAssessment = { risk: 0, uncertain: false, warningRisk: 0 };
     function currentGlareSegments(route, snap, at = new Date()) {
         if (!route?.analyzed?.segments) return [];
@@ -3106,17 +3107,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function holdLiveGlare() {
+        glareTracker?.reset();
         liveGlareAssessment = {risk:null,uncertain:false,warningRisk:0};
         NaviUI.warning(0,liveGlareAssessment,isFreeDriveMode);
         renderGlareStatus(null,false,true);
     }
 
-    function calculateLiveGlareRisk(lat, lng, heading, snap, at = new Date()) {
+    function calculateLiveGlareRisk(lat, lng, heading, snap, at = new Date(), fix = null) {
         const analyzed = selectedRouteObj?.analyzed;
-        let segment;
+        let segment,edges;
         if (!isFreeDriveMode) {
             if (!snap?.isSnapped || !(analyzed?.coordinates?.length > 1)) { holdLiveGlare(); return 0; }
-            segment = currentGlareSegments(selectedRouteObj,snap,at)[snap.segmentIndex];
+            edges = currentGlareSegments(selectedRouteObj,snap,at);
+            segment = edges[snap.segmentIndex];
             if (!segment) { holdLiveGlare(); return 0; }
         } else {
             const sun = SunCalc.getPosition(at, lat, lng);
@@ -3124,7 +3127,14 @@ document.addEventListener('DOMContentLoaded', () => {
             segment = { ...SolarPhysics.drivingGlare(heading, sun, irradiance, null), irradiance, occlusionRatio: null };
         }
         if(DriverProfile.get().on)segment=DriverProfile.adjust(segment,segment.sunAltitude??SunCalc.getPosition(at,lat,lng).altitude);
-        liveGlareAssessment = {...RoutePresentation.assessment(segment), side:segment.peripheralGlare, edge:segment.shadeBoundary};
+        if(edges&&fix&&glareTracker){
+            const preview=GlareMotion.ahead(edges,snap.segmentIndex,snap.t,fix.speed);
+            liveGlareAssessment=glareTracker.evaluate(segment,{...fix,route:selectedRouteObj,heading,
+                snap:snap.distMeters,progress:snap.progressMeters},preview);
+        }else{
+            glareTracker?.reset();
+            liveGlareAssessment = {...RoutePresentation.assessment(segment), side:segment.peripheralGlare, edge:segment.shadeBoundary};
+        }
         renderGlareStatus(liveGlareAssessment.risk, liveGlareAssessment.uncertain, true);
         if(DriverProfile.get().on)document.getElementById('hazard-advice-text').textContent+=' · '+(I18n.getLanguage().startsWith('ko')?'개인 설정 추정':'Personal estimate');
         return liveGlareAssessment.warningRisk;
@@ -6561,6 +6571,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const navStartTime = Date.now();
         beginTripTiming(navStartTime);
+        glareTracker?.reset();
         lastReliableFixAt = 0;
         routingUnavailable = false;
         navigationSessionArrived = false;
@@ -6928,7 +6939,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 return true;
             }
             updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, markerOptions);
-            const glareRisk = calculateLiveGlareRisk(lat, lng, currentHeading,navigationSnap);
+            const glareRisk = calculateLiveGlareRisk(lat,lng,currentHeading,navigationSnap,new Date(timestamp),
+                {at:timestamp,speed:rawSpeedKmh,accuracy:incomingAccuracy});
             if(FieldJournal.running())FieldJournal.shown(timestamp,liveGlareAssessment);
             const nextManeuver = findNextManeuver(lat, lng);
             updateTurnBannerText(nextManeuver, glareRisk);

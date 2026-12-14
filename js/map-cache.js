@@ -86,5 +86,14 @@
     async function stats(){try{const db=await database();return await new Promise((resolve,reject)=>{const r=db.transaction('meta').objectStore('meta').getAll();r.onsuccess=()=>resolve({bytes:r.result.reduce((n,x)=>n+x.size,0),count:r.result.length,maxBytes:byteLimit(),offline,storageFailed,native:native()});r.onerror=()=>reject(r.error);});}catch{return {bytes:0,count:0,maxBytes:byteLimit(),offline,storageFailed:true,native:native()};}}
     async function trim(){if(root.StorageBudget?.protected())return false;const db=await database();await new Promise((resolve,reject)=>{const tx=db.transaction(['meta','data'],'readwrite'),r=tx.objectStore('meta').getAll();r.onsuccess=()=>{if(root.StorageBudget?.protected())return;for(const key of eviction(r.result,'',0,byteLimit())){tx.objectStore('meta').delete(key);tx.objectStore('data').delete(key);}};tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});return true;}
     async function clear(){if(root.StorageBudget?.protected())return false;generation++;try{const db=await database();if(root.StorageBudget?.protected())return false;await new Promise((resolve,reject)=>{const tx=db.transaction(['meta','data'],'readwrite');tx.objectStore('meta').clear();tx.objectStore('data').clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});setOffline(false);storageFailed=false;return true;}catch{return false;}}
-    return {MAX_BYTES,MAX_ENTRIES,MAX_AGE,allowed,expiry,eviction,configure,transformRequest,resource,stats,clear,trim,enabled,setDisabled(value){disabled=!!value;generation++;},status:()=>({offline,storageFailed})};
+    // Terrain shares map eviction, opt-out, age and the user's clear-cache generation.
+    function terrainStore(){
+        if(!enabled())return null;
+        const token=generation;
+        return {get:async id=>(await read(id))?.body,put(id,bytes){
+            const expires=Date.now()+MAX_AGE;
+            return write(id,bytes,{expires,freshUntil:expires},token);
+        }};
+    }
+    return {terrainStore,MAX_BYTES,MAX_ENTRIES,MAX_AGE,allowed,expiry,eviction,configure,transformRequest,resource,stats,clear,trim,enabled,setDisabled(value){disabled=!!value;generation++;},status:()=>({offline,storageFailed})};
 });

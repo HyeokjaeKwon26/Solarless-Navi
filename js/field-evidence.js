@@ -10,10 +10,12 @@
     function prediction(s){
         if(!s)return null;
         const scene=s.sceneOcclusion;
+        const ground=Object.hasOwn(s,'surface')?s.surface:scene?.surface;
         const occlusion=n(s.occlusionRatio), risk=n(s.glareRisk);
         const model=s.irradiance?.model||null;
         return {geometryIndex:Number.isInteger(s.geometryIndex)?s.geometryIndex:undefined,
             risk,passAt:time(s.passTime),heading:n(s.heading),pitch:n(s.roadPitch??scene?.pitch),
+            ...(ground?{groundM:n(ground.z,2),groundSource:ground.source,gradeDeg:n(ground.pitch,2)}:{}),
             sunAltitude:n(s.sunAltitude),dni:n(s.irradiance?.dni,1),weather:model,
             occlusion,occlusionAt:time(s.occlusionAt),shade:s.shadeState||null,source:s.shadeSource||null,
             building:scene?.buildingBlocked??null,terrain:scene?.terrainBlocked??null,
@@ -108,7 +110,7 @@
         const m={hit:0,miss:0,falseAlarm:0,correctNegative:0,excluded:0};
         for(const r of rows){
             if(typeof r.glare!=='boolean')continue;
-            const p=r[kind];
+            const p=kind==='guidance'?{risk:r.warningRisk,evidence:r.live?.evidence===true&&r.motion?.visual===true}:r[kind];
             if(!r.valid||!Number.isFinite(p?.risk)||p.evidence!==true){m.excluded++;continue;}
             m[r.glare?(p.risk>.45?'hit':'miss'):(p.risk>.45?'falseAlarm':'correctNegative')]++;
         }
@@ -128,7 +130,9 @@
             brightCenter:count(r=>r.signal==='bright-center'),darker:count(r=>r.signal==='darker'),
             brighter:count(r=>r.signal==='brighter'),labels:count(r=>typeof r.glare==='boolean'),
             medianPassOffsetSec:drift.length?n(drift[Math.floor(drift.length/2)]/1000,1):null,
-            planned:metrics(rows,'planned'),live:metrics(rows,'live')};
+            groundSamples:count(r=>r.valid&&Number.isFinite(r.live?.groundM)),
+            gradeSamples:count(r=>r.valid&&Number.isFinite(r.live?.gradeDeg)),
+            planned:metrics(rows,'planned'),live:metrics(rows,'live'),guidance:metrics(rows,'guidance')};
     }
     // No free text, device identifiers, pixels, search history or destination names.
     function archive(trip,rows,precise){

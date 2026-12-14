@@ -189,9 +189,14 @@ window.NaviUI = (() => {
     }
     function warning(risk,state,isFree){
         const strong=risk>.45;
-        strip.hidden=!(AlertSettings.allows('glare','visual')&&(strong||state.uncertain));
+        strip.hidden=!(AlertSettings.allows('glare','visual')&&(strong||state.uncertain||state.cue));
         strip.classList.toggle('possible',!strong);
         const text=strip.hidden?'':strong?t('전방 눈부심 예상','Glare predicted')
+            :state.cue==='turn-left'?t('좌회전 중 정면 햇빛 가능','Possible glare during left turn')
+            :state.cue==='turn-right'?t('우회전 중 정면 햇빛 가능','Possible glare during right turn')
+            :state.cue==='side-left'?t('왼쪽 낮은 해 · 눈부심 가능','Left · possible side glare')
+            :state.cue==='side-right'?t('오른쪽 낮은 해 · 눈부심 가능','Right · possible side glare')
+            :state.cue==='linger'?t('낮은 해 · 눈부심 가능','Low sun · possible glare')
             :state.side?t('낮은 해 · 측면 눈부심 가능','Low sun · possible side glare')
             :state.edge?t('그늘 경계 · 눈부심 가능','Shade boundary · possible glare')
             :t('눈부심 가능 · 차폐/기상 미확인','Possible glare · shade/weather unverified');

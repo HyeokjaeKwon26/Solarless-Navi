@@ -84,6 +84,50 @@
         nodes.push(coarse.at(-1));
         return nodes;
     }
+    // A coarse grid describes surrounding terrain, not the height of a bridge deck.
+    // Require support in every quadrant. Never extrapolate at the edge of coverage.
+    function groundReader(scene){
+        const g=scene.terrainGrid,rows=scene.terrainSamples;
+        if(!g?.cells||!rows?.length||!root.SceneShadow?.projectPoint)return ()=>null;
+        return (lon,lat)=>{
+            const {x,y}=root.SceneShadow.projectPoint(lat,lon,scene.origin),size=g.cellSize||200;
+            const i=Math.floor(x/size),j=Math.floor(y/size),radius=Math.ceil(150/size);
+            const q=[null,null,null,null];
+            for(let b=j-radius;b<=j+radius;b++)for(let a=i-radius;a<=i+radius;a++){
+                for(const index of g.cells[a+':'+b]||[]){
+                    const s=rows[index],dx=s.x-x,dy=s.y-y,d=dx*dx+dy*dy;
+                    if(d>22500||!Number.isFinite(s.elevation))continue;
+                    if(d<.01)return s.elevation;
+                    const slot=(dx>=0?1:0)+(dy>=0?2:0);
+                    if(!q[slot]||q[slot].d>d)q[slot]={z:s.elevation,d};
+                }
+            }
+            if(q.some(v=>!v))return null;
+            return q.reduce((s,p)=>s+p.z/p.d,0)/q.reduce((s,p)=>s+1/p.d,0);
+        };
+    }
+    function profile(pos,m,length,excluded,fine,coarse){
+        if(excluded.some(([a,b])=>m>=a&&m<=b))return {source:'structure',pitch:null,z:null};
+        const xy=pos(m),p=grid(...xy);
+        const lidar=(x,y)=>{const cell=grid(x,y);return cell?.measured?cell.z:null;};
+        let best=null;
+        for(const [source,read,half] of [['lidar4',lidar,20],['3dep10',fine,30],['scene100',coarse,100]]){
+            if(!read||(source==='lidar4'&&!p?.measured))continue;
+            const z=read(...xy);
+            if(!Number.isFinite(z))continue;
+            best??={source,z,pitch:null};
+            if(m<half||length-m<half||excluded.some(([a,b])=>m+half>=a&&m-half<=b))continue;
+            const a=pos(m-half),b=pos(m+half);
+            // Avoid manufacturing a straight grade across a corner or a switchback.
+            if(Math.hypot((b[0]-a[0])*Math.cos(xy[1]*RAD),b[1]-a[1])*111195<half*1.85)continue;
+            const lo=read(...a),hi=read(...b);
+            if(!Number.isFinite(lo)||!Number.isFinite(hi)||Math.abs(hi-lo)>half*.30||
+                Math.abs((lo+hi)/2-z)>(half===100?3:1.2))continue;
+            const pitch=clamp(Math.atan2(hi-lo,2*half)/RAD,-7,7);
+            return {source,z,pitch};
+        }
+        return best;
+    }
     function createSampler(input,scene,start,solar,sideBudget=600){
         if(!input||!scene?.origin||!root.SceneShadow?.getSegmentOcclusion||scene.precisionReady===false)return null;
         const {axis,raw,times,anchors}=input,length=axis.at(-1);
@@ -92,9 +136,10 @@
         const middle=pos(length/2),sun=solar(start+times.at(-1)*500,middle[1],middle[0]);
         if(!(sun.altitude> -1&&sun.altitude<=35))return null;
         const eye=scene.driverEye||1.5,month=new Date(start).getUTCMonth()+1;
+        const fine=input.elevationTiles&&root.GradeTiles?.reader(input.elevationTiles),coarse=groundReader(scene);
         let sideRays=0,gridPoints=0;
         const probe=m=>{
-            const [lon,lat]=pos(m),a=pos(m-20),b=pos(m+20);
+            const [lon,lat]=pos(m);
             const sun=solar(start+sample(axis,times,m)*1000,lat,lon);
             const index=axisAt(anchors,m);
             const hitAt=(lat,lng)=>root.SceneShadow.getSegmentOcclusion([lat,lng],[lat,lng],sun,scene,index);
@@ -103,21 +148,31 @@
             if(base.tunnel||sun.altitude<=0)return base;
             const p=grid(lon,lat);
             if(p?.measured)gridPoints++;
-            const pitch=p?.measured&&m>=20&&m<=length-20?grade(grid(...a),p,grid(...b),40):0;
-            const evidence=base.occlusionRatio===0?obstruction(p,sun,eye,month):null;
+            const surface=profile(pos,m,length,input.excluded||[],fine,coarse);
+            // Only high-resolution slopes can modify the score. Coarse slopes are diagnostic.
+            const pitch=surface?.source==='scene100'?0:surface?.pitch||0;
+            let evidence=base.occlusionRatio===0?obstruction(p,sun,eye,month):null;
             let laneConflict=false;
-            if(base.occlusionRatio===1&&sun.altitude<=20){
+            if(sun.altitude<=20&&(base.occlusionRatio===1||(p?.measured&&base.occlusionRatio===0&&!evidence))){
                 // Road-relative offsets supplement the sun-relative envelope in SceneShadow.
                 const l=pos(m-4),r=pos(m+4),cos=Math.cos(lat*RAD);
                 const angle=Math.atan2((r[0]-l[0])*cos,r[1]-l[1]);
                 for(const d of [-1.8,1.8]){
+                    const y=lat-d*Math.sin(angle)/111195,x=lon+d*Math.cos(angle)/(111195*cos);
+                    if(base.occlusionRatio===0){
+                        // Historical trees/roofs in either adjoining lane can make a clear
+                        // centre line uncertain. They cannot prove shade or hide a hazard.
+                        evidence=obstruction(grid(x,y),sun,eye,month);
+                        if(evidence)break;
+                        continue;
+                    }
                     if(sideRays>=sideBudget){laneConflict=true;break;}
                     sideRays++;
-                    const side=hitAt(lat-d*Math.sin(angle)/111195,lon+d*Math.cos(angle)/(111195*cos));
+                    const side=hitAt(y,x);
                     if(side?.occlusionRatio!==1||side.tunnel){laneConflict=true;break;}
                 }
             }
-            const hit={...base,pitch,lidar:evidence,laneConflict};
+            const hit={...base,pitch,surface,lidar:evidence,laneConflict};
             if(laneConflict||evidence)Object.assign(hit,{shadeScore:null,shadeState:'uncertain',occlusionRatio:null,
                 source:laneConflict?'lane-boundary':'lidar-'+evidence});
             return hit;
@@ -168,7 +223,7 @@
         for(;i<segments.length&&distances[i]<end+5;i++){
             const p=segments[i];
             out.push({from:distances[i]-start,to:distances[i+1]-start,ratio:p.occlusionRatio,
-                source:p.shadeSource,pitch:p.sceneOcclusion?.pitch||0,at:+new Date(p.passTime)});
+                source:p.shadeSource,pitch:p.sceneOcclusion?.pitch||0,surface:p.sceneOcclusion?.surface||null,at:+new Date(p.passTime)});
         }
         return {length:end-start,parts:out};
     }
@@ -180,9 +235,9 @@
         if(!p)return s;
         const edge=p.ratio===1&&p.source!=='tunnel'&&span.parts.some(v=>v.from<x+5&&v.to>x-5&&v.ratio!==1);
         const ratio=edge?null:p.ratio;
-        return {...s,occlusionRatio:ratio,occlusionAt:p.at,roadPitch:p.pitch,shadeSource:edge?'boundary':p.source,
+        return {...s,occlusionRatio:ratio,occlusionAt:p.at,roadPitch:p.pitch,surface:p.surface,shadeSource:edge?'boundary':p.source,
             confirmedShade:ratio===1,shadeBoundary:edge,shadeState:ratio===1?'confirmed-shade':ratio===0?'confirmed-clear':'uncertain',
             lightKey:p.from+'|'+ratio};
     }
-    return {prepare:safePrepare,createSampler,boundaries,grade,grid,glare,obstruction,slices,current};
+    return {groundReader,profile,prepare:safePrepare,createSampler,boundaries,grade,grid,glare,obstruction,slices,current};
 });

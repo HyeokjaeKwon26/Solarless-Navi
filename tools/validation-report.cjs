@@ -11,7 +11,11 @@ function series(trip) {
     const edges = new Map(summary.boundaryCandidates.map(b => [b.measuredSeq, b.offsetMeters]));
     const number = n => Number.isFinite(n) ? n : null;
     const linked = new Map(summary.liveMarks.filter(m=>m.seq!=null).map(m=>[m.seq,m]));
+    const diagnostic = new Map(summary.motionWindows.filter(m=>m.linked).map(m=>[m.seq,m]));
     const points = rows.map(r => ({
+        ground:number(r.live?.groundM),grade:number(r.live?.gradeDeg),course:number(r.motion?.course),
+        raised:r.motion?.raised===true,replay:number(diagnostic.get(r.seq)?.replay?.score),
+        span:number(diagnostic.get(r.seq)?.window?.samples),
         t: r.at - rows[0].at,
         valid: r.valid, route: r.route, resumed:r.resumed===true,
         tap: linked.has(r.seq) ? {ageMs:linked.get(r.seq).ageMs, prior:linked.get(r.seq).prior3s} : null,
@@ -101,6 +105,13 @@ function display(data) {
         $('plan').textContent = value(r.plan);
         $('live').textContent = value(r.live);
         $('aligned').textContent=value(r.matched);
+        $('ground').textContent=r.ground==null?'—':r.ground.toFixed(1)+' m';
+        $('grade').textContent=r.grade==null?'—':r.grade.toFixed(2)+'°';
+        $('course').textContent=value(r.course);
+        $('replay').textContent=value(r.replay);
+        $('window').hidden=!r.tap;
+        if(r.tap)$('window').textContent='표시 전후 15초 · 같은 경로의 유효 표본 '+r.span+
+            '개 · 재생 지수는 저장된 조건으로 방향 보정을 다시 계산한 값입니다.'+(r.raised?' 실제 안내에서도 회전 보정을 적용했습니다.':'');
         $('only-time').textContent=value(r.onlyTime);
         $('no-pitch').textContent=value(r.onlyFlat);
         $('no-shade').textContent=value(r.onlySun);
@@ -215,7 +226,7 @@ small,p{display:block;color:#496073;font-size:13px;margin:12px 0 0}span{font-wei
 <section id="marks" hidden><div class="bar"><b id="marksTitle"></b><button id="jump">다음 표시로 이동</button></div><p id="unlinked"></p><p id="caution"></p></section>
 <div id="analysis"><section class="grid">
 <div>예측 비교 / 전체 표본<b id="paired"></b></div><div>채점 가능 / 내 평가<b id="labels"></b></div>
-<div>놓친 눈부심<b id="miss"></b></div><div>눈부심 과다 예측<b id="extra"></b></div></section>
+<div>도로 방향 기준 누락<b id="miss"></b></div><div>눈부심 과다 예측<b id="extra"></b></div></section>
 <section>
 <div class="bar"><strong id="elapsed"></strong><select id="events" aria-label="검토 구간"></select><label><input id="zoom" type="checkbox"> 2분 확대</label></div>
 <p><span style="color:#5954bd">┄ 경로 선택 시 예측</span>　<span id="lineLabel" style="color:#874400">┈ 같은 지점의 예정 시각</span>　<span style="color:#00796a">━ 통과 시각 재계산</span>　<span style="color:#ad3b24">● 눈부셨음</span>　● 없었음</p>
@@ -228,6 +239,9 @@ small,p{display:block;color:#496073;font-size:13px;margin:12px 0 0}span{font-wei
 <div>차광 추정 비율<b id="shade"></b></div><div>내 평가<b id="label"></b></div></div>
 <div id="details"><div class="grid"><div>같은 지점 예정 지수<b id="aligned"></b></div><div>통과 시각만 적용<b id="only-time"></b></div>
 <div>평지로 가정<b id="no-pitch"></b></div><div>차광이 없다고 가정<b id="no-shade"></b></div></div>
+<div class="grid"><div>지면 추정 고도<b id="ground"></b></div><div>추정 도로 경사<b id="grade"></b></div>
+<div>이동 방향 직사광 지수<b id="course"></b></div><div>표시 지점 재생 지수<b id="replay"></b></div></div>
+<p id="window" hidden></p>
 <p id="sensitivity"></p><p id="common"></p></div>
 </section>
 <small>첫 표본부터의 경과 시간입니다. 그래프를 누르거나 막대를 움직여 표본을 살펴보세요. 확대해도 막대로 전체 주행을 탐색할 수 있습니다. 빈 구간은 측정이 없거나 연결할 수 없는 곳입니다.</small>

@@ -11,7 +11,7 @@ function metrics(route) {
     const glare = ShadowRouter.glareMetrics(route.analyzed);
     const id = crypto.createHash('sha256').update(JSON.stringify(route.analyzed.coordinates)).digest('hex').slice(0,16);
     return {id,seconds:route.durationSec,strong:round(glare.strongSeconds),longest:round(glare.longestSeconds),
-        mode:route.analyzed.analysisMode};
+        mode:route.analyzed.analysisMode,turns:glare.turnCount||0,turnCost:round(glare.turnCost||0)};
 }
 module.exports = async function compareDetours(region,manifestUrl) {
     const rows = [];

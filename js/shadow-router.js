@@ -627,7 +627,7 @@ window.ShadowRouter = (function () {
                 p2: p2,
                 heading: heading,
                 passTime: segmentPassTime,
-                glareRisk, peripheralGlare, lowSun:segSunPos.altitude>0 && segSunPos.altitude<=20,
+                glareRisk, peripheralGlare, sunAltitude:segSunPos.altitude, sunAzimuth:segSunPos.azimuth, lowSun:segSunPos.altitude>0 && segSunPos.altitude<=20,
                 shadeScore: shadeScore,
                 shadeState,
                 confirmedShade: shadeState === 'confirmed-shade',
@@ -1080,7 +1080,7 @@ window.ShadowRouter = (function () {
             // and turn guidance, so it must remain byte-for-byte OSRM-shaped.
             coordinates: rawCoordinates,
             segments: mappedSegments,
-            ...(axis?{lightMetrics:glareMetrics({segments:precisionSegments})}:{}),
+            ...(axis?{lightMetrics:glareMetrics({segments:precisionSegments,turnGeometry:mappedSegments})}:{}),
             avgGlareRisk: glareMetrics({ segments: axis?precisionSegments:mappedSegments }).average,
             precisionAnalysisCoordinates: axis?refinedAnalyzed.coordinates:sampling.coordinates,
             precisionSampling: {
@@ -1455,8 +1455,9 @@ window.ShadowRouter = (function () {
             else run = 0;
         }
         const average = total > 0 ? weighted / total : Number(analyzed?.avgGlareRisk) || 0;
-        return { average, strongSeconds, longestSeconds,
-            burden: total > 0 ? weighted + strongSeconds + longestSeconds : average };
+        const turns=window.GlareMotion?.turns(analyzed?.turnGeometry||analyzed?.segments||[])||{turnCount:0,turnCost:0};
+        return { average, strongSeconds, longestSeconds, ...turns,
+            burden: total > 0 ? weighted + strongSeconds + longestSeconds + turns.turnCost : average };
     }
 
     function compareGlareRoutes(a, b) {
@@ -2040,6 +2041,12 @@ window.ShadowRouter = (function () {
                 .sort((a,b)=>b.t.strongGlareSecondsSaved-a.t.strongGlareSecondsSaved)[0];
             if(near&&!selection.precisionCandidates.includes(near.route))selection.precisionCandidates.push(near.route);
         }
+        const adaptive=window.RoadLight && options.adaptiveLight!==false &&
+            !window.document?.body?.classList.contains('battery-saver-active') &&
+            selection.precisionCandidates.every(r=>r.distanceMeters<=16000&&r.raw.geometry.coordinates.length<=4000);
+        const localTerrain=adaptive && !options.precomputedManifestUrl && window.GradeTiles?.preload(
+            selection.precisionCandidates.filter(r=>r.analyzed.segments.some(s=>s.sunAltitude>0&&s.sunAltitude<=35))
+                .map(r=>r.raw.geometry.coordinates),options.sceneSignal||options.signal);
         let weatherProfile = null;
         let weatherFallbackReason = null;
         if (window.WeatherRadiation && typeof window.WeatherRadiation.fetchForecastForRoutes === 'function' &&
@@ -2086,6 +2093,7 @@ window.ShadowRouter = (function () {
                 segment && segment.passTime instanceof Date &&
                 SunCalc.getPosition(segment.passTime, segment.p1[0], segment.p1[1]).altitude <= 0);
         }
+        let sharedTerrain;
         const refineRoute = async route => {
             if (options.signal && options.signal.aborted) throw createAbortError();
             let scene = null;
@@ -2148,11 +2156,23 @@ window.ShadowRouter = (function () {
                 }
                 if (isPrecisionScene(scene)) {
                     let lightInput=null;
-                    if(window.RoadLight && options.adaptiveLight!==false && !window.document?.body?.classList.contains('battery-saver-active') &&
-                        selection.precisionCandidates.every(r=>r.distanceMeters<=16000&&r.raw.geometry.coordinates.length<=4000)){
+                    if(adaptive){
                         const axis=[0];
                         for(let j=1;j<rawCoordinates.length;j++)axis.push(axis[j-1]+geometryPointDistanceMeters(rawCoordinates[j-1],rawCoordinates[j]));
-                        lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,
+                        // Snapshot once so download order cannot give the last candidate a finer grid.
+                        if(sharedTerrain===undefined)sharedTerrain=localTerrain&&Object.keys(localTerrain).length?{...localTerrain}:null;
+                        const excluded=[];
+                        for(const step of route.routeSteps||[]){
+                            const elevated=step.bridge||stepLooksLikeTunnel(step)||[...(step.classes||[]),...(step.intersections||[]).flatMap(i=>i.classes||[])]
+                                .some(c=>/bridge|elevated|ferry/i.test(c));
+                            const points=step.geometry?.coordinates;
+                            if(elevated&&points?.length){
+                                const distances=[points[0],points.at(-1)].map(p=>nearestRouteDistanceForPoint(p,rawCoordinates,axis));
+                                excluded.push([Math.min(...distances)-25,Math.max(...distances)+25]);
+                            }else if(elevated)excluded.push([0,axis.at(-1)]);
+                        }
+                        lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,excluded,
+                            elevationTiles:sharedTerrain,
                             times:Array.from(buildStepTimeLookup(rawCoordinates,route.routeSteps,route.durationSec)),
                             localGrid:rawCoordinates.some(([x,y])=>x>=-71.154&&x<=-71.118&&y>=42.332&&y<=42.346)};
                     }

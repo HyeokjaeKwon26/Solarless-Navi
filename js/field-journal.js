@@ -171,6 +171,10 @@
         if(row?.at===at&&row.valid){
             row.screenRisk=E.n(assessment?.risk);
             row.warningRisk=E.n(assessment?.warningRisk);
+            const m=assessment?.motion;
+            if(m)row.motion={base:E.n(m.base),course:E.n(m.course),gap:E.n(m.gap,1),rotating:m.rotating,
+                raised:m.raised,reason:m.reason,preview:m.preview,cue:assessment.cue,
+                visual:!!root.AlertSettings?.allows('glare','visual'),voiceEnabled:!!root.AlertSettings?.allows('glare','voice')};
         }
     }
     function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy}){

@@ -13,7 +13,7 @@ const manifest=JSON.parse(rawManifest),manifestUrl='https://audit.invalid/'+zone
 const download=global.fetch;
 global.self=global.window=global;
 global.fflate=require('fflate');
-for (const file of ['brookline-grid','road-light','nrel-spa','solar-physics','suncalc','weather-radiation','shadow-router','scene-shadow',
+for (const file of ['brookline-grid','grade-tiles','road-light','glare-motion','nrel-spa','solar-physics','suncalc','weather-radiation','shadow-router','scene-shadow',
     'journey-upgrades','departure-window','departure-shadows','route-comparison']) {
     vm.runInThisContext(fs.readFileSync('www/js/'+file+'.js','utf8'),{filename:file});
 }

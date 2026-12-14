@@ -79,6 +79,7 @@ function analyze(trip){
         reason:m.reason,confirmed:m.seq==null?null:rows[m.seq].glare??null,prior3s:inspectMark(rows,m)}));
     return {version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
         liveMarkCount:liveMarks.length,timeOnlyCount:liveMarks.filter(m=>m.seq==null).length,liveMarks,
+        motionWindows:require('./replay-glare-motion.cjs').windows(rows,session.marks||[]),
         geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,comparison:compareEvidence(rows),
         sensorStates:[...new Set(rows.map(r=>r.sensor.status))],gaps:gaps.slice(0,50),
         boundaryCandidates:boundaries.slice(0,50),reviewCount:candidates.length,

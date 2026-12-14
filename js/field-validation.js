@@ -208,6 +208,9 @@
         field('stats').textContent=t(
             '위치 확인 '+s.valid+'/'+s.samples+' · 예측 비교 '+s.paired+'\n조도 '+s.luxReadings+' · 카메라 '+s.cameraFrames+' · 내 평가 '+s.labels,
             'Valid fixes '+s.valid+'/'+s.samples+' · Paired '+s.paired+'\nLux '+s.luxReadings+' · Camera '+s.cameraFrames+' · Labels '+s.labels);
+        if(s.groundSamples)field('stats').textContent+=t(
+            '\n지형 고도 '+s.groundSamples+' · 경사 추정 '+s.gradeSamples,
+            '\nElevation '+s.groundSamples+' · Grade '+s.gradeSamples);
         point();
     }
     async function review(){

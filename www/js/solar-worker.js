@@ -131,6 +131,7 @@ function estimateSegmentShade(p1, p2, sunPos) {
 self.onmessage = function (e) {
     let { id, coordinates, startTimestamp, durationSec, timeLookup: timeLookupArr, scene, weatherProfile } = e.data;
     const input=e.data.lightInput;
+    if(input?.elevationTiles&&!self.GradeTiles)try{importScripts('fflate.js','grade-tiles.js');}catch(_){}
     if(input?.localGrid&&!self.BrooklineGrid)try{importScripts('fflate.js','brookline-grid.js');}catch(_){}
     const light=input&&self.RoadLight?.prepare(input,scene,startTimestamp,getSunPosition);
     if(light){coordinates=light.coordinates;timeLookupArr=light.lookup;}
@@ -252,7 +253,7 @@ self.onmessage = function (e) {
             p2,
             passTime: new Date(passTimeMs),
             heading,
-            glareRisk, peripheralGlare, lowSun:segSunPos.altitude>0 && segSunPos.altitude<=20,
+            glareRisk, peripheralGlare, sunAltitude:segSunPos.altitude, sunAzimuth:segSunPos.azimuth, lowSun:segSunPos.altitude>0 && segSunPos.altitude<=20,
             shadeScore,
             shadeState,
             confirmedShade: shadeState === 'confirmed-shade',
