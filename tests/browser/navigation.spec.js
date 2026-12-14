@@ -3646,25 +3646,29 @@ test('Korean glare review switches between real Chicago itineraries without chan
     const state=await fixtures(page,{brokenMap:true});
     await page.goto('./');
     await page.locator('#btn-toggle-lang').click();
-    await page.evaluate(async candidates=>{
+    const times=await page.evaluate(async candidates=>{
         const c=candidates[0].geometry.coordinates, point=([lng,lat])=>({lat,lng});
         const result=await ShadowRouter.fetchAndAnalyzeRoutes(point(c[0]),point(c.at(-1)),
             new Date('2026-12-21T15:00:00Z'),false,{candidates,disableWeatherRefinement:true,disableLiveSceneFallback:true,
                 preferredRouteRole:'glareFree',maxExtraSeconds:120});
         const {all,fastest,glareFree}=JourneyUpgrades.apply(result,2).routes;
         RouteCompareView.show(all,fastest,glareFree);
+        return [fastest,glareFree].map(r=>[Math.round(r.baseDurationSec),Math.round(r.timeBreakdown.turnSec),r.durationSec]);
     },require('../../docs/data/us-route-candidates.json').routes['MW-S']);
+    // No control cells in this web fixture. Only turn conflicts change the two estimates.
+    expect(times).toEqual([[972,8,980],[1058,31,1089]]);
+    expect(times[1][2]-times[0][2]).toBeLessThanOrEqual(120);
     await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
-    await expect(page.locator('#route-compare-summary')).toContainText('+1분 26초');
-    await expect(page.locator('#compare-details')).toContainText(/강한 역광 예상 .+ → 1분 36초/);
-    await expect(page.locator('#compare-details')).toContainText(/최장 연속 역광 .+ → 1분 4초 \([−+]\d/);
-    await expect(page.locator('#glare-total')).toContainText('1분 36초');
-    await expect(page.locator('#glare-longest')).toContainText('1분 4초');
+    await expect(page.locator('#route-compare-summary')).toContainText('+1분 49초');
+    await expect(page.locator('#compare-details')).toContainText('강한 역광 예상 8분 52초 → 1분 38초 (−7분 14초)');
+    await expect(page.locator('#compare-details')).toContainText('최장 연속 역광 3분 35초 → 1분 5초 (−2분 30초)');
+    await expect(page.locator('#glare-total')).toContainText('1분 38초 · −7분 14초');
+    await expect(page.locator('#glare-longest')).toContainText('1분 5초');
     await page.screenshot({path:test.info().outputPath('chicago-detour-ko.png')});
     const fastest=await page.locator('#route-compare-select option').filter({hasText:'최단시간'}).getAttribute('value');
     await page.locator('#compare-cards button[value="'+fastest+'"]').click();
     await expect(page.locator('#glare-total')).toContainText('8분 52초');
-    await expect(page.locator('#glare-longest')).toContainText('3분 36초');
+    await expect(page.locator('#glare-longest')).toContainText('3분 35초');
     await page.locator('#glare-longest').click();
     await expect(page.locator('#glare-position')).toContainText('눈부심 가능');
     await page.locator('#route-compare-close').click();

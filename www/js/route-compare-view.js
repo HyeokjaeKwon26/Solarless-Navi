@@ -677,7 +677,8 @@
             if (timeline.total) {
                 let total = t('강한 눈부심 예상 ','Strong glare potential ') + duration(timeline.strongSeconds);
                 if (!mask && value?.comparable && route.id !== baseline.id) {
-                    const saved = root.ShadowRouter.glareMetrics(baseline.analyzed).strongSeconds - timeline.strongSeconds;
+                    // Match the difference between the two whole-second readouts above.
+                    const saved = Math.round(root.ShadowRouter.glareMetrics(baseline.analyzed).strongSeconds) - Math.round(timeline.strongSeconds);
                     if (Math.abs(saved) >= .5) total += ' · ' + (saved > 0 ? '−' : '+') + duration(Math.abs(saved));
                 }
                 if (!mask && timeline.uncertainSeconds > 0) total += '\n' + t('이 중 자료 제한 ', 'Limited data for ') + duration(timeline.uncertainSeconds);

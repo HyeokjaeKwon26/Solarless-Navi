@@ -1,10 +1,10 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.82](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.82/SolarLessNavi-1.3.82.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.82)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.83](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.83/SolarLessNavi-1.3.83.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.83)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-1.3.82는 도로와 교차로별 통과 시간을 추정해 큰길과 생활도로를 비교합니다. 정체가 이어지면 우회로를 더 일찍 제안합니다. 경로는 직접 선택해야 바뀝니다. [검증 기록 읽는 법](docs/GUIDANCE_VALIDATION.md)
+1.3.83는 도로와 교차로별 통과 시간을 추정해 큰길과 생활도로를 비교합니다. 정체가 이어지면 우회로를 더 일찍 제안합니다. 경로는 직접 선택해야 바뀝니다. [검증 기록 읽는 법](docs/GUIDANCE_VALIDATION.md)
 
 1.3.80에서는 회전교차로의 순환 방향과 출구 번호를 확인할 수 있습니다. [신호등과 STOP](docs/ROAD_CONTROLS.md)은 남은 경로에서 지도 자료로 확인된 지점에 표시합니다. 신호등 세 색은 위치를 나타내며 현재 신호 상태는 제공하지 않습니다. 목적지 진입 전에는 마지막 회전을, 진입 후에는 가까운 길을 확대합니다.
 
@@ -191,13 +191,13 @@ Boylston Street에서 좌회전하고 95m 뒤 Lee Street에서 우회전하는 �
 
 1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
 
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.82/SolarLessNavi-1.3.82.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
+1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.83/SolarLessNavi-1.3.83.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
 2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 주소창 위 가운데 막대를 눌러 지도를 둘러보세요. 목적지 없이 바로 출발하려면 **자유 주행**을 누릅니다.
 3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
 
 같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
 
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.82/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.82/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
+[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.83/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.83/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
 
 ## 경로를 고르는 방법
 
@@ -582,9 +582,9 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.82](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.82/SolarLessNavi-1.3.82.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.82)
+**[Download the signed Android APK · 1.3.83](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.83/SolarLessNavi-1.3.83.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.83)
 
-Version 1.3.82 compares main roads and side streets using estimated signal delays, turn costs and time of passage. Repeated stops can trigger an earlier comparison. You decide whether to switch.
+Version 1.3.83 compares main roads and side streets using estimated signal delays, turn costs and time of passage. Repeated stops can trigger an earlier comparison. You decide whether to switch.
 
 Version 1.3.80 shows roundabout circulation and available exit numbers. The map shows [signals and STOP signs](docs/ROAD_CONTROLS.md) on the remaining route where data is available. The three colors identify a signal location. The app has no live phase data. Auto zoom prioritizes the last turn and then follows the approach to the destination.
 
