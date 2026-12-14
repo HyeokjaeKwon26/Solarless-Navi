@@ -205,6 +205,15 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
     expect(state.errors).toEqual([]);
 });
 
+async function sendInaccurateRoadFix(page){
+    // An unchanged position in the 1.5 s provider deduplication window is
+    // intentionally ignored. Supply a distinct fix, even on fast runners.
+    await page.evaluate(()=>{
+        const fix=testGps.snapshot();
+        testGps.emit({latitude:fix.coords.latitude+.00009,accuracy:180},fix.timestamp+1);
+    });
+}
+
 test('directional road cue includes distant signals and STOP without distance badges, clears on GPS loss',async({page})=>{
     const state=await fixtures(page,{holdWatchFix:true});
     await captureJourneyControls(page);
@@ -222,7 +231,7 @@ test('directional road cue includes distant signals and STOP without distance ba
     await expect(page.locator('#map .kind-signal .signal-housing').first()).toBeVisible();
     const colors=await page.locator('#map .kind-signal .signal-housing').first().locator('i').evaluateAll(els=>els.map(e=>getComputedStyle(e).backgroundColor));
     expect(colors).toEqual(['rgb(255, 72, 77)','rgb(255, 206, 41)','rgb(51, 223, 130)']);
-    await page.evaluate(()=>testGps.emit({accuracy:180}));
+    await sendInaccurateRoadFix(page);
     await expect(page.locator('#map .road-control-pin')).toHaveCount(0);
     expect(state.errors).toEqual([]);
 });
@@ -247,7 +256,7 @@ test('rotary header reflects circulation and exit while 3D shows the approach be
     await expect(page.locator('#driving-map .kind-signal')).toHaveCount(2);
     await expect(page.locator('#driving-map .kind-stop')).toHaveText('STOP');
     await expect(page.locator('#road-control-hud')).toBeHidden();
-    await page.evaluate(()=>testGps.emit({accuracy:180}));
+    await sendInaccurateRoadFix(page);
     await expect(page.locator('#driving-map .road-control-pin')).toHaveCount(0);
     expect(state.errors).toEqual([]);
 });
