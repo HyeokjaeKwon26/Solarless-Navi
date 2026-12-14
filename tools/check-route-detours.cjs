@@ -7,17 +7,20 @@ const kr = Object.values(require('../docs/data/kr-scene-comparison-2026-10-27.js
 const point = ([lng,lat]) => ({lng,lat});
 const round = n => Math.round(n * 1000) / 1000;
 
-function metrics(route) {
+function metrics(route, timing=false) {
     const glare = ShadowRouter.glareMetrics(route.analyzed);
     const id = crypto.createHash('sha256').update(JSON.stringify(route.analyzed.coordinates)).digest('hex').slice(0,16);
-    return {id,seconds:route.durationSec,strong:round(glare.strongSeconds),longest:round(glare.longestSeconds),
+    return {id,seconds:route.durationSec,...(timing?{base:route.baseDurationSec,extra:route.controlSeconds,controls:route.controls.map(h=>h.kind)}:{}),strong:round(glare.strongSeconds),longest:round(glare.longestSeconds),
         mode:route.analyzed.analysisMode,turns:glare.turnCount||0,turnCost:round(glare.turnCost||0)};
 }
-module.exports = async function compareDetours(region,manifestUrl) {
+module.exports = async function compareDetours(region,manifestUrl,timing=false) {
     const rows = [];
     for (const row of baseline.rows.filter(r=>r.id.startsWith(region+'-'))) {
         const candidates = region==='KR' ? kr[Number(row.id.slice(3))-1] : us[row.id];
         const line = candidates[0].geometry.coordinates;
+        // Match a phone in the replay region. The UTC solar timestamp remains unchanged.
+        if(timing)process.env.TZ=({NE:'America/New_York',MW:'America/Chicago',KR:'Asia/Seoul',
+            WE:'America/Los_Angeles',SO:row.id==='SO-M'?'America/Chicago':'America/New_York'})[region];
         const result = await ShadowRouter.fetchAndAnalyzeRoutes(point(line[0]),point(line.at(-1)),new Date(row.when),false,{
             preferredRouteRole:'glareFree', candidates:structuredClone(candidates), adaptiveLight:true,
             reviewExtra:true, maxExtraSeconds:300, precomputedManifestUrl:manifestUrl,
@@ -25,13 +28,17 @@ module.exports = async function compareDetours(region,manifestUrl) {
             precomputedPackTimeoutMs:60000, precomputedPackRetryCount:0, onProgress:()=>{}
         });
         const current = JourneyUpgrades.apply(result,5).routes;
-        const all = current.all.map(metrics);
-        assert.equal(metrics(current.fastest).id,row.after.fast);
-        for (const old of row.after.roads) {
-            assert.ok(all.some(r=>r.id===old.id && r.seconds===old.duration),row.id+' '+row.when+' lost '+old.id);
+        const all = current.all.map(route=>metrics(route,timing));
+        if(!timing)assert.equal(metrics(current.fastest).id,row.after.fast);
+        else for(const r of all){
+            assert.ok(r.seconds>=Math.round(r.base)&&r.seconds<=Math.ceil(r.base*1.12));
+            assert.equal(r.seconds,Math.round(r.base)+r.extra);
         }
-        rows.push({id:row.id,when:row.when,oldCount:row.after.roads.length,newCount:all.length,fast:true,
-            before:row.after.roads.find(r=>r.id===row.after.chosen),after:metrics(current.glareFree),all});
+        for (const old of row.after.roads) {
+            assert.ok(all.some(r=>r.id===old.id && r.seconds-(r.extra||0)===old.duration),row.id+' '+row.when+' lost '+old.id);
+        }
+        rows.push({id:row.id,when:row.when,oldCount:row.after.roads.length,newCount:all.length,fast:metrics(current.fastest).id===row.after.fast,
+            before:row.after.roads.find(r=>r.id===row.after.chosen),after:metrics(current.glareFree,timing),all});
     }
     assert.equal(rows.length,18);
     return rows;

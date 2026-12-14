@@ -205,6 +205,27 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
     expect(state.errors).toEqual([]);
 });
 
+test('directional road cue follows the active route and clears with unreliable GPS',async({page})=>{
+    const state=await fixtures(page,{holdWatchFix:true});
+    await captureJourneyControls(page);
+    await page.goto('./');
+    await page.evaluate(()=>RoadControls.register('-143_84',[[-71069750,42360500,0,20]]));
+    await selectDestination(page,'Alpha');
+    await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    await expect.poll(()=>page.evaluate(()=>{
+        testGps.emit({heading:20,speed:0});
+        return document.getElementById('road-control-hud').textContent;
+    })).toContain('Signal');
+    const badge=page.locator('#road-control-hud');
+    await expect(badge).toBeVisible();
+    await expect(page.locator('#map .road-control-pin.kind-signal')).toHaveCount(1);
+    await page.evaluate(()=>testGps.emit({accuracy:180}));
+    await expect(badge).toBeHidden();
+    await expect(page.locator('#map .road-control-pin')).toHaveCount(0);
+    expect(state.errors).toEqual([]);
+});
+
 test('road-data outages stay in diagnostics and clear stale signs until recovery', async ({page})=>{
     const state = await fixtures(page,{brokenMap:true,holdWatchFix:true});
     await page.goto('./');
@@ -4440,6 +4461,8 @@ test('field validation records a real navigation session, labels and exports onl
     expect(minimal[0].precise).toBe(false);
     expect(JSON.stringify(minimal)).not.toMatch(/"(lat|lng|coordinates|street)":/);
     expect(full[1][0].coordinates.length).toBeGreaterThan(1);
+    expect(full[1][0].initialSec).toBeGreaterThan(0);
+    expect(full[2].some(p=>p.valid&&p.eta?.hudSec>0)).toBeTruthy();
     expect(full[0].reason).toBe('arrived');
     expect(full[0].summary.labels).toBe(1);
     expect(full[0].summary.cameraFrames).toBeGreaterThan(0);

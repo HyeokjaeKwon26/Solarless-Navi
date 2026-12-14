@@ -95,6 +95,7 @@
         let lastAlternative=null;
         let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20,lastPoint=null;
         let lastReference=null;
+        let control=null;
         let active=false,viewSize=null,lastChunk=-1,lastJunctionKey='',roadLabels=[],labelAt=0,labelKey='';
         let performanceState={},appliedRatio=0,heldBearing=null,pendingRender=null,renderLatencies=[],lastSpeed=null,lastTurn='',cameraKey='',lastRenderAt=0,details=null;
         function markRender(){if(pendingRender===null)pendingRender=performance.now();}
@@ -105,6 +106,7 @@
         }
         const activate=value=>{if(active===value)return;active=value;container.classList.toggle('ready',value);onActive(value);};
         function destroy(){
+            control?.remove();control=null;
             roadLabels.forEach(m=>m.remove());roadLabels=[];labelAt=0;labelKey='';
             details?.dispose();details=null;options.onDetailStatus?.({});
             pendingRender=null;renderLatencies=[];performanceState={};lastSpeed=null;lastTurn='';cameraKey='';heldBearing=null;appliedRatio=0;
@@ -162,6 +164,15 @@
         }
         function draw(force=false){
             if(!ready||!map||!state)return;
+            const cue=state.reliable?state.control:null;
+            if(control?.controlId!==cue?.id){
+                control?.remove();control=null;
+                if(cue){
+                    const element=makeMarker('road-control-pin kind-'+cue.kind,cue.symbol);
+                    control=new gl.Marker({element,anchor:'bottom',offset:[0,-8]}).setLngLat([cue.lon,cue.lat]).addTo(map);
+                    control.controlId=cue.id;
+                }
+            }
             const alternative=state.alternative||null;
             if(lastAlternative!==alternative){
                 map.getSource('driving-alternative').setData(alternative?

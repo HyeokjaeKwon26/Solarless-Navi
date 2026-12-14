@@ -1499,12 +1499,12 @@ window.ShadowRouter = (function () {
         return shadeFresh === Number.isFinite(forecast.occlusionRatio);
     }
 
-    function refreshGlareSegments(segments, startIndex, fraction, at, weatherProfile) {
+    function refreshGlareSegments(segments, startIndex, fraction, at, weatherProfile, pace=1) {
         let elapsed = 0;
         return segments.map((segment, index) => {
             if (index < startIndex) return segment;
             if(index===startIndex&&segment.lightSpan)segment=window.RoadLight.current(segment,fraction);
-            const seconds = Math.max(0, Number(segment.segmentDurationSec) || 0) * (index === startIndex ? 1 - Math.max(0, Math.min(1, fraction || 0)) : 1);
+            const seconds = Math.max(0, Number(segment.segmentDurationSec) || 0) * pace * (index === startIndex ? 1 - Math.max(0, Math.min(1, fraction || 0)) : 1);
             const passTime = new Date(at.getTime() + (elapsed + (index === startIndex ? 0 : seconds / 2)) * 1000);
             elapsed += seconds;
             const sun = SunCalc.getPosition(passTime, segment.p1[0], segment.p1[1], segment.atmosphereOptions || {});
@@ -1694,7 +1694,7 @@ window.ShadowRouter = (function () {
     async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null) {
         if (signal?.aborted) throw createAbortError();
         const baseDuration = Number(rawRoute.duration) || 0;
-        const liveDuration = Math.round((rawRoute.traffic?.duration || baseDuration) * timeOfDayAdjustment);
+        let liveDuration = Math.round((rawRoute.traffic?.duration || baseDuration) * timeOfDayAdjustment);
         let routeSteps = null;
         const maneuvers = [];
         if (Array.isArray(rawRoute.legs) && rawRoute.legs.length > 0) {
@@ -1723,6 +1723,12 @@ window.ShadowRouter = (function () {
             }
         }
         if (rawRoute.traffic?.coverage > 0 && rawRoute.traffic.steps?.length) routeSteps = rawRoute.traffic.steps;
+        const timing=window.RoadControls?.plan(rawRoute.geometry.coordinates,routeSteps,baseDuration,dateObj,
+            !rawRoute.offline && !(rawRoute.traffic?.coverage>0));
+        if(timing?.extra){
+            routeSteps=timing.steps;
+            liveDuration+=Math.round(timing.extra);
+        }
         // A second traffic evaluation can change per-step timing even when
         // total ETA stays equal. Only reuse the original, unchanged step list.
         const reuse = initial && initial.durationSec === liveDuration &&
@@ -1733,7 +1739,7 @@ window.ShadowRouter = (function () {
         return {
             id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute,
             distanceMeters: Number(rawRoute.distance) || 0, durationSec: liveDuration,
-            baseDurationSec: baseDuration, traffic: rawRoute.traffic || null, offline: !!rawRoute.offline, analyzed, maneuvers, routeSteps, arrivalAccess: rawRoute.arrivalAccess,
+            baseDurationSec: baseDuration, controls:timing?.controls||[], controlSeconds:Math.round(timing?.extra||0), traffic: rawRoute.traffic || null, offline: !!rawRoute.offline, analyzed, maneuvers, routeSteps, arrivalAccess: rawRoute.arrivalAccess,
             analysisMode: 'heuristic', weatherMode: analyzed.weatherMode, sceneCoverage: analyzed.sceneCoverage, sceneSource: analyzed.sceneSource
         };
     }
@@ -1838,7 +1844,14 @@ window.ShadowRouter = (function () {
             const progress = buildHeuristicProgressResult(analyzed, timeOfDayAdjustment, dateObj, start, maxExtraSeconds);
             if (progress) { await options.onProgress(progress); progressEmitted = true; }
         };
-        const checkTraffic = async candidates => {
+        async function checkTraffic(candidates){
+            // Load static cells in parallel with traffic. Never delay an urgent reroute.
+            const loading=window.RoadControls?.preload(candidates.map(r=>r.geometry.coordinates),options.signal);
+            const checked=await checkFeeds(candidates);
+            if(loading&&!Number.isFinite(options.startHeading))await Promise.race([loading,new Promise(r=>setTimeout(r,350))]);
+            return checked;
+        }
+        const checkFeeds = async candidates => {
             if (!window.PublicTraffic) return candidates;
             if ((typeof navigator !== 'undefined' && navigator.onLine === false) || candidates.some(r => r.offline)) return candidates.map(raw => raw.traffic ? ({...raw,traffic:null}) : raw);
             const feeds = await PublicTraffic.load(candidates.flatMap(r => r.geometry.coordinates));
@@ -2101,7 +2114,7 @@ window.ShadowRouter = (function () {
                 segment && segment.passTime instanceof Date &&
                 SunCalc.getPosition(segment.passTime, segment.p1[0], segment.p1[1]).altitude <= 0);
         }
-        let sharedTerrain,sharedRoads,sharedWorld,maTiles,usTiles,sharedRegional;
+        let sharedTerrain,sharedRoads,sharedWorld,maTiles,usTiles,usFineTiles,sharedRegional;
         const refineRoute = async route => {
             if (options.signal && options.signal.aborted) throw createAbortError();
             let scene = null;
@@ -2166,13 +2179,14 @@ window.ShadowRouter = (function () {
                 if(adaptive&&sharedTerrain===undefined){
                     const snapshot=tiles=>tiles&&Object.keys(tiles).length?{...tiles}:null;
                     sharedTerrain=snapshot(localTerrain);
-                    sharedRoads=snapshot(roadTiles);
+                    sharedRoads=snapshot({...extra?.maRoads,...roadTiles});
+                    usFineTiles=snapshot(extra?.usFine);
                     sharedWorld=snapshot(worldTiles);
                     maTiles=snapshot(extra?.ma);
                     usTiles=snapshot(extra?.us);
                     sharedRegional=snapshot(regionalTiles);
                 }
-                if(compareTerrain&&!isPrecisionScene(scene)&&(sharedTerrain||sharedRoads||sharedWorld||maTiles||usTiles||sharedRegional)){
+                if(compareTerrain&&!isPrecisionScene(scene)&&(sharedTerrain||sharedRoads||sharedWorld||maTiles||usTiles||usFineTiles||sharedRegional)){
                     fallbackReason??=precomputedError?sceneFallbackReason(precomputedError):'SCENE_DATA_UNAVAILABLE';
                     scene={terrainOnly:true,source:'terrain-only',origin:{lat:rawCoordinates[0][1],lng:rawCoordinates[0][0]},
                         coverage:{buildings:false,terrain:false,tunnels:false,buildingGround:false}};
@@ -2195,7 +2209,7 @@ window.ShadowRouter = (function () {
                             }else if(elevated)excluded.push([0,axis.at(-1)]);
                         }
                         lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,excluded,shadowOnly:!terrainTrial,compareTerrain,
-                            maTiles,usTiles,maLayout:extra?.maLayout,regionalTiles:sharedRegional,
+                            maTiles,usTiles,usFineTiles,maLayout:extra?.maLayout,regionalTiles:sharedRegional,
                             elevationTiles:sharedTerrain,roadTiles:sharedRoads,worldTiles:sharedWorld,
                             times:Array.from(buildStepTimeLookup(rawCoordinates,route.routeSteps,route.durationSec)),
                             localGrid:rawCoordinates.some(([x,y])=>x>=-71.154&&x<=-71.118&&y>=42.332&&y<=42.346)};

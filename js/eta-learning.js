@@ -7,13 +7,14 @@
     function routeKey(route){
         const coords=route?.analyzed?.coordinates;
         if(!Array.isArray(coords)||coords.length<2||!Number.isFinite(route.durationSec)||route.durationSec<=0)return null;
-        if(keys.has(coords))return keys.get(coords);
+        const prefix=route.controlSeconds>0?'control-v1:':'';
+        if(keys.has(coords))return prefix+keys.get(coords);
         let a=2166136261,b=5381;
         for(const p of coords){
             if(!Array.isArray(p)||p.length<2||!p.every(Number.isFinite)||Math.abs(p[0])>180||Math.abs(p[1])>85)return null;
             for(const c of `${p[0].toFixed(5)},${p[1].toFixed(5)};`){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}
         }
-        const key=`${coords.length}:${a>>>0}:${b>>>0}`;keys.set(coords,key);return key;
+        const key=`${coords.length}:${a>>>0}:${b>>>0}`;keys.set(coords,key);return prefix+key;
     }
     function slot(at){const d=new Date(at);return `${d.getDay()}:${Math.floor(d.getHours()/2)}:${d.getTimezoneOffset()}`;}
     function valid(r,now){return r&&typeof r.key==='string'&&r.key.length<100&&typeof r.slot==='string'&&r.slot.length<40&&

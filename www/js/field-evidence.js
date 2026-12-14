@@ -1,8 +1,8 @@
 /* Numeric evidence only. Never use sensor proxies as driver labels or navigation inputs. */
 (function(root, factory) {
-    if(typeof module==='object' && module.exports)module.exports=factory(require('fflate'));
-    else root.FieldEvidence=factory(root.fflate);
-})(typeof window==='object'?window:globalThis,function(zip){
+    if(typeof module==='object' && module.exports)module.exports=factory(require('fflate'),require('./eta-progress.js'));
+    else root.FieldEvidence=factory(root.fflate,root.EtaProgress);
+})(typeof window==='object'?window:globalThis,function(zip,eta){
     'use strict';
     const type='solarless-validation',schema=1;
     const n=(x,places=4)=>Number.isFinite(x)?Number(x.toFixed(places)):null;
@@ -35,7 +35,9 @@
         const count=Math.min(a.segments.length,limit);
         const lastIndex=a.segments[count-1]?.geometryIndex;
         const points=Number.isInteger(lastIndex)?Math.min(lastIndex+2,count+1024):count+1;
-        return {at,mode,segments:a.segments.slice(0,count).map(s=>prediction(s,false)),
+        return {at,mode,baseSec:n(route.baseDurationSec,1),initialSec:n(route.durationSec,1),
+            controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,seconds:n(h.seconds,1)})),
+            segments:a.segments.slice(0,count).map(s=>prediction(s,false)),
             coordinates:(a.coordinates||[]).slice(0,count?points:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
             truncated:a.segments.length>count||(a.coordinates?.length||0)>points};
     }
@@ -167,7 +169,10 @@
             if(precise)Object.assign(data,{lat,lng});
             return data;
         });
-        const routes=trip.routes.map(({coordinates,...meta})=>precise?{...meta,coordinates}:meta);
+        const routes=trip.routes.map(({coordinates,...meta},i)=>{
+            if(meta.controls?.length&&eta)meta.passages=eta.passages(samples.filter(s=>s.route===i),meta.controls);
+            return precise?{...meta,coordinates}:meta;
+        });
         const json=value=>zip.strToU8(JSON.stringify(value));
         const csv=[['time_ms','route','segment','valid','speed_kmh','accuracy_m','planned_risk','pass_risk','shown_risk',
             'planned_at','pass_occlusion','lux','center_bright','signal','driver_glare']];

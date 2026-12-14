@@ -1,19 +1,23 @@
 // Offline release audit. See docs/TERRAIN_1.3.78.md for directory layout.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict'),crypto=require('node:crypto');
+const timing=process.argv.includes('--controls');
+const regionOnly=process.argv.find(v=>v.startsWith('--region='))?.slice(9);
+if(regionOnly)assert.ok(['NE','SO','WE','MW','KR'].includes(regionOnly));
 const dir=path.resolve(process.argv[2]||'dist-release/ui78');
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 global.window=global.self=global;
 global.Capacitor={isNativePlatform:()=>true};
 global.fflate=require('fflate');
-for(const name of ['brookline-grid','grade-index','grade-tiles','ma-terrain-index','us-terrain-index','regional-terrain-index','regional-terrain','road-terrain-index','road-terrain',
+for(const name of [...(timing?['control-index','road-controls','us-fine-index','us-fine','ma-roads-index']:[]),'brookline-grid','grade-index','grade-tiles','ma-terrain-index','us-terrain-index','regional-terrain-index','regional-terrain','road-terrain-index','road-terrain',
     'world-terrain-index','world-terrain','road-light','glare-motion','nrel-spa','solar-physics','suncalc',
     'weather-radiation','shadow-router','scene-shadow','journey-upgrades','departure-window',
     'departure-shadows','route-comparison']){
     vm.runInThisContext(fs.readFileSync('www/js/'+name+'.js','utf8'),{filename:name});
 }
 const layers=[
+    ...(timing?[[ControlIndex,'control-assets','controls-','.bin'],[UsFineIndex,'us-fine-assets','fine-','.bin'],[MaRoadsIndex,'ma-roads-assets','road-','.bin']]:[]),
     [MaTerrainIndex,'ma-assets','ma-','.bin'],
     [UsTerrainIndex,'us-assets','dem-','.bin'],
     [RegionalTerrainIndex,'regional-assets','','.z'],
@@ -21,7 +25,7 @@ const layers=[
     [WorldTerrainIndex,'world-assets','tile-','.png']
 ];
 async function check(){
-    for(const [index,folder,prefix,suffix] of layers){
+    if(!regionOnly||regionOnly==='NE')for(const [index,folder,prefix,suffix] of layers){
         let count=0,bytes=0;
         for(const [k,entry] of Object.entries(index.entries)){
             const b=file(folder,prefix+k+suffix);
@@ -34,7 +38,8 @@ async function check(){
                 const lon=u*360/2**22-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*v/2**22)))*180/Math.PI;
                 assert.equal(RegionalTerrain.source(lon,lat,{[k]:b}),k.split('-')[0]);
             }
-            else assert.ok(RoadTerrain.reader({[k]:b}),k);
+            else if(timing&&index===ControlIndex)assert.equal(JSON.parse(fflate.strFromU8(fflate.unzlibSync(b))).length,entry[2]);
+            else if(!timing||index!==UsFineIndex)assert.ok(RoadTerrain.reader({[k]:b}),k);
             count++;bytes+=b.length;
         }
         console.log(index.tag,{count,bytes});
@@ -79,23 +84,48 @@ async function check(){
         }
         return light;
     }};
-    for(const region of ['NE','SO','WE','MW','KR']){
+    for(const region of regionOnly?[regionOnly]:['NE','SO','WE','MW','KR']){
         const replay=enabled=>{
             global.FieldJournal={status:()=>({enabled})};
-            return compare(region,undefined);
+            return compare(region,undefined,timing);
         };
         const off=await replay(false),on=await replay(true);
         if(errors.length)throw errors[0];
         assert.deepEqual(on,off,region+' diagnostic data changed guidance');
         if(baseline){
             const expected=JSON.parse(fs.readFileSync(path.join(baseline,'detours-'+region+'.json')));
-            assert.deepEqual(JSON.parse(JSON.stringify(on)),expected,region+' changed since 1.3.77');
+            if(timing){
+                let withControls=0,changed=0,cost=0,n=0,changedChoice=0,fast=0,light=0,removed=0,added=0;
+                for(const [i,row] of on.entries()){
+                    const old=expected[i];
+                    assert.equal(row.id,old.id);assert.equal(row.when,old.when);
+                    if(row.all.some(r=>r.controls.length))withControls++;
+                    if(row.after.id!==old.after.id)changedChoice++;
+                    if(!row.fast)fast++;
+                    // check-route-detours still requires all primary candidates. The extra reserve
+                    // depends on the predicted strong-light seconds of the fastest route.
+                    added+=row.all.filter(r=>!old.all.some(p=>p.id===r.id)).length;
+                    for(const prior of old.all){
+                        const r=row.all.find(r=>r.id===prior.id);
+                        if(!r){
+                            assert.ok(old.all.length>old.oldCount,'lost a primary candidate');
+                            console.log('reserve omitted',row.id,row.when,prior.id);
+                            removed++;continue;
+                        }
+                        assert.equal(r.seconds-r.extra,prior.seconds);
+                        cost+=r.extra;n++;
+                        if(r.seconds!==prior.seconds)changed++;
+                        if(r.strong!==prior.strong)light++;
+                    }
+                }
+                console.log({region,withControls,changed,cost,n,changedChoice,fast,light,removed,added});
+            }else assert.deepEqual(JSON.parse(JSON.stringify(on)),expected,region+' changed since 1.3.77');
         }
-        fs.writeFileSync(path.join(dir,'detours-'+region+'.json'),JSON.stringify(on));
+        fs.writeFileSync(path.join(dir,(timing?'timed-':'detours-')+region+'.json'),JSON.stringify(on));
         cases+=on.length;candidates+=on.reduce((n,row)=>n+row.all.length,0);
         console.log(region,on.length,'matched');
     }
-    assert.ok(sources.road1&&sources.us3dep&&sources.world12);
+    if(!regionOnly)assert.ok(sources.road1&&(sources.us3dep||sources.usFine)&&sources.world12);
     console.log({cases,candidates,packs:used.size,sources,lateral,canopy});
 }
 check().catch(e=>{console.error(e);process.exitCode=1;});

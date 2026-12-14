@@ -846,7 +846,7 @@
                         </div>
 
                         <!-- US MUTCD Octagonal Red STOP Sign Badge -->
-                        <div class="us-stop-sign-badge hidden" id="us-stop-sign-badge" title="US All-Way Stop Sign Ahead">
+                        <div class="us-stop-sign-badge hidden" id="us-stop-sign-badge" title="Stop sign ahead">
                             <span>STOP</span>
                         </div>
 
@@ -866,6 +866,7 @@
                     </div>
 
                     <!-- Borderless Speedometer HUD -->
+                    <div id="road-control-hud" role="status" hidden></div>
                     <div class="speedometer-hud-clean">
                         <span class="speed-num" id="speed-val">0</span>
                         <span class="speed-unit" id="speed-unit-val">km/h</span>
@@ -983,8 +984,14 @@
     <script src="js/brookline-grid.js"></script>
     <script src="js/grade-index.js"></script>
     <script src="js/grade-tiles.js"></script>
+    <script src="js/control-index.js"></script>
+    <script src="js/road-controls.js"></script>
+    <script src="js/eta-progress.js"></script>
     <script src="js/ma-terrain-index.js"></script>
     <script src="js/us-terrain-index.js"></script>
+    <script src="js/us-fine-index.js"></script>
+    <script src="js/us-fine.js"></script>
+    <script src="js/ma-roads-index.js"></script>
     <script src="js/regional-terrain-index.js"></script>
     <script src="js/regional-terrain.js"></script>
     <script src="js/road-terrain-index.js"></script>

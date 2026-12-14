@@ -117,8 +117,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let completedStop = null;
     let isPipMode = false;
     const etaLearning = EtaLearning.create(localStorage);
-    const recentDelay = JourneyEvidence.delayTracker();
-    let recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
+    const recentDelay = EtaProgress.tracker();
+    let liveTimeFactor=1,recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
     function previewAlternative(route){
         alternativeLine?.remove();
         alternativePoints=route?.analyzed?.coordinates||null;
@@ -729,6 +729,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function resetNavigationRouteProgress(route = null) {
+        showRoadCue(null);nearbyControls=[];spokenControls.clear();recentDelay.reset();recentDelaySeconds=0;liveTimeFactor=1;
         const banner=document.getElementById('mobile-turn-banner');
         if (banner) delete banner.dataset.hold;
         resumeTripTotals();
@@ -1376,6 +1377,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const prior=followFrame;
         if(view.visible) followFrame=DrivingView.followFrame(view,wrapper.height,prior,performance.now());
         view.frame=followFrame;
+        view.control=reliable&&isLiveNavActive?roadCue:null;
+        if(!reliable&&roadCue)showRoadCue(null);
         drivingView.update(view);
         updateFlatArrows(view);
         if(renderingFlat!==true && !drivingView.active() && !view.panning && view.visible && view.live && currentSmoothLat!==null &&
@@ -3067,7 +3070,8 @@ document.addEventListener('DOMContentLoaded', () => {
             old.startIndex=startIndex;
             return old.segments;
         }
-        const segments = ShadowRouter.refreshGlareSegments(route.analyzed.segments,startIndex,snap?.t || 0,at,profile);
+        const scale=isLiveNavActive&&selectedRouteObj===route?liveTimeFactor:1;
+        const segments = ShadowRouter.refreshGlareSegments(route.analyzed.segments,startIndex,snap?.t || 0,at,profile,scale);
         route.glareSnapshot = {at:at.getTime(),analyzed:route.analyzed,forecast:route.remainingForecast,startIndex,profile,segments};
         return segments;
     }
@@ -3454,7 +3458,7 @@ document.addEventListener('DOMContentLoaded', () => {
             visible: document.visibilityState !== 'hidden', snapped: navigationRouteProgress.result?.isSnapped,
             busy: journeyRefreshBusy || !!liveDestinationBackup, now, fixAt: lastGpsTimestamp, lastAt: lastJourneyRefresh || routeData?.calculatedAt || now,
             remainingMeters: snap?.remainingMeters, next: NavigationGuidance.next(route, snap) })) return;
-        const remaining = JourneyPolicy.remaining(route, snap); if (!remaining) return;
+        let remaining = JourneyPolicy.remaining(route, snap); if (!remaining) return;
         journeyRefreshBusy = true; lastJourneyRefresh = now;
         const ko = I18n.getLanguage().startsWith('ko');
         try {
@@ -3462,13 +3466,21 @@ document.addEventListener('DOMContentLoaded', () => {
             const traffic = PublicTraffic.evaluate({ geometry: { coordinates: remaining.coordinates }, duration: remaining.duration, legs: [{ steps: remaining.steps || [] }] }, feeds);
             if (selectedRouteObj !== route || !isLiveNavActive) return;
             if (traffic.blocked) await journeyControls?.considerClosure(traffic, remaining);
-            const raw = { geometry: { coordinates: remaining.coordinates }, durationSec: traffic.duration };
+            if(!traffic.coverage&&route.controlSeconds>0){
+                remaining=JourneyPolicy.remaining(route,snap,true)||remaining;
+                traffic.duration=remaining.duration;
+            }
+            // Change sunlight passage times only. Keep the unadjusted lookup for the next HUD observation.
+            const pace=traffic.coverage>0?0:traffic.duration*(liveTimeFactor-1);
+            const forecastDuration=Math.max(1,traffic.duration+pace);
+            const forecastSteps=traffic.coverage>0?traffic.steps:remaining.steps?.map(s=>({...s,duration:s.duration*forecastDuration/Math.max(1,traffic.duration)}));
+            const raw = { geometry: { coordinates: remaining.coordinates }, durationSec: forecastDuration };
             let weatherProfile = null;
             if (navigator.onLine !== false && window.WeatherRadiation) {
                 try { const forecast = await WeatherRadiation.fetchForecastForRoutes([raw], new Date(now), { timeoutMs: 5000 });
                     if (forecast?.available && forecast.coverage >= .999) weatherProfile = forecast; } catch (e) { /* Explicit clear-sky fallback below. */ }
             }
-            const analyzed = await ShadowRouter.analyzeRouteSegmentsAsync(remaining.coordinates, new Date(now), traffic.duration, traffic.coverage > 0 ? traffic.steps : remaining.steps, null, null, { weatherProfile });
+            const analyzed = await ShadowRouter.analyzeRouteSegmentsAsync(remaining.coordinates, new Date(now), forecastDuration, forecastSteps, null, null, { weatherProfile });
             if (selectedRouteObj !== route || !isLiveNavActive) return;
             const sunlight = Math.round(analyzed.sunlitTimeSeconds / 60);
             document.getElementById('remaining-solar-status').textContent = ko
@@ -4588,9 +4600,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if(!estimate.range)estimate.applied=false;
         }
         const delay=recentDelay.observe(selectedRouteObj?.analyzed?.coordinates,Date.now(),Number(remainingSec)*estimate.factor,remainingMeters,
-            isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0));
+            isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0),roadCue?.distance<55);
         recentDelaySeconds=delay;
         const seconds = Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
+
         JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,delay,!isFreeDriveMode&&!!selectedRouteObj);
         const badge=document.getElementById('eta-learning-badge');
         badge.hidden=!estimate.applied;
@@ -4601,6 +4614,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const destinationEl = document.getElementById('sum-destination');
         const itinerary=remainingItinerary&&JSON.stringify(TripTools.get())===remainingItinerary.plan?remainingItinerary:null;
         const extra=itinerary?.extra||0;
+        if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
+        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay);
         if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
         if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
         setDistanceLabel(distanceEl, remainingMeters+(itinerary?.meters||0), true);
@@ -6118,7 +6133,64 @@ document.addEventListener('DOMContentLoaded', () => {
             name:street?.name, ref:street?.ref, routeKey:selectedRouteObj.id || verifiedRouteRequestKey};
     }
 
+    let roadCue=null,controlMarker=null,nearbyControls=[],lastControlAt=0;
+    const spokenControls=new Set();
+    function showRoadCue(cue){
+        const box=document.getElementById('road-control-hud');
+        if(!box)return;
+        roadCue=cue&&AlertSettings.allows('road','visual')?cue:null;
+        box.hidden=!roadCue;
+        if(!roadCue){controlMarker?.remove();controlMarker=null;return;}
+        const ko=I18n.getLanguage().startsWith('ko');
+        const name=RoadControls.label(cue.kind,ko,(currentCountryCode||currentCountry).toUpperCase());
+        const meter=NavigationUnits.distance(Math.max(5,Math.round(cue.distance/5)*5));
+        box.dataset.kind=cue.kind;
+        box.textContent=name+' · '+meter;
+        cue.symbol=({signal:'⋮',stop:'STOP',all:'STOP',yield:'▽',rail:'×',bump:'⌒',round:'↻'})[cue.kind]||'!';
+        if(controlMarker?.controlId!==cue.id){
+            controlMarker?.remove();controlMarker=null;
+            if(map&&window.L?.divIcon){
+                const icon=L.divIcon({className:'road-control-pin kind-'+cue.kind,html:cue.symbol,iconSize:[26,26],iconAnchor:[13,34]});
+                controlMarker=L.marker([cue.lat,cue.lon],{icon,interactive:false,keyboard:false,zIndexOffset:-100}).addTo(map);
+                controlMarker.controlId=cue.id;
+            }
+        }
+    }
+    function approachControls(lat,lng,heading,speed,snap,at){
+        if(!isLiveNavActive||isPipMode||signalUncertain()||liveDestinationBackup||offRouteRecoveryController||
+            (!isFreeDriveMode&&(!snap?.isSnapped||offRouteEvidence.confirmed)))return showRoadCue(null);
+        let cue=isFreeDriveMode?null:RoadControls.ahead(selectedRouteObj?.controls,snap.progressMeters,speed);
+        if(!cue&&Number.isFinite(heading)){
+            let best=105;
+            for(const h of nearbyControls){
+                const dx=(h.lon-lng)*111195*Math.cos(lat*Math.PI/180),dy=(h.lat-lat)*111195;
+                const gap=Math.hypot(dx,dy);
+                if(at-h.at>12000||gap<4||gap>=best||Math.abs((heading-h.heading+540)%360-180)>40||
+                    Math.abs((Math.atan2(dx,dy)*180/Math.PI-heading+540)%360-180)>32)continue;
+                best=gap;cue={...h,distance:gap};
+            }
+        }
+        if(cue)cue.id=cue.kind+':'+cue.lat.toFixed(5)+':'+cue.lon.toFixed(5);
+        showRoadCue(cue);
+    }
+    function announceControl(turn,speed,glare){
+        const h=roadCue,now=Date.now();
+        if(!h||TTSVoice.isMuted()||speed<6||glare>.45||h.distance>Math.min(180,Math.max(42,speed*2.2))||
+            turn?.distanceFromCar<Math.max(120,speed*3.5)||spokenControls.has(h.id)||now-lastControlAt<20000||
+            !AlertSettings.allows('road','voice'))return;
+        // A signal icon is sufficient. Reserve short audio cues for less routine features.
+        const text=({stop:['앞에 일시정지 표지가 있습니다.','Stop sign ahead.'],all:['앞에 전 방향 일시정지 표지가 있습니다.','All-way stop ahead.'],
+            yield:['앞에 양보 표지가 있습니다.',currentCountryCode?.toUpperCase()==='GB'?'Give way sign ahead.':'Yield sign ahead.'],
+            rail:['앞에 철도 건널목이 있습니다.','Rail crossing ahead.'],bump:['앞에 과속방지턱이 있습니다.','Speed bump ahead.'],
+            school:['학교 주변입니다. 표지판을 확인하세요.','School area ahead. Check posted signs.'],
+            noRed:['적색 신호 회전 제한 표지를 확인하세요.','Check the no turn on red sign.']})[h.kind];
+        if(!text)return;
+        spokenControls.add(h.id);lastControlAt=now;
+        TTSVoice.speak(text[I18n.getLanguage().startsWith('ko')?0:1],false,null,0,[],{alertType:'road'});
+    }
+
     function clearRoadRules() {
+        nearbyControls=[];
         currentSpeedLimit = null;
         isSpeedingWarningActive = false;
         for (const id of ['speed-limit-badge-kr','speed-limit-badge-us','us-stop-sign-badge','road-badge-highway',
@@ -6239,6 +6311,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (speedLimitAbortController === requestController) speedLimitAbortController = null;
         }
         if (requestGeneration !== speedLimitRequestGeneration || requestController.signal.aborted) return;
+        nearbyControls=(roadData.controls||[]).map(h=>({...h,at:Date.now()}));
         currentCountry = roadData.country;
         currentCountryCode = roadData.countryCode || cachedCountryCode || currentCountryCode;
         DriveExperience.roadRuleAvailability(!!roadData.errorCode);
@@ -6261,7 +6334,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // US STOP Sign Badge Display Control
         if (stopBadgeUs) {
-            if (currentCountry === 'US' && roadData.isStopSignAhead) {
+            if (currentCountry === 'US' && !roadData.controls && roadData.isStopSignAhead) {
                 stopBadgeUs.classList.remove('hidden');
             } else {
                 stopBadgeUs.classList.add('hidden');
@@ -6802,6 +6875,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const navigationSnap = !navigationRouteNeedsReliableOrigin && activeNavigationCoords && activeNavigationCoords.length > 1
                 ? snapNavigationPosition(lat, lng, heading, selectedRouteObj)
                 : null;
+            approachControls(lat,lng,heading,rawSpeedKmh,navigationSnap,timestamp);
             updateGpsSpeedometer(normalized,navigationSnap,rawSpeedKmh);
             if (!isFreeDriveMode && !navigationSnap?.isSnapped) holdLiveGlare();
             const markerOptions = navigationSnap
@@ -6945,6 +7019,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const nextManeuver = findNextManeuver(lat, lng);
             updateTurnBannerText(nextManeuver, glareRisk);
             TTSVoice.announceTurnManeuver(nextManeuver, nextManeuver?.distanceFromCar, lastNavigationSpeedKmh);
+            announceControl(nextManeuver,rawSpeedKmh,glareRisk);
             if(glareRisk>0.45)TTSVoice.announceProactiveGlareWarning(currentHeading,glareRisk);else TTSVoice.observeGlareRecovery(glareRisk);
             // Do not let the generic "continue straight" hazard message
             // overwrite a real upcoming left/right turn announcement.
@@ -7204,8 +7279,13 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         previewAlternative,
         quote:(r,s,current)=>{
-            if(!etaLearning.enabled||!isRealTimeMode||r.offline||r.traffic?.coverage>0)return etaQuote(r,null);
-            return current ? etaQuote(r,etaEstimate(s.route),s.progress) : etaQuote(r,etaLearning.estimate(r));
+            if(!isRealTimeMode||r.offline||r.traffic?.coverage>0)return etaQuote(r,null);
+            if(!current)return etaQuote(r,etaLearning.enabled?etaLearning.estimate(r):null);
+            const q=etaQuote(r,etaEstimate(s.route),s.progress);
+            if(q.personal||!recentDelaySeconds)return q;
+            // A recent queue alone must not make a detour look faster. Keep the lower bound conservative.
+            const seconds=Math.max(30,Math.round(q.seconds+recentDelaySeconds));
+            return {...q,seconds,low:Math.min(q.low,seconds),high:Math.max(q.high,seconds)};
         },
         compare: (s,remaining,signal) => ShadowRouter.fetchAndAnalyzeRoutes(s.start,s.end,new Date(),s.toll,{
             comparisonRoute:{geometry:{coordinates:remaining.coordinates},distance:s.meters,duration:remaining.duration,

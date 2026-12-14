@@ -120,9 +120,13 @@
     function additional(lines,signal){
         const ma=root.MaTerrainIndex,us=root.UsTerrainIndex;
         const maLayout=ma&&{west:ma.west,north:ma.north,scale:ma.scale,span:ma.span,units:ma.units};
-        const out={maLayout,ma:{},us:{}};
+        const out={maLayout,ma:{},us:{},maRoads:{},usFine:{}};
         if(!root.crypto?.subtle||!root.Capacitor?.isNativePlatform?.()||
             root.navigator?.connection?.saveData||signal?.aborted)return out;
+        const priority=[
+            {index:root.MaRoadsIndex,file:'/road-',target:out.maRoads,key:(x,y)=>root.MaRoadsIndex.keyFor(x,y)},
+            {index:root.UsFineIndex,file:'/fine-',target:out.usFine,key:(x,y)=>root.UsFine?.pack(x,y)}
+        ].filter(v=>v.index);
         const layers=[{layout:maLayout,index:ma,file:'/ma-',target:out.ma},
             {layout:usLayout,index:us,file:'/dem-',target:out.us}].filter(v=>v.index);
         const queue=new Map();
@@ -132,7 +136,13 @@
             if(i>=line.length||queue.size>=4)continue;
             const [x,y]=line[i];
             const corridor=Math.floor((x+72)*40+1e-10)+'-'+Math.floor((43-y)*40+1e-10);
-            if(root.GradeIndex?.entries?.[position(x,y)?.key]&&root.RoadTerrainIndex?.entries?.[corridor])continue;
+            if(root.GradeIndex?.entries?.[position(x,y)?.key]&&root.RoadTerrainIndex?.entries?.[corridor]&&!root.MaRoadsIndex?.keyFor(x,y))continue;
+            for(const layer of priority){
+                const k=layer.key(x,y),size=layer.index.entries[k]?.[0];
+                if(!size)continue;
+                if(!queue.has(k)&&size<=remaining){queue.set(k,layer);remaining-=size;}
+                break;
+            }
             for(const layer of layers){
                 const k=position(x,y,layer.layout)?.key;
                 const size=layer.index.entries[k]?.[0];
@@ -150,5 +160,5 @@
         })().catch(()=>{});
         return out;
     }
-    return {position,reader,verify,preload,additional,usLayout,decode};
+    return {position,reader,verify,load,preload,additional,usLayout,decode};
 });

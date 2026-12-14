@@ -16,7 +16,7 @@
             state.now - state.fixAt <= 10000 && state.now - state.lastAt >= 300000 &&
             state.remainingMeters >= 300 && (!state.next || state.next.distanceFromCar > 500));
     }
-    function remaining(route, snap) {
+    function remaining(route, snap, includeControls=false) {
         if (!route?.analyzed?.coordinates || !snap?.isSnapped || snap.segmentIndex < 0) return null;
         const coordinates = [[snap.lng, snap.lat], ...route.analyzed.coordinates.slice(snap.segmentIndex + 1)];
         if (coordinates.length < 2 || snap.remainingMeters < 10) return null;
@@ -25,7 +25,7 @@
         const geometryTotal = snap.progressMeters + snap.remainingMeters;
         let passed = Math.max(0, total * snap.progressMeters / Math.max(1, geometryTotal)), duration = 0;
         const steps = [];
-        for (const step of (route.raw?.legs?.flatMap(leg => leg.steps || []) || route.routeSteps || [])) {
+        for (const step of (includeControls&&route.controlSeconds>0 ? route.routeSteps : route.raw?.legs?.flatMap(leg => leg.steps || []) || route.routeSteps || [])) {
             const length = Number(step.distance) || 0;
             if (passed >= length) { passed -= length; continue; }
             const ratio = length > 0 ? (length - passed) / length : 0;

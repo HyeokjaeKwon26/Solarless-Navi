@@ -223,6 +223,7 @@
         if(!(sun.altitude> -1&&sun.altitude<=35))return null;
         const eye=scene.driverEye||1.5,month=new Date(start).getUTCMonth()+1;
         const local=input.elevationTiles&&root.GradeTiles?.reader(input.elevationTiles),coarse=groundReader(scene);
+        const high=!input.legacy&&input.usFineTiles&&root.UsFine?.reader(input.usFineTiles);
         const us=!input.legacy&&input.usTiles&&root.GradeTiles?.reader(input.usTiles,root.GradeTiles.usLayout);
         const ma=!input.legacy&&input.maTiles&&input.maLayout&&root.GradeTiles?.reader(input.maTiles,input.maLayout);
         const regional=!input.legacy&&input.regionalTiles&&root.RegionalTerrain;
@@ -237,7 +238,10 @@
             const xy=[lon,lat];
             // Bind the entire slope and horizon to one elevation datum, including at tile edges.
             let fine=local,selected=null;
-            if(ma&&!roads&&Number.isFinite(ma(...xy))){fine=ma;selected='maState';}
+            if(high&&Number.isFinite(high(...xy))&&Number.isFinite(high(...pos(Math.max(0,m-30))))&&Number.isFinite(high(...pos(Math.min(length,m+30))))){
+                fine=high;selected='usFine';
+            }
+            else if(ma&&!roads&&Number.isFinite(ma(...xy))){fine=ma;selected='maState';}
             else if(!input.legacy&&(us||ma||regional)&&!Number.isFinite(local?.(...xy))){
                 if(us&&Number.isFinite(us(...xy))){fine=us;selected='us3dep';}
                 else if(ma&&Number.isFinite(ma(...xy))){fine=ma;selected='maState';}

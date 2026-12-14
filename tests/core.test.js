@@ -396,6 +396,32 @@ test('road rules match either direction of a two-way road and ignore unrelated o
     } finally { sandbox.fetch = oldFetch; }
 });
 
+test('road rules request way membership, reject opposite stops and recognize signed directions', async () => {
+    const original=sandbox.fetch;
+    let tags,query;
+    sandbox.fetch=async url=>{
+        query=decodeURIComponent(url);
+        return {ok:true,json:async()=>({elements:[
+            {type:'way',id:1,nodes:[10,11,12],tags:{highway:'residential'},
+                geometry:[{lat:41.999,lon:-71},{lat:42.0003,lon:-71},{lat:42.001,lon:-71}]},
+            {type:'node',id:11,lat:42.0003,lon:-71,tags}
+        ]})};
+    };
+    async function read(t){
+        tags=t;
+        return Geocoder.fetchCurrentRoadSpeedLimitAndRules(42,-71,{countryCode:'US',roadContext:{heading:0}});
+    }
+    try {
+        assert.ok((await read({highway:'stop',direction:'forward'})).isStopSignAhead);
+        assert.match(query,/out body geom/);
+        assert.equal((await read({highway:'stop',direction:'backward'})).controls.length,0);
+        assert.equal((await read({highway:'stop',stop:'minor'})).controls.length,0);
+        assert.equal((await read({highway:'stop',stop:'all'})).controls[0].kind,'all');
+        assert.equal((await read({highway:'traffic_signals','traffic_signals:direction':'backward'})).controls.length,0);
+        assert.equal((await read({'traffic_sign:forward':'US:R10-11'})).controls[0].kind,'noRed');
+    }finally{sandbox.fetch=original;}
+});
+
 function runSolarWorkerMessage(data, importAvailable = true) {
     const messages = [];
     const workerSandbox = {

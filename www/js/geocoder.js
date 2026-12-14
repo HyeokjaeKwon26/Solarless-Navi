@@ -387,6 +387,7 @@ window.Geocoder = (function () {
         const country = detectCountry(lat, lng, resolvedCountryCode || options.countryCode);
         let speedLimit = null;
         let isStopSignAhead = false;
+        const controls=[];
         let isTunnel = false;
         let isMotorway = false;
         let isToll = false;
@@ -406,12 +407,15 @@ window.Geocoder = (function () {
               way(around:45,${lat},${lng})["covered"];
               way(around:45,${lat},${lng})["highway"];
               way(around:45,${lat},${lng})["toll"];
-              node(around:45,${lat},${lng})["highway"="stop"];
+              node(around:100,${lat},${lng})["highway"~"^(stop|give_way|traffic_signals|mini_roundabout)$"];
+              node(around:100,${lat},${lng})["railway"="level_crossing"];
+              node(around:100,${lat},${lng})["traffic_calming"];
+              node(around:100,${lat},${lng})[~"^traffic_sign(:(forward|backward))?$"~"."];
               node(around:90,${lat},${lng})["barrier"="toll_booth"];
               node(around:90,${lat},${lng})["highway"="toll_booth"];
               way(around:90,${lat},${lng})["barrier"="toll_booth"];
             );
-             out tags geom;`;
+             out body geom;`;
 
             const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
 
@@ -455,7 +459,23 @@ window.Geocoder = (function () {
                         !Number.isFinite(elem.lat) || !Number.isFinite(elem.lon) || targetBearing === null) continue;
                     const signBearing = wayBearing({lat,lon:lng},elem);
                     if (bearingDifference(signBearing, targetBearing) > 60) continue;
-                    if (tags.highway === 'stop') isStopSignAhead = true;
+                    const direction=match.difference<90?'forward':'backward';
+                    const explicit=tags[tags.highway+':direction']||tags.direction;
+                    if(explicit&&explicit!=='both'&&explicit!==direction)continue;
+                    const way=matchedWay.tags;
+                    const oneWay=['yes','1','true','-1'].includes(way.oneway);
+                    const directed=explicit===direction||oneWay;
+                    if(tags.stop==='minor'||(['stop','give_way'].includes(tags.highway)&&!directed&&tags.stop!=='all'))continue;
+                    let kind=({stop:tags.stop==='all'?'all':'stop',give_way:'yield',traffic_signals:'signal',mini_roundabout:'round'})[tags.highway];
+                    if(tags.railway==='level_crossing')kind='rail';
+                    if(['bump','hump','table','cushion'].includes(tags.traffic_calming))kind='bump';
+                    const sign=tags['traffic_sign:'+direction]||(directed?tags.traffic_sign:null);
+                    if(sign)kind=({'US:R10-11':'noRed','US:S1-1':'school','KR:330':'bus','GB:602':'yield','JP:330':'stop','JP:303':'noEntry',
+                        'JP:326':'oneWay','DE:306':'priority','DE:307':'priorityEnd','DE:270.1':'emissions','DE:205':'yield'})[sign]||kind;
+                    if(kind){
+                        controls.push({kind,lat:elem.lat,lon:elem.lon,heading:targetBearing});
+                        if(kind==='stop'||kind==='all')isStopSignAhead=true;
+                    }
                     if (tags.barrier === 'toll_booth' || tags.highway === 'toll_booth') isTollBoothAhead = true;
                 }
 
@@ -466,6 +486,17 @@ window.Geocoder = (function () {
                     isTunnel = tags.tunnel === 'yes' || tags.tunnel === 'building_passage' || tags.covered === 'yes' || (tags.layer && parseInt(tags.layer, 10) < 0);
                     roadName = tags.name || tags.ref || '';
                     const direction = match.difference === null ? null : match.difference < 90 ? 'forward' : 'backward';
+                    // Only an explicit zone or lane tag on the matched way can supply this context.
+                    const forwardNodes=matchedWay.geometry.filter(p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&
+                        targetBearing!==null&&bearingDifference(wayBearing({lat,lon:lng},p),targetBearing)<30);
+                    const contextTag=tags['traffic_sign:'+direction]||'';
+                    const kind=tags['zone:school']==='yes'||tags['school_zone']==='yes'||contextTag==='US:S1-1'?'school':
+                        (tags['bus:lanes:'+direction]||'').split('|').includes('designated')||contextTag==='KR:330'?'bus':
+                        tags['zone:low_emission']==='yes'||contextTag==='DE:270.1'?'emissions':null;
+                    if(kind&&forwardNodes.length&&direction){
+                        const pt=direction==='forward'?forwardNodes[0]:forwardNodes.at(-1);
+                        controls.push({kind,lat:pt.lat,lon:pt.lon,heading:targetBearing});
+                    }
                     const directional = tags['maxspeed:forward'] || tags['maxspeed:backward'];
                     const conditional = tags['maxspeed:conditional'] || tags['maxspeed:variable'] && tags['maxspeed:variable'] !== 'no'
                         || (direction ? tags['maxspeed:'+direction+':conditional'] : tags['maxspeed:forward:conditional'] || tags['maxspeed:backward:conditional']);
@@ -493,7 +524,7 @@ window.Geocoder = (function () {
             speedLimitKmh: speedLimitKmh,
             rawSpeedLimit: rawSpeedLimit,
             rawSpeedLimitUnit: rawSpeedLimitUnit,
-            isStopSignAhead: isStopSignAhead,
+            isStopSignAhead: isStopSignAhead, controls,
             isTunnel: isTunnel,
             isMotorway: isMotorway,
             isToll: isToll,

@@ -700,6 +700,26 @@ body.pip-mode .map-attribution {
     animation: pulse 1.2s infinite;
 }
 .us-stop-sign-badge.hidden { display: none; }
+#road-control-hud:not([hidden]) {
+    max-width:min(32vw, 142px); box-sizing:border-box; padding:6px 8px; margin:0 0 6px;
+    font:700 13px/1.25 system-ui,sans-serif; text-align:center; overflow-wrap:anywhere;
+    border-radius:12px; background:#112c43; color:#fff; border:2px solid #fff;
+    box-shadow:0 2px 8px #112c4333; pointer-events:none;
+}
+.road-control-pin {
+    width:26px; height:26px; display:grid; place-content:center; box-sizing:border-box;
+    color:#fff; background:#112c43; border:2px solid #fff; border-radius:50%;
+    pointer-events:none; font:800 19px/1 system-ui,sans-serif; box-shadow:0 1px 4px #10233366;
+}
+.road-control-pin.kind-all,.road-control-pin.kind-stop {
+    font-size:8px; background:#b5222e; border-radius:8px;
+}
+.road-control-pin.kind-signal {
+    border-radius:8px; font-size:24px; color:#fff;
+}
+#road-control-hud:is([data-kind="all"],[data-kind="stop"]) { background:#a8202a; }
+body:not(.live-driving) #road-control-hud,body:not(.live-driving) .road-control-pin { display:none; }
+@media (max-height:450px) { #road-control-hud:not([hidden]) { font-size:11px; padding:3px 5px; max-width:100px; } }
 
 /* Real-Time Road Type & Toll Badges */
 .road-type-badge {

@@ -200,6 +200,11 @@
                 visual:!!root.AlertSettings?.allows('glare','visual'),voiceEnabled:!!root.AlertSettings?.allows('glare','voice')};
         }
     }
+    function etaUpdate(route,base,hud,delta){
+        const s=active,r=s?.previous;
+        if(r?.valid&&s.last===route&&r.route===s.index&&Number.isFinite(hud)&&Date.now()-r.at<=4000)
+            r.eta={baseSec:Math.round(base),hudSec:Math.round(hud),paceSec:Math.round(delta)};
+    }
     function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy}){
         const s=active;
         if(!s||hidden()||!Number.isFinite(at)||at<=s.lastAt+800||s.count>=limit)return;
@@ -308,7 +313,7 @@
     document.addEventListener('visibilitychange',pause);
     root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
-    root.FieldJournal={status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
+    root.FieldJournal={etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         label:async(row,value,method)=>{
