@@ -16,7 +16,7 @@
         const x=(lon+180)/360*N%N,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*N/2;
         return {x:x*T-.5,y:y*T-.5,key:Math.floor(x)+'-'+Math.floor(y)};
     }
-    function png(buffer,headersOnly=false){
+    function png(buffer,headersOnly=false,scheme='terrarium'){
         const bytes=buffer instanceof Uint8Array?buffer:new Uint8Array(buffer);
         const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
         if(bytes.length>MAX||bytes.length<57||dv.getUint32(0)!==0x89504e47||dv.getUint32(4)!==0x0d0a1a0a)throw Error('PNG');
@@ -56,7 +56,10 @@
                 const pred=filter===0?0:filter===1?a:filter===2?b:filter===3?(a+b)>>1:pa<=pb&&pa<=pc?a:pb<=pc?b:d;
                 raw[k]+=pred;
                 if(x%c===c-1){
-                    const j=k-c+1,z=raw[j]*256+raw[j+1]+raw[j+2]/256-32768;
+                    const j=k-c+1;
+                    // GSI DEM uses signed 24-bit centimetres, reserving 0x800000 for no data.
+                    const z=scheme==='gsi'?((raw[j]<<24|raw[j+1]<<16|raw[j+2]<<8)>>8)/100:
+                        raw[j]*256+raw[j+1]+raw[j+2]/256-32768;
                     out[y*T+Math.floor(x/c)]=z>=-500&&z<=9000&&(c===3||raw[k]===255)?z:NaN;
                 }
             }

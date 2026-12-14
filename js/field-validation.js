@@ -211,6 +211,12 @@
         if(s.groundSamples)field('stats').textContent+=t(
             '\n지형 고도 '+s.groundSamples+' · 경사 추정 '+s.gradeSamples,
             '\nElevation '+s.groundSamples+' · Grade '+s.gradeSamples);
+        if(s.terrain&&(s.terrain.regional||s.terrain.lateral||s.terrain.canopy||s.terrain.glass)){
+            const v=s.terrain;
+            field('stats').textContent+=t(
+                '\n지역 지형 '+v.regional+' · 좌우 차이 '+v.lateral+' · 수관 '+v.canopy+' · 차량 가림 추정 '+v.glass,
+                '\nRegional '+v.regional+' · Lateral changes '+v.lateral+' · Canopy '+v.canopy+' · Vehicle mask '+v.glass);
+        }
         if(s.terrain?.world)field('stats').textContent+=t(
             '\n세계 지형 참고값 '+s.terrain.world,'\nGlobal terrain samples '+s.terrain.world);
         if(s.terrain?.road||s.terrain?.deck||s.terrain?.paired)field('stats').textContent+=t(
@@ -332,7 +338,7 @@
     field('back').onclick=()=>{close();field('open').focus();};
     field('enable').onclick=()=>{
         const on=!J.status().enabled;
-        if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치와 센서값을 이 기기에 저장할까요? 지형 조회 시 GitHub 또는 AWS에 주변 타일 번호를 보냅니다.','Save precise location and sensor readings on this device during future foreground drives? Terrain requests send area tile IDs to GitHub or AWS.')))return;
+        if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치와 센서값을 이 기기에 저장할까요? 지형 조회 시 GitHub, AWS 또는 일본 국토지리원에 주변 타일 번호를 보냅니다.','Save precise location and sensor readings on this device during future foreground drives? Terrain requests send area tile IDs to GitHub, AWS or Japan’s GSI.')))return;
         J.setEnabled(on);refresh().catch(failure);
     };
     field('camera').onchange=async e=>{

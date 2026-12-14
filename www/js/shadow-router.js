@@ -2052,6 +2052,8 @@ window.ShadowRouter = (function () {
         const terrainTrial=options.terrainTrial===true;
         const compareTerrain=terrainTrial||window.FieldJournal?.status?.().enabled===true;
         const localTerrain=terrainLines.length?window.GradeTiles?.preload(terrainLines,terrainSignal,compareTerrain?roadTiles:null):null;
+        const extra=compareTerrain&&terrainLines.length?window.GradeTiles?.additional?.(terrainLines,terrainSignal):null;
+        const regionalTiles=compareTerrain&&terrainLines.length?window.RegionalTerrain?.preload(terrainLines,terrainSignal):null;
         const worldTiles=compareTerrain&&terrainLines.length?window.WorldTerrain?.preload(terrainLines,terrainSignal):null;
         let weatherProfile = null;
         let weatherFallbackReason = null;
@@ -2099,7 +2101,7 @@ window.ShadowRouter = (function () {
                 segment && segment.passTime instanceof Date &&
                 SunCalc.getPosition(segment.passTime, segment.p1[0], segment.p1[1]).altitude <= 0);
         }
-        let sharedTerrain,sharedRoads,sharedWorld;
+        let sharedTerrain,sharedRoads,sharedWorld,maTiles,usTiles,sharedRegional;
         const refineRoute = async route => {
             if (options.signal && options.signal.aborted) throw createAbortError();
             let scene = null;
@@ -2166,8 +2168,11 @@ window.ShadowRouter = (function () {
                     sharedTerrain=snapshot(localTerrain);
                     sharedRoads=snapshot(roadTiles);
                     sharedWorld=snapshot(worldTiles);
+                    maTiles=snapshot(extra?.ma);
+                    usTiles=snapshot(extra?.us);
+                    sharedRegional=snapshot(regionalTiles);
                 }
-                if(compareTerrain&&!isPrecisionScene(scene)&&(sharedTerrain||sharedRoads||sharedWorld)){
+                if(compareTerrain&&!isPrecisionScene(scene)&&(sharedTerrain||sharedRoads||sharedWorld||maTiles||usTiles||sharedRegional)){
                     fallbackReason??=precomputedError?sceneFallbackReason(precomputedError):'SCENE_DATA_UNAVAILABLE';
                     scene={terrainOnly:true,source:'terrain-only',origin:{lat:rawCoordinates[0][1],lng:rawCoordinates[0][0]},
                         coverage:{buildings:false,terrain:false,tunnels:false,buildingGround:false}};
@@ -2190,6 +2195,7 @@ window.ShadowRouter = (function () {
                             }else if(elevated)excluded.push([0,axis.at(-1)]);
                         }
                         lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,excluded,shadowOnly:!terrainTrial,compareTerrain,
+                            maTiles,usTiles,maLayout:extra?.maLayout,regionalTiles:sharedRegional,
                             elevationTiles:sharedTerrain,roadTiles:sharedRoads,worldTiles:sharedWorld,
                             times:Array.from(buildStepTimeLookup(rawCoordinates,route.routeSteps,route.durationSec)),
                             localGrid:rawCoordinates.some(([x,y])=>x>=-71.154&&x<=-71.118&&y>=42.332&&y<=42.346)};

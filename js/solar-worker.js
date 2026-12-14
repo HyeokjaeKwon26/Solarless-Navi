@@ -131,7 +131,9 @@ function estimateSegmentShade(p1, p2, sunPos) {
 self.onmessage = function (e) {
     let { id, coordinates, startTimestamp, durationSec, timeLookup: timeLookupArr, scene, weatherProfile } = e.data;
     const input=e.data.lightInput;
-    if(input?.elevationTiles&&!self.GradeTiles)try{importScripts('fflate.js','grade-tiles.js');}catch(_){}
+    if(input?.regionalTiles&&!self.WorldTerrain)try{importScripts('fflate.js','world-terrain.js');}catch(_){}
+    if(input?.regionalTiles&&!self.RegionalTerrain)try{importScripts('fflate.js','regional-terrain.js');}catch(_){}
+    if((input?.elevationTiles||input?.maTiles||input?.usTiles)&&!self.GradeTiles)try{importScripts('fflate.js','grade-tiles.js');}catch(_){}
     if(input?.worldTiles&&!self.WorldTerrain)try{importScripts('fflate.js','world-terrain.js');}catch(_){}
     if(input?.roadTiles&&!self.RoadTerrain)try{importScripts('fflate.js','road-terrain.js');}catch(_){}
     if(input?.localGrid&&!self.BrooklineGrid)try{importScripts('fflate.js','brookline-grid.js');}catch(_){}

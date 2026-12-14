@@ -53,9 +53,48 @@
         }
         return null;
     }
+    // A past exposure is only a short visual reminder. Neither uncertain
+    // shade nor a stationary compass can start an exposure on their own.
+    function braking(previous,last,s,fix,course){
+        const {speed,at,route,progress,heading,accuracy,snap}=fix;
+        if(!(Number.isFinite(speed)&&speed>=0&&speed<=160&&Number.isFinite(at)&&
+            Number.isFinite(progress)&&angle(heading)&&angle(s.heading)&&accuracy>0&&accuracy<=15&&
+            Number.isFinite(snap)&&snap>=0&&snap<=10&&daylight(s)&&s.sunAltitude<=12&&s.irradiance.dni>300&&
+            s.irradiance.model==='OPEN_METEO_FORECAST'&&s.occlusionRatio!==1&&!s.shadeBoundary&&
+            s.shadeSource!=='tunnel'&&s.shadeFresh!==false))return {};
+        const continuous=previous&&previous.route===route&&at>previous.at&&at-previous.at<=2500&&
+            progress>=previous.progress-3&&progress-previous.progress<=(at-previous.at)*.055+15&&
+            Math.abs(delta(s.heading,previous.road))<=12;
+        if(!continuous)last=null;
+        const rel=delta(s.sunAzimuth,heading);
+        const supported=clear(s)&&speed>=8&&Math.abs(rel)>=22&&Math.abs(rel)<=55&&
+            course>=.09&&Math.abs(delta(s.heading,heading))<8;
+        const sample={at,route,progress,heading,road:s.heading,speed,supported,side:rel<0?'left':'right'};
+        if(continuous&&supported&&previous.supported&&sample.side===previous.side&&
+            speed<previous.speed&&speed<=32)last=sample;
+        if(last&&(at-last.at>5000||progress-last.progress>20||progress<last.progress||
+            Math.abs(delta(s.heading,last.road))>=8||Math.abs(delta(heading,last.heading))>=10||
+            sample.side!==last.side||speed>last.speed))last=null;
+        return {sample,last,side:last&&at>last.at&&speed<=12&&speed<last.speed?last.side:null};
+    }
+    // Require two consistent measured yaw rates and a sun-facing turn.
+    // The projected tangent is advisory only and has no effect on routing.
+    function predictArc(segment,heading,yaw,elapsed,priorRate){
+        const rate=yaw*1000/elapsed;
+        if(!Number.isFinite(rate)||!Number.isFinite(priorRate)||priorRate*rate<=0||
+            Math.min(Math.abs(rate),Math.abs(priorRate))<4||
+            Math.max(Math.abs(rate),Math.abs(priorRate))>40||Math.abs(rate-priorRate)>14)return null;
+        const gap=delta(segment.sunAzimuth,heading);
+        const velocity=.65*rate+.35*priorRate;
+        if(gap*velocity<=0||Math.abs(gap)>65||Math.abs(gap)<12)return null;
+        const seconds=Math.min(1.8,Math.abs(gap/velocity));
+        const h=heading+velocity*seconds;
+        if(Math.abs(delta(segment.sunAzimuth,h))>18||direct(segment,h)<=.45)return null;
+        return {side:velocity>0?'right':'left',seconds:Math.round(seconds*10)/10};
+    }
     function create(){
-        let prev=null,sideSince=null,lastCue=null;
-        function reset(){prev=sideSince=lastCue=null;}
+        let prev=null,sideSince=null,lastCue=null,brake={};
+        function reset(){prev=sideSince=lastCue=null;brake={};}
         function evaluate(segment,fix,preview=null){
             const {at,speed,accuracy,heading,route,progress}=fix;
             const eligible=Number.isFinite(at)&&Number.isFinite(speed)&&speed>=8&&speed<=160&&
@@ -75,6 +114,9 @@
             const evaluated=raised?{...segment,glareRisk:Math.max(base,course),peripheralGlare:false}:segment;
             const current=root.RoutePresentation.assessment(evaluated);
             const relative=eligible&&angle(segment.sunAzimuth)?delta(segment.sunAzimuth,heading):null;
+            brake=braking(brake.sample,brake.last,segment,fix,course);
+            const arc=known&&segment.shadeFresh!==false&&continuous&&prev.trusted&&at-prev.at>=400&&Math.abs(gap)<=65
+                ?predictArc(segment,heading,yaw,at-prev.at,prev.rate):null;
             const oblique=known&&eligible&&segment.sunAltitude<=12&&segment.irradiance.dni>=300&&
                 Math.abs(relative)>=22&&Math.abs(relative)<=46&&course>=.11;
             if(!continuous){sideSince=null;lastCue=null;}
@@ -84,14 +126,19 @@
             let cue=null;
             if(known&&eligible&&!current.warningRisk){
                 if(preview)cue='turn-'+preview.turn;
+                else if(arc)cue='turn-'+arc.side;
                 else if(side)cue='side-'+side;
                 else if(lastCue&&at-lastCue.at<=2500&&course>.09)cue='linger';
             }
+            const held=!current.warningRisk&&!cue&&brake.side;
+            if(held)cue='recent-'+held;
             if(current.warningRisk||side)lastCue={at};
             if(!known||!eligible)lastCue=null;
-            prev=eligible?{at,heading,progress,route}:null;
+            prev=eligible?{at,heading,progress,route,trusted:known&&segment.shadeFresh!==false,
+                rate:continuous&&known&&segment.shadeFresh!==false&&prev.trusted&&at-prev.at>=400?yaw*1000/(at-prev.at):null}:null;
             return {...current,cue,side:evaluated.peripheralGlare,edge:evaluated.shadeBoundary,
-                motion:{base,course,gap,rotating:!!rotating,raised,preview:preview?.seconds??null,
+                motion:{base,course,gap,rotating:!!rotating,raised,preview:preview?.seconds??arc?.seconds??null,
+                    arc:!!arc,holdMs:held?at-brake.last.at:null,
                     reason:raised?'turn':current.warningRisk?'direct':cue||(!clear(segment)?'shade-or-unknown':
                         segment.irradiance?.model!=='OPEN_METEO_FORECAST'?'weather':current.uncertain?'uncertain':'below')}};
         }

@@ -5,34 +5,44 @@
     else root.GradeTiles=api;
 })(globalThis,function(root){
     'use strict';
-    const side=902,N=side*side,cache=new Map(),pending=new Map(),retry=new Map();
-    function position(lon,lat){
+    const cache=new Map(),pending=new Map(),retry=new Map();
+    function position(lon,lat,layout){
+        if(layout){
+            const {west,north,scale,span,prefix}=layout;
+            const u=(lon-west)*scale,v=(north-lat)*scale;
+            const i=Math.floor(u/span),j=Math.floor(v/span);
+            if(!(u>=0&&v>=0&&Math.abs(lon)<=180&&Math.abs(lat)<=90))return null;
+            return {key:(prefix||'')+i+'-'+j,x:u-i*span+.5,y:v-j*span+.5};
+        }
         const u=(lon+72)*10800,v=(43-lat)*10800;
         if(!(u>=0&&u<10800&&v>=0&&v<10800))return null;
         const i=Math.floor(u/900),j=Math.floor(v/900);
         return {key:i+'-'+j,x:u-i*900+.5,y:v-j*900+.5};
     }
-    function decode(bytes){
+    function decode(bytes,side=902){
+        const N=side*side;
+        if(!Number.isInteger(side)||side<3||side>2402)throw Error('Invalid terrain dimensions');
         const raw=root.fflate.unzlibSync(bytes);
         if(raw.length!==2*N)throw Error('Invalid terrain grid');
         const z=new Int16Array(N);
         for(let j=0;j<N;j++)z[j]=(j%side?z[j-1]:0)+raw[j]+(raw[j+N]<<8);
         return z;
     }
-    function reader(tiles){
+    function reader(tiles,layout){
+        const side=layout?layout.span+2:902,units=layout?.units||4;
         const decoded=new Map();
         return (lon,lat)=>{
-            const p=position(lon,lat);
+            const p=position(lon,lat,layout);
             if(!p||!tiles?.[p.key])return null;
             if(!decoded.has(p.key)){
-                try{decoded.set(p.key,decode(tiles[p.key]));}catch{decoded.set(p.key,null);}
+                try{decoded.set(p.key,decode(tiles[p.key],side));}catch{decoded.set(p.key,null);}
             }
             const z=decoded.get(p.key);
             if(!z)return null;
             const i=Math.floor(p.x),j=Math.floor(p.y),k=j*side+i,dx=p.x-i,dy=p.y-j;
             const a=z[k],b=z[k+1],c=z[k+side],d=z[k+side+1];
             if(Math.min(a,b,c,d)<=-32768)return null;
-            return ((a+(b-a)*dx)*(1-dy)+(c+(d-c)*dx)*dy)/4;
+            return ((a+(b-a)*dx)*(1-dy)+(c+(d-c)*dx)*dy)/units;
         };
     }
     async function verify(body,entry){
@@ -40,9 +50,9 @@
         const digest=new Uint8Array(await root.crypto.subtle.digest('SHA-256',body));
         return Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')===entry[1];
     }
-    async function load(cell,signal,roads=false){
-        const index=roads?root.RoadTerrainIndex:root.GradeIndex,entry=index.entries[cell];
-        const key=(roads?'road:':'dem:')+cell;
+    async function load(cell,signal,roads=false,layer=null){
+        const index=layer?.index||(roads?root.RoadTerrainIndex:root.GradeIndex),entry=index.entries[cell];
+        const key=index.tag+':'+cell;
         if(!entry||signal?.aborted)return;
         if(cache.has(key))return cache.get(key);
         if(pending.has(key))return pending.get(key);
@@ -55,7 +65,7 @@
             const ctrl=new AbortController(),stop=()=>ctrl.abort(),timeout=setTimeout(stop,5500);
             signal?.addEventListener('abort',stop,{once:true});
             try{
-                const url='https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/'+index.tag+(roads?'/road-':'/dem-')+cell+'.bin';
+                const url='https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/'+index.tag+(layer?.file||(roads?'/road-':'/dem-'))+cell+'.bin';
                 const res=await root.fetch(url,{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
                 if(!res.ok||Number(res.headers?.get('content-length'))>entry[0])throw Error('DEM response');
                 const body=await res.arrayBuffer();
@@ -105,5 +115,40 @@
         for(let i=0;i<2;i++)next().catch(()=>{});
         return tiles;
     }
-    return {position,reader,verify,preload};
+    const usLayout={west:-180,north:90,scale:10800,span:900,units:4,prefix:'u'};
+    // Optional validation layers never replace the original production grid.
+    function additional(lines,signal){
+        const ma=root.MaTerrainIndex,us=root.UsTerrainIndex;
+        const maLayout=ma&&{west:ma.west,north:ma.north,scale:ma.scale,span:ma.span,units:ma.units};
+        const out={maLayout,ma:{},us:{}};
+        if(!root.crypto?.subtle||!root.Capacitor?.isNativePlatform?.()||
+            root.navigator?.connection?.saveData||signal?.aborted)return out;
+        const layers=[{layout:maLayout,index:ma,file:'/ma-',target:out.ma},
+            {layout:usLayout,index:us,file:'/dem-',target:out.us}].filter(v=>v.index);
+        const queue=new Map();
+        let remaining=2000000;
+        const n=lines.reduce((max,l)=>Math.max(max,l.length),0);
+        for(let i=0;i<n&&queue.size<4;i++)for(const line of lines){
+            if(i>=line.length||queue.size>=4)continue;
+            const [x,y]=line[i];
+            const corridor=Math.floor((x+72)*40+1e-10)+'-'+Math.floor((43-y)*40+1e-10);
+            if(root.GradeIndex?.entries?.[position(x,y)?.key]&&root.RoadTerrainIndex?.entries?.[corridor])continue;
+            for(const layer of layers){
+                const k=position(x,y,layer.layout)?.key;
+                const size=layer.index.entries[k]?.[0];
+                if(!(size>0))continue;
+                if(!queue.has(k)&&size<=remaining){queue.set(k,layer);remaining-=size;}
+                if(layer.index!==ma)break;
+            }
+        }
+        (async()=>{
+            for(const [key,layer] of queue){
+                if(signal?.aborted)break;
+                const bytes=await load(key,signal,false,layer);
+                if(bytes)layer.target[key]=bytes;
+            }
+        })().catch(()=>{});
+        return out;
+    }
+    return {position,reader,verify,preload,additional,usLayout,decode};
 });

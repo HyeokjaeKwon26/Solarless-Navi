@@ -196,6 +196,8 @@ window.NaviUI = (() => {
             :state.cue==='turn-right'?t('우회전 중 정면 햇빛 가능','Possible glare during right turn')
             :state.cue==='side-left'?t('왼쪽 낮은 해 · 눈부심 가능','Left · possible side glare')
             :state.cue==='side-right'?t('오른쪽 낮은 해 · 눈부심 가능','Right · possible side glare')
+            :state.cue==='recent-left'?t('감속 중 · 왼쪽 햇빛 가능','Slowing · possible glare on left')
+            :state.cue==='recent-right'?t('감속 중 · 오른쪽 햇빛 가능','Slowing · possible glare on right')
             :state.cue==='linger'?t('낮은 해 · 눈부심 가능','Low sun · possible glare')
             :state.side?t('낮은 해 · 측면 눈부심 가능','Low sun · possible side glare')
             :state.edge?t('그늘 경계 · 눈부심 가능','Shade boundary · possible glare')

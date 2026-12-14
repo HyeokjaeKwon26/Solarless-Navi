@@ -5,8 +5,8 @@
 global.SolarPhysics=require('../js/solar-physics');
 global.RoutePresentation=require('../js/route-presentation');
 const motion=require('../js/glare-motion');
-function replay(rows){
-    const tracker=motion.create();
+function replay(rows,engine=motion){
+    const tracker=engine.create();
     return rows.map(r=>{
         const p=r.live;
         if(!r.valid||r.resumed||!Number.isFinite(p?.sunAzimuth)||!Number.isFinite(p?.heading)||
@@ -17,7 +17,8 @@ function replay(rows){
         const irradiance={dni:p.dni,model:p.weather};
         const segment={...global.SolarPhysics.drivingGlare(p.heading,sun,irradiance,p.occlusion),
             heading:p.heading,glareRisk:p.risk,sunAltitude:sun.altitude,sunAzimuth:sun.azimuth,
-            irradiance,occlusionRatio:p.occlusion,shadeSource:p.source,shadeBoundary:!p.evidence&&p.risk>.45};
+            irradiance,occlusionRatio:p.occlusion,shadeSource:p.source,shadeFresh:p.shadeFresh,
+            shadeBoundary:p.boundary??(!p.evidence&&p.risk>.45)};
         return tracker.evaluate(segment,{at:r.at,speed:r.speed,accuracy:r.accuracy,heading:r.heading,
             route:r.route,progress:r.progress,snap:r.snapDistance});
     });

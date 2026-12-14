@@ -171,6 +171,8 @@
         }
         const result={...E.prediction(segment),sunAltitude:E.n(sun.altitude),sunAzimuth:E.n(sun.azimuth)};
         const g=segment.surface,model=root.SolarPhysics;
+        const glass=root.DriverProfile?.obstruction?.(segment.heading,sun,g?.trialPitch??segment.roadPitch??0);
+        if(glass)result.glass=glass;
         if(g&&Number.isFinite(segment.heading)&&segment.irradiance){
             // Shadow comparison only. Use identical time, light and road bearing.
             const pitchDeg=g.trialPitch??segment.roadPitch??0;
@@ -194,7 +196,7 @@
             row.warningRisk=E.n(assessment?.warningRisk);
             const m=assessment?.motion;
             if(m)row.motion={base:E.n(m.base),course:E.n(m.course),gap:E.n(m.gap,1),rotating:m.rotating,
-                raised:m.raised,reason:m.reason,preview:m.preview,cue:assessment.cue,
+                raised:m.raised,reason:m.reason,preview:m.preview,cue:assessment.cue,arc:m.arc,holdMs:m.holdMs,
                 visual:!!root.AlertSettings?.allows('glare','visual'),voiceEnabled:!!root.AlertSettings?.allows('glare','voice')};
         }
     }

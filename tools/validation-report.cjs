@@ -15,6 +15,12 @@ function series(trip) {
     const points = rows.map(r => ({
         previous:number(r.live?.previousRisk),spatial:number(r.live?.spatialRisk),trial:number(r.live?.trialRisk),horizon:number(r.live?.horizonDeg),
         approach:number(r.live?.approachDeg),exit:number(r.live?.exitDeg),angle:number(r.live?.viewAngle),
+        edgeM:number(r.live?.edgeM),left:number(r.live?.lateral?.left),right:number(r.live?.lateral?.right),
+        sides:r.live?.lateral?.complete===true,inner:r.live?.lateral?.innerConflict===true,
+        height:number(r.live?.canopy?.heightM),low:number(r.live?.canopy?.low),high:number(r.live?.canopy?.high),
+        glass:r.live?.glass?[(r.live.glass.pillar==='left'?1:r.live.glass.pillar==='right'?2:0),
+            +(r.live.glass.header===true),+(r.live.glass.visor===true)]:null,
+        hold:number(r.motion?.holdMs),arc:r.motion?.arc===true,
         ground:number(r.live?.groundM),grade:number(r.live?.gradeDeg),course:number(r.motion?.course),
         raised:r.motion?.raised===true,replay:number(diagnostic.get(r.seq)?.replay?.score),
         span:number(diagnostic.get(r.seq)?.window?.samples),
@@ -112,6 +118,13 @@ function display(data) {
         $('newScore').textContent=fmt(r.spatial,3,'');
         $('trialScore').textContent=fmt(r.trial,3,'');
         $('nearSky').textContent=fmt(r.horizon);
+        $('sideRange').textContent=r.left==null?'—':(r.left||r.right?
+            (r.left?'좌 '+r.left+' m ':'')+(r.right?'우 '+r.right+' m':''):
+            r.inner?'차이 또는 보류':r.sides?'차이 없음':'표본 부족');
+        $('boundaryM').textContent=fmt(r.edgeM,1,' m');
+        $('foliage').textContent=r.height==null?'—':fmt(r.height,1,' m')+' · '+fmt(r.low*100,1,'%')+'~'+fmt(r.high*100,1,'%');
+        $('mask').textContent=r.glass?([['','왼쪽 기둥','오른쪽 기둥'][r.glass[0]],r.glass[1]?'상단':'',r.glass[2]?'차양':''].filter(Boolean).join(' · ')||'해당 없음'):'—';
+        $('motionCue').textContent=r.hold?'감속 '+fmt(r.hold/1000,1,'초'):r.arc?'회전 예측':'—';
         $('viewAngle').textContent=fmt(r.angle);
         $('slopeSides').textContent=fmt(r.approach)+' / '+fmt(r.exit);
         $('ground').textContent=r.ground==null?'—':r.ground.toFixed(1)+' m';
@@ -254,6 +267,9 @@ small,p{display:block;color:#496073;font-size:13px;margin:12px 0 0}span{font-wei
 <div>지형 최고각<b id="nearSky"></b></div><div>태양과 시선 각도<b id="viewAngle"></b></div>
 <div>진입 / 진출 경사<b id="slopeSides"></b></div></div>
 <small>동일 시각의 도로 방향으로 계산한 비교값입니다. 실제 경고에는 회전, 정보 신뢰도, 기존 경고 유지 조건이 추가로 적용됩니다.</small>
+<div class="grid"><div>좌우 차광 변화<b id="sideRange"></b></div><div>인접 경계까지<b id="boundaryM"></b></div>
+<div>나무 높이 · 투과율 가정<b id="foliage"></b></div><div>차량 가림 추정<b id="mask"></b></div><div>주행 보조<b id="motionCue"></b></div></div>
+<p>좌우 거리는 경로 중심선 기준입니다. 실제 차로와 차광 여부는 확인되지 않았습니다. — 표시는 비교 자료가 없는 경우입니다.</p>
 <p id="window" hidden></p>
 <p id="sensitivity"></p><p id="common"></p></div>
 </section>

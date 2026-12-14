@@ -26,11 +26,21 @@
         return {x,y,z:raster.z[i]/10-100,measured:!!(raster.measured[i>>3]&(1<<(i&7)))};
     }
     // Historical returns can contradict "clear". They cannot establish safe shade.
-    function obstruction(p,sun,eye,month){
+    // Sensitivity bounds, not measured transmission. Only the Brookline
+    // historical lidar grid contains canopy height. Keep sparse returns explicit.
+    function canopyEnvelope(month,count,height,first){
+        if(!(count>0&&height>0&&first>0&&month>=1&&month<=12))return null;
+        const season=month>=5&&month<=9?'leaf':month===4||month===10?'transition':'bare';
+        const [min,max]=season==='leaf'?[.2,.75]:season==='bare'?[.6,.95]:[.35,.9];
+        const layers=Math.min(3,count);
+        return {season,cells:count,heightM:height,firstM:first,
+            low:Math.round(min**layers*1000)/1000,high:Math.round(max**layers*1000)/1000};
+    }
+    function obstruction(p,sun,eye,month,audit=null){
         if(!p?.measured||sun.altitude<=0||sun.altitude>35)return null;
         const g=root.BrooklineGrid,dx=Math.sin(sun.azimuth*RAD),dy=Math.cos(sun.azimuth*RAD);
         const slope=Math.tan(sun.altitude*RAD);
-        let foliage=0,building=0;
+        let foliage=0,building=0,tallest=0,first=0;
         for(let i=2;i<=30;i++){
             const x=Math.floor(p.x+dx*i),y=Math.floor(p.y+dy*i);
             if(x<0||x>=g.w||y<0||y>=g.h)break;
@@ -38,8 +48,15 @@
             if(!raster.z[j])continue;
             const height=p.z+eye+slope*i*g.step-(raster.z[j]/10-100)+1.5;
             if(raster.roof[j]&&raster.roof[j]>height)building++;
-            if(raster.tree[j]&&raster.tree[j]>height)foliage++;
+            if(raster.tree[j]&&raster.tree[j]>height){
+                foliage++;
+                if(audit&&(raster.measured[j>>3]&(1<<(j&7)))){
+                    first||=i*g.step;tallest=Math.max(tallest,raster.tree[j]);
+                    audit.cells=(audit.cells||0)+1;
+                }
+            }
         }
+        if(audit&&tallest&&!building)audit.canopy=canopyEnvelope(month,audit.cells,tallest,first);
         if(building>=2)return 'roof';
         if(foliage>=(month>=5&&month<=10?2:4))return 'canopy';
         return null;
@@ -205,7 +222,11 @@
         const middle=pos(length/2),sun=solar(start+times.at(-1)*500,middle[1],middle[0]);
         if(!(sun.altitude> -1&&sun.altitude<=35))return null;
         const eye=scene.driverEye||1.5,month=new Date(start).getUTCMonth()+1;
-        const fine=input.elevationTiles&&root.GradeTiles?.reader(input.elevationTiles),coarse=groundReader(scene);
+        const local=input.elevationTiles&&root.GradeTiles?.reader(input.elevationTiles),coarse=groundReader(scene);
+        const us=!input.legacy&&input.usTiles&&root.GradeTiles?.reader(input.usTiles,root.GradeTiles.usLayout);
+        const ma=!input.legacy&&input.maTiles&&input.maLayout&&root.GradeTiles?.reader(input.maTiles,input.maLayout);
+        const regional=!input.legacy&&input.regionalTiles&&root.RegionalTerrain;
+        const readers=new Map();
         const world=input.worldTiles&&root.WorldTerrain?.reader(input.worldTiles);
         const roads=input.roadTiles&&root.RoadTerrain?.reader(input.roadTiles);
         let sideRays=0,gridPoints=0;
@@ -214,9 +235,27 @@
             const sun=solar(start+sample(axis,times,m)*1000,lat,lon);
             const index=axisAt(anchors,m);
             const xy=[lon,lat];
+            // Bind the entire slope and horizon to one elevation datum, including at tile edges.
+            let fine=local,selected=null;
+            if(ma&&!roads&&Number.isFinite(ma(...xy))){fine=ma;selected='maState';}
+            else if(!input.legacy&&(us||ma||regional)&&!Number.isFinite(local?.(...xy))){
+                if(us&&Number.isFinite(us(...xy))){fine=us;selected='us3dep';}
+                else if(ma&&Number.isFinite(ma(...xy))){fine=ma;selected='maState';}
+                else if(regional){
+                    const id=regional.source(lon,lat,input.regionalTiles);
+                    if(id){
+                        if(!readers.has(id))readers.set(id,regional.reader(input.regionalTiles,id));
+                        selected=id;fine=readers.get(id);
+                    }
+                }
+            }
             const {old,surface,match}=input.legacy
                 ? {surface:profile(pos,m,length,input.excluded||[],fine,coarse)}
                 : resolveSurface(pos,m,length,input.excluded||[],fine,coarse,roads,world);
+            if(selected&&surface?.source==='3dep10'){
+                surface.source=selected;
+                if(selected==='maState')surface.quality='regional';
+            }
             const frame=input.legacy?null:verticalFrame(surface,match,xy,fine,coarse,sun,eye,world);
             const hitAt=(y,x,datum)=>root.SceneShadow.getSegmentOcclusion([y,x],[y,x],sun,scene,index,datum);
             const baseline=hitAt(lat,lon,null);
@@ -242,7 +281,7 @@
                 const u=revised.uncertainty;
                 Object.assign(surface,{legacyPitch:old?.source==='scene100'?0:old?.pitch||0,
                     legacyRatio:baseline.occlusionRatio,pairedRatio:revised.occlusionRatio,
-                    datum:surface.source==='world12'?'world12':frame?.ground?(surface.source==='scene100'?'scene100':'3dep'):'legacy',
+                    datum:surface.source==='world12'?'world12':frame?.ground?(surface.source==='scene100'?'scene100':selected||'3dep'):'legacy',
                     horizon,nearAngle:frame?.near?.angle??null,horizonAzimuth:sun.azimuth,
                     horizonDistance:frame?.near&&frame.near.angle===horizon?null:frame?.ray?.distance??null,
                     fullRay:!!frame?.ray?.complete,obstacleDistance:u?.nearestBlockM??null,
@@ -251,8 +290,9 @@
                         conflict?'possible-terrain':u?.buildingUncertain?'possible-building':null,
                     eye});
             }
-            let evidence=base.occlusionRatio===0?obstruction(p,sun,eye,month):null;
-            let laneConflict=false;
+            const audit=!input.legacy&&surface?{}:null;
+            let evidence=base.occlusionRatio===0?obstruction(p,sun,eye,month,audit):null;
+            let laneConflict=false,innerHeld=false;
             if(sun.altitude<=20&&(base.occlusionRatio===1||(p?.measured&&base.occlusionRatio===0&&!evidence))){
                 // Road-relative offsets supplement the sun-relative envelope in SceneShadow.
                 const l=pos(m-4),r=pos(m+4),cos=Math.cos(lat*RAD);
@@ -266,13 +306,37 @@
                         if(evidence)break;
                         continue;
                     }
-                    if(sideRays>=sideBudget){laneConflict=true;break;}
+                    if(sideRays>=sideBudget){laneConflict=true;innerHeld=true;break;}
                     sideRays++;
                     const side=hitAt(y,x,null);
                     if(side?.occlusionRatio!==1||side.tunnel){laneConflict=true;break;}
                 }
             }
             if(surface&&!input.legacy){
+                if(audit.canopy)surface.canopy=audit.canopy;
+                // A sensitivity envelope about the map centreline, never an
+                // inference about the occupied lane. Bound work across all probes.
+                if(sun.altitude<=20&&!scene.terrainOnly&&base.occlusionRatio!=null){
+                    const l=pos(m-4),r=pos(m+4),cos=Math.cos(lat*RAD);
+                    const angle=Math.atan2((r[0]-l[0])*cos,r[1]-l[1]);
+                    let left=0,right=0,count=0;
+                    const offsets=base.occlusionRatio===1?[-3.6,3.6]:[-1.8,1.8,-3.6,3.6];
+                    for(const d of offsets){
+                        if(sideRays>=sideBudget||cos<.01)break;
+                        const y=lat-d*Math.sin(angle)/111195,x=lon+d*Math.cos(angle)/(111195*cos);
+                        sideRays++;count++;
+                        // Shift the entire observer, including its vertical frame.
+                        const z=frame?.ground?.(x,y);
+                        const f=Number.isFinite(z)&&!match?.flag?{roadZ:z,ground:frame.ground}:null;
+                        const side=hitAt(y,x,f);
+                        if(side?.tunnel||side?.occlusionRatio!==base.occlusionRatio||
+                            (base.occlusionRatio===0&&obstruction(grid(x,y),sun,eye,month))){
+                            if(d<0)left||=-d;else right||=d;
+                        }
+                    }
+                    surface.lateral={left,right,count,complete:count===offsets.length&&!innerHeld,innerConflict:laneConflict&&!innerHeld};
+                    if(left||right)laneConflict=true;
+                }
                 if(laneConflict||evidence)surface.legacyRatio=null;
                 surface.probeM=m;
             }
@@ -370,9 +434,16 @@
         if(!p)return s;
         const edge=p.ratio===1&&p.source!=='tunnel'&&span.parts.some(v=>v.from<x+5&&v.to>x-5&&v.ratio!==1);
         const ratio=edge?null:p.ratio;
-        return {...s,occlusionRatio:ratio,occlusionAt:p.at,roadPitch:p.pitch,terrainTrial:p.terrainTrial,surface:p.surface,shadeSource:edge?'boundary':p.source,
+        // Distance to the closest observed change, bounded by the exported span.
+        let boundaryM=Infinity;
+        if(p.surface?.shadow)for(const v of span.parts){
+            if(!v.surface?.shadow||v.surface.trialRatio===p.surface.trialRatio)continue;
+            boundaryM=Math.min(boundaryM,Math.max(0,v.from-x,x-v.to));
+        }
+        const currentSurface=Number.isFinite(boundaryM)?{...p.surface,boundaryM}:p.surface;
+        return {...s,occlusionRatio:ratio,occlusionAt:p.at,roadPitch:p.pitch,terrainTrial:p.terrainTrial,surface:currentSurface,shadeSource:edge?'boundary':p.source,
             confirmedShade:ratio===1,shadeBoundary:edge,shadeState:ratio===1?'confirmed-shade':ratio===0?'confirmed-clear':'uncertain',
             lightKey:p.from+'|'+ratio};
     }
-    return {terrainRay,resolveSurface,groundReader,profile,prepare:safePrepare,createSampler,boundaries,grade,grid,glare,obstruction,slices,current};
+    return {canopyEnvelope,terrainRay,resolveSurface,groundReader,profile,prepare:safePrepare,createSampler,boundaries,grade,grid,glare,obstruction,slices,current};
 });

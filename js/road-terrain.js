@@ -105,7 +105,7 @@
                 one={...parts,reason:'crest'};continue;
             }
             const mean=(left.angle+right.angle)/2;
-            return {...parts,pitch:Math.abs(mean)<.2?0:Math.max(-7,Math.min(7,mean)),
+            return {...parts,pitch:Math.max(-7,Math.min(7,mean)),
                 quality:span>=15?'supported':'short',reason:Math.abs(mean)<.2?'level':'slope'};
         }
         return {...one,pitch:null,quality:'held',reason:one?.reason||'short-support'};
