@@ -25,7 +25,7 @@
         const geometryTotal = snap.progressMeters + snap.remainingMeters;
         let passed = Math.max(0, total * snap.progressMeters / Math.max(1, geometryTotal)), duration = 0;
         const steps = [];
-        for (const step of (includeControls&&(route.controlSeconds>0||route.timeBreakdown?.roadSec>0) ? route.routeSteps : route.raw?.legs?.flatMap(leg => leg.steps || []) || route.routeSteps || [])) {
+        for (const step of (includeControls&&(route.controlSeconds>0||route.timeBreakdown?.roadSec>0||route.timeBreakdown?.turnSec>0) ? route.routeSteps : route.raw?.legs?.flatMap(leg => leg.steps || []) || route.routeSteps || [])) {
             const length = Number(step.distance) || 0;
             if (passed >= length) { passed -= length; continue; }
             const ratio = length > 0 ? (length - passed) / length : 0;

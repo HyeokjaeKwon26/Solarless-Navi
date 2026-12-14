@@ -160,5 +160,5 @@
         }
         for(const [id,marker] of markers)if(!seen.has(id)){marker.remove();markers.delete(id);}
     }
-    return {kinds,label,preload,register,match,plan,ahead,onRoute,sign,pins,icon,sync};
+    return {get revision(){return revision;},kinds,label,preload,register,match,plan,ahead,onRoute,sign,pins,icon,sync};
 });

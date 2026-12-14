@@ -95,6 +95,35 @@
         return options.sort((a,b) => Number(!!b.rejoin) - Number(!!a.rejoin) || rank(a) - rank(b));
     }
 
+    // Independent of sunshine: look for doglegs or groups of signals.
+    // The routing service must confirm the entire street-to-street connection.
+    function urban(raw,controls=[],live=false){
+        const index=indexRoute(raw);
+        if(!index||index.total<500||index.total>75000||raw.offline||raw.traffic?.blocked)return [];
+        const {total}=index;
+        const stops=controls.filter(h=>['signal','stop','all'].includes(h.kind)&&h.at>50&&h.at<total-40);
+        const windows=[];
+        for(let from=live?280:60;from<total-220;from+=220){
+            const end=Math.min(total-45,from+640),span=end-from;
+            const saved=Math.max(0,span-roads.distance(pointAlong(index,from),pointAlong(index,end)));
+            let weight=0;
+            for(const h of stops){
+                if(h.at>end)break;
+                if(h.at>=from)weight+=h.kind==='signal'?1:.45;
+            }
+            if(weight<1.5&&saved<80&&!(live&&weight>=1))continue;
+            windows.push({start:from/total,end:end/total,score:(weight*75+Math.round(saved))/(live?1+from/1200:1)});
+        }
+        const options=[];
+        for(const w of windows.sort((a,b)=>b.score-a.score).slice(0,4)){
+            for(const probe of junctions(raw,w)){
+                if(probe.progress<(live?265:50)||options.some(v=>roads.distance([v.lng,v.lat],[probe.lng,probe.lat])<75))continue;
+                options.push({...probe,urban:true});
+                if(options.length>=3)return options;
+            }
+        }
+        return options;
+    }
     function nearPath(point, path, tolerance) {
         for (let i = 1; i < path.length; i++) {
             if (roads.projection(point, path[i - 1], path[i]).distance <= tolerance) return i;
@@ -103,6 +132,10 @@
     }
 
     function followsJunction(route, probe, waypoints) {
+        if(probe.urban&&route.legs?.some(leg=>leg.steps?.some(step=>
+            ['private','no','customers','destination'].includes(step.access||step.tags?.access)||
+            ['parking_aisle','driveway'].includes(step.service||step.tags?.service)||
+            step.intersections?.some(i=>i.classes?.includes('restricted')))))return false;
         const snap = waypoints?.[1];
         if (!Number.isFinite(snap?.distance) || snap.distance > 25 || route.legs?.length !== (probe.rejoin ? 3 : 2) ||
             !Array.isArray(snap.location) || snap.location.length !== 2 || !snap.location.every(Number.isFinite) ||
@@ -214,5 +247,5 @@
         }
         return result;
     }
-    return {select,junctions,followsJunction};
+    return {select,junctions,followsJunction,urban};
 });

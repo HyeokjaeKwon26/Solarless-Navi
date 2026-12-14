@@ -100,3 +100,59 @@ test('ordinary route search verifies a paired detour with one via request and pr
     assert.equal(result.routes.all.length,2);
     assert.equal(result.routes.fastest.raw.distance,base.distance);
 });
+test('an urban probe without sunlight requires a legal branch and rejects restricted links',()=>{
+    const base=baseline(),lights=[{kind:'signal',at:300},{kind:'signal',at:550}];
+    const [probe]=exploration.urban(base,lights);
+    assert.ok(probe?.urban);
+    const {route,waypoints}=bypass(probe);
+    assert.equal(exploration.followsJunction(route,probe,waypoints),true);
+    assert.deepEqual(exploration.urban(base,[]),[]);
+    for(const [prop,value] of [['access','private'],['service','driveway'],['access','customers']]){
+        route.legs[1].steps[0].tags={[prop]:value};
+        assert.equal(exploration.followsJunction(route,probe,waypoints),false);
+    }
+    base.legs[0].steps[0].intersections[0].entry[0]=false;
+    assert.deepEqual(exploration.urban(base,lights),[]);
+});
+test('corrected travel time protects a faster local route before full route scoring',()=>{
+    const main=baseline(),[probe]=exploration.junctions(main,interval),{route}=bypass(probe);
+    route.legs[1].steps.unshift({...leg([probe.junction,[probe.lng,probe.lat]],'').steps[0],distance:30});
+    const router=app().ShadowRouter;
+    assert.equal(router.filterDrivingCandidates([main,route]).length,1);
+    assert.equal(router.filterDrivingCandidates([main,route],r=>r===main?230:r.duration).length,2);
+});
+test('night driving compares a connected side street within one request and ranks by corrected ETA',async()=>{
+    const ctx=app(),main=baseline(),controls=[{kind:'signal',at:300},{kind:'signal',at:550}];
+    const [probe]=exploration.urban(main,controls);
+    const {route,waypoints}=bypass(probe);
+    let calls=0;
+    ctx.RoadControls={preload(){},match:line=>line===main.geometry.coordinates?controls:[]};
+    ctx.RoadTiming={plan:(line,steps)=>({controls:ctx.RoadControls.match(line),steps,
+        extra:line===main.geometry.coordinates?75:0})};
+    ctx.fetch=async url=>{
+        const n=new URL(url).pathname.split('/').at(-1).split(';').length;
+        calls++;
+        const json=n===2?{routes:[main]}:n===4?{routes:[route],waypoints}:{routes:[]};
+        return {ok:true,json:async()=>json};
+    };
+    const result=await ctx.ShadowRouter.fetchAndAnalyzeRoutes({lng:0,lat:0},{lng:.01,lat:0},
+        new Date('2026-03-20T00:00:00Z'),false,{preferredRouteRole:'fastest',viaRequestBudget:1,
+            disableWeatherRefinement:true,disableLiveSceneFallback:true});
+    assert.equal(calls,2);
+    assert.equal(result.routes.all.length,2);
+    assert.equal(result.routes.fastest.raw.urbanBypass,true);
+    assert.equal(result.routes.fastest.durationSec,180);
+});
+test('a control cell arriving after preview updates the final ETA without stacking',async()=>{
+    const ctx=app(),main=baseline();
+    ctx.RoadControls={revision:0,preload(){},match:()=>[]};
+    ctx.RoadTiming={plan:(line,steps)=>({controls:[],steps,extra:ctx.RoadControls.revision?65:0})};
+    ctx.fetch=async()=>({ok:true,json:async()=>({routes:[main]})});
+    let previews=0;
+    const result=await ctx.ShadowRouter.fetchAndAnalyzeRoutes({lng:0,lat:0},{lng:.01,lat:0},
+        new Date('2026-03-20T00:00:00Z'),false,{preferredRouteRole:'fastest',viaRequestBudget:0,
+            onProgress:()=>{previews++;ctx.RoadControls.revision=1;},
+            disableWeatherRefinement:true,disableLiveSceneFallback:true});
+    assert.ok(previews);
+    assert.equal(result.routes.fastest.durationSec,215);
+});

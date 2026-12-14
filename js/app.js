@@ -3497,7 +3497,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const traffic = PublicTraffic.evaluate({ geometry: { coordinates: remaining.coordinates }, duration: remaining.duration, legs: [{ steps: remaining.steps || [] }] }, feeds);
             if (selectedRouteObj !== route || !isLiveNavActive) return;
             if (traffic.blocked) await journeyControls?.considerClosure(traffic, remaining);
-            if(!traffic.coverage&&(route.controlSeconds>0||route.timeBreakdown?.roadSec>0)){
+            if(!traffic.coverage&&(route.controlSeconds>0||route.timeBreakdown?.roadSec>0||route.timeBreakdown?.turnSec>0)){
                 remaining=JourneyPolicy.remaining(route,snap,true)||remaining;
                 traffic.duration=remaining.duration;
             }
@@ -4636,8 +4636,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if(!estimate.range)estimate.applied=false;
         }
         const delay=recentDelay.observe(selectedRouteObj?.analyzed?.coordinates,Date.now(),Number(remainingSec)*estimate.factor,remainingMeters,
-            isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0),roadCue?.distance<55);
+            isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0),roadCue?.distance<55,{
+                progress:snap?.progressMeters,accuracy:lastProcessedNavigationAccuracy,speed:lastNavigationSpeedKmh,
+                controls:selectedRouteObj&&isLiveNavActive&&!isFreeDriveMode?RoadControls.onRoute(selectedRouteObj):null});
         recentDelaySeconds=delay;
+        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
 
         JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,delay,!isFreeDriveMode&&!!selectedRouteObj);
@@ -7343,7 +7346,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const traffic=selectedRouteObj?.remainingForecast?.traffic||selectedRouteObj?.traffic;
             return {session:navigationSessionStartedAt,progress:snap?.progressMeters,meters:snap?.remainingMeters,
                 turn:NavigationGuidance.next(selectedRouteObj,snap)?.distanceFromCar??Infinity,
-                delay:recentDelaySeconds,glare:lastTurnPresentation.glare,incident:!!traffic?.warnings?.length,
+                delay:recentDelaySeconds,congested:recentDelay.congested(),glare:lastTurnPresentation.glare,incident:!!traffic?.warnings?.length,
                 constrained:isPipMode||isBatterySaverActive||runtimeHealth?.thermalStatus>=3||drivingFixRejected||
                     navigationRouteNeedsReliableOrigin||isUserMapPanning||isSpeedingWarningActive||!!traffic?.blocked||
                     document.getElementById('map-perspective-wrapper').classList.contains('bottom-sheet-open')};
@@ -7360,7 +7363,8 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         compare: (s,remaining,signal) => ShadowRouter.fetchAndAnalyzeRoutes(s.start,s.end,new Date(),s.toll,{
             comparisonRoute:{geometry:{coordinates:remaining.coordinates},distance:s.meters,duration:remaining.duration,
-                legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:true,viaRequestBudget:0,directTimeoutMs:6500,
+                legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:!s.congested,viaRequestBudget:s.congested?1:0,queueProbe:s.congested,
+            viaTimeoutMs:3000,directTimeoutMs:6500,
             preferredRouteRole:s.mode,maxExtraSeconds:s.budget*60,startHeading:s.heading}),
         preference: async (mode, budget) => {
             if (!JourneyUpgrades.modes.includes(mode)) return;

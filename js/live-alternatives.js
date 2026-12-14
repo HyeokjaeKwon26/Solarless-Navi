@@ -5,9 +5,11 @@
 })(typeof window!=='undefined'?window:globalThis,function(){
     'use strict';
     function eligible(s,now){
+        const urban=s.congested&&s.accuracy<=20&&s.delay>=30&&Number.isFinite(s.speed)&&s.speed>=0;
+        const buffer=urban?Math.max(275,s.speed/3.6*20):500;
         return s.live&&!s.free&&s.realtime&&s.snapped&&!s.busy&&!s.constrained&&
             s.route&&s.end&&s.start&&s.accuracy>0&&s.accuracy<=35&&now>=s.fixAt&&now-s.fixAt<=10000&&
-            s.meters>=1000&&s.turn>500&&Number.isFinite(s.progress);
+            s.meters>=1000&&s.turn>buffer&&Number.isFinite(s.progress);
     }
     const horizons = new WeakMap();
     function glareAhead(route, progress, now) {
@@ -44,6 +46,35 @@
         return false;
     }
 
+    // Compare equal distances from the same origin, independent of vertex
+    // spacing. An alternative cannot save the queue it still has to cross.
+    function commonApproach(a,b){
+        function sample(line){
+            if(!line?.length)return [];
+            const points=[];
+            let distance=0,next=50;
+            for(let i=1;i<line.length&&next<=900;i++){
+                const [x,y]=line[i-1],[u,v]=line[i];
+                const len=111195*Math.hypot((u-x)*Math.cos(y*Math.PI/180),v-y);
+                if(!Number.isFinite(len)||len<=0)continue;
+                while(next<=distance+len&&next<=900){
+                    const t=(next-distance)/len;
+                    points.push([x+t*(u-x),y+t*(v-y)]);next+=50;
+                }
+                distance+=len;
+            }
+            return points;
+        }
+        const x=sample(a?.analyzed?.coordinates),y=sample(b?.analyzed?.coordinates);
+        if(!x.length||!y.length)return 1;
+        let shared=0;
+        for(let i=0;i<Math.min(x.length,y.length);i++){
+            const [u,v]=x[i];
+            if(111195*Math.hypot((u-y[i][0])*Math.cos(v*Math.PI/180),v-y[i][1])>35)break;
+            shared++;
+        }
+        return shared/Math.min(x.length,y.length);
+    }
     function rank(base,r,fastest,s,metrics,times,reasons){
         const reject=reason=>{reasons?.set(r,reason);return null;};
         if(!base||!r||base.traffic?.blocked||r.traffic?.blocked||r.offline||!r.analyzed||
@@ -68,7 +99,8 @@
         // Personal time estimates must still save a minute at the conservative
         // ends of the observed ranges before a time-only offer is shown.
         const robustSaving=(times?.lowCurrent??current)-(times?.highAlternative??alternative);
-        const faster=saved>=120 && saved>=current*.1 && (!times?.personal || robustSaving>=60);
+        const queueGain=s.congested&&saved>=90&&saved>=current*.15&&robustSaving>=60;
+        const faster=(queueGain||saved>=120&&saved>=current*.1)&&(!(times?.personal||s.delay>0)||robustSaving>=60);
         if(s.mode==='glareFree'&&(glare< -15||b.longestSeconds>a.longestSeconds+15))return reject('worse-glare');
         if(s.mode==='shade'&&(sun< -30||after>energy*1.1))return reject('worse-sun');
         let reason=faster?'time':null;
@@ -90,7 +122,7 @@
         function valid(s,base){
             return eligible(s,api.now())&&s.session===base.session&&s.route===base.route&&s.mode===base.mode&&
                 s.toll===base.toll&&s.budget===base.budget&&s.end.lat===base.end.lat&&s.end.lng===base.end.lng&&
-                s.progress>=base.progress-15&&s.progress-base.progress<=650;
+                (!base.congested||s.congested)&&s.progress>=base.progress-15&&s.progress-base.progress<=650;
         }
         function current(){
             if(!offer)return false;
@@ -104,13 +136,14 @@
             }
             if(offer){if(!current())clear();return;}
             if(request){if(!valid(s,request.base))clear();return;}
-            if(!eligible(s,now)||attempts>=3||now-last<300000)return;
+            const backlog=s.congested&&s.delay>=30;
+            if(!eligible(s,now)||attempts>=3||now-last<(backlog?180000:300000))return;
             const early=s.delay>=40||s.incident||(s.mode==='glareFree'&&s.glare>.45);
             if(now-started<30000)return;
             const upcoming=s.mode==='glareFree' && glareAhead(s.route,s.progress,now);
-            if(now-started<(upcoming?30000:early?90000:300000))return;
+            if(now-started<(upcoming?30000:backlog?60000:early?90000:300000))return;
             const remaining=api.remaining();
-            if(!remaining||remaining.duration<240)return;
+            if(!remaining||remaining.duration<(backlog?180:240))return;
             const base={...s,start:{...s.start},end:{...s.end}};
             const controller=new AbortController();
             controller.base=base;request=controller;attempts++;last=now;
@@ -122,7 +155,14 @@
                 const {baseline,data}=result;
                 const quotes=new Map();
                 const quote=r=>{
-                    if(!quotes.has(r))quotes.set(r,api.quote?.(r,base,r===baseline) || {seconds:r.durationSec});
+                    if(!quotes.has(r)){
+                        let q=api.quote?.(r,base,r===baseline)||{seconds:r.durationSec};
+                        if(r!==baseline&&s.congested&&s.delay>0&&!q.personal&&!(r.traffic?.coverage>0)){
+                            const common=Math.round(s.delay*commonApproach(baseline,r));
+                            q={...q,seconds:q.seconds+common,high:(q.high??q.seconds)+common,sharedDelay:common};
+                        }
+                        quotes.set(r,q);
+                    }
                     return quotes.get(r);
                 };
                 const current=quote(baseline),fastest=quote(data.routes.fastest);
@@ -160,5 +200,5 @@
         }
         return {tick,clear,accept};
     }
-    return {create,eligible,rank,glareAhead};
+    return {create,eligible,rank,glareAhead,commonApproach};
 });

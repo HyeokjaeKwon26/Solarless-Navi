@@ -38,7 +38,7 @@
         return {at,mode,baseSec:n(route.baseDurationSec,1),initialSec:n(route.durationSec,1),
             timing:route.timeBreakdown?route.routeSteps?.slice(0,600).map(step=>({
                 group:step.timingGroup||'other',meters:n(step.distance,1),sec:n(step.duration,2),
-                roadSec:n(step.roadDelta,2),controlSec:n(step.controlDelta,2)
+                roadSec:n(step.roadDelta,2),controlSec:n(step.controlDelta,2),turnSec:n(step.turnDelta,2)
             })):undefined,
             timeBreakdown:route.timeBreakdown,controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,seconds:n(h.seconds,1)})),
             segments:a.segments.slice(0,count).map(s=>prediction(s,false)),

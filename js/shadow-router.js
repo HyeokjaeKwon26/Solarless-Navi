@@ -77,11 +77,8 @@ window.ShadowRouter = (function () {
     }
 
     function getTimeOfDayAdjustment(dateObj) {
-        // OSRM profile duration is the only defensible initial ETA without
-        // live or locally calibrated traffic observations. The former fixed
-        // 1.15/1.35/1.42 multipliers had no regional or empirical basis.
-        // During guidance app.js continues to update remaining time from
-        // measured route progress and speed.
+        // Keep the global factor neutral. RoadTiming estimates local delays
+        // with the time at each approach, not a blanket rush-hour multiplier.
         void dateObj;
         return 1.0;
     }
@@ -1346,8 +1343,7 @@ window.ShadowRouter = (function () {
         return { uturns, shortAccess, complexTurns, unnamedMeters };
     }
 
-    function filterDrivingCandidates(routes) {
-        const duration = route => route.traffic?.duration || route.duration;
+    function filterDrivingCandidates(routes, duration=route=>route.traffic?.duration||route.duration) {
         return routes.filter(candidate => {
             const quality = routeDrivingQuality(candidate);
             return !routes.some(other => {
@@ -1691,7 +1687,7 @@ window.ShadowRouter = (function () {
         return results;
     }
 
-    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null) {
+    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null,precomputed=null) {
         if (signal?.aborted) throw createAbortError();
         const baseDuration = Number(rawRoute.duration) || 0;
         let liveDuration = Math.round((rawRoute.traffic?.duration || baseDuration) * timeOfDayAdjustment);
@@ -1727,7 +1723,7 @@ window.ShadowRouter = (function () {
             }
         }
         if (rawRoute.traffic?.coverage > 0 && rawRoute.traffic.steps?.length) routeSteps = rawRoute.traffic.steps;
-        const timing=(window.RoadTiming||window.RoadControls)?.plan(rawRoute.geometry.coordinates,routeSteps,baseDuration,dateObj,
+        const timing=precomputed||(window.RoadTiming||window.RoadControls)?.plan(rawRoute.geometry.coordinates,routeSteps,baseDuration,dateObj,
             !rawRoute.offline && !(rawRoute.traffic?.coverage>0));
         if(timing?.extra){
             routeSteps=timing.steps;
@@ -1840,21 +1836,37 @@ window.ShadowRouter = (function () {
         }
         async function commonAnalysis(routes,profile,prior){
             const analyze=p=>Promise.all(routes.map((r,i)=>analyzeRawRoute(r,i,dateObj,timeOfDayAdjustment,
-                options.signal,prior?.get(r.geometry.coordinates),p)));
+                options.signal,prior?.get(r.geometry.coordinates),p,costCache.get(r))));
             const batch=await analyze(profile);
             if(profile&&batch.some(r=>r.weatherMode!=='forecast'))return analyze(null);
             return batch;
         }
         const exclusions=(all,kept,filtered=kept,min=Infinity)=>all.filter(r=>!kept.includes(r)).map(raw=>({
             raw,reason:raw.traffic?.blocked?'closure':!tollAllowed(raw)?'toll':!filtered.includes(raw)?'dominated':
-                (raw.traffic?.duration||raw.duration)>min*1.6?'detour-limit':'similar-geometry'
+                projectedTime(raw)>min*1.6?'detour-limit':'similar-geometry'
         }));
+        // Use the street and junction costs before pruning, not only after a
+        // potentially better candidate has been discarded by raw profile time.
+        let costCache=new WeakMap(),costRevision=window.RoadControls?.revision;
+        function projectedTime(raw){
+            if(raw.offline||raw.traffic?.coverage>0||!window.RoadTiming||!raw.legs?.length)
+                return raw.traffic?.duration||raw.duration;
+            // A static cell can finish loading between preview and final scoring.
+            if(costRevision!==window.RoadControls?.revision){
+                costRevision=window.RoadControls?.revision;
+                costCache=new WeakMap();
+            }
+            if(!costCache.has(raw)){
+                const steps=raw.legs.flatMap(l=>l.steps||[]);
+                costCache.set(raw,window.RoadTiming.plan(raw.geometry.coordinates,steps,raw.duration,dateObj));
+            }
+            return (raw.traffic?.duration||raw.duration)+Math.round(costCache.get(raw)?.extra||0);
+        }
         const emitInitial = async candidates => {
-            const eligible = filterDrivingCandidates(candidates.filter(route => !route.traffic?.blocked && tollAllowed(route)));
+            const eligible = filterDrivingCandidates(candidates.filter(route => !route.traffic?.blocked && tollAllowed(route)),projectedTime);
             if (!eligible.length) return;
             if (options.onRoadPreview && !options.signal?.aborted) {
-                const duration = route => route.traffic?.duration || route.duration;
-                const fastest = eligible.reduce((a, b) => duration(a) <= duration(b) ? a : b);
+                const fastest = eligible.reduce((a, b) => projectedTime(a) <= projectedTime(b) ? a : b);
                 options.onRoadPreview(fastest.geometry.coordinates);
             }
             const analyzed = await commonAnalysis(eligible,cachedWeather(eligible));
@@ -1925,9 +1937,10 @@ window.ShadowRouter = (function () {
             // Generate lateral via-points only after direct results are
             // available. These are optional enrichment, not a prerequisite
             // for displaying or starting the verified direct route.
-            const fastestRaw = rawCandidates.slice().sort((a, b) => a.duration - b.duration)[0];
+            const fastestRaw = rawCandidates.filter(r=>!r.traffic?.blocked&&tollAllowed(r)).sort((a,b)=>projectedTime(a)-projectedTime(b))[0]||rawCandidates[0];
             let segments = initialByGeometry.get(fastestRaw?.geometry?.coordinates)?.analyzed?.segments;
-            const canExplore = fastestRaw && !fastestRaw.offline && !options.comparisonRoute &&
+            const liveProbe=!!(options.comparisonRoute&&options.queueProbe);
+            const canExplore = fastestRaw && !fastestRaw.offline && (!options.comparisonRoute||liveProbe) &&
                 options.viaRequestBudget !== 0 && !window.document?.body?.classList.contains('battery-saver-active');
             // Background refreshes have no preview callback. Reuse the analysis
             // in the ordinary candidate pass instead of sampling a second time.
@@ -1938,8 +1951,10 @@ window.ShadowRouter = (function () {
             }
             const interval = options.preferredRouteRole === 'glareFree' ? glareInterval(segments) : null;
             const exploreJunctions = canExplore && interval;
-            const junctions = exploreJunctions ? window.SolarExploration?.junctions?.(fastestRaw, interval) || [] : [];
-            const connected = !canExplore || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{
+            const junctions = exploreJunctions && !liveProbe ? window.SolarExploration?.junctions?.(fastestRaw, interval) || [] : [];
+            const streets=canExplore?(window.SolarExploration?.urban?.(fastestRaw,
+                costCache.get(fastestRaw)?.controls||window.RoadControls?.match?.(fastestRaw.geometry.coordinates)||[],liveProbe)||[]):[];
+            const connected = !canExplore || liveProbe || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{
                 const at=new Date(dateObj.getTime()+fraction*(fastestRaw.duration||0)*1000),sun=SunCalc.getPosition(at,a[1],a[0]);
                 return options.preferredRouteRole==='shade'?calculateSolarUvIntensity(sun.altitude):calculateSegmentGlare(window.RoadGraph.bearing(a,b),sun,window.SolarPhysics?.birdClearSky(sun,at,{}),null);
             },{tollFree:isTollFreeOnly, interval:exploreJunctions ? interval : null});
@@ -1947,14 +1962,17 @@ window.ShadowRouter = (function () {
             const focused = hot==null?[]:buildExplorationViaPoints(fastestRaw, hot);
             // Spend one of the existing requests on a permitted junction exit.
             // Keep an independent way to discover a different corridor.
-            const offsets = fastestRaw?.offline ? [] : [...connected.slice(0,1),...junctions.slice(0,1),
+            const solarProbes=[...connected.slice(0,1),...junctions.slice(0,1)];
+            const offsets = fastestRaw?.offline ? [] : [...solarProbes.slice(0,1),...streets.slice(0,1),
+                ...solarProbes.slice(1),...streets.slice(1,2),
                 ...connected.slice(1),...focused,...buildExplorationViaPoints(fastestRaw),
                 buildExplorationViaPoints(fastestRaw, .3)[0], buildExplorationViaPoints(fastestRaw, .7)[1]].filter(Boolean).filter((point,i,list)=>
                     !list.slice(0,i).some(p=>calculateDistanceMeters(point.lat,point.lng,p.lat,p.lng)<60));
             const directDistinct = rawCandidates.filter((route, index) => rawCandidates.slice(0, index).every(previous => !areRoutesGeometricallySimilar(previous, route))).length;
             const requestedBudget = options.viaRequestBudget === undefined ? 2 : Number(options.viaRequestBudget);
             const solarExploration = options.preferredRouteRole === 'shade' || options.preferredRouteRole === 'glareFree';
-            const viaBudget = directDistinct >= 3 && !solarExploration && requestedBudget <= 2 ? 0
+            const viaBudget = liveProbe ? Math.min(1,streets.length,requestedBudget) :
+                directDistinct >= 3 && !solarExploration && !streets.length && requestedBudget <= 2 ? 0
                 : (Number.isFinite(requestedBudget) ? Math.min(4, Math.max(0, Math.floor(requestedBudget))) : 0);
             if (viaBudget === 0) {
                 if (window.DebugLogger) window.DebugLogger.log('osrm-via-skipped', { reason: 'DIRECT_ALTERNATIVES_SUFFICIENT', directDistinct });
@@ -1984,7 +2002,10 @@ window.ShadowRouter = (function () {
                     const probe = offsets[responseIndex];
                     const verified = probe?.junction ? res.value.routes.filter(route =>
                         window.SolarExploration.followsJunction(route, probe, res.value.waypoints)) : res.value.routes;
-                    verified.forEach(route => assignRoadDestination(route, res.value.waypoints, end.source === 'user-pin'));
+                    verified.forEach(route => {
+                        if(probe?.urban)route.urbanBypass=true;
+                        assignRoadDestination(route, res.value.waypoints, end.source === 'user-pin');
+                    });
                     rawCandidates.push(...verified);
                 }
             });
@@ -2011,7 +2032,7 @@ window.ShadowRouter = (function () {
         if (closedCount && !rawCandidates.length) options.onExcluded?.(exclusions(considered,[]));
         if (closedCount && !rawCandidates.length) throw createApiError('CONFIRMED_CLOSURE', 'routeClosureError', 'All candidates cross verified full closures');
         const allowedCandidates = rawCandidates.filter(tollAllowed);
-        const filteredCandidates = filterDrivingCandidates(allowedCandidates);
+        const filteredCandidates = filterDrivingCandidates(allowedCandidates,projectedTime);
 
         if (filteredCandidates.length === 0) {
             options.onExcluded?.(exclusions(considered,[]));
@@ -2025,13 +2046,13 @@ window.ShadowRouter = (function () {
         // fixed-size sampled geometry comparison.  This preserves genuinely
         // different corridors that happen to have similar totals.
         const uniqueRoutes = [];
-        const minDuration = Math.min(...filteredCandidates.map(r => r.traffic?.duration || r.duration));
+        const minDuration = Math.min(...filteredCandidates.map(projectedTime));
 
         for (const r of filteredCandidates) {
-            if ((r.traffic?.duration || r.duration) > minDuration * 1.60) continue;
+            if (projectedTime(r) > minDuration * 1.60) continue;
             const duplicate = uniqueRoutes.findIndex(u => areRoutesGeometricallySimilar(u, r));
             if (duplicate < 0) uniqueRoutes.push(r);
-            else if ((r.traffic?.duration || r.duration) < (uniqueRoutes[duplicate].traffic?.duration || uniqueRoutes[duplicate].duration)) {
+            else if (projectedTime(r) < projectedTime(uniqueRoutes[duplicate])) {
                 uniqueRoutes[duplicate] = r;
             }
         }

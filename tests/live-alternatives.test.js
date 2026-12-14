@@ -77,3 +77,30 @@ test('an obsolete response cannot revive a dismissed or replaced trip',async()=>
     state.session++;await tick(301000);assert.ok(signal.aborted);release(result);await pending;ctrl.accept();
     assert.equal(stats.offers+stats.commits,0);
 });
+test('backlog allows an earlier comparison, never auto-commits and expires on recovery',async()=>{
+    const {state,tick,stats}=fixture();
+    Object.assign(state,{delay:60,congested:true,speed:20,turn:330,accuracy:4});
+    await tick(0);await tick(59000);
+    assert.equal(stats.calls,0);
+    await tick(60000);
+    assert.equal(stats.calls,1);
+    assert.equal(stats.offers,1);
+    assert.equal(stats.commits,0);
+    state.congested=false;
+    await tick(61000);
+    assert.equal(stats.visible,false);
+    assert.equal(stats.commits,0);
+    state.congested=true;
+    await tick(180000);
+    assert.equal(stats.calls,1);
+    assert.equal(eligible({...state,turn:260},180000),false);
+    assert.equal(eligible({...state,speed:70},180000),false);
+    assert.equal(eligible({...state,accuracy:28},180000),false);
+});
+test('queue savings require an independent margin and conservative ranges',()=>{
+    const base=route(600),r=route(510),s={mode:'fastest',congested:true,delay:30,budget:0};
+    assert.equal(rank(base,r,r,s,metrics)?.reason,'time');
+    assert.equal(rank(base,r,r,{...s,congested:false},metrics),null);
+    assert.equal(rank(base,r,r,s,metrics,{lowCurrent:569,highAlternative:510}),null);
+    assert.equal(rank(base,route(511),r,s,metrics),null);
+});

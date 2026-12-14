@@ -7,9 +7,26 @@
     'use strict';
     function tracker(){
         let key=null,rows=[],stationary=null,delay=0,departed=false;
-        function reset(){key=null;rows=[];stationary=null;delay=0;departed=false;}
-        function observe(route,now,base,meters,eligible,nearControl=false){
-            if(!eligible||!route||![now,base,meters].every(Number.isFinite)||base<0||meters<0){reset();return 0;}
+        let pressure=false,seen=[],creep=0,lastMotion=0,controlIndex=0,controlList=null,expires=0;
+        function reset(){
+            key=null;rows=[];stationary=null;delay=0;departed=false;
+            pressure=false;seen=[];creep=0;lastMotion=0;controlIndex=0;controlList=null;expires=0;
+        }
+        function ahead(ctx){
+            if(!Number.isFinite(ctx?.progress)||!ctx.controls?.length)return null;
+            if(ctx.controls!==controlList){controlIndex=0;controlList=ctx.controls;}
+            while(controlIndex<controlList.length&&controlList[controlIndex].at<ctx.progress-5)controlIndex++;
+            let nearest=Infinity,count=0;
+            for(let i=controlIndex;i<controlList.length;i++){
+                const h=controlList[i],d=h.at-ctx.progress;
+                if(d>1250)break;
+                if(h.kind!=='signal')continue;
+                nearest=Math.min(nearest,d);count++;
+            }
+            return {nearest,count};
+        }
+        function observe(route,now,base,meters,eligible,nearControl=false,ctx=null){
+            if(!eligible||!route||ctx&&(!(ctx.accuracy>0&&ctx.accuracy<=35)||!Number.isFinite(ctx.speed))||![now,base,meters].every(Number.isFinite)||base<0||meters<0){reset();return 0;}
             const last=rows.at(-1);
             if(route!==key||last&&(now<last.now||now-last.now>12000||meters>last.meters+25||
                 base>last.base+20||last.meters-meters>50+(now-last.now)*.055))reset();
@@ -18,7 +35,13 @@
             if(!stationary||Math.abs(meters-stationary.meters)>8)stationary={now,meters};
             // Don't project waiting at a light onto every subsequent intersection or learn parking.
             const stopped=(now-stationary.now)/1000;
-            if(stopped>(nearControl?95:55)){rows=[];delay=0;return 0;}
+            const trusted=ctx?.accuracy>0&&ctx.accuracy<=25&&Number.isFinite(ctx.speed)&&ctx.speed>=0;
+            const lights=trusted?ahead(ctx):null;
+            const queued=lights?.nearest<=170&&meters>120;
+            if(stopped>(queued?165:nearControl?95:55)){
+                reset();return 0;
+            }
+            if(!trusted){pressure=false;expires=0;seen=[];creep=0;}
             rows=rows.filter(p=>now-p.now<=150000);
             rows.push({now,base,meters});
             // Ignore the departure queue until continuous progress is established.
@@ -41,11 +64,37 @@
                     target=Math.max(0,target);
                 }
             }
-            delay=Math.max(-base*.22,Math.min(base*.25,delay+Math.max(-2,Math.min(2,target-delay))));
+            if(trusted&&meters>120){
+                const elapsed=last&&now>last.now?Math.min(4,(now-last.now)/1000):0;
+                // Retain repeated queues after the first stop has cleared. A single
+                // long wait only affects this approach, not the entire trip.
+                seen=seen.filter(p=>now-p.at<240000&&p.meters-meters<1300);
+                if(queued&&ctx.speed<=4&&stopped>=8){
+                    if(!seen.length||seen.at(-1).meters-meters>=30)seen.push({at:now,meters});
+                }
+                if(ctx.speed>=4&&ctx.speed<18&&last&&last.meters>meters+.4)creep=Math.min(90,creep+elapsed);
+                else if(ctx.speed>=23)creep=Math.max(0,creep-2*elapsed);
+                if(ctx.speed>=18)lastMotion=now;
+                const repeated=seen.length>=2&&now-seen.at(-1).at<90000;
+                const slow=creep>=30&&travel>=100&&planned>12&&dt>1.65*planned;
+                if((repeated||slow)&&dt>=35&&dt-planned>=24&&(!lastMotion||now-lastMotion>4000))
+                    expires=now+45000;
+                if(travel>=180&&dt<planned*1.04&&ctx.speed>25){expires=0;seen=[];creep=0;}
+                pressure=expires>now;
+                if(queued&&stopped>20)target=Math.max(target,Math.min(35,(stopped-20)*.5));
+                if(pressure){
+                    const horizon=Math.min(1,meters/750);
+                    const factor=Math.min(1.6,.72+.22*(lights?.count||0));
+                    target=Math.max(target,horizon*factor*Math.min(125,Math.max(0,dt-planned)*.8+creep*.4));
+                }
+            }else pressure=false;
+            const ceiling=pressure?Math.min(180,base*.65):Math.max(0,base*.25);
+            target=Math.min(ceiling,target);
+            delay=Math.max(-base*.22,Math.min(base*.65,delay+Math.max(-2,Math.min(2,target-delay))));
             if(meters<=50)delay=0;
             return delay;
         }
-        return {observe,reset};
+        return {observe,reset,congested:()=>pressure};
     }
     function passages(samples,controls){
         const out=[];let start=0,prior=null,waiting=0,queue=0;

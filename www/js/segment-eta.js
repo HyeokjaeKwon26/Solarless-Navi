@@ -10,7 +10,7 @@
         if(cache.has(route))return cache.get(route);
         const model=guidance.model(route),out=[];let cursor=0,index=0;
         for(const leg of route.raw.legs)for(const step of leg.steps||[]){
-            const coords=step.geometry?.coordinates,adjusted=route.controlSeconds>0||route.timeBreakdown?.roadSec>0?route.routeSteps?.[index]?.duration:null;
+            const coords=step.geometry?.coordinates,adjusted=route.controlSeconds>0||route.timeBreakdown?.roadSec>0||route.timeBreakdown?.turnSec>0?route.routeSteps?.[index]?.duration:null;
             index++;
             const base=adjusted??step.duration;
             if(!Array.isArray(coords)||coords.length<2||coords.length>2000||!(base>=10&&base<3600)||!coords.every(p=>p?.length>=2&&p.slice(0,2).every(Number.isFinite)))continue;
@@ -18,7 +18,7 @@
             const first=locate(coords[0],cursor),last=first<0?-1:locate(coords.at(-1),first+1);if(first<0||last<0)continue;cursor=last;
             const start=model.cumulative[first],end=model.cumulative[last];if(end-start<100||end-start>5000)continue;
             // Every coordinate and its direction participates; a parallel road cannot borrow this history.
-            let a=2166136261,b=5381;const identity=(adjusted>step.duration?(route.timeBreakdown?'road-v2|':'control-v1|'):'')+(step.name||'')+'|'+(step.ref||'')+'|'+coords.map(p=>p.slice(0,2).map(n=>n.toFixed(5)).join(',')).join(';');
+            let a=2166136261,b=5381;const identity=(adjusted>step.duration?(route.timeBreakdown?'road-v3|':'control-v1|'):'')+(step.name||'')+'|'+(step.ref||'')+'|'+coords.map(p=>p.slice(0,2).map(n=>n.toFixed(5)).join(',')).join(';');
             for(const c of identity){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}
             out.push({key:`${coords.length}:${a>>>0}:${b>>>0}`,start,end,base});
         }

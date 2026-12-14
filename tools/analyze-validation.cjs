@@ -59,7 +59,7 @@ function decode(data){
 function guidanceLog(trace){
     if(!trace)return undefined;
     const {events}=trace;
-    const changes=events.filter(e=>['map','selected','candidates','route-match','offer-accepted','application','remaining-forecast'].includes(e.kind)||e.kind.startsWith('reroute-'));
+    const changes=events.filter(e=>['map','selected','candidates','route-match','offer-accepted','application','queue','remaining-forecast'].includes(e.kind)||e.kind.startsWith('reroute-'));
     const playback=events.filter(e=>e.kind==='voice');
     const counts={};
     for(const v of playback){

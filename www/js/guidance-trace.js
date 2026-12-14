@@ -99,9 +99,9 @@
                 const t=r.timeBreakdown||{};
                 const comparable=!data.comparisonIds||data.comparisonIds.includes(r.id);
                 const q=quote?.(r);
-                return {path:path(r),meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
+                return {path:path(r),urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
                     personalizedSec:num(q?.seconds),lowSec:num(q?.low),highSec:num(q?.high),
-                    roadSec:num(t.roadSec),localSec:num(t.localSec),arterialSec:num(t.arterialSec),controlSec:num(r.controlSeconds),learnedStops:t.learnedStops||0,
+                    roadSec:num(t.roadSec),turnSec:num(t.turnSec),queueSec:num(t.queueSec),signals:t.signals,localSec:num(t.localSec),arterialSec:num(t.arterialSec),controlSec:num(r.controlSeconds),learnedStops:t.learnedStops||0,
                     traffic:num(r.traffic?.coverage),weather:r.analyzed?.weatherMode,weatherAt:r.analyzed?.weatherRetrievedAt,
                     earlyUturns:root.RecoveryPolicy?.profile(r)?.earlyUturns,
                     glare:num(r.analyzed?.avgGlareRisk),glareSaved:num(trade?.glareBurdenSaved),
@@ -127,13 +127,13 @@
         function offer(data,baseline,best,s,at,quote,reasons){
             const rows=[baseline,...data.routes.all].map(r=>{
                 const q=quote(r);
-                return {path:path(r),etaSec:num(r.durationSec),personalizedSec:num(q.seconds),lowSec:num(q.low),highSec:num(q.high),
+                return {path:path(r),etaSec:num(r.durationSec),personalizedSec:num(q.seconds),sharedDelay:num(q.sharedDelay),lowSec:num(q.low),highSec:num(q.high),
                     weather:r.weatherMode,chosen:r===best?.route,reason:r===baseline?'current':r===best?.route?best.reason:
                         reasons.get(r)||'lower-offer-rank'};
             });
             for(const e of data.exclusions||[])rows.push({path:path(e.raw),etaSec:num(e.raw.traffic?.duration||e.raw.duration),
                 raw:true,chosen:false,reason:e.reason});
-            add('candidates',{request:'offer-'+at,stage:'live-offer',mode:s.mode,budgetMin:s.budget,
+            add('candidates',{request:'offer-'+at,stage:'live-offer',congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
                 suggested:path(best?.route),baseline:path(baseline),rows});
         }
         function voice(v){
