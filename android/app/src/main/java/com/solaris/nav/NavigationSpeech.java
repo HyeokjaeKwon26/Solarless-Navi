@@ -30,6 +30,14 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
     private String currentId = "";
     private long sequence;
     private String currentGroup = "";
+    interface ValidationListener { void event(JSObject row); }
+    private ValidationListener validation;
+    private String validationText, validationLanguage;
+    String validationGroup() { return currentGroup; }
+    void setValidationListener(ValidationListener listener) {
+        validation=listener;
+        if(listener==null){validationText=null;validationLanguage=null;}
+    }
     private boolean languageFallback;
     private boolean voiceFallback;
     private boolean onDeviceVoiceUnavailable;
@@ -63,6 +71,19 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
     private NavigationSpeech(Context context) {
         playback.setListener(row -> {
             if(!spokenTurnKey.isEmpty()) DriveJournal.get(context).append("turn-playback", row);
+            if(validation!=null) {
+                try {
+                    JSObject event=new JSObject();
+                    event.put("source","android-"+row.optString("source"));
+                    event.put("group",currentGroup);
+                    event.put("status",row.optString("event"));
+                    event.put("timestamp",System.currentTimeMillis());
+                    event.put("elapsedMs",row.optLong("elapsedMs"));
+                    event.put("lang",validationLanguage);
+                    if("requested".equals(row.optString("event")))event.put("text",validationText);
+                    validation.event(event);
+                } catch(RuntimeException ignored) { /* Diagnostics must never interrupt speech. */ }
+            }
         });
         preferences = context.getSharedPreferences("solarless_speech", Context.MODE_PRIVATE);
         audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
@@ -176,12 +197,14 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { deniedUntil = System.currentTimeMillis() + 2000; return false; }
         List<SpeechPlan.Part> parts = SpeechPlan.utterances(text, language, segments);
         if (parts.isEmpty()) { release(); return false; }
+        playback.cancel("replaced",SystemClock.elapsedRealtime());
         backgroundOwner = fromBackground;
+        if(validation!=null){validationText=text;validationLanguage=language;}
         currentGroup = "nav-" + (++sequence) + "-";
         currentId = currentGroup + (parts.size() - 1);
-        playback.cancel("replaced",SystemClock.elapsedRealtime());
         spokenTurnKey=turnKey==null?"":turnKey;
         playback.begin(currentGroup,currentId,SystemClock.elapsedRealtime(),fromBackground);
+        validationText=null;
         List<Voice> availableVoices = voices();
         tts.setSpeechRate(config.rate); tts.setPitch(config.pitch);
         JSONArray reported = new JSONArray();

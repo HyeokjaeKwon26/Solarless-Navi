@@ -14,9 +14,48 @@
     function notify(){root.dispatchEvent(new Event('field-status'));}
     function hidden(){return pip||document.hidden||document.body.classList.contains('pip-mode');}
     function stopSensors(){try{plugin()?.stop()?.catch(()=>{});}catch{}}
+    function trace(method,...args){
+        try{return active?.trace?.[method](...args);}catch{if(active)active.traceErrors=(active.traceErrors||0)+1;}
+    }
+    function observe(s){
+        if(!s.trace)return;
+        const el=document.getElementById('mobile-turn-banner');
+        if(el&&root.MutationObserver){
+            let queued=false;
+            s.refresh=()=>{
+                if(queued||hidden())return;
+                queued=true;
+                root.requestAnimationFrame(()=>{
+                    queued=false;
+                    if(s===active&&!hidden())trace('banner',document);
+                });
+            };
+            s.observer=new root.MutationObserver(s.refresh);
+            s.observer.observe(el,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','data-hold','style','class']});
+            s.refresh();
+        }
+        const pipPlugin=root.Capacitor?.Plugins?.Pip;
+        if(pipPlugin?.validationSpeech&&pipPlugin?.addListener){
+            Promise.resolve(pipPlugin.addListener('validationSpeech',event=>{
+                if(active===s&&event.timestamp>=s.id)trace('voice',event);
+            })).then(handle=>{
+                if(active!==s)return handle.remove();
+                s.speech=handle;
+                return pipPlugin.validationSpeech({enabled:true});
+            }).catch(()=>{s.traceErrors=(s.traceErrors||0)+1;});
+        }
+    }
+    function detach(s){
+        s.observer?.disconnect();
+        if(s.speech){
+            root.Capacitor?.Plugins?.Pip?.validationSpeech({enabled:false})?.catch(()=>{});
+            s.speech.remove()?.catch(()=>{});
+        }
+    }
+    root.addEventListener('solarless:voice',event=>trace('voice',event.detail));
     function report(){
         error='storage';
-        if(active){active=null;stopSensors();}
+        if(active){detach(active);active=null;stopSensors();}
         notify();
     }
     function connect(){
@@ -44,9 +83,10 @@
             tx.oncomplete=()=>resolve(result?.result);
         });
     }
+    const eventRange=id=>IDBKeyRange.bound(['guide',id,0],['guide',id,1e8]);
     const range=id=>IDBKeyRange.bound([id,0],[id,limit]);
     const remove=id=>transact((trips,points,plans)=>{
-        trips.delete(id);points.delete(range(id));plans.delete(id);
+        trips.delete(id);points.delete(range(id));plans.delete(id);plans.delete(eventRange(id));
     },true);
     const list=()=>transact(trips=>trips.getAll()).then(rows=>rows.reverse());
     function write(job){queue=queue.then(job).catch(report);}
@@ -60,8 +100,11 @@
         s.changed=false;
         const meta={started:s.id,ended:s.ended||null,reason:s.reason||'interrupted',code:root.BuildInfo.versionCode,
             version:root.BuildInfo.versionName,vehicle:s.vehicle,count:s.count,camera:s.requestedCamera,marks:s.marks.slice()};
+        const events=s.trace?.flush(),chunk=s.chunk++;
+        if(s.trace)meta.guidance={...s.trace.stats(),errors:s.traceErrors||0};
         const routes=savePlans?s.plans.slice():null;
         write(()=>transact((trips,points,plans)=>{
+            if(events?.length)plans.put({id:['guide',s.id,chunk],events});
             if(routes)plans.put({id:s.id,routes});
             for(const point of batch)points.put(point);
             trips.put(meta);
@@ -83,20 +126,25 @@
     }
     function setRoute(route,mode){
         const s=active;
-        if(!s||s.last===route)return;
+        if(!s||s.last===route&&s.mode===mode)return;
+        s.mode=mode;
         const coords=route?.analyzed?.coordinates;
-        if(s.last && coords && s.last.analyzed?.coordinates?.length===coords.length &&
+        if(s.last && coords && s.last.durationSec===route.durationSec &&
+           s.last.analyzed?.weatherRetrievedAt===route.analyzed.weatherRetrievedAt &&
+           s.last.analyzed?.weatherMode===route.analyzed.weatherMode &&
+           s.last.analysisTier===route.analysisTier && s.last.analyzed.avgGlareRisk===route.analyzed.avgGlareRisk && s.last.analyzed?.coordinates?.length===coords.length &&
            coords.every((p,i)=>s.last.analyzed.coordinates[i][0]===p[0]&&s.last.analyzed.coordinates[i][1]===p[1])){
-            s.last=route;return;
+            s.last=route;trace('select',route,mode,s.index);return;
         }
         s.last=route;
         s.index=-1;s.cells=null;
-        if(!route||s.plans.length>=64)return;
+        if(!route||s.plans.length>=64){trace('select',route,mode,-1);return;}
         const plan=E.plan(route,Date.now(),mode,s.remaining);
-        if(!plan)return;
+        if(!plan){trace('select',route,mode,-1);return;}
         s.cells=E.freezeCells(route.analyzed.segments,plan.segments.length);
         s.remaining-=plan.segments.length;
         s.index=s.plans.push(plan)-1;
+        trace('select',route,mode,s.index);
         s.changed=true;
     }
     async function read(){
@@ -107,9 +155,10 @@
         try{
             if(active)finish('replaced');
             const id=Date.now();
-            const s=active={id,plans:[],remaining:maxPlans,index:-1,buffer:[],count:0,
+            const s=active={id,trace:root.GuidanceTrace?.create(),chunk:0,plans:[],remaining:maxPlans,index:-1,buffer:[],count:0,
                 requestedCamera:camera,vehicle:root.DriverProfile.get(),changed:true,marks:[]};
             setRoute(route,mode);
+            observe(s);
             checkpoint(s);
             write(async()=>{
                 const recent=(await list()).filter(trip=>!protectedTrip(trip));
@@ -142,6 +191,7 @@
     function finish(reason){
         const s=active;
         if(!s)return;
+        detach(s);
         active=null;
         s.terrain?.stop();
         stopSensors();
@@ -216,7 +266,7 @@
             const planned=s.plans[s.index]?.segments[index]||null;
             const row={id:s.id,seq:s.count++,at,resumed:s.resumed||undefined,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
                 accuracy:E.n(accuracy,1),heading:E.n(heading,1),valid,reason:blocked?'held':snap?.reason||null,
-                route:s.index,segment:index,geometryIndex:valid&&route?snap.segmentIndex:null,
+                screen:s.trace?.sample(),route:s.index,segment:index,geometryIndex:valid&&route?snap.segmentIndex:null,
                 snapDistance:valid?E.n(snap?.distMeters,1):null,progress:valid?E.n(snap?.progressMeters,1):null,
                 fraction:valid?E.n(snap?.t):null,planned,live:null,screenRisk:null,
                 altitude:E.n(altitude,1),altitudeAccuracy:E.n(altitudeAccuracy,1),
@@ -260,8 +310,9 @@
     }
     async function load(id){
         await queue;
-        const [trip,rows,plans]=await Promise.all([transact(t=>t.get(id)),
-            transact((t,p)=>p.getAll(range(id))),transact((t,p,r)=>r.get(id))]);
+        const [trip,rows,plans,chunks]=await Promise.all([transact(t=>t.get(id)),
+            transact((t,p)=>p.getAll(range(id))),transact((t,p,r)=>r.get(id)),transact((t,p,r)=>r.getAll(eventRange(id)))]);
+        if(trip?.guidance)trip.guidance={...trip.guidance,events:chunks.flatMap(c=>c.events)};
         if(!trip)throw Error('NO_TRIP');
         trip.routes=plans?.routes||[];
         // Classify in fix order even if native replies arrived out of order.
@@ -307,13 +358,15 @@
     }
     function pause(){
         if(!active)return;
+        trace('change','visibility',{hidden:hidden()});
+        if(!hidden())active.refresh?.();
         if(hidden()){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}
         notify();
     }
     document.addEventListener('visibilitychange',pause);
     root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
-    root.FieldJournal={etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
+    root.FieldJournal={trace,select(route,mode){try{setRoute(route,mode);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         label:async(row,value,method)=>{

@@ -79,7 +79,7 @@
                     const angle=row.slice(3).find(h=>Math.abs((h-bearing+540)%360-180)<=32);
                     if(angle===undefined)continue;
                     const at=start+Math.min(len,along);
-                    if(at>5)hits.push({kind,at,lon,lat,major:angle>=360});
+                    if(at>5)hits.push({kind,at,lon,lat,bearing:angle%360,major:angle>=360});
                 }
             }
         }

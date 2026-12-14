@@ -44,17 +44,18 @@
         return false;
     }
 
-    function rank(base,r,fastest,s,metrics,times){
+    function rank(base,r,fastest,s,metrics,times,reasons){
+        const reject=reason=>{reasons?.set(r,reason);return null;};
         if(!base||!r||base.traffic?.blocked||r.traffic?.blocked||r.offline||!r.analyzed||
-            r.weatherMode!==base.weatherMode||!(r.durationSec>0)||!(base.durationSec>0))return null;
-        if(base.analysisMode!==r.analysisMode || base.analyzed.analysisMode!==r.analyzed.analysisMode)return null;
+            r.weatherMode!==base.weatherMode||!(r.durationSec>0)||!(base.durationSec>0))return reject('incompatible-data');
+        if(base.analysisMode!==r.analysisMode || base.analyzed.analysisMode!==r.analyzed.analysisMode)return reject('different-analysis');
         const current=times?.current??base.durationSec, alternative=times?.alternative??r.durationSec;
         const quickest=times?.fastest??fastest.durationSec;
         if(![current,alternative,quickest].every(n=>Number.isFinite(n)&&n>0) ||
-            alternative>Math.min(current,quickest)+60*s.budget || alternative>current*1.35)return null;
+            alternative>Math.min(current,quickest)+60*s.budget || alternative>current*1.35)return reject('quoted-detour');
         const saved=current-alternative;
         if(!(r.durationSec<=Math.min(base.durationSec,fastest.durationSec)+60*s.budget)||
-            r.durationSec>base.durationSec*1.35)return null;
+            r.durationSec>base.durationSec*1.35)return reject('profile-detour');
         const a=metrics(base.analyzed),b=metrics(r.analyzed);
         const glare=a.strongSeconds-b.strongSeconds;
         const sun=base.analyzed.sunlitTimeSeconds-r.analyzed.sunlitTimeSeconds;
@@ -68,13 +69,13 @@
         // ends of the observed ranges before a time-only offer is shown.
         const robustSaving=(times?.lowCurrent??current)-(times?.highAlternative??alternative);
         const faster=saved>=120 && saved>=current*.1 && (!times?.personal || robustSaving>=60);
-        if(s.mode==='glareFree'&&(glare< -15||b.longestSeconds>a.longestSeconds+15))return null;
-        if(s.mode==='shade'&&(sun< -30||after>energy*1.1))return null;
+        if(s.mode==='glareFree'&&(glare< -15||b.longestSeconds>a.longestSeconds+15))return reject('worse-glare');
+        if(s.mode==='shade'&&(sun< -30||after>energy*1.1))return reject('worse-sun');
         let reason=faster?'time':null;
         if(s.mode==='glareFree'&&safer)reason='glare';
         else if(s.mode==='glareFree'&&shorterStretch)reason='continuous';
         else if(s.mode==='shade'&&cooler)reason='sun';
-        if(!reason)return null;
+        if(!reason)return reject('insufficient-gain');
         const benefit=reason==='continuous'?continuous:reason==='sun'?sun:glare;
         return {route:r,reason,saved,glare,sun,continuous,personal:!!times?.personal,
             score:reason==='time'?saved:600+benefit+saved*.25};
@@ -125,14 +126,20 @@
                     return quotes.get(r);
                 };
                 const current=quote(baseline),fastest=quote(data.routes.fastest);
-                const best=data.routes.all.filter(r=>!seen.has(api.key(r))&&api.aligned(r,fresh,base)&&
-                    (s.mode!=='simple'||api.simple(baseline,r)))
+                const reasons=new Map();
+                const best=data.routes.all.filter(r=>{
+                    if(seen.has(api.key(r)))reasons.set(r,'already-offered');
+                    else if(!api.aligned(r,fresh,base))reasons.set(r,'origin-moved');
+                    else if(s.mode==='simple'&&!api.simple(baseline,r))reasons.set(r,'comfort-threshold');
+                    return !reasons.has(r);
+                })
                     .map(r=>{
                         const q=quote(r);
                         return rank(baseline,r,data.routes.fastest,s,api.metrics,{current:current.seconds,alternative:q.seconds,
-                            fastest:fastest.seconds,lowCurrent:current.low,highAlternative:q.high,personal:current.personal||q.personal});
+                            fastest:fastest.seconds,lowCurrent:current.low,highAlternative:q.high,personal:current.personal||q.personal},reasons);
                     }).filter(Boolean)
                     .sort((a,b)=>b.score-a.score||b.saved-a.saved)[0];
+                globalThis.FieldJournal?.trace?.('offer',data,baseline,best,s,now,quote,reasons);
                 if(!best)return;
                 seen.add(api.key(best.route));
                 offer={...best,data,base,until:api.now()+25000};
@@ -147,6 +154,7 @@
         function accept(){
             if(!current()){clear();return;}
             const {data,route}=offer;
+            globalThis.FieldJournal?.trace?.('add','offer-accepted',{path:globalThis.FieldJournal.trace('path',route)});
             clear();
             return api.commit(data,route);
         }

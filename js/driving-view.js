@@ -122,7 +122,12 @@
         let active=false,viewSize=null,lastChunk=-1,lastJunctionKey='',roadLabels=[],labelAt=0,labelKey='';
         let performanceState={},appliedRatio=0,heldBearing=null,pendingRender=null,renderLatencies=[],lastSpeed=null,lastTurn='',cameraKey='',lastRenderAt=0,details=null;
         function markRender(){if(pendingRender===null)pendingRender=performance.now();}
+        let presented=null;
         function rendered(){
+            if(active&&presented&&state?.visible&&state.live&&window.FieldJournal?.running?.()){
+                window.FieldJournal.trace('render',state.satellite?'satellite':'3d',presented.segments,lastIndex,
+                    map.getZoom(),map.getPitch(),presented.held,state.alternative);
+            }
             if(pendingRender===null)return;
             const elapsed=performance.now()-pendingRender;pendingRender=null;
             lastRenderAt=Date.now();renderLatencies.push(elapsed);if(renderLatencies.length>24)renderLatencies.shift();
@@ -136,7 +141,7 @@
             pendingRender=null;renderLatencies=[];performanceState={};lastSpeed=null;lastTurn='';cameraKey='';heldBearing=null;appliedRatio=0;
             generation++;clearTimeout(timer);ready=false;activate(false);
             if(map){vehicle?.remove();end?.remove();map.remove();}
-            map=null;vehicle=null;end=null;lastSegments=null;lastIndex=-1;lastChunk=-1;lastReliable=null;lastJunctionKey='';viewSize=null;lastDataAt=0;lastFrame=0;lastCameraAt=0;container.replaceChildren();
+            presented=null;map=null;vehicle=null;end=null;lastSegments=null;lastIndex=-1;lastChunk=-1;lastReliable=null;lastJunctionKey='';viewSize=null;lastDataAt=0;lastFrame=0;lastCameraAt=0;container.replaceChildren();
         }
         function fail(){if(failed)return;failed=true;const satellite=state.satellite;destroy();onFailure(satellite);}
         function makeMarker(className,text){const el=document.createElement('div');el.className=className;el.textContent=text;el.setAttribute('aria-hidden','true');return el;}
@@ -244,6 +249,7 @@
                 // must neither erase the path nor draw a shortcut to the car.
                 const origin=state.reliable?state.position:reference;
                 map.getSource('driving-route').setData(origin?routeData(state.segments,state.index,origin,options.color,options.uncertain,(chunk+1)*CHUNK_SIZE):empty());
+                presented={segments:origin?state.segments:null,held:!state.reliable};
                 lastReference=reference;
                 lastSegments=state.segments;lastIndex=state.index;lastReliable=state.reliable;lastDataAt=now;lastPoint=state.position.slice();
             }

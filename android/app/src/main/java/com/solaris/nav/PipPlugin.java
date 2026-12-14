@@ -39,6 +39,19 @@ public class PipPlugin extends Plugin {
     public static void dispatchSpeechResume() {
         if (instance != null) instance.notifyListeners("speechResume", new JSObject());
     }
+    private NavigationSpeech validationOwner;
+    @PluginMethod public void validationSpeech(PluginCall call) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            if (call.getBoolean("enabled",false)) {
+                validationOwner=NavigationSpeech.get(getContext());
+                validationOwner.setValidationListener(row -> notifyListeners("validationSpeech",row));
+            } else if(validationOwner!=null) {
+                validationOwner.setValidationListener(null);
+                validationOwner=null;
+            }
+            call.resolve();
+        });
+    }
     @PluginMethod public void speakFocused(PluginCall call) {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             JSObject result = new JSObject();
@@ -47,6 +60,7 @@ public class PipPlugin extends Plugin {
             // providers could interrupt each other on the same GPS update.
             NavigationSpeech speech = NavigationSpeech.get(getContext());
             result.put("accepted", MainActivity.foreground && speech.speakTurn(call.getString("text", ""), call.getString("lang", "en-US"), false, call.getArray("segments"), call.getString("turnKey", "")));
+            if(result.optBoolean("accepted"))result.put("group",speech.validationGroup());
             result.put("languageFallback", speech.usedLanguageFallback());
             result.put("voiceFallback", speech.usedVoiceFallback());
             result.put("onDeviceVoiceUnavailable", speech.onDeviceVoiceUnavailable());
@@ -242,6 +256,7 @@ public class PipPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        if(validationOwner!=null){validationOwner.setValidationListener(null);validationOwner=null;}
         if (runtimeHealthReceiver != null) {
             try { getContext().unregisterReceiver(runtimeHealthReceiver); } catch (Exception ignored) { }
             runtimeHealthReceiver = null;

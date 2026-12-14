@@ -207,7 +207,7 @@ window.TTSVoice = (function () {
         if (generation !== speechGeneration || isMuted || interruptionActive || options.turnKey&&options.turnKey!==currentTurnKey) return false;
         if (playChimeType && !window.Capacitor?.Plugins?.Pip?.speakFocused) playWarningChime(playChimeType);
         showVoiceToast(text);
-        if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: now, priority, status: 'requested' } }));
+        if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: now, priority, lang:language, status: 'requested' } }));
         const focused = window.Capacitor?.Plugins?.Pip;
         if (focused?.speakFocused) {
             try {
@@ -217,9 +217,12 @@ window.TTSVoice = (function () {
                 if(result.onDeviceVoiceUnavailable)showVoiceToast(currentLang.startsWith('ko')?'기기용 음성을 설치한 뒤 다시 시도해 주세요.':'Install an on-device voice, then try again.');
                 else if (result.languageFallback) showVoiceToast(currentLang.startsWith('ko') ? '영어 음성이 없어 한국어 음성으로 안내합니다. Android 음성 출력 설정에서 영어 음성을 설치해 주세요.' : 'English voice unavailable. Check Android text-to-speech settings.');
                 else if(result.voiceFallback&&!voiceFallbackNotified){voiceFallbackNotified=true;showVoiceToast(currentLang.startsWith('ko')?'선택한 목소리가 없어 같은 언어의 기본 음성으로 안내합니다.':'Selected voice unavailable. Using the language default.');}
-                if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: Date.now(), status: result.accepted ? 'accepted' : 'denied', source: 'native-foreground' } }));
+                if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: Date.now(), status: result.accepted ? 'accepted' : 'denied', source: 'native-foreground',group:result.group,lang:language } }));
                 return result.accepted === true;
-            } catch (e) { spokenStages.clear(); return false; }
+            } catch (e) {
+                window.FieldJournal?.trace?.('voice',{utteranceId,status:'error',source:'native-foreground'});
+                spokenStages.clear();return false;
+            }
         }
 
         // The focused Android owner reads persisted settings itself, including
@@ -251,6 +254,7 @@ window.TTSVoice = (function () {
                     category: 'ambient',
                     voice: segment.voice
                 });
+                    window.FieldJournal?.trace?.('voice',{utteranceId,status:'completed',source:'capacitor',part:completed,lang:segment.lang});
                     completed++;
                 }
                 return true;
@@ -281,6 +285,11 @@ window.TTSVoice = (function () {
                     if (match) utterance.voice = match;
                 }
                 if(!utterance.voice){showVoiceToast(currentLang.startsWith('ko')?'기기용 음성을 설치한 뒤 다시 시도해 주세요.':'Install an on-device voice, then try again.');spokenStages.clear();return false;}
+                const part=queued.length;
+                const log=status=>window.FieldJournal?.trace?.('voice',{utteranceId,status,part,lang:segment.lang});
+                utterance.onstart=()=>log('started');
+                utterance.onend=()=>log('completed');
+                utterance.onerror=e=>log(['interrupted','canceled'].includes(e.error)?'cancelled':'error');
                 queued.push(utterance);
                 }
                 for(const utterance of queued)window.speechSynthesis.speak(utterance);

@@ -79,8 +79,8 @@
         const info=running&&sensor?' · '+(sensor.lightAvailable?t('조도 지원','Lux available'):t('조도 없음','No lux sensor'))+
             (camera?' · '+({active:t('카메라 작동','Camera on'),power:t('전력 보호로 카메라 중지','Camera paused for power'),opening:t('카메라 준비 중','Starting camera')}[sensor.cameraState]||t('카메라 사용 불가','Camera unavailable')):''):'';
         field('status').textContent=state+info;
-        set('notice','켜 두면 앱을 화면에 띄우고 안내 또는 자유주행을 할 때 정밀 위치, 시각, 기울기, 기압, 조도와 예측값을 기록합니다. 도착하거나 안내를 끝내면 저장합니다. 최근 주행 5건을 각 7,200개 표본까지 보관합니다. 1.3.73까지의 기록은 직접 삭제할 때까지 따로 보관합니다.',
-            'Records precise GPS, time, tilt, pressure, light and predictions during visible navigation or free drive. Saves on arrival or stop. Keeps the latest 5 trips with up to 7,200 samples each. Trips from 1.3.73 and earlier stay here until you delete them.');
+        set('notice','켜 두면 앱을 화면에 띄우고 안내 또는 자유주행을 할 때 정밀 위치, 시각, 기울기, 기압, 조도와 예측값을 기록합니다. 경로 후보와 화면 안내, 재탐색, 음성 안내 문장과 재생 상태도 기기에 저장합니다. 마이크 녹음은 없습니다. 도착하거나 안내를 끝내면 저장합니다. 최근 주행 5건을 각 7,200개 표본까지 보관합니다. 1.3.73까지의 기록은 직접 삭제할 때까지 따로 보관합니다.',
+            'Records precise GPS, time, tilt, pressure, light and predictions during visible navigation or free drive. Also stores route choices, display changes, reroutes and spoken instructions with playback status locally. No microphone recording. Saves on arrival or stop. Keeps the latest 5 trips with up to 7,200 samples each. Trips from 1.3.73 and earlier stay here until you delete them.');
         set('demo-label','눈부심 기록','Glare');
         set('passenger','동승자가 한 번 눌러 눈부신 순간을 표시해요. 운전자는 주차 후 기록을 확인하세요.',
             'A passenger can tap Glare to mark a moment. Drivers should review only when parked.');
@@ -100,7 +100,7 @@
         set('yes','눈부셨음','Glare');
         set('no','없었음','No glare');
         set('skip','모름','Unsure');
-        field('precise').nextElementSibling.textContent=t('ZIP에 정밀 위치와 경로 포함','Include precise GPS and route in ZIP');
+        field('precise').nextElementSibling.textContent=t('ZIP에 정밀 위치·후보 경로·화면과 음성 안내 문구 포함','Include precise GPS, candidate routes, screen and speech text in ZIP');
         set('privacy','검증 기록은 자동으로 전송하지 않습니다. 좌표를 빼도 시각과 이동 정보는 남습니다.','No automatic uploads of these records. Time and motion data remain even without coordinates.');
         set('export','다른 이름으로 저장…','Save as…');
         set('delete','이 기록 삭제','Delete this trip');
@@ -208,6 +208,14 @@
         field('stats').textContent=t(
             '위치 확인 '+s.valid+'/'+s.samples+' · 예측 비교 '+s.paired+'\n조도 '+s.luxReadings+' · 카메라 '+s.cameraFrames+' · 내 평가 '+s.labels,
             'Valid fixes '+s.valid+'/'+s.samples+' · Paired '+s.paired+'\nLux '+s.luxReadings+' · Camera '+s.cameraFrames+' · Labels '+s.labels);
+        const g=loaded.trip?.guidance;
+        if(g){
+            const n=kind=>g.events.filter(e=>e.kind===kind).length;
+            const cut=g.dropped||g.errors||g.events.some(e=>e.partial);
+            field('stats').textContent+=t(
+                '\n경로 비교 '+n('candidates')+'회 · 재탐색 시작 '+n('reroute-start')+'회 · 음성 이벤트 '+n('voice')+'건'+(cut?' · 일부 기록 생략':''),
+                '\nComparisons '+n('candidates')+' · Reroutes '+n('reroute-start')+' · Voice events '+n('voice')+(cut?' · Partial log':''));
+        }
         if(s.groundSamples)field('stats').textContent+=t(
             '\n지형 고도 '+s.groundSamples+' · 경사 추정 '+s.gradeSamples,
             '\nElevation '+s.groundSamples+' · Grade '+s.gradeSamples);
@@ -338,7 +346,7 @@
     field('back').onclick=()=>{close();field('open').focus();};
     field('enable').onclick=()=>{
         const on=!J.status().enabled;
-        if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치와 센서값을 이 기기에 저장할까요? 지형 조회 시 GitHub, AWS 또는 일본 국토지리원에 주변 타일 번호를 보냅니다.','Save precise location and sensor readings on this device during future foreground drives? Terrain requests send area tile IDs to GitHub, AWS or Japan’s GSI.')))return;
+        if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치, 센서값, 경로 후보, 화면 및 음성 안내 문장과 재생 상태를 이 기기에 저장할까요? 지형 조회 시 GitHub, AWS 또는 일본 국토지리원에 주변 타일 번호를 보냅니다.','Save precise location and sensor readings during foreground drives, plus routes, guidance text and voice playback status on this device? Terrain requests send area tile IDs to GitHub, AWS or Japan’s GSI.')))return;
         J.setEnabled(on);refresh().catch(failure);
     };
     field('camera').onchange=async e=>{
@@ -420,7 +428,7 @@
         if(!loaded||loaded.busy||exporting)return;
         const current=loaded,receipt=field('receipt');
         const precise=field('precise').checked;
-        if(precise&&!confirm(t('이 ZIP에 출발지와 목적지를 포함한 정밀 좌표와 경로가 들어갑니다. 계속할까요?','Include precise locations, including route endpoints, in this ZIP?')))return;
+        if(precise&&!confirm(t('이 ZIP에 출발지와 목적지를 포함한 정밀 좌표, 경로 후보, 도로명과 음성 안내 문장이 들어갑니다. 계속할까요?','Include precise locations, route endpoints, alternate routes, road names and spoken instructions in this ZIP?')))return;
         exporting=true;
         const controls=['export','precise','trips','delete','yes','no','skip'];
         for(const k of controls)field(k).disabled=true;

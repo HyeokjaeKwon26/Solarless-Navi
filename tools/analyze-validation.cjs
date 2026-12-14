@@ -47,7 +47,29 @@ function decode(data){
             throw Error('Invalid live mark');
     }
     if(!session.precise&&routes.some(p=>'coordinates' in p))throw Error('Unexpected geometry');
+    if(session.guidance){
+        const {version,events}=session.guidance;
+        if(version!==1||!Array.isArray(events)||events.length>10000||
+            events.some((e,i)=>!e||e.seq!==i||!Number.isFinite(e.at)||typeof e.kind!=='string'||
+                (!session.precise&&'detail' in e)))throw Error('Invalid guidance trace');
+    }
     return {session,rows,routes};
+}
+// Never echo speech or geometry in CLI output, including for precise exports.
+function guidanceLog(trace){
+    if(!trace)return undefined;
+    const {events}=trace;
+    const changes=events.filter(e=>['map','selected','candidates','route-match','offer-accepted','application','remaining-forecast'].includes(e.kind)||e.kind.startsWith('reroute-'));
+    const playback=events.filter(e=>e.kind==='voice');
+    const counts={};
+    for(const v of playback){
+        const key=v.source+'/'+v.status;
+        counts[key]=(counts[key]||0)+1;
+    }
+    return {events:events.length,paths:trace.paths,partial:events.filter(e=>e.kind==='path'&&e.partial).length,
+        dropped:trace.dropped,errors:trace.errors,playback:counts,
+        decisions:changes.map(({detail,...event})=>event),
+        voices:playback.map(({detail,...event})=>event)};
 }
 function analyze(trip){
     const {session,rows,routes}=trip;
@@ -77,7 +99,7 @@ function analyze(trip){
     const boundaries=edges(rows,changes,events);
     const liveMarks=(session.marks||[]).map(m=>({elapsedMs:m.at-session.started,seq:m.seq,ageMs:m.ageMs,
         reason:m.reason,confirmed:m.seq==null?null:rows[m.seq].glare??null,prior3s:inspectMark(rows,m)}));
-    return {version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
+    return {guidanceLog:guidanceLog(session.guidance),version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
         liveMarkCount:liveMarks.length,timeOnlyCount:liveMarks.filter(m=>m.seq==null).length,liveMarks,
         motionWindows:require('./replay-glare-motion.cjs').windows(rows,session.marks||[]),
         geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,comparison:compareEvidence(rows),

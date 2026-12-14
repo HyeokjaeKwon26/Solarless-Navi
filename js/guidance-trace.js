@@ -1,0 +1,161 @@
+/* Trip-local references, no route hashes or persistent identifiers in a redacted ZIP. */
+(function(root,factory){
+    const api=factory(root);
+    if(typeof module==='object'&&module.exports)module.exports=api;
+    else root.GuidanceTrace=api;
+})(globalThis,function(root){
+    'use strict';
+    const num=v=>Number.isFinite(v)?Math.round(v*1000)/1000:null;
+    const text=v=>String(v??'').slice(0,1200);
+    function decision(r,base,selected,roles,mode,budget,trade,comparable,recovery,override){
+        if(r.traffic?.blocked)return 'closure';
+        if(r===selected){
+            if(override)return 'explicit-choice';
+            if(recovery&&recovery!=='preferred')return 'recovery-'+recovery;
+            if(r===base)return mode==='fastest'?'fastest':'fastest-fallback';
+            if(mode==='simple')return 'simpler-turns';
+            return mode==='shade'?'less-sun':'less-glare';
+        }
+        if(!comparable)return 'outside-comparison-tier';
+        if(override)return 'not-chosen-by-user';
+        if(recovery==='forward-recovery'&&root.RecoveryPolicy?.profile(r)?.earlyUturns)return 'avoid-early-uturn';
+        if(r===base)return mode==='simple'?'more-complex':mode==='shade'?'more-sun':'more-glare';
+        if(mode==='fastest')return r.durationSec===base.durationSec?'time-tie':'slower';
+        if(r.durationSec>base.durationSec+budget*60+.001)return 'over-time-budget';
+        if(mode==='simple')return root.JourneyUpgrades?.comfort(base,r,budget)?.eligible?'lower-comfort-rank':'comfort-threshold';
+        if(trade?.detourRatio>1.35)return 'detour-ratio';
+        if(roles?.includes(r))return recovery?'recovery-preference':'lower-benefit-rank';
+        if(mode==='glareFree'){
+            if(trade?.continuousGlareSecondsSaved<-.5||trade?.strongGlareSecondsSaved<-.5)return 'worse-strong-glare';
+            if(trade?.glareBurdenSaved<=0)return 'no-glare-reduction';
+            return 'glare-threshold';
+        }
+        return 'shade-threshold';
+    }
+    function create(){
+        const ids=new WeakMap(),drawn=new WeakMap(),shapes=new Map(),recent=new Map();
+        let count=0,bytes=0,skipped=0,points=0,pending=[],view=null,activePath=null;
+        function add(kind,fields={},detail,at=Date.now()){
+            const row={kind,at,...fields,...(detail?{detail}:{})};
+            const size=JSON.stringify(row).length;
+            if(count>=10000||size+bytes>2400000){skipped++;return false;}
+            bytes+=size;pending.push({...row,seq:count++});return true;
+        }
+        function change(kind,fields,detail){
+            const key=JSON.stringify([fields,detail]);
+            if(recent.get(kind)===key)return;
+            recent.set(kind,key);add(kind,fields,detail);
+        }
+        function path(route){
+            const line=route?.analyzed?.coordinates||route?.geometry?.coordinates||route;
+            if(!Array.isArray(line)||!line.length)return null;
+            if(ids.has(line))return ids.get(line);
+            const key=line.length+'|'+line[0]+'|'+line[line.length>>1]+'|'+line.at(-1);
+            const same=shapes.get(key)?.find(entry=>line.every((p,i)=>entry.line[i][0]===p[0]&&entry.line[i][1]===p[1]));
+            if(same){ids.set(line,same.id);return same.id;}
+            const id=++api.paths;
+            ids.set(line,id);
+            const room=Math.min(60000-points,Math.max(0,Math.floor((1900000-bytes)/28)));
+            const stride=Math.max(1,Math.ceil(line.length/Math.max(1,room-1)));
+            const coordinates=[];
+            if(room>=2){
+                for(let i=0;i<line.length;i+=stride)coordinates.push(line[i].map(v=>+v.toFixed(6)));
+                if((line.length-1)%stride)coordinates.push(line.at(-1).map(v=>+v.toFixed(6)));
+            }
+            points+=coordinates.length;
+            if(coordinates.length===line.length){
+                if(!shapes.has(key))shapes.set(key,[]);
+                shapes.get(key).push({line,id});
+            }
+            add('path',{path:id,vertices:line.length,stride,partial:line.length!==coordinates.length},{coordinates});
+            return id;
+        }
+        function bind(segments,route){
+            if(segments&&route)drawn.set(segments,path(route));
+        }
+        function render(engine,segments,index,zoom,pitch,held=false,alternative=null){
+            let id=segments?.length?drawn.get(segments):null;
+            if(!id&&segments?.length){
+                // A renderer can still own geometry from the preceding request.
+                const coords=segments.map(s=>[s.p1[1],s.p1[0]]);
+                coords.push([segments.at(-1).p2[1],segments.at(-1).p2[0]]);
+                id=path(coords);drawn.set(segments,id);
+            }
+            const alternate=path(alternative);
+            if(view?.engine!==engine||view?.path!==id||view?.held!==held||view?.alternate!==alternate)
+                add('map',{engine,path:id,alternate,index,held,selected:activePath,zoom:num(zoom),pitch:num(pitch)});
+            view={engine,path:id,index,held,alternate,zoom:num(zoom),pitch:num(pitch)};
+        }
+        function select(route,mode,plan){
+            const id=path(route);activePath=id;bind(route?.analyzed?.segments,route);
+            change('selected',{path:id,plan,mode,weather:route?.analyzed?.weatherMode,etaSec:num(route?.durationSec)});
+        }
+        function candidates(data,mode,budget,selected,request,quote,override=false){
+            const roles=data?.routes,base=roles?.fastest;
+            if(!base)return;
+            const all=[...new Set([...(roles.all||[]),base,selected].filter(Boolean))];
+            const rows=all.map(r=>{
+                const trade=r===base?null:root.ShadowRouter?.calculateRouteTradeoff(base,{...r});
+                const t=r.timeBreakdown||{};
+                const comparable=!data.comparisonIds||data.comparisonIds.includes(r.id);
+                const q=quote?.(r);
+                return {path:path(r),meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
+                    personalizedSec:num(q?.seconds),lowSec:num(q?.low),highSec:num(q?.high),
+                    roadSec:num(t.roadSec),localSec:num(t.localSec),arterialSec:num(t.arterialSec),controlSec:num(r.controlSeconds),learnedStops:t.learnedStops||0,
+                    traffic:num(r.traffic?.coverage),weather:r.analyzed?.weatherMode,weatherAt:r.analyzed?.weatherRetrievedAt,
+                    earlyUturns:root.RecoveryPolicy?.profile(r)?.earlyUturns,
+                    glare:num(r.analyzed?.avgGlareRisk),glareSaved:num(trade?.glareBurdenSaved),
+                    strongSecSaved:num(trade?.strongGlareSecondsSaved),sunSecSaved:num(trade?.sunlitTimeReductionSec),
+                    roles:['fastest','simple','glareFree','shade'].filter(k=>roles[k]===r),
+                    chosen:r===selected,reason:decision(r,base,selected,data.solarAlternatives?.[mode],mode,budget,
+                        trade,comparable,data.recovery?.reason,override)};
+            });
+            for(const item of data.exclusions||[])rows.push({path:path(item.raw),meters:num(item.raw.distance),
+                etaSec:num(item.raw.traffic?.duration||item.raw.duration),reason:item.reason,chosen:false,raw:true});
+            change('candidates',{request,stage:data.analysisPhase||'ready',mode,budgetMin:budget,
+                suggested:path(selected),baseline:path(base),rows});
+        }
+        function rejected(items,request){
+            add('candidates',{request,stage:'filtered',rows:items.map(({raw,reason})=>({
+                path:path(raw),meters:num(raw.distance),etaSec:num(raw.traffic?.duration||raw.duration),reason,chosen:false,raw:true
+            }))});
+        }
+        function applied(request,stage,selected,recommended,reason){
+            const actual=path(selected),preferred=path(recommended);
+            change('application',{request,stage,actual,preferred,reason:actual===preferred?'applied':reason});
+        }
+        function offer(data,baseline,best,s,at,quote,reasons){
+            const rows=[baseline,...data.routes.all].map(r=>{
+                const q=quote(r);
+                return {path:path(r),etaSec:num(r.durationSec),personalizedSec:num(q.seconds),lowSec:num(q.low),highSec:num(q.high),
+                    weather:r.weatherMode,chosen:r===best?.route,reason:r===baseline?'current':r===best?.route?best.reason:
+                        reasons.get(r)||'lower-offer-rank'};
+            });
+            for(const e of data.exclusions||[])rows.push({path:path(e.raw),etaSec:num(e.raw.traffic?.duration||e.raw.duration),
+                raw:true,chosen:false,reason:e.reason});
+            add('candidates',{request:'offer-'+at,stage:'live-offer',mode:s.mode,budgetMin:s.budget,
+                suggested:path(best?.route),baseline:path(baseline),rows});
+        }
+        function voice(v){
+            const id=text(v.utteranceId||v.group).slice(0,80);
+            add('voice',{id,source:v.source||'web',status:v.status,part:v.part,language:v.lang,
+                engineGroup:v.group,elapsedMs:num(v.elapsedMs),path:activePath,display:view?.path},
+                v.text?{text:text(v.text)}:null,Number.isFinite(v.timestamp)?v.timestamp:Date.now());
+        }
+        function banner(doc){
+            const el=doc.getElementById('mobile-turn-banner');
+            if(!el)return;
+            const visible=!!el.getClientRects().length;
+            const field=id=>{const node=doc.getElementById(id);return node?.getClientRects().length?text(node.innerText):'';};
+            change('banner',{visible,selected:activePath,path:view?.path,phase:el.dataset.junctionPhase,hold:el.dataset.hold},
+                visible?{distance:field('banner-dist'),action:field('banner-desc'),road:field('banner-road'),
+                    sign:field('banner-sign'),lanes:field('banner-lanes'),following:field('banner-following')}:null);
+        }
+        const api={paths:0,path,bind,render,select,candidates,applied,rejected,offer,voice,banner,add,change,
+            sample:()=>view?{...view,selected:activePath}:null,
+            flush(){const batch=pending;pending=[];return batch;},
+            stats:()=>({version:1,events:count,dropped:skipped,paths:api.paths})};
+        return api;
+    }
+    return {create,decision};
+});

@@ -109,6 +109,14 @@ test('weather requests share in-flight work and reuse the bounded success cache'
     assert.equal(first.available, true);
     assert.equal(second, first);
     assert.equal(third, first);
+    const local = route('reroute', [[-71.105,42.35],[-71.09,42.35]],620);
+    const far = route('far', [[-71.20,42.15],[-71.09,42.35]],620);
+    const later = new Date(now+60000);
+    assert.equal(WeatherRadiation.cachedForRoutes([local,candidate],later,+later),first);
+    assert.equal(WeatherRadiation.cachedForRoutes([local,far],later,+later),null);
+    assert.equal(WeatherRadiation.cachedForRoutes([local],new Date(now+1800000),now),null);
+    assert.equal(WeatherRadiation.cachedForRoutes([local],later,now+26*60000),null);
+    assert.equal(WeatherRadiation.cachedForRoutes([local],later,now-1),null);
     assert.equal(calls, 1);
     assert.equal(WeatherRadiation._inFlightSize(), 0);
     assert.equal(WeatherRadiation._cacheSize(), 1);

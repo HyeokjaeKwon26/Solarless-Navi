@@ -1940,6 +1940,7 @@ test('uncertain GPS preserves guidance and local recording exports the sample', 
 test('offline deviation pauses old turns and reconnect reroutes from the current position', async ({ page }) => {
     const state = await fixtures(page);
     await page.goto('./');
+    await page.evaluate(()=>FieldJournal.setEnabled(true));
     await selectDestination(page, 'Alpha');
     await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await page.locator('#btn-map-start-nav').click();
@@ -1969,6 +1970,19 @@ test('offline deviation pauses old turns and reconnect reroutes from the current
     });
     await expect.poll(() => state.routes.length).toBeGreaterThan(before);
     await expect(page.locator('#bar-dest-text')).toContainText('Alpha');
+    await expect(page.locator('#route-summary-box')).toHaveAttribute('aria-busy','false');
+    await expect.poll(()=>page.evaluate(()=>FieldJournal.trace('stats')?.events)).toBeGreaterThan(3);
+    const log=await page.evaluate(async()=>{
+        const id=FieldJournal.status().started;
+        FieldJournal.finish('test');
+        return (await FieldJournal.load(id)).trip.guidance;
+    });
+    expect(log.errors).toBe(0);
+    const reroute=log.events.find(e=>e.kind==='reroute-ready');
+    expect(reroute?.path).toBeTruthy();
+    const events=log.events.filter(e=>e.request===reroute.request);
+    expect(events.map(e=>e.kind)).toEqual(expect.arrayContaining(['reroute-start','candidates','reroute-ready']));
+    expect(events[0].at).toBeLessThanOrEqual(reroute.at);
     expect(state.errors).toEqual([]);
 });
 
@@ -3929,7 +3943,8 @@ test('live alternative compares the remaining leg, overlays both renderers and c
                 at:now-(i+1)*7*86400000,base,actual})));
         localStorage.setItem(EtaLearning.KEY,JSON.stringify({enabled:true,records}));
     });
-    await page.reload();await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await page.reload();await page.evaluate(()=>FieldJournal.setEnabled(true));
+    await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
     await establishMapFix(page);await expect(page.locator('#driving-map')).toHaveClass(/ready/);
     await waitForClosureGuidance(page);
     const report=await page.evaluate(async()=>{
@@ -3969,6 +3984,18 @@ test('live alternative compares the remaining leg, overlays both renderers and c
     await page.locator('#alternative-switch').click();
     await expect(page.locator('#live-alternative')).toBeHidden();
     await expect.poll(()=>page.evaluate(()=>[commits,journeyTestApi.state().route.durationSec])).toEqual([1,240]);
+    const trace=await page.evaluate(async()=>{
+        const id=FieldJournal.status().started;
+        FieldJournal.finish('test');
+        return (await FieldJournal.load(id)).trip.guidance;
+    });
+    expect(trace.errors).toBe(0);
+    const decision=trace.events.find(e=>e.stage==='live-offer');
+    expect(decision.rows.find(r=>r.chosen).reason).toBe('time');
+    expect(trace.events.some(e=>e.kind==='map'&&e.path&&e.engine==='3d')).toBe(true);
+    expect(trace.events.some(e=>e.kind==='map'&&e.alternate===decision.suggested&&e.engine==='2d')).toBe(true);
+    expect(trace.events.find(e=>e.kind==='offer-accepted')?.path).toBe(decision.suggested);
+    expect(trace.events.some(e=>e.kind==='reroute-ready'&&e.path===decision.suggested)).toBe(true);
     await expect(page.locator('#eta-learning-badge')).toContainText('5 trips');
     expect(state.errors).toEqual([]);
 });
@@ -4499,6 +4526,9 @@ test('field validation records a real navigation session, labels and exports onl
     await page.locator('#btn-map-start-nav').click();
     await expect(page.locator('#field-chip')).toBeVisible();
     await establishMapFix(page);
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('solarless:voice',{detail:{
+        utteranceId:'web-123-0',text:'Turn onto Test Street',timestamp:Date.now(),status:'requested'
+    }})));
     await driveToNearbyStop(page);
     await expect(page.locator('#btn-arrival-summary')).toBeVisible();
     await expect(page.locator('#field-chip')).toBeHidden();
@@ -4530,6 +4560,18 @@ test('field validation records a real navigation session, labels and exports onl
     expect(JSON.stringify(minimal)).not.toMatch(/"(lat|lng|coordinates|street)":/);
     expect(full[1][0].coordinates.length).toBeGreaterThan(1);
     expect(full[1][0].initialSec).toBeGreaterThan(0);
+    const log=full[0].guidance;
+    expect(log.errors).toBe(0);
+    expect(log.dropped).toBe(0);
+    expect(log.events.map(e=>e.seq)).toEqual(log.events.map((_,i)=>i));
+    expect(log.events.map(e=>e.kind)).toEqual(expect.arrayContaining(['path','selected','candidates','banner','map','voice']));
+    expect(log.events.some(e=>e.kind==='map'&&e.path&&e.engine==='2d')).toBeTruthy();
+    expect(log.events.some(e=>e.kind==='voice'&&e.detail?.text==='Turn onto Test Street')).toBeTruthy();
+    const departure=log.events.find(e=>e.kind==='candidates'&&e.request==='departure');
+    expect(departure.rows.some(r=>r.chosen&&r.etaSec>0&&r.reason)).toBeTruthy();
+    expect(log.events.some(e=>e.kind==='path'&&e.path===departure.suggested&&e.detail.coordinates.length>1)).toBeTruthy();
+    expect(JSON.stringify(minimal[0].guidance)).not.toMatch(/"detail"|Test Street|coordinates/);
+    expect(minimal[0].guidance.events).toHaveLength(log.events.length);
     expect(full[2].some(p=>p.valid&&p.eta?.hudSec>0)).toBeTruthy();
     expect(full[0].reason).toBe('arrived');
     expect(full[0].summary.labels).toBe(1);

@@ -3834,6 +3834,31 @@ test('partial scene failure uses one forecast-heuristic tier for every final rol
     }
 });
 
+test('a covered reroute uses the cached forecast before the first progress callback even if refresh fails',async()=>{
+    const at=new Date('2026-06-21T16:00:00Z');
+    const W=sandbox.WeatherRadiation,original=W.fetchForecastForRoutes,cached=W.cachedForRoutes;
+    const scene=SceneShadow.fetchPrecomputedSceneForRoute;
+    const profile=createForecastProfile(at,{dni:0,direct:0,cloud:100});
+    const raw={distance:1000,duration:100,geometry:{coordinates:[[-71.10,42.35],[-71.09,42.35]]},legs:[{steps:[]}]};
+    let first,requests=0;
+    try{
+        W.cachedForRoutes=()=>profile;
+        W.fetchForecastForRoutes=async()=>{requests++;throw Error('unavailable');};
+        SceneShadow.fetchPrecomputedSceneForRoute=async()=>null;
+        const data=await ShadowRouter.fetchAndAnalyzeRoutes({lat:42.35,lng:-71.10},{lat:42.35,lng:-71.09},at,false,{
+            candidates:[raw],disableLiveSceneFallback:true,onProgress:p=>{
+                if(!first){first=p.routes.fastest.analyzed;assert.equal(requests,0);}
+            }
+        });
+        assert.equal(first.weatherMode,'forecast');
+        assert.equal(first.segments[0].irradiance.dni,0);
+        assert.equal(data.routes.fastest.analyzed.weatherMode,'forecast');
+        assert.equal(requests,1);
+    }finally{
+        W.fetchForecastForRoutes=original;W.cachedForRoutes=cached;SceneShadow.fetchPrecomputedSceneForRoute=scene;
+    }
+});
+
 test('weather outage never prevents a valid OSRM candidate from returning with Bird fallback', async () => {
     const at = new Date('2026-06-21T16:00:00Z');
     const originalWeatherFetch = sandbox.WeatherRadiation.fetchForecastForRoutes;

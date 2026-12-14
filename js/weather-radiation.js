@@ -349,6 +349,26 @@
         return promise;
     }
 
+    // No extra request or wait on a missed turn. Reuse only a complete,
+    // recent profile covering the entire comparison, including arrival times.
+    function cachedForRoutes(routes,start,now=Date.now()){
+        if(!cache.size||!routes?.length)return null;
+        const profiles=[...cache.values()].filter(e=>!e.error&&e.expiresAt>now&&
+            e.value?.coverage>=.999&&e.value.weatherRetrievedAt<=now&&now-e.value.weatherRetrievedAt<SUCCESS_TTL_MS)
+            .map(e=>e.value).sort((a,b)=>b.weatherRetrievedAt-a.weatherRetrievedAt);
+        if(!profiles.length)return null;
+        const probes=[];
+        for(const r of routes){
+            const pts=sampleRoute(r,start,{sampleDistanceMeters:3000,sampleTimeSeconds:600});
+            if(!pts.length)return null;
+            probes.push(...pts);
+        }
+        return profiles.find(p=>probes.every(pt=>{
+            const obs=interpolateAt(p,pt.lat,pt.lng,pt.passTimeMs);
+            return obs&&obs.distanceToSampleMeters<=5000;
+        }))||null;
+    }
+
     function resetForTests() { cache.clear(); inFlight.clear(); }
 
     const api = {
@@ -359,6 +379,7 @@
         interpolate,
         interpolateAt,
         fetchForecastForRoutes,
+        cachedForRoutes,
         _responseToLocation: responseToLocation,
         _resetForTests: resetForTests,
         _cacheSize: () => cache.size,

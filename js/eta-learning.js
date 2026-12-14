@@ -7,7 +7,7 @@
     function routeKey(route){
         const coords=route?.analyzed?.coordinates;
         if(!Array.isArray(coords)||coords.length<2||!Number.isFinite(route.durationSec)||route.durationSec<=0)return null;
-        const prefix=route.controlSeconds>0?'control-v1:':'';
+        const prefix=route.timeBreakdown&&(route.timeBreakdown.roadSec||route.timeBreakdown.controlSec)?'road-v2:':route.controlSeconds>0?'control-v1:':'';
         if(keys.has(coords))return prefix+keys.get(coords);
         let a=2166136261,b=5381;
         for(const p of coords){
@@ -46,14 +46,16 @@
             state={enabled:v.enabled,records:v.records.filter(r=>valid(r,clock())).slice(-LIMIT)};
             if(state.records.length!==v.records.length)storage.setItem(KEY,JSON.stringify(state));
         }}catch{}
+        const junctions=globalThis.RoadTiming;
+        junctions?.configure(storage,state.enabled,clock);
         function persist(next){storage.setItem(KEY,JSON.stringify(next));state=next;}
         return {
             get enabled(){return state.enabled;},get count(){return state.records.filter(r=>valid(r,clock())).length;},
             get segmentCount(){return segments.count;},
-            enable(value){persist({...state,enabled:value===true});session=null;segments.cancel();},
-            clear(){segments.clear();persist({enabled:state.enabled,records:[]});session=null;},
+            enable(value){persist({...state,enabled:value===true});junctions?.configure(storage,state.enabled,clock);session=null;segments.cancel();},
+            clear(){junctions?.clear();segments.clear();persist({enabled:state.enabled,records:[]});session=null;},
             estimate(route,at=clock()){
-                if(!state.enabled||route?.traffic?.coverage>0||route?.offline)return {factor:1,count:0,applied:false};
+                if(!state.enabled||route?.timeBreakdown?.learnedStops||route?.traffic?.coverage>0||route?.offline)return {factor:1,count:0,applied:false};
                 const shared=segments.estimate(route,at);
                 if(shared.applied && shared.basis!=='weekdays')return shared;
                 const whole=estimate(state.records,routeKey(route),at,route?.durationSec);
@@ -63,9 +65,12 @@
             start(route,tripId){
                 const key=routeKey(route),at=clock();
                 session=state.enabled&&key&&!route.offline&&!(route.traffic?.coverage>0) ? {key,slot:slot(at),at,base:route.durationSec,last:at,samples:0,stoppedAt:null}:null;
+                junctions?.start(tripId);
                 if(session)segments.start(route,tripId);else segments.cancel();
             },
             sample(route,fix){
+                if(state.enabled&&!route?.offline&&!(route?.traffic?.coverage>0)&&!(route?.remainingForecast?.traffic?.coverage>0))junctions?.sample(route,fix);
+                else junctions?.cancel();
                 if(state.enabled&&!route?.offline&&!(route?.traffic?.coverage>0)&&!(route?.remainingForecast?.traffic?.coverage>0))segments.sample(route,fix);else segments.cancel();
                 if(!session)return;
                 const now=clock();
@@ -75,8 +80,9 @@
                 if(Number.isFinite(fix.speedKmh)&&fix.speedKmh<3){if(session.stoppedAt===null)session.stoppedAt=now;if(now-session.stoppedAt>300000)session=null;}
                 else session.stoppedAt=null;
             },
-            cancel(){session=null;segments.cancel();},
+            cancel(){junctions?.cancel();session=null;segments.cancel();},
             finish(route,arrived){
+                junctions?.cancel();
                 const s=session;session=null;
                 segments.cancel();
                 if(!state.enabled||!arrived||!s||routeKey(route)!==s.key||s.samples<3||clock()-s.last>15000)return false;

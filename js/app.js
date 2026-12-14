@@ -95,7 +95,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let activeRoutePolylineGroup = null;
     let dynamicRemainingPolylineGroup = null;
     let dynamicRemainingLayers = new Map();
-    let dynamicSegments = null;
+    let dynamicSegments = null,flatRouteFrame=null;
+    function traceFlatMap(){
+        if(!FieldJournal.running()||!isLiveNavActive||drivingView?.active()||document.hidden||!map)return;
+        FieldJournal.trace('render','2d',flatRouteFrame?.segments,flatRouteFrame?.index,map.getZoom(),0,
+            !!document.getElementById('mobile-turn-banner')?.dataset.hold,alternativePoints);
+    }
     let dynamicRunStart = null;
     // Route progress is monotonic during one guidance session.  GPS can
     // briefly snap to a previously passed vertex (especially on parallel
@@ -124,6 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
         alternativePoints=route?.analyzed?.coordinates||null;
         alternativeLine=alternativePoints?L.polyline(alternativePoints.map(([x,y])=>[y,x]),
             {className:'live-alternative-line',color:'#dc3d87',weight:6,dashArray:'12 8',interactive:false}).addTo(map).bringToBack():null;
+        traceFlatMap();
         syncDrivingView();
     }
     let lastPerformanceRecordAt=0;
@@ -149,6 +155,9 @@ document.addEventListener('DOMContentLoaded', () => {
             low:range?Math.min(seconds,Math.round(base*range.lowFactor)):seconds,
             high:range?Math.max(seconds,Math.round(base*range.highFactor)):seconds};
     }
+    function validationQuote(route){
+        return etaQuote(route,isRealTimeMode?etaLearning.estimate(route):null);
+    }
     function startRouteEta(route) {
         tripEta=null;
         if(!route||!isRealTimeMode||isFreeDriveMode){etaLearning.cancel();return;}
@@ -160,7 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('eta-learning-title').textContent=ko?'내 주행 기반 도착시간':'Personal arrival estimates';
         document.getElementById('eta-learning-label').textContent=ko?'기기에 주행 이력을 저장하고 ETA 보정':'Save local trip history to adjust ETA';
         document.getElementById('eta-learning-enabled').checked=etaLearning.enabled;
-        document.getElementById('eta-learning-help').textContent=ko?'같은 방향·시간대의 구간 또는 경로를 5회 이상 달리면 최근 기록으로 보정을 검증합니다. 같은 요일 기록이 적으면 평일 6일 이상을 비교합니다. 긴 정차·GPS 공백을 제외하고 주행 100회·구간 600건을 최대 90일간 기기에 저장합니다.':'Uses recent trips to check estimates for the same directed road or route and two-hour window. Uses 5 same-weekday trips, or at least 6 separate weekdays when exact history is sparse. Excludes long stops and GPS gaps. Stores up to 100 trips and 600 section observations on this device for 90 days.';
+        document.getElementById('eta-learning-help').textContent=ko?'같은 방향·시간대의 구간 또는 경로를 5회 이상 달리면 최근 기록으로 보정을 검증합니다. 같은 요일 기록이 적으면 평일 6일 이상을 비교합니다. 긴 정차·GPS 공백을 제외하고 주행 100회·구간 600건과 교차로 통과 기록 600건을 최대 90일간 기기에 저장합니다.':'Uses recent trips to check estimates for the same directed road or route and two-hour window. Uses 5 same-weekday trips, or at least 6 separate weekdays when exact history is sparse. Excludes long stops and GPS gaps. Stores up to 100 trips, 600 section observations and 600 junction crossings on this device for 90 days.';
         document.getElementById('btn-eta-clear').textContent=ko?'ETA 이력 삭제':'Delete ETA history';
         document.getElementById('eta-learning-status').textContent=error?(ko?'저장 실패 · 설정을 변경하지 못했습니다.':'Could not save the change.'):(ko?`저장 ${etaLearning.count}회 · 구간 ${etaLearning.segmentCount}건 · ${etaLearning.enabled?'학습 켜짐':'학습 꺼짐'}`:`${etaLearning.count} saved trips · ${etaLearning.segmentCount} section observations · ${etaLearning.enabled?'Learning on':'Learning off'}`);
     }
@@ -764,7 +773,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const confirmed = NavigationGuidance.confirmMatch(candidate, fix, previous);
         candidate = confirmed.result;
-        if(isLiveNavActive&&!isFreeDriveMode){if(isRealTimeMode)etaLearning.sample(route,{...candidate,speedKmh:fix.speedKmh});else etaLearning.cancel();}
+        if(isLiveNavActive&&!isFreeDriveMode){if(isRealTimeMode)etaLearning.sample(route,{...candidate,accuracy:fix.accuracy,speedKmh:fix.speedKmh});else etaLearning.cancel();}
         // Keep raw route distance independent of continuity/heading rejection.
         candidate.rawDistanceMeters = candidate.isSnapped ? candidate.distMeters :
             ShadowRouter.distanceToRoute(lat, lng, route.analyzed.coordinates);
@@ -1274,7 +1283,7 @@ document.addEventListener('DOMContentLoaded', () => {
             onPan:markUserMapPanning,
             onActive:active=>{
                 document.getElementById('map-perspective-wrapper').classList.toggle('driving-map-active',active);
-                if(!active){creditedTerrain=false;MapDetailSettings.status({});}
+                if(!active){creditedTerrain=false;MapDetailSettings.status({});traceFlatMap();}
                 updateMapAttribution();
                 if(active){if(currentTileLayer&&map.hasLayer(currentTileLayer))map.removeLayer(currentTileLayer);}
                 else if(currentTileLayer&&!map.hasLayer(currentTileLayer))addBaseLayerSafely(currentTileLayer);
@@ -3488,7 +3497,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const traffic = PublicTraffic.evaluate({ geometry: { coordinates: remaining.coordinates }, duration: remaining.duration, legs: [{ steps: remaining.steps || [] }] }, feeds);
             if (selectedRouteObj !== route || !isLiveNavActive) return;
             if (traffic.blocked) await journeyControls?.considerClosure(traffic, remaining);
-            if(!traffic.coverage&&route.controlSeconds>0){
+            if(!traffic.coverage&&(route.controlSeconds>0||route.timeBreakdown?.roadSec>0)){
                 remaining=JourneyPolicy.remaining(route,snap,true)||remaining;
                 traffic.duration=remaining.duration;
             }
@@ -3497,7 +3506,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const forecastDuration=Math.max(1,traffic.duration+pace);
             const forecastSteps=traffic.coverage>0?traffic.steps:remaining.steps?.map(s=>({...s,duration:s.duration*forecastDuration/Math.max(1,traffic.duration)}));
             const raw = { geometry: { coordinates: remaining.coordinates }, durationSec: forecastDuration };
-            let weatherProfile = null;
+            let weatherProfile = window.WeatherRadiation?.cachedForRoutes?.([raw],new Date(now))||null;
             if (navigator.onLine !== false && window.WeatherRadiation) {
                 try { const forecast = await WeatherRadiation.fetchForecastForRoutes([raw], new Date(now), { timeoutMs: 5000 });
                     if (forecast?.available && forecast.coverage >= .999) weatherProfile = forecast; } catch (e) { /* Explicit clear-sky fallback below. */ }
@@ -3512,6 +3521,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const steps = traffic.coverage > 0 ? traffic.steps : remaining.steps;
             route.remainingForecast = { at: now, progressMeters: snap.progressMeters, startIndex: snap.segmentIndex, startT: snap.t,
                 analyzed, traffic, steps, lookup: ShadowRouter.buildStepTimeLookup(remaining.coordinates, steps, traffic.duration) };
+            FieldJournal.trace('add','remaining-forecast',{weather:analyzed.weatherMode,weatherAt:weatherProfile?.weatherRetrievedAt,
+                seconds:forecastDuration,path:FieldJournal.trace('path',route)});
             DriveArchive.record('remaining-forecast', { timestamp: now, sunlitSeconds: analyzed.sunlitTimeSeconds, weather: !!weatherProfile, trafficCoverage: traffic.coverage });
         } catch (e) {
             document.getElementById('remaining-solar-status').textContent = ko ? '남은 경로 갱신 실패 · 기존 추정 유지' : 'Refresh failed · previous estimate retained';
@@ -3988,7 +3999,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function clearRemainingPath() {
         dynamicRemainingPolylineGroup?.clearLayers();
         dynamicRemainingLayers.clear();
-        dynamicSegments = null;
+        dynamicSegments = null;flatRouteFrame=null;
         dynamicRunStart = null;
     }
 
@@ -4003,6 +4014,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderDynamicRemainingPath(carLat, carLng, carHeading, knownSnap = null) {
         if (isLiveNavActive && navigationRouteNeedsReliableOrigin) {
             clearRemainingPath();
+            if(!drivingView?.active())FieldJournal.trace('render','2d',null,null,map.getZoom(),0,true);
             return;
         }
         if (!selectedRouteObj || !selectedRouteObj.analyzed || !selectedRouteObj.analyzed.segments || !dynamicRemainingPolylineGroup) {
@@ -4046,6 +4058,7 @@ document.addEventListener('DOMContentLoaded', () => {
             selectedRouteObj._remainingDistanceLookupCoordinates = coords;
         }
         const segments = currentGlareSegments(selectedRouteObj, snap);
+        FieldJournal.trace('bind',segments,selectedRouteObj);
         drivingSceneSegments=segments;
         syncDrivingView();
         // Rebuild on a new analysis or a backward jump. With a stable forecast
@@ -4070,6 +4083,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ahead = active.points.slice(segIdx - dynamicRunStart + 1);
         const remainingPoints = [[effectiveLat, effectiveLng], ...ahead];
         active.layer.eachLayer(line => line.setLatLngs(remainingPoints));
+        flatRouteFrame={segments,index:segIdx};traceFlatMap();
 
         // 3. Dynamic remaining distance and ETA calculation
         const remDistMeters = ShadowRouter.calculateRemainingRouteDistance(
@@ -4738,6 +4752,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         const destinationBackup = isMidDrive && rerouteReason === 'destination-change' ? liveDestinationBackup : null;
         if (isMidDrive && navigator.onLine === false && !RoadPack.graph) {
+            FieldJournal.trace('add','reroute-unavailable',{reason:rerouteReason,offline:true});
             JourneyUI.requestState('failed');
             if (destinationBackup) restoreLiveDestinationBackup(destinationBackup);
             gpsOriginReroutePending = false;
@@ -4840,6 +4855,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const rerouteRecordId = `${routeStartedAt}-${requestGeneration}`;
         let rerouteRecorded = false;
         if (isMidDrive) {
+            FieldJournal.trace('add','reroute-start',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
             DriveArchive.record('reroute-start', {id:rerouteRecordId,reason:rerouteReason});
             if (recovering) showGuidanceHold('pending');
             else JourneyUI.requestState('pending');
@@ -4876,6 +4892,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     preferredRouteRole: currentMode,
                     maxExtraSeconds: routeBudget * 60,
                     reviewExtra: !isMidDrive && !isBatterySaverActive,
+                    onExcluded: items=>FieldJournal.trace('rejected',items,rerouteRecordId),
                     onRoadPreview: coordinates => {
                         if (isMidDrive || isLiveNavActive || selectedRouteObj || !map || coordinates.length < 2 ||
                             requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted ||
@@ -4909,6 +4926,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         verifiedRouteOriginProvisional = requestOriginProvisional;
                         updateRouteOptionButtons(routeData);
                         const enrichedSelection = recoverySelection(routeData);
+                        FieldJournal.trace('candidates',routeData,currentMode,routeBudget,enrichedSelection,rerouteRecordId,validationQuote,!!routeOptions.acceptedId);
                         const roleKey = currentMode === 'shade' ? 'shade' : (currentMode === 'glareFree' ? 'glareFree' : 'fastest');
                         const roleMeta = routeData.roleAnalysis && routeData.roleAnalysis[roleKey];
                         const isPrecisionProgress = progress.analysisPhase === 'precision-partial' ||
@@ -4930,6 +4948,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             // moved far from the original route origin. Do
                             // not swap to that stale geometry; request a fresh
                             // forward route from the current GPS position.
+                            FieldJournal.trace('applied',rerouteRecordId,progress.analysisPhase,selectedRouteObj,enrichedSelection,'origin-moved');
                             precisionReroutePending = true;
                             precisionRerouteCooldownUntil = Date.now() + PRECISION_REROUTE_COOLDOWN_MS;
                             updateRoute(true, { reason: 'precision-refresh', reuseCachedCandidates: true })
@@ -4966,6 +4985,11 @@ document.addEventListener('DOMContentLoaded', () => {
                             // verified heuristic route through the mid-drive path.
                             selectedRouteObj = enrichedSelection;
                         }
+                        if(isLiveNavActive&&selectedRouteObj){
+                            FieldJournal.select(selectedRouteObj,currentMode);
+                            FieldJournal.trace('applied',rerouteRecordId,progress.analysisPhase,selectedRouteObj,enrichedSelection,
+                                !precisionStartsAtVehicle?'origin-moved':!precisionReadyForRole?'preview-only':'active-route-retained');
+                        }
                         if (isMidDrive && isLiveNavActive && !liveRerouteCommitted && selectedRouteObj) {
                             // Commit the new session only after the first
                             // verified OSRM result. This is the point where it
@@ -4973,6 +4997,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             liveRerouteCommitted = true;
                             if(offRouteRecoveryController===requestController)offRouteRecoveryController=null;
                             startRouteEta(selectedRouteObj);
+                            FieldJournal.trace('add','reroute-ready',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt,path:FieldJournal.trace('path',selectedRouteObj),recovery:routeData.recovery?.reason});
                             DriveArchive.record('reroute-ready', {id:rerouteRecordId,recovery:routeData.recovery?.reason});
                             JourneyUI.requestState('ready',routeData.recovery?.reason);
                             rerouteRecorded = true;
@@ -5058,6 +5083,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {
             if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
             if (isMidDrive && !rerouteRecorded) {
+                FieldJournal.trace('add','reroute-failed',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
                 DriveArchive.record('reroute-failed', {id:rerouteRecordId}); rerouteRecorded = true; JourneyUI.requestState('failed');
             }
             routingUnavailable = true;
@@ -5092,7 +5118,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if(isLiveNavActive && !isFreeDriveMode && !requestController.signal.aborted)
                     showGuidanceHold(navigator.onLine===false?'offline':'retry');
             }
-            if (isMidDrive && !rerouteRecorded) DriveArchive.record('reroute-cancelled', {id:rerouteRecordId});
+            if (isMidDrive && !rerouteRecorded) {
+                FieldJournal.trace('add','reroute-cancelled',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
+                DriveArchive.record('reroute-cancelled', {id:rerouteRecordId});
+            }
             if (liveDestinationWatchdog !== null) clearTimeout(liveDestinationWatchdog);
             if (rerouteReason === 'precision-refresh') precisionReroutePending = false;
             if (rerouteReason === 'gps-origin-refinement') gpsOriginReroutePending = false;
@@ -5109,11 +5138,14 @@ document.addEventListener('DOMContentLoaded', () => {
         updateRouteOptionButtons(routeData);
 
         const enrichedSelection = recoverySelection(routeData);
+        FieldJournal.trace('candidates',routeData,currentMode,routeBudget,enrichedSelection,rerouteRecordId,validationQuote,!!routeOptions.acceptedId);
         if (!isLiveNavActive || !navigationSessionRouteId || !selectedRouteObj ||
             getRouteGeometryIdentity(enrichedSelection) === navigationSessionRouteId) {
             selectedRouteObj = enrichedSelection;
         }
         if (isLiveNavActive && selectedRouteObj) {
+            FieldJournal.select(selectedRouteObj,currentMode);
+            FieldJournal.trace('applied',rerouteRecordId,'complete',selectedRouteObj,enrichedSelection,'active-route-retained');
             navigationSessionRouteId = getRouteGeometryIdentity(selectedRouteObj);
             navigationSessionRouteGeometry = selectedRouteObj.analyzed && Array.isArray(selectedRouteObj.analyzed.coordinates)
                 ? selectedRouteObj.analyzed.coordinates.map(point => [Number(point[0]), Number(point[1])]) : navigationSessionRouteGeometry;
@@ -5510,6 +5542,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const segments = selectedRouteObj.analyzed.segments;
         const useDynamicRemainingPath = isLiveDrive && isLiveNavActive;
         if (segments && !useDynamicRemainingPath) {
+            if(isLiveNavActive){flatRouteFrame={segments,index:0};traceFlatMap();}
             for (const run of RoutePresentation.segmentRuns(segments)) drawRouteRun(run, activeRoutePolylineGroup);
         }
 
@@ -6483,6 +6516,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function beginTripTiming(navStartTime) {
         FieldJournal.begin(isFreeDriveMode?null:selectedRouteObj,isFreeDriveMode?'free':currentMode);
+        if(!isFreeDriveMode&&flatRouteFrame)traceFlatMap();
+        if(!isFreeDriveMode)FieldJournal.trace('candidates',routeData,currentMode,routeBudget,selectedRouteObj,'departure',validationQuote);
         const navStartDistanceMeters = selectedRouteObj ? (selectedRouteObj.distanceMeters || 0) : 0;
         navigationSessionStartedAt = navStartTime;
         startRouteEta(selectedRouteObj);
@@ -6492,7 +6527,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleDestinationArrival(navStartTime, navStartDistanceMeters) {
-        FieldJournal.finish('arrived');
         journeyControls?.invalidate();
         try{etaLearning.finish(selectedRouteObj,true);renderEtaSettings();}catch{renderEtaSettings(true);}
         tripEta=null;
@@ -6539,8 +6573,11 @@ document.addEventListener('DOMContentLoaded', () => {
         journeyControls?.render();
         recenterMapToVehicle();
         const next=journeyControls?.nextAfterArrival();
-        TTSVoice.speak(next ? (isKo?'경유지에 도착했습니다. 다음 경유지 안내를 선택하세요.':'Arrived at stop. Choose Next stop to continue.') :
-            (isKo?'목적지 부근에 도착했습니다. 자유 주행을 계속합니다.':'You have arrived. Continuing in free drive.'),true,null,3);
+        const arrivalPrompt=next ? (isKo?'경유지에 도착했습니다. 다음 경유지 안내를 선택하세요.':'Arrived at stop. Choose Next stop to continue.') :
+            (isKo?'목적지 부근에 도착했습니다. 자유 주행을 계속합니다.':'You have arrived. Continuing in free drive.');
+        FieldJournal.trace('add','arrival-prompt',{},{text:arrivalPrompt});
+        FieldJournal.finish('arrived');
+        TTSVoice.speak(arrivalPrompt,true,null,3);
     }
 
     async function toggleLiveGpsNavigation(options = {}) {
@@ -7015,6 +7052,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Only an uncommitted replacement must block a new recovery.
                     online: navigator.onLine !== false || !!RoadPack.graph, pending: !!pendingRouteRequestKey
                 });
+                FieldJournal.trace('change','route-match',{confirmed:!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 if (offRouteEvidence.confirmed) navigationRouteProgress.reference=null;
                 if (offRouteEvidence.shouldReroute) {
                     lastRerouteTime = now;
