@@ -659,6 +659,12 @@
             } else details.push(t('분석 조건이 달라 햇빛 비교 불가','Sun estimates use different data'));
             if (ease.known) details.push(t(`회전 ${ease.turns}회 · 연속 회전 ${ease.rapidTurns}회 · 급회전 ${ease.sharpTurns}회`,
                 `${ease.turns} turn${ease.turns === 1 ? '' : 's'} · ${ease.rapidTurns} close · ${ease.sharpTurns} sharp`));
+            const bumps=route.controls?.filter(h=>h.kind==='bump').length;
+            if(bumps){
+                const sec=Math.round(route.timeBreakdown?.humpSec||0);
+                details.push(t('방지턱·고원식 횡단보도 '+bumps+'곳',bumps+' mapped bumps or raised crossings')+
+                    (sec?t(' (예상시간에 약 '+sec+'초 포함)',' (~'+sec+' s included in ETA)'):''));
+            }
             el('compare-details').textContent = details.join(' · ');
 
             renderGlare(null,keep ? elapsed : 0);

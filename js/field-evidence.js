@@ -40,7 +40,7 @@
                 group:step.timingGroup||'other',meters:n(step.distance,1),sec:n(step.duration,2),
                 roadSec:n(step.roadDelta,2),controlSec:n(step.controlDelta,2),turnSec:n(step.turnDelta,2)
             })):undefined,
-            timeBreakdown:route.timeBreakdown,controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,seconds:n(h.seconds,1)})),
+            timeBreakdown:route.timeBreakdown,controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,type:h.type,source:h.source,seconds:n(h.seconds,1)})),
             segments:a.segments.slice(0,count).map(s=>prediction(s,false)),
             coordinates:(a.coordinates||[]).slice(0,count?points:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
             truncated:a.segments.length>count||(a.coordinates?.length||0)>points};
@@ -130,6 +130,18 @@
         }
         return m;
     }
+    // Candidate evidence is only attached to an existing GPS row. Coordinates
+    // follow the archive's precise export switch. Nothing feeds back into routing.
+    function impulseCandidate(row,reading,controls){
+        const pulse=reading?.impulse;
+        if(!pulse||!row.valid||row.resumed||!(row.speed>=7&&row.speed<=70)||
+            !(row.accuracy>0&&row.accuracy<=15)||!Number.isFinite(pulse.at)||
+            Math.abs(row.at-pulse.at)>1500||!(pulse.peak>=1.85&&pulse.peak<=12))return;
+        const progress=Number.isFinite(row.progress)?row.progress+(pulse.at-row.at)*row.speed/3600:null;
+        let gap=Infinity;
+        if(progress!==null)for(const h of controls||[])if(h.kind==='bump'&&Number.isFinite(h.at))gap=Math.min(gap,Math.abs(h.at-progress));
+        return {at:pulse.at,peakMS2:n(pulse.peak,2),mappedWithin20m:progress==null?null:gap<=20};
+    }
     function summary(rows){
         const count=fn=>rows.filter(fn).length;
         const eligible=rows.filter(r=>r.valid&&Number.isFinite(r.planned?.risk)&&Number.isFinite(r.planned.passAt)&&Number.isFinite(r.live?.risk));
@@ -139,7 +151,7 @@
             if(r.sensor.lightFresh)freshLux.add(r.sensor.light.at);
             if(r.sensor.imageFresh)freshImages.add(r.sensor.image.at);
         }
-        return {samples:rows.length,valid:count(r=>r.valid),paired:eligible.length,
+        return {samples:rows.length,impulses:count(r=>r.impulseCandidate),valid:count(r=>r.valid),paired:eligible.length,
             luxReadings:freshLux.size,cameraFrames:freshImages.size,
             brightCenter:count(r=>r.signal==='bright-center'),darker:count(r=>r.signal==='darker'),
             brighter:count(r=>r.signal==='brighter'),labels:count(r=>typeof r.glare==='boolean'),
@@ -165,7 +177,7 @@
             reason:trip.reason,precise:!!precise,
             marks:(trip.marks||[]).map(({at,seq,ageMs,reason})=>({at,seq,ageMs,reason})),
             requestedCamera:trip.camera,vehicle:trip.vehicle,
-            validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, Y 0-255, exposure ns',
+            validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
             summary:summary(rows)};
         if(trip.guidance)session.guidance={...trip.guidance,events:trip.guidance.events.map(({detail,...event})=>
@@ -188,5 +200,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,plan,prediction,freezeCells,matchPoint,lookup,mark,classify,summary,archive};
+    return {type,schema,n,plan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,summary,archive};
 });

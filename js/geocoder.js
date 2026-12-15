@@ -468,12 +468,13 @@ window.Geocoder = (function () {
                     if(tags.stop==='minor'||(['stop','give_way'].includes(tags.highway)&&!directed&&tags.stop!=='all'))continue;
                     let kind=({stop:tags.stop==='all'?'all':'stop',give_way:'yield',traffic_signals:'signal',mini_roundabout:'round'})[tags.highway];
                     if(tags.railway==='level_crossing')kind='rail';
-                    if(['bump','hump','table','cushion'].includes(tags.traffic_calming))kind='bump';
+                    const type=globalThis.SpeedHumps?.fromTags(tags);
+                    if(type||['bump','hump','table','cushion'].includes(tags.traffic_calming))kind='bump';
                     const sign=tags['traffic_sign:'+direction]||(directed?tags.traffic_sign:null);
                     if(sign)kind=({'US:R10-11':'noRed','US:S1-1':'school','KR:330':'bus','GB:602':'yield','JP:330':'stop','JP:303':'noEntry',
                         'JP:326':'oneWay','DE:306':'priority','DE:307':'priorityEnd','DE:270.1':'emissions','DE:205':'yield'})[sign]||kind;
                     if(kind){
-                        controls.push({kind,lat:elem.lat,lon:elem.lon,heading:targetBearing});
+                        controls.push({kind,...(kind==='bump'?{type}:{}),lat:elem.lat,lon:elem.lon,heading:targetBearing});
                         if(kind==='stop'||kind==='all')isStopSignAhead=true;
                     }
                     if (tags.barrier === 'toll_booth' || tags.highway === 'toll_booth') isTollBoothAhead = true;

@@ -1241,12 +1241,15 @@ window.ShadowRouter = (function () {
         return Number.isFinite(duration) && routeSolarExposure(analyzed) > 0 ? Math.max(0, duration) : 0;
     }
 
+    // Keep the fastest ETA and the detour cap literal. Only the ranking of
+    // already qualifying solar alternatives includes a bounded ride penalty.
+    const bumpBurden=route=>window.SpeedHumps?.burden(route)||0;
     function compareShadeRoutes(a, b) {
-        const sunlitDifference = routeSunlitTimeSeconds(a) - routeSunlitTimeSeconds(b);
+        const sunlitDifference = routeSunlitTimeSeconds(a) - routeSunlitTimeSeconds(b) + bumpBurden(a)-bumpBurden(b);
         if (Math.abs(sunlitDifference) > SUNLIT_TIME_TIE_TOLERANCE_SEC) return sunlitDifference;
         const energyDifference = routeSolarExposure(a.analyzed) - routeSolarExposure(b.analyzed);
         if (Math.abs(energyDifference) > 0.000001) return energyDifference;
-        return routeDurationForSelection(a) - routeDurationForSelection(b);
+        return routeDurationForSelection(a) - routeDurationForSelection(b)+bumpBurden(a)-bumpBurden(b);
     }
 
     function routeShadeMetric(analyzed) {
@@ -1588,7 +1591,7 @@ window.ShadowRouter = (function () {
         const scored = alternatives.map(route => ({ route, tradeoff: calculateRouteTradeoff(fastest, route) }));
         const glareFree = scored.filter(item => isMeaningfulGlareAlternative(item.tradeoff))
             .sort((a,b) => (b.tradeoff.glareBurdenSaved+b.tradeoff.continuousGlareSecondsSaved) -
-                (a.tradeoff.glareBurdenSaved+a.tradeoff.continuousGlareSecondsSaved) ||
+                (a.tradeoff.glareBurdenSaved+a.tradeoff.continuousGlareSecondsSaved) + bumpBurden(a.route)-bumpBurden(b.route) ||
                 a.tradeoff.extraDurationSec - b.tradeoff.extraDurationSec)
             .map(item => item.route);
         const shade = scored.filter(item => isMeaningfulShadeAlternative(item.tradeoff))

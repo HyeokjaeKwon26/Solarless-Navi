@@ -45,6 +45,18 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
     private String cameraStatus;
     private long powerCheck;
     private JSObject light, pose, pressure;
+    private boolean gravityAvailable, impulseActive;
+    private final VerticalImpulse impulse=new VerticalImpulse();
+
+    private void configureImpulse(boolean active) {
+        if(active==impulseActive)return;
+        Sensor acc=sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if(acc==null)return;
+        sensors.unregisterListener(this,acc);
+        impulse.reset();
+        impulseActive=active && sensors.registerListener(this,acc,40000,main);
+        if(!gravityAvailable&&!impulseActive)subscribe(Sensor.TYPE_ACCELEROMETER);
+    }
 
     @PluginMethod public void enableRear(PluginCall call) {
         if (getPermissionState("rear") == PermissionState.GRANTED) permissionResult(call);
@@ -96,10 +108,20 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
                     sensors=(SensorManager)getContext().getSystemService(Context.SENSOR_SERVICE);
                     running=true;
                     luxAvailable=subscribe(Sensor.TYPE_LIGHT);
-                    if (!subscribe(Sensor.TYPE_GRAVITY)) subscribe(Sensor.TYPE_ACCELEROMETER);
+                    gravityAvailable=subscribe(Sensor.TYPE_GRAVITY);
+                    if(!gravityAvailable)subscribe(Sensor.TYPE_ACCELEROMETER);
                     subscribe(Sensor.TYPE_PRESSURE);
                     cameraStatus="off";
                     powerCheck=-30000;
+                }
+                configureImpulse(Boolean.TRUE.equals(call.getBoolean("impulses")));
+                result.put("impulses",impulseActive);
+                long peakAt=impulse.pendingAt(System.currentTimeMillis());
+                if(peakAt>0) {
+                    JSObject peak=new JSObject();
+                    peak.put("at",peakAt);
+                    peak.put("peak",impulse.consumePeak());
+                    result.put("impulse",peak);
                 }
                 boolean request=Boolean.TRUE.equals(call.getBoolean("camera"));
                 if (!request || getPermissionState("rear")!=PermissionState.GRANTED) {
@@ -126,9 +148,14 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
     }
     @Override public void onSensorChanged(SensorEvent event) {
         if (!running) return;
-        JSObject out=new JSObject();
-        out.put("at",System.currentTimeMillis()-(SystemClock.elapsedRealtimeNanos()-event.timestamp)/1000000L);
+        long at=System.currentTimeMillis()-(SystemClock.elapsedRealtimeNanos()-event.timestamp)/1000000L;
         float[] v=event.values;
+        if(event.sensor.getType()==Sensor.TYPE_ACCELEROMETER && impulseActive) {
+            impulse.observe(at,v[0],v[1],v[2]);
+            if(gravityAvailable)return;
+        }
+        JSObject out=new JSObject();
+        out.put("at",at);
         switch (event.sensor.getType()) {
             case Sensor.TYPE_LIGHT:
                 out.put("lux",(double)v[0]);
@@ -153,6 +180,7 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
         if(camera!=null)camera.close();
         camera=null;
         light=null; pose=null; pressure=null;
+        impulseActive=false; impulse.reset();
     }
     @Override protected void handleOnPause() { stopSensors(); }
     @Override protected void handleOnDestroy() { stopSensors(); }

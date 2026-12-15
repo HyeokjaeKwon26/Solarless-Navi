@@ -83,7 +83,7 @@
             }
             groups[i].push(h);
         }
-        const out={roadSec:0,controlSec:0,turnSec:0,queueSec:0,learnedStops:0,arterialSec:0,localSec:0,signals};
+        const out={humps:0,humpSec:0,roadSec:0,controlSec:0,turnSec:0,queueSec:0,learnedStops:0,arterialSec:0,localSec:0,signals};
         let cursor=0,elapsed=0,first=0,last=0,priorLight=null;
         const timed=steps.map((step,j)=>{
             const seconds=Number(step.duration),meters=Number(step.distance),hits=groups[j];
@@ -135,6 +135,12 @@
                     increment*=1-blend;
                     h.samples=prior.n;out.learnedStops++;
                 }
+                if(h.kind==='bump'){
+                    out.humps++;
+                    // Apply the same per-event residual used by the fallback engine, once.
+                    if(motorway)estimate=0;
+                    out.humpSec+=estimate;
+                }
                 h.seconds=clip(estimate,0,h.kind==='signal'?45:12);
                 queue+=Math.min(increment,h.seconds);delay+=h.seconds;
             }
@@ -153,7 +159,7 @@
         const allowance=plausible?Math.min(duration*1.05,duration*.32+signals*17):duration*.32;
         const scale=total?Math.min(1,allowance/total):1;
         if(scale<1){
-            for(const k of ['roadSec','controlSec','turnSec','queueSec','arterialSec','localSec'])out[k]*=scale;
+            for(const k of ['roadSec','controlSec','turnSec','queueSec','arterialSec','localSec','humpSec'])out[k]*=scale;
             timed.forEach((s,i)=>{
                 if(s===steps[i])return;
                 s.waits?.forEach(w=>w.seconds*=scale);

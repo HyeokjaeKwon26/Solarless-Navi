@@ -822,7 +822,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function resetNavigationRouteProgress(route = null) {
-        showRoadCue(null);nearbyControls=[];spokenControls.clear();recentDelay.reset();recentDelaySeconds=0;liveTimeFactor=1;
+        showRoadCue(null);nearbyControls=[];spokenControls.clear();lastControlAt=0;lastHumpAt=0;recentDelay.reset();recentDelaySeconds=0;liveTimeFactor=1;
         const banner=document.getElementById('mobile-turn-banner');
         if (banner) delete banner.dataset.hold;
         resumeTripTotals();
@@ -6326,7 +6326,7 @@ document.addEventListener('DOMContentLoaded', () => {
             name:street?.name, ref:street?.ref, routeKey:selectedRouteObj.id || verifiedRouteRequestKey};
     }
 
-    let roadCue=null,roadPins=[],nearbyControls=[],lastControlAt=0;
+    let roadCue=null,roadPins=[],nearbyControls=[],lastControlAt=0,lastHumpAt=0;
     const spokenControls=new Set(),flatControlMarkers=new Map();
     let pinMap=null;
     function drawFlatControls(){
@@ -6342,6 +6342,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const box=document.getElementById('road-control-hud');
         const visual=AlertSettings.allows('road','visual');
         roadCue=visual?cue:null;
+        if(roadCue?.kind==='bump')roadCue.series=SpeedHumps.group(items,roadCue);
         roadPins=visual?RoadControls.pins(items,progress,roadCue):[];
         if(pinMap!==map&&map){
             pinMap?.off('moveend',drawFlatControls);
@@ -6353,7 +6354,8 @@ document.addEventListener('DOMContentLoaded', () => {
         box.hidden=!roadCue||RoadControls.sign(roadCue);
         if(box.hidden){box.textContent='';return;}
         const ko=I18n.getLanguage().startsWith('ko');
-        const name=RoadControls.label(cue.kind,ko,(currentCountryCode||currentCountry).toUpperCase());
+        const name=cue.kind==='bump'?SpeedHumps.label(cue.type,ko)+(cue.series.length>1?' ×'+cue.series.length:''):
+            RoadControls.label(cue.kind,ko,(currentCountryCode||currentCountry).toUpperCase());
         const meter=NavigationUnits.distance(Math.max(5,Math.round(cue.distance/5)*5));
         box.dataset.kind=cue.kind;
         box.textContent=name+' · '+meter;
@@ -6378,13 +6380,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function announceControl(turn,speed,glare){
         const h=roadCue,now=Date.now();
-        if(!h||TTSVoice.isMuted()||speed<6||glare>.45||h.distance>Math.min(180,Math.max(42,speed*2.2))||
-            turn?.distanceFromCar<Math.max(120,speed*3.5)||spokenControls.has(h.id)||now-lastControlAt<20000||
-            !AlertSettings.allows('road','voice'))return;
+        if(!h||TTSVoice.isMuted()||!Number.isFinite(speed)||speed<6||glare>.45||
+            spokenControls.has(h.id)||!AlertSettings.allows('road','voice'))return;
+        if(h.kind==='bump'){
+            if(!SpeedHumps.canSpeak(h,speed,turn?.distanceFromCar,now-lastControlAt,now-lastHumpAt))return;
+            const spoken=h.series.filter((item,i)=>!i||!Number.isFinite(turn?.distanceFromCar)||
+                item.at-h.at+h.distance<turn.distanceFromCar);
+            const message=SpeedHumps.speech(spoken,I18n.getLanguage().startsWith('ko'));
+            TTSVoice.speak(message,false,null,0,[],{alertType:'road'});
+            for(const item of spoken)spokenControls.add('bump:'+item.lat.toFixed(5)+':'+item.lon.toFixed(5));
+            lastHumpAt=now;return;
+        }
+        if(h.distance>Math.min(180,Math.max(42,speed*2.2))||
+            turn?.distanceFromCar<Math.max(120,speed*3.5)||now-lastControlAt<20000||now-lastHumpAt<4500)return;
         // A signal icon is sufficient. Reserve short audio cues for less routine features.
         const text=({stop:['앞에 일시정지 표지가 있습니다.','Stop sign ahead.'],all:['앞에 전 방향 일시정지 표지가 있습니다.','All-way stop ahead.'],
             yield:['앞에 양보 표지가 있습니다.',currentCountryCode?.toUpperCase()==='GB'?'Give way sign ahead.':'Yield sign ahead.'],
-            rail:['앞에 철도 건널목이 있습니다.','Rail crossing ahead.'],bump:['앞에 과속방지턱이 있습니다.','Speed bump ahead.'],
+            rail:['앞에 철도 건널목이 있습니다.','Rail crossing ahead.'],
             school:['학교 주변입니다. 표지판을 확인하세요.','School area ahead. Check posted signs.'],
             noRed:['적색 신호 회전 제한 표지를 확인하세요.','Check the no turn on red sign.']})[h.kind];
         if(!text)return;

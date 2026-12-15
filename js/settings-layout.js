@@ -95,7 +95,7 @@ window.SettingsLayout = (() => {
         body.append(row('toggle-satellite-view'),row('junction-auto-zoom'),advanced($('experience-settings')),
             advanced($('map-detail-settings')));
         satellite.hidden = true;
-        alerts.append($('alert-settings-title'),$('alert-settings-options'),$('alert-settings-note'));
+        alerts.append($('alert-settings-title'),$('alert-settings-options'),$('alert-settings-note'),$('city-humps'));
         voice.innerHTML = '<summary><span id="settings-voice-summary"></span><small id="settings-voice-caption"></small></summary>';
         voice.append(block('speech-settings-title'),$('btn-preview-voice'));
         for (const id of ['speech-mode-label','speech-mode','speech-mode-help','speech-note-label-ko','speech-note-ko',

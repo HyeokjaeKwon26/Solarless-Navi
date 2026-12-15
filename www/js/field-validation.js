@@ -76,7 +76,7 @@
         const state=error?t('저장하지 못했습니다. 기기 여유 공간을 확인하세요.','Storage unavailable. Check free space.')
             :running?t('주행 기록 중 · '+count+'건','Recording · '+count+' samples')
             :enabled?t('다음 주행부터 기록','Ready for the next drive'):t('수집 꺼짐','Recording off');
-        const info=running&&sensor?' · '+(sensor.lightAvailable?t('조도 지원','Lux available'):t('조도 없음','No lux sensor'))+
+        const info=running&&sensor?(sensor.impulses?t(' · 충격 감지 중',' · Impact sensing'):'')+' · '+(sensor.lightAvailable?t('조도 지원','Lux available'):t('조도 없음','No lux sensor'))+
             (camera?' · '+({active:t('카메라 작동','Camera on'),power:t('전력 보호로 카메라 중지','Camera paused for power'),opening:t('카메라 준비 중','Starting camera')}[sensor.cameraState]||t('카메라 사용 불가','Camera unavailable')):''):'';
         field('status').textContent=state+info;
         set('notice','켜 두면 앱을 화면에 띄우고 안내 또는 자유주행을 할 때 정밀 위치, 시각, 기울기, 기압, 조도와 예측값을 기록합니다. 경로 후보와 화면 안내, 재탐색, 음성 안내 문장과 재생 상태도 기기에 저장합니다. 마이크 녹음은 없습니다. 도착하거나 안내를 끝내면 저장합니다. 최근 주행 5건을 각 7,200개 표본까지 보관합니다. 1.3.73까지의 기록은 직접 삭제할 때까지 따로 보관합니다.',
@@ -208,6 +208,7 @@
         field('stats').textContent=t(
             '위치 확인 '+s.valid+'/'+s.samples+' · 예측 비교 '+s.paired+'\n조도 '+s.luxReadings+' · 카메라 '+s.cameraFrames+' · 내 평가 '+s.labels,
             'Valid fixes '+s.valid+'/'+s.samples+' · Paired '+s.paired+'\nLux '+s.luxReadings+' · Camera '+s.cameraFrames+' · Labels '+s.labels);
+        if(s.impulses)field('stats').textContent+=t('\n노면 충격 후보 '+s.impulses+'건 · 방지턱 여부 미확인','\nRoad impact candidates · '+s.impulses+' (unverified)');
         const g=loaded.trip?.guidance;
         if(g){
             const n=kind=>g.events.filter(e=>e.kind===kind).length;
@@ -346,7 +347,7 @@
     field('back').onclick=()=>{close();field('open').focus();};
     field('enable').onclick=()=>{
         const on=!J.status().enabled;
-        if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치, 센서값, 경로 후보, 화면 및 음성 안내 문장과 재생 상태를 이 기기에 저장할까요? 지형 조회 시 GitHub, AWS 또는 일본 국토지리원에 주변 타일 번호를 보냅니다.','Save precise location and sensor readings during foreground drives, plus routes, guidance text and voice playback status on this device? Terrain requests send area tile IDs to GitHub, AWS or Japan’s GSI.')))return;
+        if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치, 센서값과 노면 충격 후보, 경로 후보, 화면 및 음성 안내 문장과 재생 상태를 이 기기에 저장할까요? 지형 조회 시 GitHub, AWS 또는 일본 국토지리원에 주변 타일 번호를 보냅니다.','Save precise location, sensor readings and possible road impacts during foreground drives, plus routes, guidance text and voice playback status on this device? Terrain requests send area tile IDs to GitHub, AWS or Japan’s GSI.')))return;
         J.setEnabled(on);refresh().catch(failure);
     };
     field('camera').onchange=async e=>{

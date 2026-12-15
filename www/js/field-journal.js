@@ -148,7 +148,7 @@
         s.changed=true;
     }
     async function read(){
-        try{return await plugin()?.read({active:true,camera:camera&&!document.body.classList.contains('battery-saver-active')});}catch{return null;}
+        try{return await plugin()?.read({active:true,impulses:!document.body.classList.contains('battery-saver-active'),camera:camera&&!document.body.classList.contains('battery-saver-active')});}catch{return null;}
     }
     function begin(route,mode){
         if(!enabled)return;
@@ -300,6 +300,8 @@
             read().then(value=>{
                 if(active!==s||!s.buffer.includes(row)||hidden())return;
                 row.sensor=E.mark(value,at);
+                const candidate=E.impulseCandidate(row,value,route&&root.RoadControls?.onRoute?.(route));
+                if(candidate)row.impulseCandidate=candidate;
                 row.signal=E.classify(row,previous);
                 s.sensor=value;
                 if(s.buffer.length>=10)checkpoint(s);

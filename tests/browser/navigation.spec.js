@@ -214,6 +214,52 @@ async function sendInaccurateRoadFix(page){
     });
 }
 
+test('download a city without location, reload and remove on a narrow screen',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,everydaySettings:true});
+    await page.setViewportSize({width:320,height:740});
+    const urls=[];
+    await page.route('https://services.arcgis.com/**',route=>{
+        const url=route.request().url();urls.push(url);
+        return route.fulfill({headers:{'access-control-allow-origin':'*'},json:url.includes('returnCountOnly')?{count:1}:
+            {features:[{geometry:{coordinates:[-71.08,42.31]},properties:{Name:'123 Main St',OBJECTID:12}}]}});
+    });
+    const city=page.locator('#settings-alerts #city-humps');
+    async function open(){
+        await page.goto('./');await page.locator('#mobile-toggle-panel').click();
+        await page.locator('#settings-go-alerts').click();await city.locator('summary').click();
+        await expect(city.locator('button')).toBeVisible();
+        expect(await city.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+    }
+    await open();
+    await city.locator('button').click();
+    await expect.poll(()=>page.evaluate(()=>SpeedHumps.count('Boston'))).toBe(1);
+    await page.screenshot({path:test.info().outputPath('boston-320.png')});
+    await open();
+    expect(await page.evaluate(()=>SpeedHumps.count('Boston'))).toBe(1);
+    await city.locator('button').click();
+    await expect.poll(()=>page.evaluate(()=>SpeedHumps.count('Boston'))).toBe(0);
+    expect(urls).toHaveLength(2);
+    expect(urls.every(u=>!u.includes('geometry=')&&!u.includes('42.31'))).toBeTruthy();
+    expect(state.errors).toEqual([]);
+});
+
+test('typed speed humps remain on the visible route before reaching the alert distance',async({page})=>{
+    const state=await fixtures(page,{holdWatchFix:true});
+    await captureJourneyControls(page); await page.goto('./');
+    await page.evaluate(()=>SpeedHumps.register('-18_10',[[-71069750,42360500,4,20],[-71068000,42364000,1,20],[-71067000,42366000,3,20]]));
+    await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    await expect.poll(()=>page.evaluate(()=>{
+        testGps.emit({heading:20,speed:0});
+        return journeyTestApi.state().route.controls.filter(h=>h.kind==='bump').map(h=>h.type);
+    })).toEqual(['crossing','hump','cushion']);
+    await expect(page.locator('#map .kind-bump svg').first()).toBeVisible();
+    await page.screenshot({path:test.info().outputPath('raised-crossing.png')});
+    await sendInaccurateRoadFix(page);
+    await expect(page.locator('.road-control-pin')).toHaveCount(0);
+    expect(state.errors).toEqual([]);
+});
+
 test('directional road cue includes distant signals and STOP without distance badges, clears on GPS loss',async({page})=>{
     const state=await fixtures(page,{holdWatchFix:true});
     await captureJourneyControls(page);

@@ -1,5 +1,7 @@
 # Road controls · road-controls-v1
 
+Starting with 1.3.86, [typed speed hump data](SPEED_HUMPS.md) supplements these controls. The two datasets overlap. Their point counts must not be added.
+
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). This derived database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The individual contents are available under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/).
 
 [Download cells and manifest](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/road-controls-v1). The 188 compressed cells total 2,522,874 bytes. They contain 251,346 mapped approach features, including 118,663 traffic signal nodes, 14,471 all-way stop nodes, 12,161 other stop nodes, 7,794 yield nodes, 19,737 level crossings, 77,312 traffic calming points, 1,207 mini roundabouts and one end-of-priority sign. Multiple nodes can refer to one intersection. Counts describe the extract, not verified physical signs or a live signal feed.

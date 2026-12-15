@@ -1766,6 +1766,23 @@ test('precision analysis geometry is bounded while preserving endpoints, turns, 
     assert.equal(mapped.precisionSampling.analysisCoordinateCount, sampling.analysisCoordinateCount);
 });
 
+test('equivalent sun protection prefers the smoother eligible route while respecting fastest and detour limit',()=>{
+    sandbox.SpeedHumps=require('../js/speed-humps');
+    try{
+        const road=(id,sec,bumps,risk)=>({id,durationSec:sec,timeBreakdown:{humps:bumps},
+            analyzed:{avgGlareRisk:risk,totalUvExposureUnits:risk,avgShadeCoverage:1-risk}});
+        const fast=road('fast',600,0,.9),rough=road('rough',620,6,.1),smooth=road('smooth',623,0,.1);
+        const choices=ShadowRouter.selectRouteRoles([fast,rough,smooth],25);
+        assert.equal(choices.fastest,fast);
+        assert.equal(choices.glareFree,smooth);
+        assert.equal(choices.shade,smooth);
+        const limited=ShadowRouter.selectRouteRoles([fast,rough,smooth],20);
+        assert.equal(limited.glareFree,rough);
+        assert.equal(limited.shade,rough);
+        assert.equal(rough.durationSec,620);
+    } finally { delete sandbox.SpeedHumps; }
+});
+
 test('route roles preserve OSRM duration for fastest regardless of solar scores', () => {
     const routes = [
         { id: 'fast', durationSec: 100, candidateIndex: 0, analyzed: { avgGlareRisk: 0.9, totalUvExposureUnits: 0.9, avgShadeCoverage: 0.1 } },
