@@ -46,7 +46,12 @@
         const city=root.document.createElement('details');
         city.id='city-humps';
         city.innerHTML='<summary></summary><small></small>';
-        for(const source of Object.values(root.SpeedHumps.cities)){
+        for(const source of [
+            {credit:'Town of Brookline · Traffic calming',license:'https://www.brooklinema.gov/DocumentCenter/View/63518'},
+            {credit:'City of Cambridge · Speed humps',license:'https://www.cambridgema.gov/streetsandtransportation/projectsandprograms/speedhumpsprogram'},
+            {credit:'Contains information licensed under the Open Government Licence – Toronto.',license:'https://open.toronto.ca/open-data-licence/'},
+            ...Object.values(root.SpeedHumps.cities).sort((a,b)=>a.credit.localeCompare(b.credit))
+        ]){
             const link=root.document.createElement('a');
             link.href=source.license;link.textContent=source.credit;
             link.target='_blank';link.rel='noopener noreferrer';city.append(link);
@@ -85,7 +90,7 @@
         $('alert-settings-note').textContent=t('회전·도착 안내와 경로 색상은 유지됩니다. 회전 안내 중에는 일반 경고 음성을 보류합니다.','Turn/arrival guidance and route colors stay enabled. General alert speech waits while turn guidance is protected.');
         const city=$('city-humps');
         city.querySelector('summary').textContent=t('방지턱 자료 출처','Speed hump data sources');
-        city.querySelector('small').textContent=t('보스턴·시애틀·워싱턴 D.C. 근처에서는 해당 시 자료를 자동으로 받습니다. 시에 GPS 좌표나 경로를 보내지 않습니다.','City data loads automatically near Boston, Seattle and Washington, DC. Requests omit GPS coordinates and routes.');
+        city.querySelector('small').textContent=t('해당 지역의 공개 자료를 자동으로 받습니다. GPS 좌표와 경로는 보내지 않습니다. 위치가 불확실한 곳은 ‘방지턱 가능 구간’으로만 표시합니다.','Local data loads automatically. Requests omit GPS coordinates and routes. “Possible humps” marks an area where exact locations are uncertain.');
         roadRuleAvailability(!!roadErrorAt, roadErrorAt);
         $('btn-clear-entrances').textContent=t('기억한 차량 입구 삭제','Delete remembered vehicle entrances');
         $('search-model-heading').textContent=t('햇빛 경로는 어떻게 계산하나요?','How are sun-aware routes estimated?');controls();

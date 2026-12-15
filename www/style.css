@@ -710,6 +710,8 @@ body.pip-mode .map-attribution {
     width:26px; height:26px; border-radius:8px; background:#ffce45; color:#162638;
     border:2px solid #162638; box-shadow:0 0 0 1px #fff; line-height:0;
 }
+#road-control-hud[data-kind="section"]:not([hidden]) { background:#fff4cd; color:#342a0b; border-color:#d9ab38; }
+#city-humps[open] { max-height:40vh; overflow:auto; }
 #city-humps { margin:10px 0; border-block:1px solid #899baa55; overflow-wrap:anywhere; }
 #city-humps summary { padding:14px 0; font-weight:650; cursor:pointer; }
 #city-humps a { display:block; color:inherit; padding:12px 0; text-decoration:underline; }

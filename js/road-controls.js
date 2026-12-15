@@ -61,7 +61,7 @@
         if((!grid.size&&!humps?.ready)||!line?.length)return [];
         let index=0,end=Number(steps?.[0]?.distance)||0;
         let m=0;
-        const hits=[];
+        const hits=[],cityHits=new Map();
         for(let i=1;i<line.length;i++){
             const [x,y]=line[i-1],[u,v]=line[i],c=111195*Math.cos(y*Math.PI/180);
             const dx=(u-x)*c,dy=(v-y)*111195,len=Math.hypot(dx,dy),start=m;
@@ -88,7 +88,12 @@
                     if(rows===municipal){
                         const step=steps?.[at>end+1?index+1:index];
                         if(!step?.name||(row[2]&&row[2]!==humps.street(step.name))||step.intersections?.some(i=>i.classes?.some(c=>['motorway','tunnel','ferry'].includes(c))))continue;
-                        hits.push({kind,type:row[4],source:row[3],at,lon,lat,bearing:(bearing+360)%360,major:false});
+                        // A pin near two carriageways is not evidence of two bumps.
+                        // Compare route projections while we already have the geometry.
+                        const offset=Math.abs(dx*ey-dy*ex)/len;
+                        const projections=cityHits.get(row)||[];
+                        projections.push({offset,hit:{kind,type:row[4],source:row[3],at,lon,lat,bearing:(bearing+360)%360,major:false}});
+                        cityHits.set(row,projections);
                         continue;
                     }
                     const angle=row.slice(3).find(h=>Math.abs((h-bearing+540)%360-180)<=32);
@@ -97,6 +102,15 @@
                     if(rows===typed)h.type=humps.types[row[2]];
                     hits.push(h);
                 }
+            }
+        }
+        for(const projections of cityHits.values()){
+            const min=Math.min(...projections.map(p=>p.offset));
+            for(const p of projections){
+                if(p.offset>min+1.5)continue;
+                const ambiguous=projections.some(q=>q!==p&&q.offset<=min+1.5&&Math.abs(q.hit.at-p.hit.at)>25&&
+                    Math.abs((q.hit.bearing-p.hit.bearing+540)%360-180)>45);
+                if(!ambiguous)hits.push(p.hit);
             }
         }
         return combine(hits.filter(h=>m-h.at>=4));

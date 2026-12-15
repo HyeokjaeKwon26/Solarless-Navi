@@ -1,9 +1,25 @@
 // Compare the timing model at identical candidate geometry, with optional direct municipal queries.
 const fs=require('fs'),path=require('path'),cp=require('child_process'),vm=require('vm'),zlib=require('zlib'),assert=require('assert').strict;
-const H=require('../js/speed-humps'),C=require('../js/road-controls'),New=require('../js/road-timing')({RoadControls:C});
-const tag='app-v1.3.85';
-function load(name){let m={exports:{}};vm.runInNewContext(cp.execFileSync('git',['show',tag+':js/'+name+'.js'],{encoding:'utf8'}),{module:m});return m.exports}
-const O=load('road-controls'),Old=load('road-timing')({RoadControls:O});
+const Humps=require('../js/speed-humps');
+const tag='app-v1.3.87';
+const source=new Map(),snapshots=new Map();
+function engine(baseline,lines){
+    const ctx={document:{},localStorage:{getItem(key){
+        const id=key.slice('solarless_humps_v1_'.length);
+        const [w,s,e,n]=Humps.cities[id].bounds;
+        if(!lines.some(line=>line.some(([x,y])=>x>w&&x<e&&y>s&&y<n)))return;
+        return snapshots.get(key);
+    }}};
+    if(!baseline)Object.assign(ctx,{MunicipalHumps:require('../js/municipal-humps'),HumpZones:require('../js/hump-zones'),TorontoZones:globalThis.TorontoZones});
+    for(const name of ['speed-humps','road-controls','road-timing']){
+        const key=baseline+name;
+        if(!source.has(key))source.set(key,new vm.Script(baseline?
+            cp.execFileSync('git',['show',tag+':js/'+name+'.js'],{encoding:'utf8'}):
+            fs.readFileSync(require.resolve('../js/'+name),'utf8')));
+        source.get(key).runInNewContext(ctx);
+    }
+    return [ctx.SpeedHumps,ctx.RoadControls,ctx.RoadTiming];
+}
 const routes=require('../docs/data/us-route-candidates.json').routes,kr=Object.values(require('../docs/data/kr-scene-comparison-2026-10-27.json').candidateArchive);
 const benchmarks=require('../docs/data/light-routes-1.3.54.json').rows;
 const stats={cases:0,candidateTimes:0,casesWithHumps:0,candidatesWithHumps:0,oldHumps:0,newHumps:0,changedFastest:0,maxDelta:0,deltaSum:0};
@@ -14,15 +30,24 @@ require('../js/hump-index');
 const cache=new Map();
 function rows(f){if(!cache.has(f))cache.set(f,fs.existsSync(f)?JSON.parse(zlib.inflateSync(fs.readFileSync(f))):null);return cache.get(f);}
 async function run(){
-if(mode==='--cities'){
-    // Request whole cities. Never use a private route or GPS sample as a query.
-    for(const id of Object.keys(H.cities))await H.importCity(id);
-    console.log('Municipal rows',Object.keys(H.cities).map(id=>[id,H.count(id)]));
+const cachePath=process.env.HUMP_VALIDATION_CACHE;
+if(cachePath){
+    for(const id of Object.keys(Humps.cities)){
+        const f=path.join(cachePath,id+'.json');
+        if(fs.existsSync(f))snapshots.set('solarless_humps_v1_'+id,fs.readFileSync(f,'utf8'));
+    }
+}else if(mode==='--cities'){
+    // Every request is for a whole city and the snapshot is identical for both engines.
+    globalThis.localStorage={setItem:(key,raw)=>snapshots.set(key,raw),removeItem(){}};
+    for(const id of Object.keys(Humps.cities))await Humps.importCity(id);
 }
+console.log('Available municipal snapshots',snapshots.size);
 for(let x of benchmarks){
  const reg=x.id.slice(0,2);
  process.env.TZ=({NE:'America/New_York',MW:'America/Chicago',KR:'Asia/Seoul',WE:'America/Los_Angeles',SO:x.id==='SO-M'?'America/Chicago':'America/New_York'})[reg];
  const candidates=reg==='KR'?kr[Number(x.id.slice(3))-1]:routes[x.id];
+ const lines=candidates.map(c=>c.geometry.coordinates);
+ const [previous,O,Old]=engine(true,lines),[H,C,New]=engine(false,lines);
  let any=false;
  const pairs=candidates.map((route,i)=>{
  const line=route.geometry.coordinates,steps=route.legs.flatMap(l=>l.steps),date=new Date(x.when);
@@ -33,7 +58,7 @@ for(let x of benchmarks){
  const data=rows(path.join(base,prefix+k+'.bin'));
  assert.ok(data,'Missing referenced tile '+prefix+k);
  assert.equal(data.length,entry[2]);
- if(n===4)H.register(k,data);else {C.register(k,data);O.register(k,data)}
+ if(n===4){H.register(k,data);previous.register(k,data);}else {C.register(k,data);O.register(k,data)}
  }}
  const times=[Old,New].map(engine=>engine.plan(line,steps,route.duration,date,true));
  for(const t of times){assert.ok(Number.isFinite(t.extra)&&t.extra>=0);assert.ok(Math.abs(t.steps.reduce((s,y)=>s+y.duration,0)-steps.reduce((s,y)=>s+y.duration,0)-t.extra)<.01)}

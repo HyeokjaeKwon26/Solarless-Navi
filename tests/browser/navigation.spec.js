@@ -238,12 +238,35 @@ test('automatic city humps use a fixed request and survive reload with no setup 
     await page.locator('#settings-go-alerts').click();
     const city=page.locator('#settings-alerts #city-humps');
     await city.locator('summary').click();
-    await expect(city.locator('a')).toHaveCount(3);
+    await expect(city.locator('a')).toHaveCount(await page.evaluate(()=>Object.keys(SpeedHumps.cities).length+3));
+    await expect(city.locator('a').filter({hasText:'Brookline'})).toHaveCount(1);
+    await expect(city.locator('a').filter({hasText:'Licence – Toronto'})).toHaveCount(1);
+    expect(await page.evaluate(()=>SpeedHumps.section(-71.132,42.334,'Tappan St'))).toBe('Brookline');
     await expect(city.locator('button,select')).toHaveCount(0);
     expect(await city.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
     await page.screenshot({path:test.info().outputPath('automatic-320.png')});
     expect(urls).toHaveLength(2);
     expect(urls.every(u=>!u.includes('geometry=')&&!u.includes('42.31'))).toBeTruthy();
+    expect(state.errors).toEqual([]);
+});
+
+test('street-only hump area is visual, leaves point counts unchanged and clears on GPS loss',async({page})=>{
+    const state=await fixtures(page,{holdWatchFix:true});
+    await captureJourneyControls(page);await page.goto('./');
+    await page.evaluate(()=>{
+        const classify=SpeedHumps.section;
+        SpeedHumps.section=()=>classify(-71.132,42.334,'Tappan St');
+    });
+    await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    await expect.poll(()=>page.evaluate(()=>{
+        testGps.emit({heading:20,speed:0});
+        return document.querySelector('#road-control-hud').dataset.kind;
+    })).toBe('section');
+    await expect(page.locator('#road-control-hud')).toHaveText(/Possible humps|방지턱 가능 구간/);
+    await expect(page.locator('.kind-bump')).toHaveCount(0);
+    await sendInaccurateRoadFix(page);
+    await expect(page.locator('#road-control-hud')).toBeHidden();
     expect(state.errors).toEqual([]);
 });
 

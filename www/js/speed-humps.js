@@ -98,99 +98,206 @@
         }
     }
     const cities={
-        Boston:{bounds:[-71.25,42.2,-70.9,42.43],field:'Name',credit:'City of Boston',
+        Boston:{kind:'hump',bounds:[-71.25,42.2,-70.9,42.43],field:'Name',credit:'City of Boston',
             license:'https://www.boston.gov/government/cabinets/innovation-and-technology/city-boston-data-license-agreement',
             endpoint:'https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/Speed_Hump_Locations_2_view/FeatureServer/0'},
-        Seattle:{bounds:[-122.47,47.45,-122.21,47.76],field:'UNITDESC',credit:'Seattle Department of Transportation',
+        Seattle:{kind:'cushion',bounds:[-122.47,47.45,-122.21,47.76],field:'UNITDESC',credit:'Seattle Department of Transportation',
             license:'https://www.arcgis.com/home/item.html?id=925fac136766438babc7cbe74892aa12',
             endpoint:'https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Speed_Cushions_(Active)/FeatureServer/0'},
-        DC:{bounds:[-77.13,38.78,-76.9,39],field:'VERT_DEF_TYPE',credit:'DC GIS · Vertical Deflections · CC BY 4.0',
+        DC:{bounds:[-77.13,38.78,-76.9,39],typeField:'VERT_DEF_TYPE',
+            types:{Speed_Hump:'hump',Raised_Crosswalk:'crossing',Speed_Table:'table',Speed_Cushion:'cushion'},credit:'DC GIS · Vertical Deflections · CC BY 4.0',
             license:'https://www.arcgis.com/home/item.html?id=fc8aab4c929740e1b9f0dec7215fc676',
             endpoint:'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_Traffic_Calming_WebMercator/MapServer/89'}
     };
     function street(s){
-        const suffix={st:'street',rd:'road',ave:'avenue',av:'avenue',dr:'drive',ln:'lane',pl:'place',ct:'court',blvd:'boulevard',ter:'terrace',pkwy:'parkway',sq:'square',cir:'circle'};
-        return (s||'').toLowerCase().replace(/\b(ne|nw|se|sw|n|s|e|w)\b/g,a=>({ne:'northeast',nw:'northwest',se:'southeast',sw:'southwest',n:'north',s:'south',e:'east',w:'west'}[a])).replace(/^\d+[a-z]?(?:-\d+)?\s+/,'').replace(/\./g,'').trim().replace(/\s+/g,' ').replace(/\b\w+\b/g,a=>suffix[a]||a);
+        const suffix={st:'street',rd:'road',ave:'avenue',av:'avenue',dr:'drive',ln:'lane',pl:'place',ct:'court',blvd:'boulevard',ter:'terrace',pkwy:'parkway',sq:'square',cir:'circle',hwy:'highway'};
+        return (s||'').toLowerCase().trim().replace(/^(\d+) (st|street|ave|avenue|rd|road)\b/,(m,n,suffix)=>{
+            const k=Number(n)%100;
+            return n+(k>=11&&k<=13?'th':({1:'st',2:'nd',3:'rd'}[k%10]||'th'))+' '+suffix;
+        }).replace(/\b(ne|nw|se|sw|n|s|e|w)\b/g,a=>({ne:'northeast',nw:'northwest',se:'southeast',sw:'southwest',n:'north',s:'south',e:'east',w:'west'}[a])).replace(/^\d+[a-z]?(?:-\d+)?\s+/,'').replace(/\./g,'').trim().replace(/\s+/g,' ').replace(/\b\w+\b/g,a=>suffix[a]||a);
     }
+    const makeZones=root.HumpZones||(typeof require==='function'?require('./hump-zones'):null);
+    const zones=makeZones?.(street,root.TorontoZones);
+    const section=(lng,lat,name)=>zones?.section(lng,lat,name)||null;
+    const extra=root.MunicipalHumps||(typeof require==='function'?require('./municipal-humps'):{});
+    for(const [id,source] of Object.entries(extra))if(!source.hold)cities[id]=source;
+    // A field observation alone never creates a route feature. Publicly verified
+    // corrections are independent of a phone's trip history and municipal cache.
+    const corrections=bins((extra.reviewed||[]).filter(p=>p.status==='verified'&&p.street&&
+        /^https:\/\//.test(p.evidence)&&types.includes(p.kind)&&Number.isFinite(p.lon)&&Number.isFinite(p.lat)&&
+        Math.abs(p.lon)<180&&Math.abs(p.lat)<90).map(p=>[Math.round(p.lon*1e6),Math.round(p.lat*1e6),
+        street(p.street),'FieldReview',p.kind]));
     const keyFor=id=>'solarless_humps_v1_'+id;
-    const local=new Map();
+    const local=new Map(),day=86400000,cityIds=Object.keys(cities);
+    const fields=c=>[...new Set([c.oid||'OBJECTID',c.field,c.typeField,c.variant,c.quantity,c.year,c.retired,
+        c.installedYear,c.secondary,...Object.keys(c.require||{}),...Object.keys(c.exclude||{})].filter(Boolean))];
+    const text=value=>String(value??'').trim();
+    function installed(value){
+        if(typeof value==='number')return value>0&&value<=Date.now();
+        const match=text(value).match(/^(?:[a-z]+ )?((?:19|20)\d\d)(?:[–-]((?:19|20)\d\d))?$/i);
+        return !!match&&+(match[2]||match[1])<=new Date().getFullYear();
+    }
+    function inclusion(c,p){
+        for(const [key,value] of Object.entries(c.require||{}))if(text(p[key])!==value)return false;
+        for(const [key,value] of Object.entries(c.exclude||{}))if(text(p[key]).startsWith(value))return false;
+        if(c.retired&&p[c.retired]!=null)return false;
+        if(c.quantity&&!(Number(p[c.quantity])>0))return false;
+        if(c.year&&!installed(p[c.year]))return false;
+        if(c.installedYear){
+            const ok=s=>/^Installed(?: in Previous Years)?$/.test(s)||(/^Installed in \d{4}$/.test(s)&&installed(s.slice(-4)));
+            if(!ok(text(p[c.installedYear]))||(text(p[c.secondary])&&!ok(text(p[c.secondary]))))return false;
+        }
+        return true;
+    }
+    function pointIn(c,p){
+        if(!Array.isArray(p))return false;
+        const [x,y]=p,[w,s,e,n]=c.bounds;
+        return Number.isFinite(x)&&Number.isFinite(y)&&x>w&&x<e&&y>s&&y<n;
+    }
+    function records(city,c,feature,add){
+        const p=feature.properties,g=feature.geometry;
+        if(!g||!inclusion(c,p))return;
+        const desc=text(p[c.field]);
+        const type=c.types?c.types[text(p[c.typeField])]:c.variant&&p[c.variant]==='Speed Table'?'table':c.kind;
+        if(!types.includes(type))return;
+        const name=c.field?street(desc.split(/\s+\d+\s+BLOCK|\s*-\s*between\s+|\s+(?:north|south|east|west) of\s+/i)[0]
+            .replace(/\s+\d+$/,'')):'';
+        if(name.length>100||(c.field&&!name))return;
+        const xy=g.coordinates;
+        if(c.geometry==='corridor'){
+            const lines=g.type==='LineString'?[xy]:g.type==='MultiLineString'?xy:[];
+            for(const line of lines)for(let i=1;i<line.length;i++){
+                const a=line[i-1],b=line[i];
+                if(pointIn(c,a)&&pointIn(c,b)&&(a[0]!==b[0]||a[1]!==b[1])&&
+                    Math.hypot(a[0]-b[0],a[1]-b[1])<.015)add(a,name,'section',b);
+            }
+            return;
+        }
+        let center=xy;
+        if(c.geometry==='footprint'){
+            const ring=g.type==='Polygon'?xy?.[0]:g.type==='MultiPolygon'&&xy.length===1?xy[0][0]:null;
+            if(!ring||ring.length<4||ring.length>500||!ring.every(q=>pointIn(c,q)))return;
+            const [x,y]=[0,1].map(i=>ring.map(q=>q[i]));
+            const w=Math.min(...x),s=Math.min(...y),e=Math.max(...x),n=Math.max(...y);
+            if(Math.hypot((e-w)*Math.cos(s*Math.PI/180),n-s)*111195>35)return;
+            center=[(w+e)/2,(s+n)/2];
+        }else if(g.type&&g.type!=='Point')return;
+        if(pointIn(c,center))add(center,name,c.advisory?'section':type,c.advisory?center:null);
+    }
+    // Keep only normalized records. Avoid charging another city's data against
+    // the budget until the new reply has passed all schema and paging checks.
     let cityBins;
     function restore(id,value){
         if(value)local.set(id,value);else local.delete(id);
-        cityBins=local.size?bins([...local.values()].flatMap(v=>v.rows)):null;
+        zones?.replace(id,value?.rows||[]);
+        const ordered=[...local].sort((a,b)=>b[1].at-a[1].at);
+        let size=0;
+        for(const [i,[key,v]] of ordered.entries()){
+            size+=v.bytes;
+            if(i<8&&size<=1800000)continue;
+            local.delete(key);zones?.replace(key,[]);
+            try{root.localStorage.removeItem(keyFor(key));}catch{}
+        }
+        cityBins=local.size?bins([...local.values()].flatMap(v=>v.rows.filter(r=>r[4]!=='section'))):null;
         revision++;
     }
-    if(root.document)for(const id of Object.keys(cities))try{
-        const v=JSON.parse(root.localStorage?.getItem(keyFor(id))||'null');
-        if(v?.rows?.length&&v.rows.length<=12000&&v.at<=Date.now()&&Date.now()-v.at<90*86400000)restore(id,v);
-        else if(v)root.localStorage.removeItem(keyFor(id));
+    function validRow(id,row){
+        if(!Array.isArray(row)||row[3]!==id||typeof row[2]!=='string'||row[2].length>100||
+            !pointIn(cities[id],[row[0]/1e6,row[1]/1e6]))return false;
+        return row[4]==='section'?!!row[2]&&pointIn(cities[id],[row[5]/1e6,row[6]/1e6]):types.includes(row[4]);
+    }
+    if(root.document)for(const id of cityIds)try{
+        const raw=root.localStorage?.getItem(keyFor(id));
+        if(!raw)continue;
+        const v=JSON.parse(raw);
+        if(Array.isArray(v?.rows)&&v.rows.length<=30000&&v.rows.every(r=>validRow(id,r))&&
+            v.at<=Date.now()&&Date.now()-v.at<90*day)restore(id,{...v,bytes:raw.length});
+        else root.localStorage.removeItem(keyFor(id));
     }catch{}
-    // Start early, but never hold up routing, turn guidance or GPS on municipal I/O.
-    const downloading=new Map(),retryAfter=new Map(),day=86400000;
-    const cityIds=Object.keys(cities);
+    const downloading=new Map(),retryAfter=new Map(),queue=[];
+    let active=0;
+    const blocked=()=>root.navigator?.onLine===false||root.navigator?.connection?.saveData||root.document?.hidden;
+    function pump(){
+        while(active<2&&queue.length){
+            const {id,done}=queue.shift();
+            active++;
+            (blocked()?Promise.resolve():importCity(id)).catch(()=>{
+                retryAfter.set(id,Date.now()+15*60000);
+            }).finally(()=>{downloading.delete(id);active--;done();pump();});
+        }
+    }
     function ensureCities(lines){
-        if(!root.Capacitor?.isNativePlatform?.()||root.navigator?.onLine===false||
-            root.navigator?.connection?.saveData||root.document?.hidden)return;
+        if(!root.Capacitor?.isNativePlatform?.())return;
         const now=Date.now(),work=[];
         for(const id of cityIds){
             const saved=local.get(id);
             if(saved&&now-saved.at>=90*day)removeCity(id);
-            if((saved&&now-saved.at<30*day)||now<(retryAfter.get(id)||0))continue;
-            const [west,south,east,north]=cities[id].bounds;
-            if(!lines.some(line=>line.some(([x,y])=>x>=west&&x<=east&&y>=south&&y<=north)))continue;
-            if(!downloading.has(id)){
-                const task=importCity(id).catch(()=>{
-                    retryAfter.set(id,Date.now()+15*60000);
-                }).finally(()=>downloading.delete(id));
-                downloading.set(id,task);
-            }
+            if(blocked()||(saved&&now-saved.at<30*day)||now<(retryAfter.get(id)||0))continue;
+            if(!lines.some(line=>line.some(p=>pointIn(cities[id],p))))continue;
+            if(!downloading.has(id))downloading.set(id,new Promise(done=>queue.push({id,done})));
             work.push(downloading.get(id));
         }
-        if(work.length)return Promise.all(work);
+        if(work.length){pump();return Promise.all(work);}
     }
     async function importCity(city){
-        const config=cities[city];
-        const [west,south,east,north]=config.bounds;
-        const endpoint=config.endpoint+'/query';
-        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
+        const c=cities[city];
+        if(!Object.hasOwn(cities,city)||!c?.endpoint)throw Error('Unsupported source');
+        const oid=c.oid||'OBJECTID',keys=fields(c);
+        const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),45000);
         const get=async params=>{
-            const res=await root.fetch(endpoint+'?'+new URLSearchParams({where:'1=1',...params}),{
+            const res=await root.fetch(c.endpoint+'/query?'+new URLSearchParams({where:'1=1',...params}),{
                 signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
             if(!res.ok)throw Error('City data unavailable');
             return res.json();
         };
         try{
             const {count}=await get({returnCountOnly:'true',f:'json'});
-            if(!Number.isInteger(count)||count<1||count>12000)throw Error('Unexpected count');
-            const ids=new Set(),rows=[];
-            for(let off=0;off<count;off+=1000){
-                const page=await get({f:'geojson',outSR:4326,outFields:'OBJECTID,'+config.field,resultOffset:off,orderByFields:'OBJECTID',resultRecordCount:1000});
+            const prev=local.get(city);
+            if(!Number.isInteger(count)||count<1||count>12000||count<(prev?.count||0)*.65)throw Error('Unexpected count');
+            const ids=new Set(),rows=[],seen=new Set(),removed=new Set();
+            function add([x,y],name,kind,end){
+                const row=[Math.round(x*1e6),Math.round(y*1e6),name,city,kind];
+                if(end)row.push(Math.round(end[0]*1e6),Math.round(end[1]*1e6));
+                const key=[row[0],row[1],row[5],row[6]].join(',');
+                if(seen.has(key))return;
+                seen.add(key);rows.push(row);
+                if(rows.length>30000)throw Error('Too many features');
+            }
+            while(ids.size<count){
+                const page=await get({f:'geojson',outSR:4326,outFields:keys.join(','),resultOffset:ids.size,
+                    orderByFields:oid,resultRecordCount:c.limit||1000});
+                if(!page.features?.length)throw Error('Missing page');
                 for(const record of page.features){
-                    const [lon,lat]=record.geometry?.coordinates||[];
-                    const id=record.properties?.OBJECTID;
-                    if(!Number.isInteger(id)||ids.has(id))throw Error('Repeated page');
-                    ids.add(id);
-                    const description=record.properties[config.field]||'';
-                    const type=city==='Boston'?'hump':city==='Seattle'?'cushion':
-                        ({Speed_Hump:'hump',Raised_Crosswalk:'crossing',Speed_Table:'table',Speed_Cushion:'cushion'})[description];
-                    const streetName=city==='DC'?'':street(description.split(/\s+\d+\s+BLOCK/i)[0]);
-                    if(lon>west&&lon<east&&lat>south&&lat<north&&type&&(city==='DC'||streetName)&&streetName.length<=100)
-                        rows.push([Math.round(lon*1e6),Math.round(lat*1e6),streetName,city,type]);
+                    const p=record.properties,id=p?.[oid];
+                    if(!Number.isInteger(id)||ids.has(id)||!keys.every(k=>Object.hasOwn(p,k)))throw Error('Invalid schema or page');
+                    // Keep confirmed retirements distinct from an empty or broken feed.
+                    const point=record.geometry?.coordinates;
+                    if(pointIn(c,point)&&((c.retired&&p[c.retired]!=null)||
+                        Object.keys(c.require||{}).some(k=>/^(removed|retired|rmvd|demolished|decommissioned)$/i.test(text(p[k])))))
+                        removed.add(Math.round(point[0]*1e6)+','+Math.round(point[1]*1e6));
+                    ids.add(id);records(city,c,record,add);
                 }
             }
-            if(ids.size!==count||!rows.length)throw Error('Incomplete city data');
-            const next={rows,at:Date.now()};
-            try{root.localStorage.setItem(keyFor(city),JSON.stringify(next));}catch{/* Retain a session copy if storage is full. */}
-            restore(city,next);
+            const expected=prev?.rows.filter(r=>!removed.has(r[0]+','+r[1])).length;
+            if(ids.size!==count||(!rows.length&&!(prev?.rows.length&&expected===0))||
+                rows.length<(expected||0)*.65)throw Error('Incomplete city data');
+            const next={rows,count,at:Date.now()},raw=JSON.stringify(next);
+            if(raw.length>1500000)throw Error('Excessive data');
+            restore(city,{...next,bytes:raw.length});
+            try{root.localStorage.setItem(keyFor(city),raw);}catch{/* session copy remains usable */}
         }finally{clearTimeout(timer);}
     }
+
     function removeCity(city){try{root.localStorage.removeItem(keyFor(city));}catch{}restore(city,null);}
     function nearby(a,b){
         const id=a*200000+b;
         return tiles.get(tile((a+.5)/500,(b+.5)/500))?.get(id);
     }
-    function municipal(a,b){return cityBins?.get(a*200000+b);}
+    function municipal(a,b){
+        const key=a*200000+b,city=cityBins?.get(key),verified=corrections.get(key);
+        return verified?(city?city.concat(verified):verified):city;
+    }
     return {types,fromTags,label,speech,group,lead,canSpeak,delay,burden,register,preload,nearby,municipal,street,
-        cities,ensureCities,importCity,removeCity,count:id=>local.get(id)?.rows.length||0,get cityCount(){return local.size;},
-        get revision(){return revision;},get ready(){return !!(tiles.size||cityBins);}};
+        cities,section,ensureCities,importCity,removeCity,count:id=>local.get(id)?.rows.length||0,get cityCount(){return local.size+(corrections.size?1:0);},
+        get revision(){return revision;},get ready(){return !!(tiles.size||cityBins||corrections.size);}};
 });

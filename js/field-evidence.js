@@ -183,7 +183,8 @@
         if(trip.guidance)session.guidance={...trip.guidance,events:trip.guidance.events.map(({detail,...event})=>
             precise&&detail?{...event,detail}:event)};
         const samples=rows.map(row=>{
-            const {lat,lng,street,...data}=row;
+            const {lat,lng,street,humpArea,...data}=row;
+            if(precise&&humpArea&&row.impulseCandidate)data.humpArea=humpArea;
             if(precise)Object.assign(data,{lat,lng});
             return data;
         });

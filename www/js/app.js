@@ -822,7 +822,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function resetNavigationRouteProgress(route = null) {
-        showRoadCue(null);nearbyControls=[];spokenControls.clear();lastControlAt=0;lastHumpAt=0;recentDelay.reset();recentDelaySeconds=0;liveTimeFactor=1;
+        showRoadCue(null);sectionRoad=null;nearbyControls=[];spokenControls.clear();lastControlAt=0;lastHumpAt=0;recentDelay.reset();recentDelaySeconds=0;liveTimeFactor=1;
         const banner=document.getElementById('mobile-turn-banner');
         if (banner) delete banner.dataset.hold;
         resumeTripTotals();
@@ -1474,7 +1474,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(view.visible) followFrame=DrivingView.followFrame(view,wrapper.height,prior,performance.now());
         view.frame=followFrame;
         view.controls=reliable&&isLiveNavActive&&!isPipMode?roadPins:null;
-        if(!view.controls&&(roadCue||roadPins.length))showRoadCue(null);
+        if(!view.controls&&(roadCue||sectionShown||roadPins.length))showRoadCue(null);
         drivingView.update(view);
         updateFlatArrows(view);
         if(renderingFlat!==true && !drivingView.active() && !view.panning && view.visible && view.live && currentSmoothLat!==null &&
@@ -6327,6 +6327,7 @@ document.addEventListener('DOMContentLoaded', () => {
             name:street?.name, ref:street?.ref, routeKey:selectedRouteObj.id || verifiedRouteRequestKey};
     }
 
+    let sectionShown=false,sectionRoad=null;
     let roadCue=null,roadPins=[],nearbyControls=[],lastControlAt=0,lastHumpAt=0;
     const spokenControls=new Set(),flatControlMarkers=new Map();
     let pinMap=null;
@@ -6339,7 +6340,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return L.marker([h.lat,h.lon],{icon,interactive:false,keyboard:false,zIndexOffset:-100}).addTo(map);
         });
     }
-    function showRoadCue(cue,items=[],progress){
+    function showRoadCue(cue,items=[],progress,zone){
         const box=document.getElementById('road-control-hud');
         const visual=AlertSettings.allows('road','visual');
         roadCue=visual?cue:null;
@@ -6352,6 +6353,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         drawFlatControls();
         if(!box)return;
+        sectionShown=!!(visual&&zone&&(!roadCue||RoadControls.sign(roadCue)));
+        if(sectionShown){
+            box.hidden=false;box.dataset.kind='section';
+            box.textContent=I18n.getLanguage().startsWith('ko')?'방지턱 가능 구간':'Possible humps';
+            return;
+        }
         box.hidden=!roadCue||RoadControls.sign(roadCue);
         if(box.hidden){box.textContent='';return;}
         const ko=I18n.getLanguage().startsWith('ko');
@@ -6377,7 +6384,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         if(cue)cue.id=cue.kind+':'+cue.lat.toFixed(5)+':'+cue.lon.toFixed(5);
-        showRoadCue(cue,items,snap?.progressMeters);
+        const street=isFreeDriveMode
+            ?(sectionRoad&&Math.abs(at-sectionRoad.at)<12000&&Math.hypot((lat-sectionRoad.lat)*111195,(lng-sectionRoad.lng)*111195)<55?
+                sectionRoad.name:null)
+            :selectedRouteObj?.analyzed?NavigationGuidance.roadAt(selectedRouteObj,snap)?.name:null;
+        showRoadCue(cue,items,snap?.progressMeters,SpeedHumps.section(lng,lat,street));
     }
     function announceControl(turn,speed,glare){
         const h=roadCue,now=Date.now();
@@ -6406,6 +6417,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function clearRoadRules() {
+        sectionRoad=null;
         nearbyControls=[];
         currentSpeedLimit = null;
         isSpeedingWarningActive = false;
@@ -6527,6 +6539,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (speedLimitAbortController === requestController) speedLimitAbortController = null;
         }
         if (requestGeneration !== speedLimitRequestGeneration || requestController.signal.aborted) return;
+        sectionRoad=roadData.roadName&&!roadData.errorCode?{name:roadData.roadName,lat,lng,at:now}:null;
         nearbyControls=(roadData.controls||[]).map(h=>({...h,at:Date.now()}));
         currentCountry = roadData.country;
         currentCountryCode = roadData.countryCode || cachedCountryCode || currentCountryCode;
