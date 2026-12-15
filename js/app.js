@@ -144,7 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const recentDelay = EtaProgress.tracker();
     let liveTimeFactor=1,recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
     let alternativeSplit=null,bubbleTimer;
-    function previewAlternative(route,split=null,gain='',detail=''){
+    function previewAlternative(route,split=null){
         clearInterval(bubbleTimer);
         alternativeLine?.remove();
         alternativeLine=null;
@@ -163,7 +163,6 @@ document.addEventListener('DOMContentLoaded', () => {
         invalidateDrivingHud();
         syncDrivingView();
         if(!split)return;
-        bubble.firstElementChild.textContent=gain;
         const start=split.progress??navigationRouteProgress.snap?.progressMeters??0;
         const update=()=>{
             if(document.hidden||isPipMode||!isLiveNavActive||isUserMapPanning){bubble.hidden=true;return;}
@@ -195,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 anchor={x,y};break;
             }
             const left=Math.max(0,split.at+start-(navigationRouteProgress.snap?.progressMeters||0));
-            const label=anchor?detail:(I18n.getLanguage().startsWith('ko')?'분기까지 ':'Fork in ')+NavigationUnits.distance(left);
+            const label=anchor?bubble.dataset.detail:(I18n.getLanguage().startsWith('ko')?'분기까지 ':'Fork in ')+NavigationUnits.distance(left);
             if(bubble.lastElementChild.textContent!==label)bubble.lastElementChild.textContent=label;
             bubble.classList.toggle('on-route',!!anchor);
             const fallbackX=frame.width>=360?94:frame.width/2;
@@ -1972,6 +1971,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 I18n.setLanguage(nextLang);
+                journeyControls?.refreshOfferText();
                 refreshRouteLegend();
                 TTSVoice.setLanguage(nextLang);
                 refreshUnitPresentation();

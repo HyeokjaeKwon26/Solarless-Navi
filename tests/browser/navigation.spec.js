@@ -4009,11 +4009,16 @@ for(const input of ['button','voice'])test('live alternative compares the remain
     await expect(page.locator('#live-alternative')).toBeVisible();
     await page.screenshot({path:test.info().outputPath('alternative-2d.png')});
     if(input==='voice'){
+        await page.locator('#btn-toggle-lang').click();
+        await expect(page.locator('#alternative-switch')).toHaveText('변경');
+        await expect(page.locator('#alternative-keep')).toHaveText('유지');
+        await expect(page.locator('#alternative-bubble b')).toContainText('단축');
+        await expect(page.locator('#alternative-context')).toContainText('내 기록');
         await page.evaluate(()=>{window.Capacitor={Plugins:{VoiceInput:{recognize:async options=>{
-            window.speechOptions=options;return {text:'Switch route.'};
+            window.speechOptions=options;return {text:'변경해 줘.'};
         }}}};});
         await page.locator('#drive-mic').click();
-        expect(await page.evaluate(()=>speechOptions)).toMatchObject({language:'en-US',command:true});
+        expect(await page.evaluate(()=>speechOptions)).toMatchObject({language:'ko-KR',command:true});
     }else await page.locator('#alternative-switch').click();
     await expect(page.locator('#live-alternative')).toBeHidden();
     await expect.poll(()=>page.evaluate(()=>[commits,journeyTestApi.state().route.durationSec])).toEqual([1,240]);
@@ -4031,7 +4036,7 @@ for(const input of ['button','voice'])test('live alternative compares the remain
     expect(trace.events.find(e=>e.kind==='offer-decision')?.decision).toBe('accepted');
     expect(trace.events.find(e=>e.kind==='offer-outcome')).toMatchObject({actualSec:null,reason:'test'});
     expect(trace.events.some(e=>e.kind==='reroute-ready'&&e.path===decision.suggested)).toBe(true);
-    await expect(page.locator('#eta-learning-badge')).toContainText('5 trips');
+    await expect(page.locator('#eta-learning-badge')).toContainText(input==='voice'?'5회':'5 trips');
     expect(state.errors).toEqual([]);
 });
 

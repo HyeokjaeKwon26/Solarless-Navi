@@ -29,13 +29,11 @@ window.JourneyControls={create(api){
         $('alternative-path').setAttribute('d',path(b));
         $('alternative-origin').setAttribute('cx',px(0));$('alternative-origin').setAttribute('cy',py(0));
     }
-    function showAlternative(choice,coordinates){
-        const card=$('live-alternative');
-        card.hidden=!choice;
-        if(!choice){api.previewAlternative(null);return;}
-        card.dataset.reason=choice.reason;
-        overview(coordinates,choice.route.analyzed.coordinates);
-        const {reason,saved,glare,sun,continuous}=choice;
+    let displayedChoice=null;
+    // Language changes only repaint text. Do not restart the countdown, redraw maps or repeat speech.
+    function refreshOfferText(){
+        if(!displayedChoice)return;
+        const {reason,saved,glare,sun,continuous,personal}=displayedChoice;
         const elapsed=n=>RoutePresentation.elapsedLabel(Math.abs(n),I18n.getLanguage());
         const time=Math.round(Math.abs(saved))===0?text('예상시간 동일','Same ETA'):
             elapsed(saved)+' '+(saved>0?text('단축','faster'):text('추가','longer'));
@@ -49,12 +47,25 @@ window.JourneyControls={create(api){
             context.push(text('총역광 ','Total glare ')+(glare>0?'−':'+')+elapsed(glare));
         else if(reason!=='continuous' && Math.abs(continuous)>=15)
             context.push(text('최장 역광 ','Longest glare ')+(continuous>0?'−':'+')+elapsed(continuous));
-        if(choice.personal)context.push(text('내 기록 ETA','Personal ETA'));
+        if(personal)context.push(text('내 기록 ETA','Personal ETA'));
         $('alternative-context').textContent=context.join(' · ')||text('대안 경로','Alternative');
-        api.previewAlternative(choice.route,choice.split,gain,context[0]||'');
+        const bubble=$('alternative-bubble');
+        bubble.firstElementChild.textContent=gain;
+        bubble.dataset.detail=context[0]||'';
+        if(bubble.classList.contains('on-route'))bubble.lastElementChild.textContent=bubble.dataset.detail;
         $('alternative-keep').textContent=text('유지','Keep');
         $('alternative-switch').textContent=text('변경','Switch');
-        const summary=[gain,reason==='time'?'':time].filter(Boolean).join(', ').replace('~',text('약 ','About '));
+        return [gain,reason==='time'?'':time].filter(Boolean).join(', ').replace('~',text('약 ','About '));
+    }
+    function showAlternative(choice,coordinates){
+        const card=$('live-alternative');
+        displayedChoice=choice;
+        card.hidden=!choice;
+        if(!choice){api.previewAlternative(null);return;}
+        card.dataset.reason=choice.reason;
+        overview(coordinates,choice.route.analyzed.coordinates);
+        const summary=refreshOfferText();
+        api.previewAlternative(choice.route,choice.split);
         const spoken=summary.replace(/(\d+) min\b/g,'$1 minutes').replace(/(\d+) s\b/g,'$1 seconds');
         TTSVoice.speak(text(`새 경로로 ${summary} 예상됩니다. 바꾸려면 마이크를 누르고 변경해 줘라고 말씀하세요.`,
             `New route. ${spoken}. To switch, tap the microphone and say switch route.`),false,null,0);
@@ -328,5 +339,5 @@ window.JourneyControls={create(api){
         if(!JourneyUpgrades.proposalCurrent(p,snapshot(),distance)||!raw||JourneyUpgrades.closureKey(PublicTraffic.evaluate(raw,p.feeds))!==p.key||PublicTraffic.evaluate(p.candidate.raw,p.feeds).blocked){proposal=null;offer(text('위치·경로·통제 자료가 변경되어 제안이 만료됐습니다. 현재 위치에서 다시 탐색하세요.','Position, route or closure data changed; this proposal expired. Recalculate from your current position.'),false);return;}
         proposal=null;$('closure-offer').classList.add('hidden');await api.commit(p.data);
     });
-    return {render,invalidate,chooseStop,dismissStopChoice,nextAfterArrival:()=>api.state().completedStop&&matchingPlan()?.pending[0],considerClosure,alternatives,closePreview,arrival:()=>{legError='';continuity?.arrival();}};
+    return {render,refreshOfferText,invalidate,chooseStop,dismissStopChoice,nextAfterArrival:()=>api.state().completedStop&&matchingPlan()?.pending[0],considerClosure,alternatives,closePreview,arrival:()=>{legError='';continuity?.arrival();}};
 }};
