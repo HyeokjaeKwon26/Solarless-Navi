@@ -2,13 +2,13 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.JourneyUpgrades=factory();})(typeof window!=='undefined'?window:globalThis,function(){
     'use strict';
     const modes=['fastest','simple','glareFree','shade'];
-    const budget=value=>[0,2,5,10].includes(Number(value))?Number(value):5;
+    const budget=value=>value!==null&&value!==''&&Number(value)>=0&&Number(value)<=25?Number(value):5;
     function canChoose(base,road,minutes){
         if(!base||!road||road.traffic?.blocked||!Number.isFinite(base.durationSec)||!(base.durationSec>0)||
             !Number.isFinite(road.durationSec)||road.durationSec<base.durationSec||!road.analyzed?.coordinates?.length)return false;
         // One explicitly confirmed near miss, never a new default.
         const cap=budget(minutes)*60;
-        return road.durationSec<=Math.min(base.durationSec*1.35,base.durationSec+Math.min(600,cap+(cap?120:0)))+.001;
+        return road.durationSec<=Math.min(base.durationSec*1.35,base.durationSec+Math.min(Math.max(600,cap),cap+(cap?120:0)))+.001;
     }
     function complexity(route){
         const steps=route?.raw?.legs?.flatMap(l=>l.steps||[])||route?.routeSteps||[];

@@ -50,8 +50,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const ACTIVE_NAVIGATION_SESSION_KEY = 'solarless_active_navigation_session';
     const ACTIVE_NAVIGATION_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
     let currentMode = 'glareFree';
-    let routeBudget = 5, journeyControls = null;
-    try { routeBudget = JourneyUpgrades.budget(localStorage.getItem('solarless_route_budget') ?? 5); } catch {}
+    let budgetSetting='auto',journeyControls=null,undoLeg=null;
+    const detours=DetourPolicy.ledger();
+    try {budgetSetting=DetourPolicy.parse(localStorage.getItem('solarless_route_budget'));}catch{}
+    let routeBudget=DetourPolicy.limit(budgetSetting,0)/60;
+    function tripSeconds(seconds){
+        const trip=window.TripTools?.get();
+        if(!trip?.pending.length||!TripTools.same(trip.current.coords,currentEnd))return seconds;
+        if(remainingItinerary?.plan===JSON.stringify(trip))return seconds+Math.max(0,remainingItinerary.drive||0);
+        // Before a complete preview, estimate only the outstanding driving legs.
+        let prev=trip.current.coords,rest=0;
+        for(const {coords:p} of trip.pending){
+            rest+=RoadGraph.distance([prev.lng,prev.lat],[p.lng,p.lat])/11;
+            prev=p;
+        }
+        return seconds+rest;
+    }
+    const limitFor=seconds=>detours.available(budgetSetting,seconds,tripSeconds(seconds));
+    function rankJourney(data){
+        if(data?.routes?.fastest)routeBudget=limitFor(data.routes.fastest.durationSec)/60;
+        return JourneyUpgrades.apply(data,routeBudget);
+    }
     try {
         const savedMode = localStorage.getItem(SAVED_ROUTE_MODE_KEY);
         if (savedMode && ['glareFree', 'fastest', 'shade', 'simple'].includes(savedMode)) {
@@ -1719,7 +1738,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderTripPlan();
         journeyControls?.render();
         document.getElementById('btn-compare-routes').textContent=ko?'대안 경로 비교':'Compare alternatives';
-        document.getElementById('btn-more-routes').textContent=ko?'대안 경로 더 찾기':'Find more alternatives';
+        document.getElementById('btn-more-routes').textContent=ko?'대안 경로 더 찾기 · 주변 도로 최대 2 MB':'Find more routes · nearby roads up to 2 MB';
         document.getElementById('offline-area-label').textContent=ko?'선택 저장 영역 · APK에 미포함':'Optional saved area · not bundled in APK';
         document.getElementById('offline-simpler-label').textContent=ko?'오프라인에서 회전·연결도로가 적은 경로 선호':'Prefer fewer turns and service roads offline';
         document.getElementById('btn-close-journey-detail').textContent = ko ? '닫기' : 'Close';
@@ -3090,20 +3109,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const retrievedAt = Number(candidateProfile?.weatherRetrievedAt);
         const profile = Number.isFinite(retrievedAt) && at.getTime() >= retrievedAt && at.getTime() - retrievedAt <= 30 * 60 * 1000 ? candidateProfile : null;
         const startIndex = Math.max(0, snap?.segmentIndex || 0);
-        if (ShadowRouter.canReuseGlareSnapshot(old,route,startIndex,at.getTime(),profile,snap?.t||0)) return old.segments;
+        const scale=isLiveNavActive&&selectedRouteObj===route?liveTimeFactor:1;
+        const shifted=old&&Math.abs(scale-(old.pace??1))>.12&&at.getTime()-old.at>=15000;
+        if (!shifted&&ShadowRouter.canReuseGlareSnapshot(old,route,startIndex,at.getTime(),profile,snap?.t||0)) return old.segments;
         // Crossing a 2.5 m shadow edge invalidates only the current cell.
         // Keep the original forecast expiry so frequent movement cannot extend it.
         const here=route.analyzed.segments[startIndex];
-        if(here?.lightSpan && old?.analyzed===route.analyzed && old.forecast===route.remainingForecast &&
+        if(!shifted&&here?.lightSpan && old?.analyzed===route.analyzed && old.forecast===route.remainingForecast &&
             old.profile===profile && startIndex>=old.startIndex && at.getTime()>=old.at && at.getTime()-old.at<60000 &&
             Math.abs(at.getTime()-new Date(old.segments[startIndex]?.passTime).getTime())<60000){
             old.segments[startIndex]=ShadowRouter.refreshGlareSegments([here],0,snap?.t||0,at,profile)[0];
             old.startIndex=startIndex;
             return old.segments;
         }
-        const scale=isLiveNavActive&&selectedRouteObj===route?liveTimeFactor:1;
         const segments = ShadowRouter.refreshGlareSegments(route.analyzed.segments,startIndex,snap?.t || 0,at,profile,scale);
-        route.glareSnapshot = {at:at.getTime(),analyzed:route.analyzed,forecast:route.remainingForecast,startIndex,profile,segments};
+        route.glareSnapshot = {pace:scale,at:at.getTime(),analyzed:route.analyzed,forecast:route.remainingForecast,startIndex,profile,segments};
         return segments;
     }
 
@@ -3421,6 +3441,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         window.addEventListener('solarless:pipmode', event => {
             isPipMode = !!(event && event.detail && event.detail.inPip);
+            document.body.classList.toggle('pip-mode',isPipMode);
+            if(!isPipMode)PipRoute.render(null);
+            else drawMiniRoute();
             syncDrivingView();
             if (map) setTimeout(() => map.invalidateSize({ animate: false }), 80);
             if (isLiveNavActive && targetSnapLat !== null) startVehicleMarkerAnimationLoop();
@@ -3481,6 +3504,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // road/place names are always assigned through textContent above.
         if (icon && iconHtml !== undefined) icon.innerHTML = iconHtml;
         if (hud) hud.classList.toggle('hazard', !!hazard);
+        if(isPipMode)drawMiniRoute();
     }
 
     async function refreshRemainingJourney() {
@@ -3520,7 +3544,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('traffic-status').textContent = PublicTraffic.label(traffic, ko);
             const steps = traffic.coverage > 0 ? traffic.steps : remaining.steps;
             route.remainingForecast = { at: now, progressMeters: snap.progressMeters, startIndex: snap.segmentIndex, startT: snap.t,
-                analyzed, traffic, steps, lookup: ShadowRouter.buildStepTimeLookup(remaining.coordinates, steps, traffic.duration) };
+                analyzed, traffic, steps, lookup: ShadowRouter.buildStepTimeLookup(remaining.coordinates, steps, traffic.duration,false) };
             FieldJournal.trace('add','remaining-forecast',{weather:analyzed.weatherMode,weatherAt:weatherProfile?.weatherRetrievedAt,
                 seconds:forecastDuration,path:FieldJournal.trace('path',route)});
             DriveArchive.record('remaining-forecast', { timestamp: now, sunlitSeconds: analyzed.sunlitTimeSeconds, weather: !!weatherProfile, trafficCoverage: traffic.coverage });
@@ -3901,7 +3925,14 @@ document.addEventListener('DOMContentLoaded', () => {
         map.panTo(map.unproject(target),{animate:false,noMoveStart:true});
     }
 
+    function drawMiniRoute(){
+        const snap=navigationRouteProgress.snap;
+        PipRoute.render({point:[currentSmoothLng,currentSmoothLat],heading:currentSmoothHeading,
+            speed:lastNavigationSpeedKmh,route:isFreeDriveMode?null:selectedRouteObj,
+            valid:!signalUncertain()&&(isFreeDriveMode||!!snap?.isSnapped),index:snap?.segmentIndex??0});
+    }
     function renderVehicleMarker(finalFrame = false) {
+        if(isPipMode){drawMiniRoute();return;}
         if(drivingView?.active()){syncDrivingView();if(drivingView?.active())return;}
         if (!map || currentSmoothLat === null || currentSmoothLng === null) return;
         const now = Date.now();
@@ -4045,8 +4076,10 @@ document.addEventListener('DOMContentLoaded', () => {
             selectedRouteObj._remainingTimeLookupCoordinates !== coords ||
             selectedRouteObj._remainingTimeLookupSteps !== selectedRouteObj.routeSteps ||
             selectedRouteObj._remainingTimeLookupDuration !== selectedRouteObj.durationSec) {
+            // The rolling pace tracker needs smooth progress through a signal. A step
+            // change for predicted red time is not an observed acceleration.
             selectedRouteObj._remainingTimeLookup = ShadowRouter.buildStepTimeLookup(
-                coords, selectedRouteObj.routeSteps, selectedRouteObj.durationSec
+                coords, selectedRouteObj.routeSteps, selectedRouteObj.durationSec,false
             );
             selectedRouteObj._remainingTimeLookupCoordinates = coords;
             selectedRouteObj._remainingTimeLookupSteps = selectedRouteObj.routeSteps;
@@ -4888,12 +4921,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     candidates: routeOptions.nativeCandidates || (routeOptions.moreAlternatives ? null : reusableCandidates),
                     reuseOsrmCache: !routeOptions.moreAlternatives,
                     viaRequestBudget: recovering ? 0 : routeOptions.moreAlternatives ? 4 : 2,
+                    allowCorridor: !!routeOptions.moreAlternatives&&!recovering&&!isPipMode&&!isLiveNavActive&&!isBatterySaverActive,
                     reuseSceneCache: true,
                     // Refine the role the user is actually viewing/driving
                     // before lower-value alternatives. ShadowRouter still
                     // includes the fastest baseline for same-tier comparison.
                     preferredRouteRole: currentMode,
-                    maxExtraSeconds: routeBudget * 60,
+                    detourLimit:limitFor,
                     reviewExtra: !isMidDrive && !isBatterySaverActive,
                     onExcluded: items=>FieldJournal.trace('rejected',items,rerouteRecordId),
                     onRoadPreview: coordinates => {
@@ -4918,7 +4952,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     onProgress: async progress => {
                         if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
                         const progressRequestKey = requestKey;
-                        routeData = JourneyUpgrades.apply(progress, routeBudget);
+                        routeData = rankJourney(progress);
                         routingUnavailable = false;
                         routeData.calculatedAt = Date.now();
                         routeData.requestKey = progressRequestKey;
@@ -5066,7 +5100,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
             const completedRequestKey = requestKey;
-            routeData = JourneyUpgrades.apply(nextRouteData, routeBudget);
+            routeData = rankJourney(nextRouteData);
             routingUnavailable = false;
             routeData.calculatedAt = Date.now();
             routeData.requestKey = completedRequestKey;
@@ -5436,7 +5470,7 @@ document.addEventListener('DOMContentLoaded', () => {
             let chosen=road;
             if(Date.now()-data.calculatedAt>300000){
                 const fresh=await ShadowRouter.fetchAndAnalyzeRoutes(currentStart,currentEnd,new Date(),isTollFreeOnly,
-                    {reuseOsrmCache:false,viaRequestBudget:2,maxExtraSeconds:routeBudget*60,
+                    {reuseOsrmCache:false,viaRequestBudget:2,detourLimit:limitFor,
                         preferredRouteRole:currentMode,disableWeatherRefinement:true,disableLiveSceneFallback:true});
                 if(!valid())return changed;
                 const points=JSON.stringify(road.analyzed.coordinates);
@@ -6576,6 +6610,7 @@ document.addEventListener('DOMContentLoaded', () => {
         journeyControls?.render();
         recenterMapToVehicle();
         const next=journeyControls?.nextAfterArrival();
+        if(!next)detours.reset();
         const arrivalPrompt=next ? (isKo?'경유지에 도착했습니다. 다음 경유지 안내를 선택하세요.':'Arrived at stop. Choose Next stop to continue.') :
             (isKo?'목적지 부근에 도착했습니다. 자유 주행을 계속합니다.':'You have arrived. Continuing in free drive.');
         FieldJournal.trace('add','arrival-prompt',{},{text:arrivalPrompt});
@@ -6609,6 +6644,7 @@ document.addEventListener('DOMContentLoaded', () => {
             journeyControls?.invalidate();
             DriveArchive.record('trip-end', {id:navigationSessionStartedAt,arrived:false});
             FieldJournal.finish('stopped');
+            detours.reset();
             etaLearning.cancel();tripEta=null;
             stopGpsWatch();
             stopQuoteCancel?.();driveBand='road';
@@ -6686,6 +6722,12 @@ document.addEventListener('DOMContentLoaded', () => {
         isLiveNavActive = true;
         updateRoutePreviewStatus();
         isFreeDriveMode = requestedFreeDrive;
+        if(!requestedFreeDrive&&routeData?.routes?.fastest&&selectedRouteObj){
+            const base=routeData.routes.fastest.durationSec;
+            const plan=TripTools.get();
+            const pending=plan&&TripTools.same(plan.current.coords,currentEnd)?plan.pending.length:0;
+            detours.start(DetourPolicy.limit(budgetSetting,tripSeconds(base)),selectedRouteObj.durationSec-base,pending);
+        }
         refreshDrivingFocus();
         if (isFreeDriveMode) NativeNavigation.clear(true);
         setFreeDriveUi(isFreeDriveMode);
@@ -7335,7 +7377,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     journeyControls = JourneyControls.create({
         state: () => ({ route: selectedRouteObj, data: routeData, start: currentStart, end: currentEnd, name: destinationName,
-            mode: currentMode, budget: routeBudget, toll: isTollFreeOnly, live: isLiveNavActive, free: isFreeDriveMode,
+            mode: currentMode, policy:budgetSetting, budget: routeBudget, toll: isTollFreeOnly, live: isLiveNavActive, free: isFreeDriveMode,
             completedStop: isFreeDriveMode && !liveDestinationBackup ? completedStop : null,
             realtime: isRealTimeMode, ready: isCurrentRouteReady(), busy: !!pendingRouteRequestKey || !!routeAbortController || navigationTransitionPending || !!liveDestinationBackup,
             fixAt: lastGpsTimestamp || gpsLastFixAt, accuracy: currentStart?.accuracy, speed: lastNavigationSpeedKmh,
@@ -7352,6 +7394,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     document.getElementById('map-perspective-wrapper').classList.contains('bottom-sheet-open')};
         },
         previewAlternative,
+        availableSeconds:limitFor,
+        timing:(a,b,mode)=>{
+            const check=SunPaths.compare(ShadowRouter.sensitivity(a),ShadowRouter.sensitivity(b),mode);
+            return !check||!check.reversed&&!check.overcast;
+        },
         quote:(r,s,current)=>{
             if(!isRealTimeMode||r.offline||r.traffic?.coverage>0)return etaQuote(r,null);
             if(!current)return etaQuote(r,etaLearning.enabled?etaLearning.estimate(r):null);
@@ -7365,19 +7412,25 @@ document.addEventListener('DOMContentLoaded', () => {
             comparisonRoute:{geometry:{coordinates:remaining.coordinates},distance:s.meters,duration:remaining.duration,
                 legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:!s.congested,viaRequestBudget:s.congested?1:0,queueProbe:s.congested,
             viaTimeoutMs:3000,directTimeoutMs:6500,
-            preferredRouteRole:s.mode,maxExtraSeconds:s.budget*60,startHeading:s.heading}),
+            preferredRouteRole:s.mode,detourLimit:t=>Math.min(limitFor(t),s.budget*60),startHeading:s.heading}),
         preference: async (mode, budget) => {
             if (!JourneyUpgrades.modes.includes(mode)) return;
             localStorage.setItem('solarless_route_budget', String(budget));
             localStorage.setItem(SAVED_ROUTE_MODE_KEY, mode);
-            currentMode = mode; routeBudget = budget; updateModeButtonsHighlight();
+            currentMode=mode;
+            if(budgetSetting!==budget)detours.reset();
+            budgetSetting=budget;
+            routeBudget=DetourPolicy.limit(budget,routeData?.routes?.fastest?.durationSec||0)/60;
+            updateModeButtonsHighlight();
             if (currentStart && currentEnd) await updateRoute(isLiveNavActive, { reason: 'manual-route-change', reuseCachedCandidates: true });
         },
+        nextLeg:arrived=>{undoLeg=detours.remember();if(arrived)detours.next();else detours.next(0);},
+        restoreLeg:()=>undoLeg?.(),
         destination: point => applyDestinationSelection(point.coords, point.name, { reviewed: true, keepTrip: true }),
         openEditor:openTripEditor,nearby:findAlongRoute,
         departureTime:()=>isRealTimeMode?Date.now():getDateFromMinutes(selectedTimeMinutes).getTime(),
         schedule:(p,result)=>{
-            remainingItinerary=p?{plan:JSON.stringify(p),extra:result.seconds-result.legs[0].raw.duration+result.dwell*60,
+            remainingItinerary=p?{plan:JSON.stringify(p),drive:result.seconds-result.legs[0].raw.duration,extra:result.seconds-result.legs[0].raw.duration+result.dwell*60,
                 meters:result.meters-result.legs[0].raw.distance}:null;
             if(selectedRouteObj&&!isLiveNavActive)updateRemainingSummary(selectedRouteObj.durationSec,selectedRouteObj.distanceMeters);
         },
@@ -7389,7 +7442,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stop: () => toggleLiveGpsNavigation(), notice: showApiNotice,
         candidates: (state, signal) => ShadowRouter.fetchAndAnalyzeRoutes(state.start, state.end, new Date(), state.toll,
             { signal, sceneSignal: signal, reuseOsrmCache: false, viaRequestBudget: 4, preferredRouteRole: state.mode,
-                maxExtraSeconds: state.budget * 60,
+                detourLimit:t=>Math.min(limitFor(t),state.budget*60),
                 startHeading: hasValidGpsHeading ? currentHeading : null }),
         commit: (data,choice) => updateRoute(true, { reason: choice?'alternative-accepted':'closure-accepted',
             acceptedId:choice?.id,precomputed: data })

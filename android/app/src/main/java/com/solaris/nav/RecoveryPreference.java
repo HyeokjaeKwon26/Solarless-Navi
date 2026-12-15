@@ -8,7 +8,7 @@ final class RecoveryPreference {
         Collections.sort(routes,(a,b)->Double.compare(a.optJSONObject("rawRoute").optDouble("duration",Double.MAX_VALUE),b.optJSONObject("rawRoute").optDouble("duration",Double.MAX_VALUE)));
         JSONObject base=routes.get(0),chosen=base;String mode=policy==null?"fastest":policy.optString("mode","fastest");
         String reason="fastest";double baseTime=base.getJSONObject("rawRoute").getDouble("duration");
-        double budget=policy==null?0:Math.max(0,Math.min(600,policy.optDouble("budgetSeconds",0)));
+        double budget=policy==null?0:Math.max(0,Math.min(1500,policy.optDouble("budgetSeconds",0)));
         if ("simple".equals(mode)) {
             Comfort baseline = new Comfort(base);
             double bestSaving = 0;

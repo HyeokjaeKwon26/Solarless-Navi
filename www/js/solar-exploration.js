@@ -99,11 +99,11 @@
     // The routing service must confirm the entire street-to-street connection.
     function urban(raw,controls=[],live=false){
         const index=indexRoute(raw);
-        if(!index||index.total<500||index.total>75000||raw.offline||raw.traffic?.blocked)return [];
+        if(!index||index.total<500||raw.offline||raw.traffic?.blocked)return [];
         const {total}=index;
         const stops=controls.filter(h=>['signal','stop','all'].includes(h.kind)&&h.at>50&&h.at<total-40);
         const windows=[];
-        for(let from=live?280:60;from<total-220;from+=220){
+        for(let from=live?280:60;from<total-220;from+=Math.max(220,total/360)){
             const end=Math.min(total-45,from+640),span=end-from;
             const saved=Math.max(0,span-roads.distance(pointAlong(index,from),pointAlong(index,end)));
             let weight=0;

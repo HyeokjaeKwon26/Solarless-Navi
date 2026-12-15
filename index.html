@@ -672,7 +672,7 @@
                                 <label id="route-preference-label" for="route-preference">우선순위</label>
                                 <select id="route-preference"><option value="fastest">최단시간</option><option value="simple">회전·유턴 적게</option><option value="glareFree">역광 회피</option><option value="shade">그늘 우선</option></select>
                                 <label id="route-budget-label" for="route-budget">최단시간 대비 허용 우회</label>
-                                <select id="route-budget"><option value="0">0 min</option><option value="2">2 min</option><option value="5" selected>5 min</option><option value="10">10 min</option></select>
+                                <select id="route-budget"><option value="auto" selected>자동</option><option value="quick">시간 우선</option><option value="solar">햇빛 회피</option><option value="pct10">10%</option><option value="pct15">15%</option><option value="pct20">20%</option><option value="0">0 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option></select>
                                 <small id="route-budget-note"></small>
                                 <small id="route-preference-status" role="status"></small>
                             </section>
@@ -782,12 +782,9 @@
                     <button type="button" id="btn-closure-dismiss" class="nav-btn secondary">나중에</button>
                 </section>
                 <!--
-                    Compact, navigation-only PiP surface. Android PiP keeps the
-                    activity's WebView alive, so this HUD is deliberately kept
-                    separate from the normal destination/header overlays. The
-                    map remains the full background while this row carries the
-                    next maneuver, turn distance and remaining ETA/distance.
+                    PiP uses a local route diagram. Keep the compact guidance text for updates.
                 -->
+                <canvas id="pip-route" aria-hidden="true"></canvas>
                 <div id="pip-mini-hud" class="pip-mini-hud" aria-live="polite">
                     <div class="pip-mini-primary">
                         <span id="pip-mini-icon" class="pip-mini-icon" aria-hidden="true"><i class="fa-solid fa-arrow-up"></i></span>
@@ -1012,6 +1009,9 @@
     <script src="js/journey-policy.js"></script>
     <script src="js/public-traffic.js"></script>
     <script src="js/road-network.js"></script>
+    <script src="js/detour-policy.js"></script>
+    <script src="js/sun-paths.js"></script>
+    <script src="js/pip-route.js"></script>
     <script src="js/solar-exploration.js"></script>
     <script src="js/route-comparison.js"></script>
     <script src="js/departure-window.js"></script>

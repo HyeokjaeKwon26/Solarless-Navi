@@ -317,6 +317,17 @@
                 }
             }
             if(surface&&!input.legacy){
+                // At low sun check plausible eye heights against the same road
+                // elevation. A conflict can only withdraw a positive shade claim.
+                if(sun.altitude<=25&&base.occlusionRatio!=null&&!scene.terrainOnly&&!laneConflict){
+                    const checkEye=base.occlusionRatio===1?2.1:1.1;
+                    if(sideRays<sideBudget&&Math.abs(checkEye-eye)>.05){
+                        sideRays++;
+                        const alt=root.SceneShadow.getSegmentOcclusion([lat,lon],[lat,lon],sun,{...scene,driverEye:checkEye},index,frame);
+                        surface.eyeConflict=alt?.occlusionRatio!==base.occlusionRatio;
+                        if(surface.eyeConflict)laneConflict=true;
+                    }
+                }
                 if(audit.canopy)surface.canopy=audit.canopy;
                 // A sensitivity envelope about the map centreline, never an
                 // inference about the occupied lane. Bound work across all probes.

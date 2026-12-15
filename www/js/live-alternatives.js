@@ -167,15 +167,19 @@
                 };
                 const current=quote(baseline),fastest=quote(data.routes.fastest);
                 const reasons=new Map();
+                const seconds=api.availableSeconds?.(data.routes.fastest.durationSec);
+                const limits=Number.isFinite(seconds)?{...s,budget:Math.min(s.budget,seconds/60)}:s;
                 const best=data.routes.all.filter(r=>{
                     if(seen.has(api.key(r)))reasons.set(r,'already-offered');
                     else if(!api.aligned(r,fresh,base))reasons.set(r,'origin-moved');
+                    else if(['shade','glareFree'].includes(s.mode)&&r.durationSec>baseline.durationSec&&api.timing?.(baseline,r,s.mode)===false)
+                        reasons.set(r,'solar-timing');
                     else if(s.mode==='simple'&&!api.simple(baseline,r))reasons.set(r,'comfort-threshold');
                     return !reasons.has(r);
                 })
                     .map(r=>{
                         const q=quote(r);
-                        return rank(baseline,r,data.routes.fastest,s,api.metrics,{current:current.seconds,alternative:q.seconds,
+                        return rank(baseline,r,data.routes.fastest,limits,api.metrics,{current:current.seconds,alternative:q.seconds,
                             fastest:fastest.seconds,lowCurrent:current.low,highAlternative:q.high,personal:current.personal||q.personal},reasons);
                     }).filter(Boolean)
                     .sort((a,b)=>b.score-a.score||b.saved-a.saved)[0];

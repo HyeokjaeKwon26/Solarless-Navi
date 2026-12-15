@@ -142,7 +142,9 @@
             const turn=(!motorway&&speed>=15&&speed<80)?turnCost(steps[j+1],controlled,activity):0;
             out.controlSec+=delay;out.turnSec+=turn;out.queueSec+=queue;
             elapsed+=seconds+delay+roadSec+turn;
-            return {...step,duration:seconds+delay+roadSec+turn,timingGroup:group,roadDelta:roadSec,controlDelta:delay,turnDelta:turn};
+            const waits=hits.filter(h=>h.seconds>0).map(h=>({at:clip(h.at-start,0,meters),seconds:h.seconds}));
+            if(turn>0)waits.push({at:meters,seconds:turn});
+            return {...step,...(waits.length?{waits}:{}),duration:seconds+delay+roadSec+turn,timingGroup:group,roadDelta:roadSec,controlDelta:delay,turnDelta:turn};
         });
         const total=out.roadSec+out.controlSec+out.turnSec;
         // Extra budget depends on distinct junctions. Closely duplicated heads
@@ -154,6 +156,7 @@
             for(const k of ['roadSec','controlSec','turnSec','queueSec','arterialSec','localSec'])out[k]*=scale;
             timed.forEach((s,i)=>{
                 if(s===steps[i])return;
+                s.waits?.forEach(w=>w.seconds*=scale);
                 s.roadDelta*=scale;s.controlDelta*=scale;s.turnDelta*=scale;
                 s.duration=Number(steps[i].duration)+(s.roadDelta+s.controlDelta+s.turnDelta);
             });

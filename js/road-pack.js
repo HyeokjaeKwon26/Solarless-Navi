@@ -30,12 +30,13 @@
         try{if(trip&&bytes(trip).length<=1048576&&trip.sha256===await digest({bounds:[trip.destination,trip.at,trip.avoidTolls],elements:trip.raw}))journey=trip;}catch{journey=null;}
         if(saved){try{if(bytes(saved).length>MAX_BYTES||saved.sha256&&saved.sha256!==await digest(saved))throw Error('CORRUPT_PACK');graph=RoadGraph.build(saved);catalog=OfflineCatalog.build(saved);pack=saved;}catch(e){status(localized('도로 자료 만료 또는 손상 · 다시 저장하세요','Road pack expired or damaged. Save it again.'));return;}}show();
     }
-    async function download(query,limit,timeout=30000){
-        const run=()=>readDownload(query,limit,timeout);
+    async function download(query,limit,timeout=30000,signal){
+        const run=()=>readDownload(query,limit,timeout,signal);
         return root.ServiceHealth?(await root.ServiceHealth.shared.run('place-area',async()=>({ok:true,data:await run()}))).data:run();
     }
-    async function readDownload(query,limit,timeout){
-        const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(timeout)});
+    async function readDownload(query,limit,timeout,signal){
+        const deadline=AbortSignal.timeout(timeout);
+        const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:signal&&AbortSignal.any?AbortSignal.any([deadline,signal]):deadline});
         if(response.status===429)throw Object.assign(Error('ROAD_PROVIDER_BUSY'),{status:429,retryAfter:response.headers?.get?.('retry-after')});
         if(!response.ok)throw Error('ROAD_DOWNLOAD_FAILED');
         if(Number(response.headers.get('content-length'))>limit)throw Error('ROAD_PACK_TOO_LARGE');
@@ -142,7 +143,33 @@
         await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(next,'journey');tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
         if(token===generation)journey=next;
     }
-    root.RoadPack={init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{const result=await clear(all);if(result!==false)journey=null;return result;},
+    // Two ephemeral windows. No background work, no replacement of the user's offline pack.
+    const windows=[];
+    let lastWindow=-Infinity,windowEpoch=0;
+    async function corridor(center,allowDownload=false,signal){
+        if(!center||!center.every(Number.isFinite)||Math.abs(center[1])>75||Math.abs(center[0])>179.96)return null;
+        const now=Date.now();
+        const covers=g=>g?.pack?.bounds&&center[1]>g.pack.bounds[0]+.001&&center[1]<g.pack.bounds[2]-.001&&
+            center[0]>g.pack.bounds[1]+.001&&center[0]<g.pack.bounds[3]-.001;
+        if(valid()&&covers(graph))return graph;
+        const cached=windows.find(g=>now-g.pack.savedAt<1800000&&now>=g.pack.savedAt&&covers(g));
+        if(cached)return cached;
+        if(!allowDownload||signal?.aborted||now-lastWindow<120000||root.navigator?.connection?.saveData||
+            root.document?.visibilityState==='hidden'||root.document?.body?.classList.contains('battery-saver-active'))return null;
+        lastWindow=now;
+        const token=windowEpoch;
+        const [lng,lat]=center.map(x=>Math.round(x*1000)/1000);
+        const h=.0055,w=h/Math.cos(lat*Math.PI/180),bounds=[lat-h,lng-w,lat+h,lng+w],box=bounds.join(',');
+        const query='[out:json][timeout:5];way[highway]('+box+')->.r;(.r;rel(bw.r)[type~"^restriction"];way[building]('+box+');node[natural=tree]('+box+'););(._;>;);out body;';
+        try{
+            const data=await download(query,2097152,3200,signal);
+            if(token!==windowEpoch||signal?.aborted)return null;
+            const g=root.RoadGraph.build({version:1,savedAt:now,bounds,elements:data.elements});
+            windows.unshift(g);windows.length=Math.min(2,windows.length);
+            return g;
+        }catch{return null;}
+    }
+    root.RoadPack={corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false)journey=null;return result;},
         savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,{...options,graph:valid()?graph:null}),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
         storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:placeBytes+(saved?bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(placeBytes?1:0)+(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
 })(window);

@@ -32,7 +32,9 @@
             if(blocked.has(from)||blocked.has(to)||!nodes.has(from)||!nodes.has(to))return;
             const a=nodes.get(from),b=nodes.get(to),length=distance(a,b);if(length<=0||length>3000)return;
             const parsed=Number.parseFloat(tags.maxspeed),speed=Number.isFinite(parsed)?Math.min(110,Math.max(5,parsed*(String(tags.maxspeed).includes('mph')?1.609344:1))):/motorway|trunk/.test(tags.highway)?70:/primary|secondary/.test(tags.highway)?45:25;
-            const edge={id:edges.length,from,to,way,a,b,length,seconds:length/(speed/3.6),name:tags.name||tags.ref||'',ref:tags.ref||'',toll:tags.toll==='yes',service:tags.highway==='service',heading:bearing(a,b)};
+            const edge={id:edges.length,from,to,way,a,b,length,highway:tags.highway,
+                constrained:!!tags.service||tags.highway==='living_street'||Number.parseFloat(tags.width)<3.5,
+                seconds:length/(speed/3.6),name:tags.name||tags.ref||'',ref:tags.ref||'',toll:tags.toll==='yes',service:tags.highway==='service',heading:bearing(a,b)};
             edge.ramp=/_link$/.test(tags.highway);
             edge.layer=Number.isFinite(Number(tags.layer))?Number(tags.layer):null;edge.bridge=!!tags.bridge&&tags.bridge!=='no';edge.tunnel=!!tags.tunnel&&tags.tunnel!=='no';
             edges.push(edge);if(!adj.has(from))adj.set(from,[]);adj.get(from).push(edge);
@@ -101,7 +103,19 @@
         function conflictingRoad(point,heading,routeDistance){
             const c=nearby(point,heading),best=c[0];return !!(best&&best.distance<=8&&routeDistance>best.distance+15&&c.every(other=>other.edge.way===best.edge.way||other.distance>best.distance+8));
         }
-        return {route,nearby,conflictingRoad,permitted,outgoing:id=>adj.get(id)||[],edges,nodes,pack};
+        function around(point,radius,limit=500){
+            const x=Math.floor(point[0]*1000),y=Math.floor(point[1]*1000),found=new Set();
+            const dx=Math.ceil(radius/Math.max(15,111*Math.cos(point[1]*Math.PI/180))),dy=Math.ceil(radius/111);
+            for(let d=0;d<=Math.max(dx,dy);d++)for(let i=-Math.min(d,dx);i<=Math.min(d,dx);i++)
+                for(let j=-Math.min(d,dy);j<=Math.min(d,dy);j++){
+                    if(Math.max(Math.abs(i),Math.abs(j))!==d)continue;
+                    for(const e of grid.get((x+i)+','+(y+j))||[]){
+                        found.add(e);if(found.size>=limit)return [...found];
+                    }
+                }
+            return [...found];
+        }
+        return {route,nearby,around,snap,conflictingRoad,permitted,outgoing:id=>adj.get(id)||[],edges,nodes,pack};
     }
-    return {build,distance,bearing,projection};
+    return {build,distance,bearing,projection,Heap};
 });

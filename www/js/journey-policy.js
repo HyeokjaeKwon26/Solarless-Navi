@@ -30,6 +30,11 @@
             if (passed >= length) { passed -= length; continue; }
             const ratio = length > 0 ? (length - passed) / length : 0;
             const remainingStep = { ...step, distance: length * ratio, duration: (Number(step.duration) || 0) * ratio };
+            if(step.waits?.length){
+                const delay=step.waits.reduce((t,w)=>t+w.seconds,0);
+                remainingStep.waits=step.waits.filter(w=>w.at>passed).map(w=>({...w,at:w.at-passed}));
+                remainingStep.duration=Math.max(0,step.duration-delay)*ratio+remainingStep.waits.reduce((t,w)=>t+w.seconds,0);
+            }
             // A passed closure in the first partial step must not be evaluated
             // as still ahead. Preserve the remaining step's geometry as well.
             if (passed > 0 && step.geometry?.coordinates?.length > 1) {

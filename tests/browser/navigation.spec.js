@@ -2682,7 +2682,22 @@ test('satellite guidance uses a single bounded raster source and keeps route, po
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:true}})));
     await expect(page.locator('#driving-map canvas')).toHaveCount(0);
     await expect(page.locator('#map-attribution-text')).not.toContainText('Esri');
+    await expect(page.locator('#pip-route')).toBeVisible();
+    await expect(page.locator('#map-attribution')).toBeHidden();
+    await expect(page.locator('#map-credit-toggle')).toBeHidden();
+    await expect.poll(()=>page.evaluate(()=>{
+        const c=document.getElementById('pip-route'),ctx=c.getContext('2d');
+        const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+        let white=0,cyan=0;
+        for(let i=0;i<pixels.length;i+=4){
+            if(pixels[i]>230&&pixels[i+1]>230&&pixels[i+2]>230)white++;
+            if(pixels[i]<90&&pixels[i+1]>180&&pixels[i+2]>245)cyan++;
+        }
+        return white>8&&cyan>8;
+    })).toBe(true);
     await page.evaluate(()=>window.dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:false}})));
+    await expect(page.locator('#pip-route')).toBeHidden();
+    await expect(page.locator('#map-attribution')).toBeVisible();
     await expectPhoto(page);
     await page.locator('#btn-toggle-battery-saver').click();
     await expect(page.locator('#driving-map canvas')).toHaveCount(0);
@@ -3660,14 +3675,16 @@ test('Korean glare review switches between real Chicago itineraries without chan
     expect(times[1][2]-times[0][2]).toBeLessThanOrEqual(120);
     await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
     await expect(page.locator('#route-compare-summary')).toContainText('+1분 49초');
-    await expect(page.locator('#compare-details')).toContainText('강한 역광 예상 8분 52초 → 1분 38초 (−7분 14초)');
-    await expect(page.locator('#compare-details')).toContainText('최장 연속 역광 3분 35초 → 1분 5초 (−2분 30초)');
-    await expect(page.locator('#glare-total')).toContainText('1분 38초 · −7분 14초');
-    await expect(page.locator('#glare-longest')).toContainText('1분 5초');
+    // Turn delays now accrue at their actual junctions, not across the whole approach.
+    await expect(page.locator('#compare-details')).toContainText('두 경우 모두 역광 감소');
+    await expect(page.locator('#compare-details')).toContainText('강한 역광 예상 9분 → 1분 36초 (−7분 24초)');
+    await expect(page.locator('#compare-details')).toContainText('최장 연속 역광 3분 35초 → 1분 3초 (−2분 32초)');
+    await expect(page.locator('#glare-total')).toContainText('1분 36초 · −7분 24초');
+    await expect(page.locator('#glare-longest')).toContainText('1분 3초');
     await page.screenshot({path:test.info().outputPath('chicago-detour-ko.png')});
     const fastest=await page.locator('#route-compare-select option').filter({hasText:'최단시간'}).getAttribute('value');
     await page.locator('#compare-cards button[value="'+fastest+'"]').click();
-    await expect(page.locator('#glare-total')).toContainText('8분 52초');
+    await expect(page.locator('#glare-total')).toContainText('9분');
     await expect(page.locator('#glare-longest')).toContainText('3분 35초');
     await page.locator('#glare-longest').click();
     await expect(page.locator('#glare-position')).toContainText('눈부심 가능');

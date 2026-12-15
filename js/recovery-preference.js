@@ -35,7 +35,7 @@
             }
         }
         return {schema:2,mode:['fastest','simple','glareFree','shade'].includes(mode)?mode:'fastest',
-            budgetSeconds:Math.max(0,Math.min(600,Number(budget)*60||0)),createdAt:analysisAt,segments};
+            budgetSeconds:Math.max(0,Math.min(1500,Number(budget)*60||0)),createdAt:analysisAt,segments};
     }
     return {snapshot};
 });

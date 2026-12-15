@@ -25,6 +25,9 @@
         if(mode==='simple')return root.JourneyUpgrades?.comfort(base,r,budget)?.eligible?'lower-comfort-rank':'comfort-threshold';
         if(trade?.detourRatio>1.35)return 'detour-ratio';
         if(roles?.includes(r))return recovery?'recovery-preference':'lower-benefit-rank';
+        const timing=mode==='glareFree'?trade?.timingGlare:trade?.timingShade;
+        if(timing?.overcast)return 'weak-direct-sun';
+        if(timing?.reversed)return 'solar-timing';
         if(mode==='glareFree'){
             if(trade?.continuousGlareSecondsSaved<-.5||trade?.strongGlareSecondsSaved<-.5)return 'worse-strong-glare';
             if(trade?.glareBurdenSaved<=0)return 'no-glare-reduction';
@@ -99,7 +102,7 @@
                 const t=r.timeBreakdown||{};
                 const comparable=!data.comparisonIds||data.comparisonIds.includes(r.id);
                 const q=quote?.(r);
-                return {path:path(r),urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
+                return {path:path(r),solarCorridor:!!r.raw?.solarCorridor,timingGlare:trade?.timingGlare,timingShade:trade?.timingShade,urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
                     personalizedSec:num(q?.seconds),lowSec:num(q?.low),highSec:num(q?.high),
                     roadSec:num(t.roadSec),turnSec:num(t.turnSec),queueSec:num(t.queueSec),signals:t.signals,localSec:num(t.localSec),arterialSec:num(t.arterialSec),controlSec:num(r.controlSeconds),learnedStops:t.learnedStops||0,
                     traffic:num(r.traffic?.coverage),weather:r.analyzed?.weatherMode,weatherAt:r.analyzed?.weatherRetrievedAt,

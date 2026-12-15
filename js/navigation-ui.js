@@ -215,6 +215,10 @@ window.NaviUI = (() => {
         const same=base && DriveExperience.same(route,base);
         let why='';
         if (data?.enrichmentPending) why=t('기상·차폐 분석 중','Checking weather and shade');
+        else if(same&&['glareFree','shade'].includes(mode)&&ShadowRouter.sensitivity?.(route)?.overcast)
+            why=t('직사광이 약해 최단시간 경로 유지','Weak direct sun · keeping fastest route');
+        else if(!same&&mode==='shade'&&route.tradeoff?.sunlitTimeReductionSec>0)
+            why=t('직사광 예상 시간 −','Direct sun −')+elapsed(route.tradeoff.sunlitTimeReductionSec);
         else if(mode==='glareFree' && same) why=RoutePresentation.fallbackText(
             ShadowRouter.glareAlternativeReason(data.routes,base,budget), I18n.getLanguage());
         else if(gained!==null && Math.abs(gained)>=1) why=t('최단시간 대비 ','vs fastest ')+(gained>0?'−':'+')+elapsed(Math.abs(gained));

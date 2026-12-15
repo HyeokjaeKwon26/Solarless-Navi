@@ -521,3 +521,13 @@ body.live-driving #route-summary-box[data-totals] :is(#sum-duration,#sum-dist,#s
     body:not(.pip-mode) .app-header .logo-text {min-width:0}
     body:not(.pip-mode) .app-header .logo-text h1 {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 }
+
+/* The mini view is a locally drawn maneuver diagram. The credited full map
+   stays intact behind it, ready to restore on exit. */
+#pip-route {display:none}
+body.pip-mode #map,body.pip-mode #driving-map,body.pip-mode #map-bottom-overlay-stack,
+body.pip-mode #map-attribution,body.pip-mode #map-credit-toggle {visibility:hidden!important}
+body.pip-mode #pip-route {display:block;position:absolute;inset:0;width:100%;height:100%;z-index:2250;background:#102335;pointer-events:none}
+#sidebar-panel #route-budget-choices {grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+#sidebar-panel #route-budget-choices button {grid-column:span 3;font-size:14px;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#sidebar-panel #route-budget-choices button:nth-child(-n+6){grid-column:span 4}

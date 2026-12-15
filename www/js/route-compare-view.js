@@ -96,9 +96,10 @@
         }
         function render() {
             const {baseline,groups,detourMinutes}=planner.context();
+            const capLabel=duration(detourMinutes*60);
             const deadline=clock(baseline.analyzed.startTimestamp,baseline.durationSec+allowance*60);
-            el('plan-deadline').textContent=t(deadline+'까지 도착 · 대기와 우회 포함 · 주행 우회 최대 '+detourMinutes+'분',
-                'Arrive by '+deadline+' including wait · Driving detour up to '+detourMinutes+' min');
+            el('plan-deadline').textContent=t(deadline+'까지 도착 · 대기와 우회 포함 · 주행 우회 최대 '+capLabel,
+                'Arrive by '+deadline+' including wait · Driving detour up to '+capLabel);
             if (!finished) return;
             list.replaceChildren();
             const plan=root.DepartureWindow.choices(entries,allowance);
@@ -625,6 +626,14 @@
             }
             const ease = root.JourneyUpgrades.complexity(route);
             const details = [];
+            const test=root.ShadowRouter?.sensitivity?.(route);
+            if(test){
+                const evidence=test.overcast?t('예보상 직사광 약함','Weak direct sun forecast'):test.weather?t('기상 예보 반영','Forecast available'):t('기상 자료 제한','Limited weather data');
+                details.push(evidence+' · '+t('차폐 불확실 ','Uncertain shade ')+Math.round(test.uncertain*100)+'%');
+                const paired=route.tradeoff?.timingGlare;
+                if(paired) details.push(t('통과 시각 ±','Passage ±')+duration(test.shiftSec)+' · '+
+                    (paired.stable?t('두 경우 모두 역광 감소','Less glare in both scenarios'):t('역광 감소 불확실','Glare benefit uncertain')));
+            }
             if (personal) {
                 const etaLabel=q=>duration(q.seconds)+(q.personal?t(' (내 기록)',' (personal)'):t(' (기본)',' (model)'));
                 details.push(t('예상 주행시간 ','Estimated drive ')+etaLabel(baselineEta)+' → '+etaLabel(selectedEta));

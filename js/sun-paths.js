@@ -1,0 +1,231 @@
+/* Search only. A local label can propose a corridor but never supplies guidance. */
+(function(root,factory){
+    if(typeof module==='object'&&module.exports)module.exports=factory(require('./road-network.js'));
+    else root.SunPaths=factory(root.RoadGraph);
+})(typeof window==='undefined'?globalThis:window,function(roads){
+    'use strict';
+    const {distance,projection,Heap}=roads;
+    const inside=(p,b)=>!b||p[1]>=b[0]&&p[0]>=b[1]&&p[1]<=b[2]&&p[0]<=b[3];
+    const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    const bounds=v=>Math.min(1,Math.max(0,Number(v)||0));
+    const keys=['time','glare','direct','longest','difficulty','run'];
+    const covers=(a,b)=>keys.every(k=>a[k]<=b[k]+1e-6);
+    const dominates=(a,b)=>covers(a,b)&&!covers(b,a);
+    const strength=(l,mode)=>l.time+.8*l.difficulty+(mode==='shade'?l.direct*1.7:l.glare*2+l.longest*.7);
+    function search(graph,start,end,score,opt={}){
+        const {heading,tollFree,mode='glareFree',maxSeconds=Infinity}=opt;
+        let starts,ends;
+        try{starts=graph.snap(start,heading,tollFree);ends=graph.snap(end,undefined,tollFree);}catch{return [];}
+        const finish=new Map(ends.map(p=>[p.edge.id,p.t])),deck=new Heap(),labels=new Map(),results=[];
+        const ok=e=>!e.service&&!(tollFree&&e.toll)&&inside(e.a,graph.pack.bounds)&&inside(e.b,graph.pack.bounds);
+        function visit(prev,e,a,b,goal){
+            if(!ok(e)||b<a)return;
+            const angle=prev?Math.abs((e.heading-prev.edge.heading+540)%360-180):0;
+            const turn=angle>40,travel=(b-a)*e.seconds,elapsed=prev?.time||0;
+            const time=elapsed+travel+(turn?3:0);
+            if(time>maxSeconds)return;
+            const light=travel>0&&!e.tunnel?score(e,elapsed+travel/2,mix(e.a,e.b,(a+b)/2)):{};
+            const risk=bounds(light.glare),run=risk>.45?(prev?.run||0)+travel:0;
+            const l={prev,edge:e,a,b,time,run,longest:Math.max(prev?.longest||0,run),
+                glare:(prev?.glare||0)+risk*travel,direct:(prev?.direct||0)+bounds(light.direct)*travel,
+                difficulty:(prev?.difficulty||0)+(turn?3:0)+(e.constrained?travel*.25:0)};
+            const bucket=goal?results:labels.get(e.id)||[];
+            if(bucket.some(other=>covers(other,l)))return;
+            for(let i=bucket.length-1;i>=0;i--)if(dominates(l,bucket[i]))bucket.splice(i,1);
+            bucket.push(l);
+            if(bucket.length>6){
+                // Keep the quickest arrival even when the solar objective is expensive.
+                const quickest=bucket.reduce((a,b)=>a.time<b.time?a:b);
+                bucket.sort((a,b)=>strength(a,mode)-strength(b,mode));
+                bucket.splice(bucket.at(-1)===quickest?-2:-1,1);
+            }
+            if(goal||!bucket.includes(l))return;
+            labels.set(e.id,bucket);
+            l.cost=strength(l,mode)+distance(e.b,end)/31;
+            deck.push(l);
+        }
+        function step(prev,e,t){
+            if(finish.has(e.id))visit(prev,e,t,finish.get(e.id),true);
+            visit(prev,e,t,1,false);
+        }
+        for(const s of starts)step(null,s.edge,s.t);
+        for(let n=0;n<3500&&deck.items.length;n++){
+            const p=deck.pop();
+            if(!labels.get(p.edge.id)?.includes(p))continue;
+            for(const e of graph.outgoing(p.edge.to)){
+                if(!graph.permitted(p.edge,e))continue;
+                let ancestor=p;
+                while(ancestor&&ancestor.edge.from!==e.to)ancestor=ancestor.prev;
+                if(!ancestor)step(p,e,0);
+            }
+        }
+        return results.sort((a,b)=>strength(a,mode)-strength(b,mode)).map(label=>{
+            const points=[];let it=label;
+            while(it){points.push(mix(it.edge.a,it.edge.b,it.b));if(!it.prev)points.push(mix(it.edge.a,it.edge.b,it.a));it=it.prev;}
+            const {time,glare,direct,longest,difficulty}=label;
+            return {time,glare,direct,longest,difficulty,points:points.reverse()};
+        });
+    }
+    function windows(segments,mode){
+        let meters=0,run=null;const list=[];
+        for(const s of segments||[]){
+            const m=s.distanceMeters??s.distance??(s.p1&&s.p2?distance([s.p1[1],s.p1[0]],[s.p2[1],s.p2[0]]):0);
+            if(!(m>0))continue;
+            const weight=mode==='shade'?(s.confirmedShade?0:bounds(s.directSolarExposure)):bounds(s.glareRisk);
+            if(weight>(mode==='shade'?.1:.45)&&s.segmentDurationSec>0&&!(s.irradiance?.dni<80)){
+                if(!run||meters-run.start>=750||meters-run.end>50){run={start:meters,score:0,seconds:0};list.push(run);}
+                run.end=meters+m;run.seconds+=s.segmentDurationSec;run.score+=s.segmentDurationSec*weight;
+            }
+            meters+=m;
+        }
+        return list.filter(r=>r.seconds>=12).sort((a,b)=>b.score-a.score).slice(0,3)
+            .map(r=>({start:r.start/meters,end:r.end/meters,score:r.score}));
+    }
+    function section(coords,interval){
+        if(!coords?.length)return null;
+        let d=0;
+        const dist=coords.map((p,i)=>i?d+=distance(coords[i-1],p):0);
+        const hot=d*(interval?(interval.start+interval.end)/2:.5);
+        const i=dist.findIndex(x=>x>=hot);
+        const center=i<=0?coords[0]:mix(coords[i-1],coords[i],(hot-dist[i-1])/(dist[i]-dist[i-1]||1));
+        return {dist,d,hot,center};
+    }
+    function clearance(p,line){
+        let m=Infinity;
+        for(let i=1;i<line.length;i++)m=Math.min(m,projection(p,line[i-1],line[i]).distance);
+        return m;
+    }
+    function probes(graph,raw,score,opt={}){
+        const coords=raw?.geometry?.coordinates;
+        if(!graph?.snap||!coords?.length||raw.offline)return [];
+        const {dist,d,hot}=section(coords,opt.interval);
+        const b=graph.pack.bounds;
+        let i=dist.findIndex(v=>v>=hot);
+        if(i<0||!inside(coords[i],b))return [];
+        let j=i;
+        while(i>0&&hot-dist[i-1]<1500&&inside(coords[i-1],b))i--;
+        while(j+1<coords.length&&dist[j+1]-hot<1500&&inside(coords[j+1],b))j++;
+        if(dist[j]-dist[i]<180||j-i>650)return [];
+        const span=coords.slice(i,j+1),seconds=(raw.duration||d/10)/d,offset=seconds*dist[i];
+        const labels=search(graph,coords[i],coords[j],(e,t,p)=>score(e,t+offset,p),
+            {...opt,heading:i>0?roads.bearing(coords[i],coords[i+1]):opt.heading,
+                maxSeconds:Math.max((dist[j]-dist[i])/6,seconds*(dist[j]-dist[i]))+Math.min(300,opt.extra??300)});
+        const out=[];
+        for(const l of labels){
+            const path=l.points;
+            if(path.length>300)continue;
+            const samples=path.slice(1).map((p,k)=>mix(path[k],p,.5));
+            const rank=samples.map((p,k)=>({p,k,d:clearance(p,span)})).filter(a=>a.d>32).sort((a,b)=>b.d-a.d);
+            const a=rank[0];
+            if(!a||out.some(v=>distance([v.lng,v.lat],a.p)<60))continue;
+            const other=rank.find(z=>distance(z.p,a.p)>130);
+            const [first,last]=other&&other.k<a.k?[other,a]:[a,other];
+            const audit=samples.filter((_,k)=>k%Math.max(1,Math.ceil(samples.length/16))===0||k===first.k||k===last?.k);
+            out.push({lng:first.p[0],lat:first.p[1],rejoin:last?{point:last.p}:null,sunPath:audit,connectedRoad:true});
+            if(out.length===2)break;
+        }
+        return out;
+    }
+    function verify(route,probe,waypoints){
+        const line=route?.geometry?.coordinates;
+        const n=probe.rejoin?2:1;
+        if(!line?.length||!probe.sunPath?.length||waypoints?.length!==n+2||route.legs?.length!==n+1)return false;
+        for(let i=1;i<=n;i++){
+            const match=waypoints[i],target=i===1?[probe.lng,probe.lat]:probe.rejoin.point;
+            if(!Number.isFinite(match?.distance)||match.distance<0||match.distance>25||
+                !Array.isArray(match.location)||match.location.length!==2||!match.location.every(Number.isFinite)||
+                distance(match.location,target)>25)return false;
+        }
+        if(route.legs.some(l=>!l.steps?.length||l.steps.some(s=>s.maneuver?.modifier==='uturn'||
+            ['private','no','customers','destination','delivery'].includes(s.access||s.tags?.access)||
+            ['parking_aisle','driveway','alley'].includes(s.service||s.tags?.service)||
+            s.intersections?.some(i=>i.classes?.includes('restricted')))))return false;
+        let at=1,t=0;
+        for(const p of probe.sunPath){
+            for(;at<line.length;at++,t=0){
+                const r=projection(p,line[at-1],line[at]);
+                if(r.distance<=26&&r.t>=t-.001){t=r.t;break;}
+            }
+            if(at>=line.length)return false;
+        }
+        return true;
+    }
+    // Search priors only. Unmeasured building heights, tree canopy and missing
+    // features cannot substantiate a saving on the final comparison card.
+    function obstacles(graph,date){
+        const cells=new Map(),rad=Math.PI/180;
+        for(const feature of graph?.pack?.elements||[]){
+            const t=feature.tags,tree=t?.natural==='tree'&&feature.type==='node';
+            if(!tree&&(!t?.building||t.building==='no'||feature.type!=='way'||feature.nodes?.length<4))continue;
+            const pts=tree?[[feature.lon,feature.lat]]:(feature.nodes||[]).map(i=>graph.nodes.get(i));
+            if(!pts.length||pts.some(p=>!p)||pts.length>180)continue;
+            const height=Number(t.height)||Number(t['building:levels'])*3;
+            const h=Math.min(80,height>0?height:tree?7:6);
+            const target={pts,h,tree,weight:tree?.35:height>0?.85:.5};
+            for(const key of new Set(pts.map(p=>Math.floor(p[0]*1000)+','+Math.floor(p[1]*1000)))){
+                if(!cells.has(key))cells.set(key,[]);
+                cells.get(key).push(target);
+            }
+        }
+        return (p,sun)=>{
+            if(!cells.size||!(sun.altitude>0&&sun.altitude<85))return 0;
+            const angle=sun.azimuth*rad,s=Math.sin(angle),c=Math.cos(angle),slope=Math.tan(sun.altitude*rad);
+            const x=Math.floor(p[0]*1000),y=Math.floor(p[1]*1000),scale=111195*Math.cos(p[1]*rad);
+            let best=0;
+            const leaf=((date.getUTCMonth()>=4&&date.getUTCMonth()<=9)===(p[1]>=0))||Math.abs(p[1])<24;
+            for(let i=x-1;i<=x+1;i++)for(let j=y-1;j<=y+1;j++){
+                for(const item of cells.get(i+','+j)||[]){
+                    if(item.weight<=best)continue;
+                    let prev;
+                    for(const point of item.pts){
+                        const dx=(point[0]-p[0])*scale,dy=(point[1]-p[1])*111195;
+                        const f=dx*s+dy*c,l=dx*c-dy*s;
+                        let d=Infinity;
+                        if(item.tree&&leaf&&Math.abs(l)<3)d=f;
+                        if(prev&&prev.l*l<=0&&l!==prev.l)d=prev.f+(f-prev.f)*prev.l/(prev.l-l);
+                        if(d>0&&d<95&&d*slope+2.1<item.h){best=item.weight;break;}
+                        prev={f,l};
+                    }
+                }
+            }
+            return best;
+        };
+    }
+    // Paired scenarios, not statistical intervals. Equal time slices give
+    // queues and long approaches their fair share of the sampled exposure.
+    function sensitivity(analysis,estimate){
+        const segments=analysis?.segments;
+        if(!segments?.length)return null;
+        const total=segments.reduce((t,s)=>t+Math.max(0,s.segmentDurationSec||0),0);
+        if(!(total>0))return null;
+        const n=Math.min(48,segments.length),size=total/n;
+        const early=[0,0],late=[0,0];
+        let seen=0,cloud=0,uncertain=0,forecast=0,i=0,until=segments[0].segmentDurationSec||0;
+        for(let k=0;k<n;k++){
+            const t=(k+.5)*size;
+            while(i+1<segments.length&&t>until)until+=segments[++i].segmentDurationSec||0;
+            const s=segments[i];
+            if(!s.p1||!Number.isFinite(+new Date(s.passTime))||!Number.isFinite(s.heading))return null;
+            seen++;
+            if(s.weather&&Number.isFinite(s.irradiance?.dni)){
+                forecast++;if(s.irradiance.dni<80)cloud++;
+            }
+            if(s.occlusionRatio==null||s.shadeState==='uncertain')uncertain++;
+            for(const sign of [-1,1]){
+                const shift=sign*Math.min(600,.15*t),light=estimate(s,shift);
+                if(!light)return null;
+                const pair=sign===1?late:early;
+                pair[0]+=bounds(light.glare)*size;pair[1]+=bounds(light.direct)*size;
+            }
+        }
+        return {early,late,shiftSec:Math.round(Math.min(600,.15*total)),overcast:cloud===seen,
+            weather:forecast===seen,uncertain:uncertain/seen};
+    }
+    function compare(a,b,key){
+        if(!a||!b)return null;
+        const i=key==='shade'?1:0;
+        const diff=['early','late'].map(s=>a[s][i]-b[s][i]);
+        return {reversed:Math.max(...diff)<-10,stable:Math.min(...diff)>0,overcast:a.overcast&&b.overcast};
+    }
+    return {search,windows,probes,verify,dominates,section,obstacles,sensitivity,compare};
+});
