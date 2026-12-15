@@ -59,14 +59,17 @@ function decode(data){
 function guidanceLog(trace){
     if(!trace)return undefined;
     const {events}=trace;
-    const changes=events.filter(e=>['map','selected','candidates','route-match','offer-accepted','application','queue','remaining-forecast'].includes(e.kind)||e.kind.startsWith('reroute-'));
+    const changes=events.filter(e=>['map','selected','candidates','route-match','offer-search','offer-skipped','offer-accepted','offer-decision','offer-outcome','application','queue','remaining-forecast'].includes(e.kind)||e.kind.startsWith('reroute-'));
     const playback=events.filter(e=>e.kind==='voice');
     const counts={};
     for(const v of playback){
         const key=v.source+'/'+v.status;
         counts[key]=(counts[key]||0)+1;
     }
-    return {events:events.length,paths:trace.paths,partial:events.filter(e=>e.kind==='path'&&e.partial).length,
+    const measured=changes.filter(e=>e.kind==='offer-outcome'&&Number.isFinite(e.errorSec));
+    return {events:events.length,paths:trace.paths,
+        liveOffers:{searches:changes.filter(e=>e.kind==='offer-search').length,accepted:changes.filter(e=>e.kind==='offer-accepted').length,
+            measured:measured.length,meanAbsoluteErrorSec:measured.length?Math.round(measured.reduce((n,e)=>n+Math.abs(e.errorSec),0)/measured.length):null},partial:events.filter(e=>e.kind==='path'&&e.partial).length,
         dropped:trace.dropped,errors:trace.errors,playback:counts,
         decisions:changes.map(({detail,...event})=>event),
         voices:playback.map(({detail,...event})=>event)};

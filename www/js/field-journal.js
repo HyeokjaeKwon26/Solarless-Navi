@@ -191,6 +191,7 @@
     function finish(reason){
         const s=active;
         if(!s)return;
+        trace('finishOffers',reason,Date.now());
         detach(s);
         active=null;
         s.terrain?.stop();

@@ -41,6 +41,8 @@
         if(/^(음소거|안내 음소거|mute|mute guidance|unmute|음소거 해제)$/.test(q))return {type:'mute',value:!q.includes('해제')&&q!=='unmute'};
         if(/^(내 위치|재중앙|현재 위치|recenter|my location)$/.test(q))return {type:'recenter'};
         if(/^(도착 시간|도착 예정 시간|언제 도착해|eta|arrival time)$/.test(q))return {type:'eta'};
+        if(/^(?:(?:새 ?경로로? |경로 )?(?:변경|바꿔)(?: ?해)?(?: ?줘)?|switch(?: to (?:the )?(?:new|alternate|alternative))?(?: route)?|take (?:the )?(?:new|alternate|alternative) route)$/.test(q))return {type:'offer',action:'switch'};
+        if(/^(그대로 ?가(?:자)?|(?:현재 ?경로 )?유지(?:해 ?줘)?|stay on (?:this|the current) route|keep (?:this|the current) route|stay|keep)$/.test(q))return {type:'offer',action:'keep'};
         if(/^(우회 취소|경유 취소|cancel detour|keep route)$/.test(q))return {type:'cancel'};
         if(/^(다음 )?(경유지|목적지) ?(건너뛰기|건너뛰어|건너뛰어 줘|건너뛰어줘)$|^skip (the )?(next |this )?stop$/.test(q))return {type:'skip'};
         if(/^(안내 ?다시( 해줘| 해 줘| 말해줘| 말해 줘| 듣기)?|다시 말해줘|repeat( directions| guidance| that)?)$/.test(q))return {type:'repeat'};

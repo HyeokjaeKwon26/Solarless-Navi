@@ -1979,22 +1979,23 @@ window.ShadowRouter = (function () {
             // for displaying or starting the verified direct route.
             const fastestRaw = rawCandidates.filter(r=>!r.traffic?.blocked&&tollAllowed(r)).sort((a,b)=>projectedTime(a)-projectedTime(b))[0]||rawCandidates[0];
             let segments = initialByGeometry.get(fastestRaw?.geometry?.coordinates)?.analyzed?.segments;
-            const liveProbe=!!(options.comparisonRoute&&options.queueProbe);
+            const solarProbe=!!(options.comparisonRoute&&options.solarProbe&&!options.queueProbe);
+            const liveProbe=!!(options.comparisonRoute&&(solarProbe||options.queueProbe));
             const canExplore = fastestRaw && !fastestRaw.offline && (!options.comparisonRoute||liveProbe) &&
                 options.viaRequestBudget !== 0 && !window.document?.body?.classList.contains('battery-saver-active');
             // Background refreshes have no preview callback. Reuse the analysis
             // in the ordinary candidate pass instead of sampling a second time.
-            if (!segments && canExplore && !liveProbe && ['glareFree','shade'].includes(options.preferredRouteRole) && window.SolarExploration?.junctions) {
+            if (!segments && canExplore && (!liveProbe||solarProbe) && ['glareFree','shade'].includes(options.preferredRouteRole) && window.SolarExploration?.junctions) {
                 const preview = await analyzeRawRoute(fastestRaw, 0, dateObj, timeOfDayAdjustment, options.signal,null,cachedWeather([fastestRaw]));
                 initialByGeometry.set(fastestRaw.geometry.coordinates, preview);
                 segments = preview.analyzed.segments;
             }
             const mode=options.preferredRouteRole;
             const solarMode=['shade','glareFree'].includes(mode);
-            const hotspots=canExplore&&solarMode&&!liveProbe ? window.SunPaths?.windows(segments,mode)||[] : [];
+            const hotspots=canExplore&&solarMode&&(!liveProbe||solarProbe) ? window.SunPaths?.windows(segments,mode)||[] : [];
             const interval = hotspots[0] || (mode==='glareFree' ? glareInterval(segments) : null);
             const exploreJunctions = canExplore && interval;
-            const junctions = exploreJunctions && !liveProbe ? (hotspots.length?hotspots:[interval]).flatMap(w=>
+            const junctions = exploreJunctions && (!liveProbe||solarProbe) ? (hotspots.length?hotspots:[interval]).flatMap(w=>
                 (window.SolarExploration?.junctions?.(fastestRaw,w)||[]).slice(0,1)) : [];
             const streets=canExplore?(window.SolarExploration?.urban?.(fastestRaw,
                 costCache.get(fastestRaw)?.controls||window.RoadControls?.match?.(fastestRaw.geometry.coordinates)||[],liveProbe)||[]):[];
@@ -2044,7 +2045,7 @@ window.ShadowRouter = (function () {
             const directDistinct = rawCandidates.filter((route, index) => rawCandidates.slice(0, index).every(previous => !areRoutesGeometricallySimilar(previous, route))).length;
             const requestedBudget = options.viaRequestBudget === undefined ? 2 : Number(options.viaRequestBudget);
             const solarExploration = options.preferredRouteRole === 'shade' || options.preferredRouteRole === 'glareFree';
-            const viaBudget = liveProbe ? Math.min(1,streets.length,requestedBudget) :
+            const viaBudget = liveProbe ? Math.min(1,streets.length+junctions.length,requestedBudget) :
                 directDistinct >= 3 && !solarExploration && !streets.length && requestedBudget <= 2 ? 0
                 : (Number.isFinite(requestedBudget) ? Math.min(4, Math.max(0, Math.floor(requestedBudget))) : 0);
             if (viaBudget === 0) {

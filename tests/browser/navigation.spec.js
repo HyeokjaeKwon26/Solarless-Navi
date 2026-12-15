@@ -2995,8 +2995,10 @@ test('tilted junction camera fits consecutive turns and changes geometry colors 
             expect(boxes[0].right).toBeLessThan(boxes[1].left);
             for(const rect of boxes){expect(rect.top).toBeGreaterThanOrEqual(44);expect(rect.bottom).toBeLessThanOrEqual(size.height);}
             const credit=await page.locator('#map-attribution').boundingBox();
-            expect(credit.x+credit.width).toBeLessThan(boxes[1].left);
-            expect(credit.y).toBeGreaterThan(boxes[0].bottom);
+            if(credit){
+                expect(credit.x+credit.width).toBeLessThan(boxes[1].left);
+                expect(credit.y).toBeGreaterThan(boxes[0].bottom);
+            }else await expect(page.locator('#map-credit-required')).toBeHidden();
             await expect.poll(()=>page.evaluate(()=>document.querySelector('.driving-vehicle').getBoundingClientRect().bottom-document.getElementById('route-summary-box').getBoundingClientRect().top)).toBeLessThan(0);
         }
         await page.screenshot({path:test.info().outputPath(`tilted-junction-${size.width}.png`)});
@@ -3946,7 +3948,7 @@ test('cold compass changes in 3D rebuild the 2D canvas and separate the sign fro
     expect(state.errors).toEqual([]);
 });
 
-test('live alternative compares the remaining leg, overlays both renderers and commits only on Switch',async({page})=>{
+for(const input of ['button','voice'])test('live alternative compares the remaining leg, overlays both renderers and commits only on Switch via '+input,async({page})=>{
     test.setTimeout(60000);
     const state=await fixtures(page,{pitched:true});await captureDrivingMap(page);await captureJourneyControls(page);
     await page.route('**/js/live-alternatives.js',async route=>{
@@ -3995,14 +3997,24 @@ test('live alternative compares the remaining leg, overlays both renderers and c
     await expect(page.locator('#alternative-gain')).toContainText('faster');
     await expect(page.locator('#alternative-context')).toContainText('Personal ETA');
     await expect(page.locator('#alternative-path')).toHaveAttribute('d',/^M.*L/);
-    await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('driving-alternative')?.getData())?.geometry?.coordinates?.length)).toBe(41);
+    await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('driving-alternative')?.getData())?.geometry?.type)).toBe('MultiLineString');
+    expect(await page.evaluate(()=>drivingTestMap.getPaintProperty('driving-alternative','line-color'))).toBe('#87daff');
+    await expect(page.locator('#alternative-bubble')).toBeVisible();
+    await expect(page.locator('#alternative-bubble b')).toContainText('faster');
+    await expect.poll(()=>page.evaluate(()=>document.querySelector('.driving-vehicle').getBoundingClientRect().bottom<=document.getElementById('live-alternative').getBoundingClientRect().top)).toBe(true);
     await page.screenshot({path:test.info().outputPath('alternative-3d.png')});
     await page.evaluate(()=>document.getElementById('btn-driving-view').click());
     await expect(page.locator('#driving-map')).not.toHaveClass(/ready/);
     await expect(page.locator('.live-alternative-line')).toHaveCount(1);
     await expect(page.locator('#live-alternative')).toBeVisible();
     await page.screenshot({path:test.info().outputPath('alternative-2d.png')});
-    await page.locator('#alternative-switch').click();
+    if(input==='voice'){
+        await page.evaluate(()=>{window.Capacitor={Plugins:{VoiceInput:{recognize:async options=>{
+            window.speechOptions=options;return {text:'Switch route.'};
+        }}}};});
+        await page.locator('#drive-mic').click();
+        expect(await page.evaluate(()=>speechOptions)).toMatchObject({language:'en-US',command:true});
+    }else await page.locator('#alternative-switch').click();
     await expect(page.locator('#live-alternative')).toBeHidden();
     await expect.poll(()=>page.evaluate(()=>[commits,journeyTestApi.state().route.durationSec])).toEqual([1,240]);
     const trace=await page.evaluate(async()=>{
@@ -4015,7 +4027,9 @@ test('live alternative compares the remaining leg, overlays both renderers and c
     expect(decision.rows.find(r=>r.chosen).reason).toBe('time');
     expect(trace.events.some(e=>e.kind==='map'&&e.path&&e.engine==='3d')).toBe(true);
     expect(trace.events.some(e=>e.kind==='map'&&e.alternate===decision.suggested&&e.engine==='2d')).toBe(true);
-    expect(trace.events.find(e=>e.kind==='offer-accepted')?.path).toBe(decision.suggested);
+    expect(trace.events.find(e=>e.kind==='offer-accepted')).toMatchObject({path:decision.suggested,method:input});
+    expect(trace.events.find(e=>e.kind==='offer-decision')?.decision).toBe('accepted');
+    expect(trace.events.find(e=>e.kind==='offer-outcome')).toMatchObject({actualSec:null,reason:'test'});
     expect(trace.events.some(e=>e.kind==='reroute-ready'&&e.path===decision.suggested)).toBe(true);
     await expect(page.locator('#eta-learning-badge')).toContainText('5 trips');
     expect(state.errors).toEqual([]);
@@ -4452,15 +4466,17 @@ test('driving notices and credit disclosure leave the HUD and camera clearance i
     await page.locator('#btn-map-start-nav').click();
     await expect(page.locator('body')).toHaveClass(/live-driving/);
     await establishMapFix(page);
-    const toggle=page.locator('#map-credit-toggle'),text=page.locator('#map-attribution-text');
-    await expect(toggle).toHaveAccessibleName('Map credits');await expect(text).toBeHidden();
+    await expect(page.locator('#map-credit-toggle')).toHaveCount(0);
+    await expect(page.locator('#map-attribution')).toBeHidden();
+    await page.evaluate(()=>document.getElementById('btn-route-legend').click());
+    await expect(page.locator('#legend-map-sources')).toBeVisible();
+    await expect(page.locator('#legend-map-sources')).toContainText('OpenStreetMap');
+    await page.locator('#btn-close-route-legend').click();
     await expect(page.locator('#map-credit-required')).toBeHidden();
-    const geometry=()=>page.evaluate(()=>Object.fromEntries(['mobile-turn-banner','map-bottom-overlay-stack','route-summary-box','btn-map-start-nav','map-credit-toggle'].map(id=>{
+    const geometry=()=>page.evaluate(()=>Object.fromEntries(['mobile-turn-banner','map-bottom-overlay-stack','route-summary-box','btn-map-start-nav'].map(id=>{
         const r=document.getElementById(id).getBoundingClientRect();return [id,[r.x,r.y,r.width,r.height].map(Math.round)];
     })));
     const before=await geometry();
-    await toggle.click();await expect(text).toBeVisible();expect(await geometry()).toEqual(before);
-    await toggle.press('Escape');await expect(text).toBeHidden();await expect(toggle).toBeFocused();
     await page.evaluate(()=>{journeyTestApi.notice('Solar estimates are older than five minutes.');JourneyUI.requestState('ready');NaviUI.warning(.8,{},false);});
     await expect(page.locator('#api-status-banner')).toBeVisible();
     await expect(page.locator('#journey-request-status')).toBeVisible();

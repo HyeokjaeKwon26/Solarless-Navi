@@ -317,6 +317,8 @@
                     <ul id="route-legend-items"></ul>
                     <p id="route-legend-note"></p>
                     <p id="route-legend-saver"></p>
+                    <p id="route-legend-alternative"></p>
+                    <div id="legend-map-sources" class="map-sources"></div>
                     <button type="button" class="nav-btn" id="btn-close-route-legend">닫기</button>
                 </div>
             </div>
@@ -748,6 +750,7 @@
             </aside>
 
             <!-- 2D Map View Column -->
+            <div id="launch-map-sources" class="map-sources" hidden></div>
             <main class="map-container" id="map-perspective-wrapper">
                 <!-- Top Floating Destination Bar on Map -->
                 <div class="map-top-bar" id="map-top-bar">
@@ -775,6 +778,7 @@
                 </div>
 
                 <div id="map"></div>
+                <aside id="alternative-bubble" hidden aria-hidden="true"><b></b><span></span></aside>
                 <div id="driving-map" aria-label="주행 지도"></div>
                 <section id="closure-offer" class="closure-offer hidden" aria-live="polite">
                     <p id="closure-offer-text"></p>
@@ -808,11 +812,12 @@
                     </section>
                     <section id="live-alternative" hidden aria-labelledby="alternative-gain">
                         <svg viewBox="0 0 64 52" width="64" height="52" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                            <path id="alternative-current" stroke="#47bfff" stroke-width="3"/>
-                            <path id="alternative-path" stroke="#ff79b5" stroke-width="3.5" stroke-dasharray="4 5"/>
+                            <path id="alternative-current" stroke="#427aff" stroke-width="4"/>
+                            <path id="alternative-path" stroke="#91deff" stroke-width="3.5"/>
                             <circle id="alternative-origin" r="3.5" fill="white"/>
                         </svg>
                         <div><strong id="alternative-gain"></strong><small id="alternative-context"></small></div>
+                        <span class="offer-progress" aria-hidden="true"></span>
                         <button type="button" id="alternative-keep"></button>
                         <button type="button" id="alternative-switch"></button>
                     </section>
@@ -820,7 +825,6 @@
                     <div id="cached-preview-status" class="route-preview-status" role="status" hidden></div>
                     <div id="drive-status-layer"></div>
                     <div class="map-attribution" id="map-attribution" aria-label="Map attribution">
-                        <button id="map-credit-toggle" type="button" aria-label="지도 출처" aria-expanded="false" aria-controls="map-attribution-text"><span aria-hidden="true">ⓘ</span></button>
                         <span id="map-credit-required"></span>
                         <span id="map-attribution-text"><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></span>
                     </div>
@@ -1029,6 +1033,7 @@
     <script src="js/segment-eta.js"></script>
     <script src="js/eta-learning.js"></script>
     <script src="js/journey-upgrades.js"></script>
+    <script src="js/route-watch.js"></script>
     <script src="js/live-alternatives.js"></script>
     <script src="js/drive-assist.js"></script>
     <script src="js/trip-editor.js"></script>

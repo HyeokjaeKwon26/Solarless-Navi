@@ -13,7 +13,7 @@
     }
     function shouldRefresh(state) {
         return !!(state.live && state.realtime && state.visible && state.snapped && !state.busy &&
-            state.now - state.fixAt <= 10000 && state.now - state.lastAt >= 300000 &&
+            state.now - state.fixAt <= 10000 && state.now - state.lastAt >= (state.reduced?600000:state.shifted?120000:300000) &&
             state.remainingMeters >= 300 && (!state.next || state.next.distanceFromCar > 500));
     }
     function remaining(route, snap, includeControls=false) {

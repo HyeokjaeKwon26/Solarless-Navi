@@ -526,8 +526,41 @@ body.live-driving #route-summary-box[data-totals] :is(#sum-duration,#sum-dist,#s
    stays intact behind it, ready to restore on exit. */
 #pip-route {display:none}
 body.pip-mode #map,body.pip-mode #driving-map,body.pip-mode #map-bottom-overlay-stack,
-body.pip-mode #map-attribution,body.pip-mode #map-credit-toggle {visibility:hidden!important}
+body.pip-mode #map-attribution {visibility:hidden!important}
 body.pip-mode #pip-route {display:block;position:absolute;inset:0;width:100%;height:100%;z-index:2250;background:#102335;pointer-events:none}
 #sidebar-panel #route-budget-choices {grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
 #sidebar-panel #route-budget-choices button {grid-column:span 3;font-size:14px;white-space:normal;overflow-wrap:anywhere;min-height:44px}
 #sidebar-panel #route-budget-choices button:nth-child(-n+6){grid-column:span 4}
+
+/* The blue branch is a proposal until the driver explicitly accepts. */
+#live-alternative:not([hidden]){position:relative;overflow:hidden;background:#092d42;border-color:#77c6e9;padding-block:10px}
+#live-alternative #alternative-switch{background:#a4e5ff;color:#092d42}
+#live-alternative .offer-progress{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#87daff;
+    transform-origin:left;animation:offer-life 25s linear forwards;pointer-events:none}
+@keyframes offer-life{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){#live-alternative .offer-progress{display:none}}
+#alternative-bubble:not([hidden]){
+    position:absolute;z-index:950;transform:translate(-50%,0);padding:7px 12px;max-width:166px;box-sizing:border-box;
+    background:#e1f6ff;color:#093655;border:2px solid #3881ae;border-radius:14px;text-align:center;
+    font:700 15px/1.22 var(--font-main);box-shadow:0 3px 10px #07192d33;pointer-events:none;overflow-wrap:anywhere;
+}
+#alternative-bubble.on-route:not([hidden]){transform:translate(-50%,calc(-100% - 9px))}
+#alternative-bubble.on-route::after{content:"";position:absolute;left:calc(50% - 6px);bottom:-8px;transform:rotate(45deg);
+    width:11px;height:11px;background:#e1f6ff;border:solid #3881ae;border-width:0 2px 2px 0}
+#alternative-bubble span:not(:empty){display:block;font-size:12px;margin-top:3px;font-weight:600}
+#route-legend-alternative::before{content:"";display:inline-block;vertical-align:middle;width:24px;height:6px;border-radius:6px;
+    background:#87daff;border:1px solid #254e78;margin-right:7px}
+.map-sources{font:500 12px/1.45 var(--font-main);overflow-wrap:anywhere}
+.map-sources a{color:inherit;text-decoration:underline}
+#launch-map-sources:not([hidden]){position:fixed;top:calc(env(safe-area-inset-top) + 68px);left:50%;transform:translateX(-50%);
+    background:#0d2338ed;color:white;z-index:9010;text-align:center;padding:4px 9px;border-radius:8px;
+    width:max-content;max-width:calc(100% - 40px);pointer-events:none}
+body.pip-mode :is(#launch-map-sources,#alternative-bubble){display:none!important}
+@media(max-width:350px),(max-height:420px){#live-alternative svg{display:none}}
+
+
+body.live-driving #launch-map-sources:not([hidden]){top:var(--launch-credit-y,155px);font-size:11px}
+body.live-driving:has(#live-alternative:not([hidden])) #launch-map-sources{visibility:hidden}
+@media(orientation:landscape) and (max-height:540px){
+    body.live-driving #launch-map-sources:not([hidden]){top:4px;left:75%;width:40%}
+}

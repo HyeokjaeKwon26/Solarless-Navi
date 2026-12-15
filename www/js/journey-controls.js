@@ -32,8 +32,8 @@ window.JourneyControls={create(api){
     function showAlternative(choice,coordinates){
         const card=$('live-alternative');
         card.hidden=!choice;
-        api.previewAlternative(choice?.route);
-        if(!choice)return;
+        if(!choice){api.previewAlternative(null);return;}
+        card.dataset.reason=choice.reason;
         overview(coordinates,choice.route.analyzed.coordinates);
         const {reason,saved,glare,sun,continuous}=choice;
         const elapsed=n=>RoutePresentation.elapsedLabel(Math.abs(n),I18n.getLanguage());
@@ -51,10 +51,13 @@ window.JourneyControls={create(api){
             context.push(text('최장 역광 ','Longest glare ')+(continuous>0?'−':'+')+elapsed(continuous));
         if(choice.personal)context.push(text('내 기록 ETA','Personal ETA'));
         $('alternative-context').textContent=context.join(' · ')||text('대안 경로','Alternative');
+        api.previewAlternative(choice.route,choice.split,gain,context[0]||'');
         $('alternative-keep').textContent=text('유지','Keep');
         $('alternative-switch').textContent=text('변경','Switch');
-        TTSVoice.speak(text(`다른 경로가 있습니다. ${gain} 예상입니다. 현재 경로를 유지합니다.`,
-            `Alternative available. ${gain.replace('~','About ')}. Staying on this route.`),false,null,0);
+        const summary=[gain,reason==='time'?'':time].filter(Boolean).join(', ').replace('~',text('약 ','About '));
+        const spoken=summary.replace(/(\d+) min\b/g,'$1 minutes').replace(/(\d+) s\b/g,'$1 seconds');
+        TTSVoice.speak(text(`새 경로로 ${summary} 예상됩니다. 바꾸려면 마이크를 누르고 변경해 줘라고 말씀하세요.`,
+            `New route. ${spoken}. To switch, tap the microphone and say switch route.`),false,null,0);
     }
     const alternatives=LiveAlternatives.create({
         now:()=>Date.now(),
@@ -64,11 +67,12 @@ window.JourneyControls={create(api){
                 navigator.onLine===false||navigator.connection?.saveData||!$('closure-offer').classList.contains('hidden')};
         },
         remaining:()=>api.remaining(),search:(...args)=>api.compare(...args),metrics:a=>ShadowRouter.glareMetrics(a),
+        availableSeconds:t=>api.availableSeconds?.(t),timing:(...args)=>api.timing?.(...args),
         quote:(route,base,current)=>api.quote?.(route,base,current),
         simple:(base,r)=>JourneyUpgrades.complexity(r).score<=JourneyUpgrades.complexity(base).score,
         key:r=>{
             // A moving start changes route IDs. Key the downstream turn sequence instead.
-            const turns=r.maneuvers.filter(m=>m.type!=='arrive').slice(-10);
+            const turns=(r.maneuvers||[]).filter(m=>m.type!=='arrive').slice(-10);
             return turns.length?JSON.stringify(turns.map(m=>[m.location,m.modifier])):routeKey(r);
         },
         aligned:(r,s,base)=>{
@@ -82,7 +86,7 @@ window.JourneyControls={create(api){
     });
     $('alternative-keep').addEventListener('click',alternatives.clear);
     $('alternative-switch').addEventListener('click',alternatives.accept);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)alternatives.clear();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&!alternatives.listening())alternatives.clear('background');});
     function matchingPlan(){const p=TripTools.get(),s=api.state();return p&&TripTools.same(p.current.coords,s.completedStop?.end||s.end)?p:null;}
     const editor=TripEditor.create({...api,plan:matchingPlan});
     function render(){

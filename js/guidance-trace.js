@@ -90,7 +90,12 @@
             view={engine,path:id,index,held,alternate,zoom:num(zoom),pitch:num(pitch)};
         }
         function select(route,mode,plan){
-            const id=path(route);activePath=id;bind(route?.analyzed?.segments,route);
+            const id=path(route);
+            for(const entry of offers.values()){
+                const target=entry.decision==='accepted'?entry.suggested:entry.original;
+                if(id!==target)entry.changed=true;
+            }
+            activePath=id;bind(route?.analyzed?.segments,route);
             change('selected',{path:id,plan,mode,weather:route?.analyzed?.weatherMode,etaSec:num(route?.durationSec)});
         }
         function candidates(data,mode,budget,selected,request,quote,override=false){
@@ -127,6 +132,25 @@
             const actual=path(selected),preferred=path(recommended);
             change('application',{request,stage,actual,preferred,reason:actual===preferred?'applied':reason});
         }
+        const offers=new Map();
+        function resolveOffer(request,decision){
+            const entry=offers.get(request);
+            if(!entry||entry.decision)return;
+            entry.decision=decision;
+            add('offer-decision',{request,decision,waitSec:Math.round((Date.now()-entry.at)/1000)});
+        }
+        function finishOffers(reason,now=Date.now()){
+            for(const [request,entry] of offers){
+                const {at,decision,baselineSec,suggestedSec,original,suggested,changed}=entry;
+                const selected=decision==='accepted'?suggested:['voice-kept','kept','expired'].includes(decision)?original:null;
+                const followed=!!selected&&activePath===selected&&!changed;
+                const actualSec=reason==='arrived'&&followed&&now>=at?Math.round((now-at)/1000):null;
+                const expectedSec=followed?(decision==='accepted'?suggestedSec:baselineSec):null;
+                add('offer-outcome',{request,decision:decision||'interrupted',reason,followed,expectedSec,actualSec,
+                    errorSec:actualSec!=null&&expectedSec!=null?actualSec-expectedSec:null},null,now);
+            }
+            offers.clear();
+        }
         function offer(data,baseline,best,s,at,quote,reasons){
             const rows=[baseline,...data.routes.all].map(r=>{
                 const q=quote(r);
@@ -136,7 +160,11 @@
             });
             for(const e of data.exclusions||[])rows.push({path:path(e.raw),etaSec:num(e.raw.traffic?.duration||e.raw.duration),
                 raw:true,chosen:false,reason:e.reason});
-            add('candidates',{request:'offer-'+at,stage:'live-offer',congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
+            const request='offer-'+at;
+            if(best&&offers.size<128)offers.set(request,{at,original:activePath,suggested:path(best.route),
+                baselineSec:num(quote(baseline).seconds),suggestedSec:num(quote(best.route).seconds)});
+            add('candidates',{request,stage:'live-offer',trigger:s.trigger,slow:!!s.slow,sky:s.sky,gainSec:num(best?.saved),
+                glareSavedSec:num(best?.glare),sunSavedSec:num(best?.sun),congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
                 suggested:path(best?.route),baseline:path(baseline),rows});
         }
         function voice(v){
@@ -154,7 +182,7 @@
                 visible?{distance:field('banner-dist'),action:field('banner-desc'),road:field('banner-road'),
                     sign:field('banner-sign'),lanes:field('banner-lanes'),following:field('banner-following')}:null);
         }
-        const api={paths:0,path,bind,render,select,candidates,applied,rejected,offer,voice,banner,add,change,
+        const api={paths:0,path,bind,render,select,candidates,applied,rejected,offer,resolveOffer,finishOffers,voice,banner,add,change,
             sample:()=>view?{...view,selected:activePath}:null,
             flush(){const batch=pending;pending=[];return batch;},
             stats:()=>({version:1,events:count,dropped:skipped,paths:api.paths})};

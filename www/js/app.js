@@ -143,13 +143,68 @@ document.addEventListener('DOMContentLoaded', () => {
     const etaLearning = EtaLearning.create(localStorage);
     const recentDelay = EtaProgress.tracker();
     let liveTimeFactor=1,recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
-    function previewAlternative(route){
+    let alternativeSplit=null,bubbleTimer;
+    function previewAlternative(route,split=null,gain='',detail=''){
+        clearInterval(bubbleTimer);
         alternativeLine?.remove();
+        alternativeLine=null;
         alternativePoints=route?.analyzed?.coordinates||null;
-        alternativeLine=alternativePoints?L.polyline(alternativePoints.map(([x,y])=>[y,x]),
-            {className:'live-alternative-line',color:'#dc3d87',weight:6,dashArray:'12 8',interactive:false}).addTo(map).bringToBack():null;
+        alternativeSplit=split;
+        const bubble=document.getElementById('alternative-bubble');
+        bubble.hidden=true;
+        if(alternativePoints){
+            const parts=(split?.lines||[alternativePoints]).map(line=>line.map(([x,y])=>[y,x]));
+            const outline=L.polyline(parts,{color:'#254e78',opacity:.85,weight:9,interactive:false});
+            const line=L.polyline(parts,{className:'live-alternative-line',color:'#87daff',weight:6,interactive:false});
+            alternativeLine=L.featureGroup([outline,line]).addTo(map);
+            line.bringToBack();outline.bringToBack();
+        }
         traceFlatMap();
+        invalidateDrivingHud();
         syncDrivingView();
+        if(!split)return;
+        bubble.firstElementChild.textContent=gain;
+        const start=split.progress??navigationRouteProgress.snap?.progressMeters??0;
+        const update=()=>{
+            if(document.hidden||isPipMode||!isLiveNavActive||isUserMapPanning){bubble.hidden=true;return;}
+            const frame=document.getElementById('map-perspective-wrapper').getBoundingClientRect();
+            const rect=id=>document.getElementById(id)?.getBoundingClientRect();
+            const heading=rect('mobile-turn-banner'),credits=rect('launch-map-sources');
+            const top=Math.max(frame.top,heading?.bottom||0,credits?.bottom||0)+12;
+            const bottom=Math.min(frame.bottom,rect('live-alternative').top)-16;
+            if(bottom-top<100||frame.width<280){bubble.hidden=true;return;}
+            const rotation=-(lastAppliedMapRotation||0)*Math.PI/180,cos=Math.cos(rotation),sin=Math.sin(rotation);
+            const size=map.getSize();
+            const obstacles=[rect('speedometer-bottom-left'),document.querySelector('.map-controls-group')?.getBoundingClientRect(),
+                rect('field-actions'),rect('arrival-pin-note'),rect('route-summary-box')].filter(r=>r?.width&&r.height);
+            const tilted=drivingView?.active(),screen=tilted?rect('driving-map'):frame;
+            let anchor;
+            for(const p of split.anchors){
+                let x,y;
+                if(tilted){
+                    const pt=drivingView.project(p);
+                    if(!pt)continue;
+                    x=screen.left+pt.x;y=screen.top+pt.y;
+                }else{
+                    const pt=map.latLngToContainerPoint([p[1],p[0]]),dx=pt.x-size.x/2,dy=pt.y-size.y/2;
+                    x=screen.left+screen.width/2+cos*dx-sin*dy;
+                    y=screen.top+screen.height/2+sin*dx+cos*dy;
+                }
+                if(x<frame.left+86||x>frame.right-86||y<top+80||y>bottom||
+                    obstacles.some(r=>x+88>r.left&&x-88<r.right&&y>r.top&&y-80<r.bottom))continue;
+                anchor={x,y};break;
+            }
+            const left=Math.max(0,split.at+start-(navigationRouteProgress.snap?.progressMeters||0));
+            const label=anchor?detail:(I18n.getLanguage().startsWith('ko')?'분기까지 ':'Fork in ')+NavigationUnits.distance(left);
+            if(bubble.lastElementChild.textContent!==label)bubble.lastElementChild.textContent=label;
+            bubble.classList.toggle('on-route',!!anchor);
+            const fallbackX=frame.width>=360?94:frame.width/2;
+            bubble.style.left=(anchor?anchor.x-frame.left:fallbackX)+'px';
+            bubble.style.top=((anchor?anchor.y:top)-frame.top)+'px';
+            bubble.hidden=!anchor&&obstacles.some(r=>frame.left+fallbackX+85>r.left&&frame.left+fallbackX-85<r.right&&top+72>r.top&&top<r.bottom);
+        };
+        update();
+        bubbleTimer=setInterval(update,160);
     }
     let lastPerformanceRecordAt=0;
     const evidenceSunCache=new WeakMap();
@@ -1000,6 +1055,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.body.style.setProperty('--drive-tools-bottom', Math.max(0, window.innerHeight-stop.bottom)+'px');
             const banner=document.getElementById('mobile-turn-banner');
             const turn=banner.getBoundingClientRect(),bounds=wrapper.getBoundingClientRect();
+            document.body.style.setProperty('--launch-credit-y',Math.max(0,turn.bottom)+5+'px');
             const distanceSize=parseFloat(getComputedStyle(document.getElementById('banner-dist')).fontSize);
             banner.classList.toggle('large-guidance',distanceSize>(window.innerHeight<=340?28:36));
             const button=document.getElementById('btn-recenter-gps').getBoundingClientRect();
@@ -1230,6 +1286,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('route-legend-title').textContent = labels.title;
         document.getElementById('route-legend-note').textContent = labels.note;
         document.getElementById('route-legend-saver').textContent = labels.saver;
+        document.getElementById('route-legend-alternative').textContent=I18n.getLanguage().startsWith('ko')?
+            '하늘색은 제안 경로입니다. 변경을 선택해야 안내가 바뀝니다.':'Light blue shows an alternative. Choose Switch to take it.';
         document.getElementById('btn-close-route-legend').textContent = labels.close;
         const list = document.getElementById('route-legend-items');
         list.replaceChildren();
@@ -1384,7 +1442,7 @@ document.addEventListener('DOMContentLoaded', () => {
             checkAndUpdateMapTileTheme();
         const view={live:isLiveNavActive,wanted:drivingViewWanted,saver:isBatterySaverActive,pip:isPipMode,
             headingUp:compassMode==='heading-up',
-            visible:document.visibilityState!=='hidden',satellite,available:tiltAvailable,alternative:alternativePoints,
+            visible:document.visibilityState!=='hidden',satellite,available:tiltAvailable,alternative:alternativePoints,alternativeParts:alternativeSplit?.lines,
             position:[currentSmoothLng,currentSmoothLat],heading:currentSmoothHeading,bearing:compassMode==='heading-up'?currentSmoothHeading:0,
             reliable,referencePoint:reference?.point,segments:drivingSceneSegments||selectedRouteObj?.analyzed?.segments,
             index:reference?.index??navigationRouteProgress.segmentIndex??0,
@@ -2396,6 +2454,23 @@ document.addEventListener('DOMContentLoaded', () => {
         syncDrivingView();
         showApiNotice(I18n.getLanguage().startsWith('ko')?'위성 사진을 불러오지 못해 일반 지도로 전환했습니다.':'Imagery unavailable. Switched to the road map.');
     }
+    let creditsStarted=false;
+    function showLaunchCredits(){
+        if(creditsStarted)return;
+        creditsStarted=true;
+        const el=document.getElementById('launch-map-sources');
+        let left=5200,start=0,timer;
+        function update(){
+            clearTimeout(timer);
+            const now=performance.now();
+            if(!el.hidden)left-=now-start;
+            el.hidden=document.hidden||left<=0;
+            if(left<=0){document.removeEventListener('visibilitychange',update);return;}
+            if(!el.hidden){start=now;timer=setTimeout(update,left+20);}
+        }
+        document.addEventListener('visibilitychange',update);
+        requestAnimationFrame(update);
+    }
     function updateMapAttribution() {
         const attribution = document.getElementById('map-attribution-text');
         if (!attribution || !window.MapProvider) return;
@@ -2406,6 +2481,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (attribution.dataset.source === html) return;
         attribution.dataset.source = html;
         attribution.innerHTML = html;
+        document.getElementById('legend-map-sources').innerHTML=html;
+        document.getElementById('launch-map-sources').innerHTML=html;
+        showLaunchCredits();
         const required = document.getElementById('map-credit-required');
         required.innerHTML = satellite ? '<a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Powered by Esri</a>' :
             raster ? MapProvider.ATTRIBUTION.osm : '';
@@ -3511,6 +3589,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const snap = navigationRouteProgress.snap, route = selectedRouteObj, now = Date.now();
         if (!route || !JourneyPolicy.shouldRefresh({ live: isLiveNavActive && !isFreeDriveMode, realtime: isRealTimeMode,
             visible: document.visibilityState !== 'hidden', snapped: navigationRouteProgress.result?.isSnapped,
+            shifted:recentDelaySeconds>=60||recentDelay.congested(),
+            reduced:isPipMode||isBatterySaverActive||navigator.connection?.saveData||RouteWatch.constrained(runtimeHealth)>0,
             busy: journeyRefreshBusy || !!liveDestinationBackup, now, fixAt: lastGpsTimestamp, lastAt: lastJourneyRefresh || routeData?.calculatedAt || now,
             remainingMeters: snap?.remainingMeters, next: NavigationGuidance.next(route, snap) })) return;
         let remaining = JourneyPolicy.remaining(route, snap); if (!remaining) return;
@@ -3580,9 +3660,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleHardwareBackButton() {
-        if (document.getElementById('map-credit-toggle').getAttribute('aria-expanded') === 'true') {
-            document.getElementById('map-credit-toggle').click(); return;
-        }
         if(journeyControls?.dismissStopChoice())return;
         if(stopQuoteCancel){stopQuoteCancel();return true;}
         if(document.getElementById('route-compare-modal')){RouteCompareView.close();return;}
@@ -4238,7 +4315,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setLiveNavigationMapMode(active) {
-        document.getElementById('map-credit-toggle').setAttribute('aria-expanded','false');
+
         const wrapper = document.getElementById('map-perspective-wrapper');
         if (!wrapper) return;
         const wasActive = wrapper.classList.contains('live-navigation');
@@ -4650,6 +4727,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return arrival.toLocaleString(I18n.getLanguage(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     }
 
+    let routeClockSeconds=null;
     function updateRemainingSummary(remainingSec, remainingMeters) {
         // Forecast refreshes and display-unit changes cannot turn an old ETA into a live one.
         if(isLiveNavActive && !isFreeDriveMode && document.getElementById('route-summary-box').dataset.totals &&
@@ -4662,6 +4740,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const fraction = index === 0 ? (snap.t - forecast.startT) / Math.max(.0001, 1 - forecast.startT) : snap.t;
             remainingSec = ShadowRouter.calculateRemainingRouteDuration(forecast.analyzed.coordinates, forecast.steps, forecast.traffic.duration, index, fraction, forecast.lookup);
         }
+        routeClockSeconds=Number(remainingSec);
         const savedEstimate=etaEstimate(selectedRouteObj);
         const estimate=savedEstimate.remainingFactor?{...savedEstimate,factor:savedEstimate.remainingFactor(snap?.progressMeters||0,Number(remainingSec))}:savedEstimate;
         if(estimate.remainingRange) {
@@ -6072,17 +6151,27 @@ document.addEventListener('DOMContentLoaded', () => {
         const message=(a,b)=>showApiNotice(ko?a:b);
         if(!plugin?.recognize){message('기기 음성 인식을 사용할 수 없습니다.','System speech recognition unavailable.');return;}
         const session=navigationSessionStartedAt;
+        const offers=journeyControls.alternatives,pending=offers.listen();
         mic.disabled=true;mic.setAttribute('aria-busy','true');
         try{
-            const r=await plugin.recognize({language:document.getElementById('voice-search-language').value,command:true});
+            const r=await plugin.recognize({language:pending?(ko?'ko-KR':'en-US'):document.getElementById('voice-search-language').value,command:true});
             if(r.cancelled||!r.text||!isLiveNavActive||session!==navigationSessionStartedAt)return;
             const c=DriveAssist.command(r.text);
+            if(c?.type==='offer'||pending&&c?.type==='cancel'){
+                // System recognition can return just before the WebView resumes.
+                for(let i=0;i<10&&document.hidden&&offers.listening();i++)await new Promise(resolve=>setTimeout(resolve,80));
+                const action=c.action||'keep';
+                if(!await offers.respond(pending,action))message('지금 변경할 수 있는 경로가 없습니다.','No current route offer.');
+                else if(action==='keep')message('현재 경로를 유지합니다.','Keeping this route.');
+                else message('새 경로로 변경했습니다.','Switched to the new route.');
+                return;
+            }
             if(!c){message('명령 미확인 · 내 위치, 안내 다시, 근처 주유소','Try “recenter”, “repeat” or “gas station”.');return;}
             if(!['repeat','eta'].includes(c.type) || canReportGuidance())showApiNotice(String(r.text).slice(0,80));
             switch(c.type){
                 case 'nearby':openTripEditor();await findAlongRoute(c.kind);break;
                 case 'stop':requestStop(c.query);break;
-                case 'cancel':stopQuoteCancel?.();journeyControls.alternatives.clear();break;
+                case 'cancel':stopQuoteCancel?.();break;
                 case 'skip':if(TripTools.get()?.pending.length)document.getElementById('btn-next-stop').click();else message('경유지가 없습니다.','No stops to skip.');break;
                 case 'repeat': {
                     const reliable=lastGpsPosition && canReportGuidance();
@@ -6106,7 +6195,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'glare':if(!isFreeDriveMode){const select=document.getElementById('route-preference');select.value='glareFree';select.dispatchEvent(new Event('change'));}break;
             }
         }catch{message('음성 인식에 실패했습니다.','Could not recognize speech.');}
-        finally{mic.disabled=false;mic.removeAttribute('aria-busy');}
+        finally{offers.endListening(pending);mic.disabled=false;mic.removeAttribute('aria-busy');}
     });
     let lastPlaceQuote=0,lastPlaceSearch=0,placeSearchGeneration=0,placeSearchAbort=null;
     async function findAlongRoute(kind){
@@ -7389,7 +7478,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return {session:navigationSessionStartedAt,progress:snap?.progressMeters,meters:snap?.remainingMeters,
                 turn:NavigationGuidance.next(selectedRouteObj,snap)?.distanceFromCar??Infinity,
                 delay:recentDelaySeconds,congested:recentDelay.congested(),glare:lastTurnPresentation.glare,incident:!!traffic?.warnings?.length,
-                constrained:isPipMode||isBatterySaverActive||runtimeHealth?.thermalStatus>=3||drivingFixRejected||
+                remainingSec:routeClockSeconds,sky:RouteWatch.weather((selectedRouteObj?.remainingForecast||selectedRouteObj)?.analyzed),
+                reduced:RouteWatch.constrained(runtimeHealth)===1,
+                constrained:isPipMode||isBatterySaverActive||RouteWatch.constrained(runtimeHealth)>=2||drivingFixRejected||
                     navigationRouteNeedsReliableOrigin||isUserMapPanning||isSpeedingWarningActive||!!traffic?.blocked||
                     document.getElementById('map-perspective-wrapper').classList.contains('bottom-sheet-open')};
         },
@@ -7410,7 +7501,9 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         compare: (s,remaining,signal) => ShadowRouter.fetchAndAnalyzeRoutes(s.start,s.end,new Date(),s.toll,{
             comparisonRoute:{geometry:{coordinates:remaining.coordinates},distance:s.meters,duration:remaining.duration,
-                legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:!s.congested,viaRequestBudget:s.congested?1:0,queueProbe:s.congested,
+                legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:false,viaRequestBudget:s.reduced?0:1,
+            queueProbe:s.congested||s.slow||s.trigger==='delayed',
+            solarProbe:['glareFree','shade'].includes(s.mode)&&['weather','sun-ahead','glare','delayed','periodic'].includes(s.trigger),
             viaTimeoutMs:3000,directTimeoutMs:6500,
             preferredRouteRole:s.mode,detourLimit:t=>Math.min(limitFor(t),s.budget*60),startHeading:s.heading}),
         preference: async (mode, budget) => {
@@ -7444,8 +7537,11 @@ document.addEventListener('DOMContentLoaded', () => {
             { signal, sceneSignal: signal, reuseOsrmCache: false, viaRequestBudget: 4, preferredRouteRole: state.mode,
                 detourLimit:t=>Math.min(limitFor(t),state.budget*60),
                 startHeading: hasValidGpsHeading ? currentHeading : null }),
-        commit: (data,choice) => updateRoute(true, { reason: choice?'alternative-accepted':'closure-accepted',
-            acceptedId:choice?.id,precomputed: data })
+        commit: async (data,choice) => {
+            await updateRoute(true, { reason: choice?'alternative-accepted':'closure-accepted',
+                acceptedId:choice?.id,precomputed: data });
+            return !choice||!!selectedRouteObj&&getRouteGeometryIdentity(selectedRouteObj)===getRouteGeometryIdentity(choice);
+        }
     });
     journeyControls.render();
     const updateSession = () => isLiveNavActive ? (isFreeDriveMode ? 'free' : 'route') : null;

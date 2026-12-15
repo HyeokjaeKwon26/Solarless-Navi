@@ -168,8 +168,9 @@
                     for(const layer of map.getStyle().layers||[])if(layer.type==='fill-extrusion')map.setLayoutProperty(layer.id,'visibility','none');
                     lastAlternative=null;
                     map.addSource('driving-alternative',{type:'geojson',data:empty()});
-                    map.addLayer({id:'driving-alternative',type:'line',source:'driving-alternative',
-                        paint:{'line-color':'#dc3d87','line-width':6,'line-dasharray':[2,1.4]}});
+                    for(const edge of [true,false])map.addLayer({id:edge?'driving-alt-edge':'driving-alternative',type:'line',source:'driving-alternative',
+                        layout:{'line-cap':'round','line-join':'round'},
+                        paint:{'line-color':edge?'#254e78':'#87daff','line-width':edge?9:6}});
                     const ink=window.RoutePresentation.guidanceInk(theme===window.MapProvider?.OPENFREEMAP_STYLES.dark,state.satellite);
                     const routeCasing=ink.edge;
                     const routeColor=['match',['get','color'],window.RoutePresentation.colors.normal,ink.normal,['get','color']];
@@ -198,7 +199,7 @@
             const alternative=state.alternative||null;
             if(lastAlternative!==alternative){
                 map.getSource('driving-alternative').setData(alternative?
-                    {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:alternative}}:empty());
+                    {type:'Feature',properties:{},geometry:state.alternativeParts?{type:'MultiLineString',coordinates:state.alternativeParts}:{type:'LineString',coordinates:alternative}}:empty());
                 lastAlternative=alternative;
             }
             const now=Date.now(),p=policy(state);
@@ -348,7 +349,7 @@
         }
         const resize=()=>{viewSize=null;if(map){map.resize();draw(true);}};
         const observer=new ResizeObserver(resize);observer.observe(container);
-        return {update,resize,zoom:delta=>{if(map&&ready){if(state?.autoZoom){zoomBias=Math.max(-2,Math.min(2,zoomBias+delta));draw(true);}else map.setZoom(map.getZoom()+delta);}},recenter:()=>{zoomBias=0;if(state){state.panning=false;draw(true);}},retry:()=>{failed=false;},
+        return {update,resize,project:p=>active&&map&&ready?map.project(p):null,zoom:delta=>{if(map&&ready){if(state?.autoZoom){zoomBias=Math.max(-2,Math.min(2,zoomBias+delta));draw(true);}else map.setZoom(map.getZoom()+delta);}},recenter:()=>{zoomBias=0;if(state){state.panning=false;draw(true);}},retry:()=>{failed=false;},
             metrics:()=>({samples:renderLatencies.length,renderLatencyMs:active&&Date.now()-lastRenderAt<=5000&&renderLatencies.length?renderLatencies.at(-1):null,reduced:!!performanceState.reduced,interval:state?cadence(state,performanceState):null}),active:()=>active,failed:()=>failed,dispose:()=>{observer.disconnect();destroy();}};
     }
     return {followFrame,policy,finalApproach,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};

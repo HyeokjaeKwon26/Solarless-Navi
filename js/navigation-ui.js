@@ -158,22 +158,7 @@ window.NaviUI = (() => {
             };
         }
     }
-    const creditButton=$('map-credit-toggle'), credits=$('map-attribution');
-    function closeCredits(restoreFocus=false){
-        creditButton.setAttribute('aria-expanded','false');
-        if(restoreFocus)creditButton.focus({preventScroll:true});
-    }
-    creditButton.addEventListener('click',()=>{
-        creditButton.setAttribute('aria-expanded',String(creditButton.getAttribute('aria-expanded')!=='true'));
-    });
-    document.addEventListener('pointerdown',event=>{
-        if(creditButton.getAttribute('aria-expanded')==='true'&&!credits.contains(event.target))closeCredits();
-    },true);
-    credits.addEventListener('keydown',event=>{
-        if(event.key==='Escape'){event.stopPropagation();closeCredits(true);}
-    });
     function translate(){
-        creditButton.setAttribute('aria-label',t('지도 출처','Map credits'));
         $('browse-search-label').textContent=t('목적지 검색','Search destination');
         $('browse-free-drive').textContent=t('자유 주행','Free drive');
         $('departure-cancel').textContent=t('취소','Cancel');

@@ -307,7 +307,7 @@ body:not(.pip-mode) .map-controls-group .map-floating-btn {width:46px;height:46p
 #live-alternative div {flex:1;min-width:0;overflow-wrap:anywhere}
 #live-alternative svg {flex:none;background:#091b2c;border-radius:10px}
 #live-alternative strong {color:#fff}
-#live-alternative small::before {content:"";display:inline-block;width:17px;border-top:3px dashed #ff79b5;margin:0 5px 3px 0}
+#live-alternative small::before {content:"";display:inline-block;width:17px;border-top:4px solid #87daff;margin:0 5px 3px 0}
 @media(max-width:359px){#live-alternative svg{width:42px}}
 #live-alternative small {display:block;font-size:13px;font-weight:500;color:#cbd9e6;margin-top:3px}
 #live-alternative button {border:0;border-radius:12px;font:inherit;min-height:46px;min-width:48px;padding:0 11px;color:white;background:#28425a}
@@ -540,7 +540,7 @@ body:is(.night-ui,.battery-saver-active) #search-grip::before {background:#94a3b
 }
 
 /* Keep the credit disclosure and passive notices out of the measured driving HUD. */
-#map-credit-toggle,#map-credit-required {display:none}
+#map-credit-required {display:none}
 #drive-status-layer {display:contents}
 body:not(.live-driving) #drive-status-layer #sun-warning,body.pip-mode #drive-status-layer {display:none}
 body.live-driving:not(.pip-mode) #map-attribution {
@@ -548,22 +548,12 @@ body.live-driving:not(.pip-mode) #map-attribution {
     align-self:auto; margin:0; padding:0; max-width:calc(100% - 16px); text-align:left;
     display:flex; align-items:center; background:transparent; box-shadow:none; pointer-events:none;
 }
-body.live-driving:not(.pip-mode) #map-credit-toggle {
-    display:grid; place-items:center; width:44px; height:44px; flex:none; padding:0; min-width:0;
-    border:0; border-radius:50%; background:transparent; color:var(--drive-ink); pointer-events:auto;
-}
-#map-credit-toggle span {display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
-    background:var(--drive-surface);color:var(--drive-ink);font:600 18px/1 system-ui;box-shadow:0 1px 3px #0003}
 body.live-driving:not(.pip-mode) #map-credit-required:not([hidden]) {
     display:inline; padding:3px 6px; background:var(--drive-surface);color:var(--drive-ink);border-radius:4px;
     min-width:0;white-space:normal;overflow-wrap:anywhere;pointer-events:auto;font-size:11px;
 }
 body.live-driving:not(.pip-mode) #map-attribution-text {display:none}
-body.live-driving:not(.pip-mode) #map-credit-toggle[aria-expanded=true] ~ #map-attribution-text {
-    display:block; position:absolute; left:0; bottom:100%; width:max-content; max-width:min(310px,calc(100vw - 24px));
-    box-sizing:border-box; padding:8px 12px; border:1px solid var(--drive-line);border-radius:10px;
-    background:var(--drive-surface);color:var(--drive-ink);font-size:13px;line-height:1.6;pointer-events:auto;
-}
+body.live-driving:not(.pip-mode) #map-attribution:has(#map-credit-required[hidden]) {display:none}
 body.live-driving #map-attribution a {color:var(--drive-ink)}
 body.live-driving:not(.pip-mode) #drive-status-layer {
     display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:6px;
@@ -682,7 +672,7 @@ body.live-driving:not(.pip-mode) #map-attribution-text a {white-space:normal}
     }
     body.live-driving.constrained-controls.map-tools-open #btn-recenter-gps {right:0}
 }
-body.battery-saver-active #map-credit-toggle span {box-shadow:none}
+
 body.battery-saver-active.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner {transition:none;background:#111}
 @media(prefers-reduced-motion:reduce) {
     body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner,

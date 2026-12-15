@@ -1,8 +1,8 @@
 /* A proposal never owns navigation. Only explicit acceptance can commit it. */
 (function(root,factory){
-    if(typeof module==='object'&&module.exports)module.exports=factory();
-    else root.LiveAlternatives=factory();
-})(typeof window!=='undefined'?window:globalThis,function(){
+    if(typeof module==='object'&&module.exports)module.exports=factory(require('./route-watch'));
+    else root.LiveAlternatives=factory(root.RouteWatch);
+})(typeof window!=='undefined'?window:globalThis,function(watch){
     'use strict';
     function eligible(s,now){
         const urban=s.congested&&s.accuracy<=20&&s.delay>=30&&Number.isFinite(s.speed)&&s.speed>=0;
@@ -113,11 +113,15 @@
             score:reason==='time'?saved:600+benefit+saved*.25};
     }
     function create(api){
-        let session,started,attempts,last,request,offer;
-        const seen=new Set();
-        function clear(){
-            request?.abort();request=null;
-            if(offer){offer=null;api.display(null);}
+        let session,started,lastProbeMeters=-Infinity,lastTrigger='',last=-Infinity,request,offer,voice=null,failed=0;
+        const seen=new Map(),calls=[],monitor=watch.monitor();
+        const trace=(method,...args)=>globalThis.FieldJournal?.trace?.(method,...args);
+        function clear(reason='cancelled'){
+            request?.abort();request=null;voice=null;
+            if(offer){
+                trace('resolveOffer',offer.id,typeof reason==='string'?reason:'kept');
+                offer=null;api.display(null);
+            }
         }
         function valid(s,base){
             return eligible(s,api.now())&&s.session===base.session&&s.route===base.route&&s.mode===base.mode&&
@@ -127,31 +131,67 @@
         function current(){
             if(!offer)return false;
             const s=api.state();
-            return api.now()<offer.until&&valid(s,offer.base)&&api.aligned(offer.route,s,offer.base);
+            return api.now()<offer.until&&valid(s,offer.base)&&api.aligned(offer.route,s,offer.base)&&
+                (!offer.split||watch.safe(offer.split,offer.base,s));
+        }
+        function listen(){
+            if(!current())return null;
+            voice={id:offer.id,expires:Math.min(offer.until,api.now()+12000)};
+            return voice;
+        }
+        const listening=()=>!!(voice&&offer&&voice.id===offer.id&&api.now()<voice.expires);
+        function respond(token,action){
+            if(!token||token!==voice||!listening())return false;
+            voice=null;
+            if(!current()){clear('stale');return false;}
+            if(action==='keep'){clear('voice-kept');return true;}
+            if(action==='switch')return accept('voice');
+            return false;
         }
         async function tick(){
             const s=api.state(),now=api.now();
             if(session!==s.session){
-                clear();session=s.session;started=now;attempts=0;last=-Infinity;seen.clear();
+                clear('session');session=s.session;started=now;lastProbeMeters=-Infinity;last=-Infinity;seen.clear();failed=0;
             }
-            if(offer){if(!current())clear();return;}
+            const evidence=monitor.observe(s,now);
+            if(offer){
+                if(!listening()&&!current())clear(now>=offer.until?'expired':'stale');
+                return;
+            }
             if(request){if(!valid(s,request.base))clear();return;}
+            if(!eligible(s,now)||now-started<30000)return;
+            while(calls.length&&now-calls[0]>=3600000)calls.shift();
+            if(calls.length>=(s.reduced?5:12))return;
             const backlog=s.congested&&s.delay>=30;
-            if(!eligible(s,now)||attempts>=3||now-last<(backlog?180000:300000))return;
-            const early=s.delay>=40||s.incident||(s.mode==='glareFree'&&s.glare>.45);
-            if(now-started<30000)return;
-            const upcoming=s.mode==='glareFree' && glareAhead(s.route,s.progress,now);
-            if(now-started<(upcoming?30000:backlog?60000:early?90000:300000))return;
+            const solar=['glareFree','shade'].includes(s.mode);
+            const upcoming=s.mode==='glareFree'&&glareAhead(s.route,s.progress,now);
+            const trigger=s.incident?'incident':backlog?'queue':evidence.creeping?'slow-progress':
+                s.delay>=60?'delayed':solar&&evidence.skyChanged?'weather':upcoming?'sun-ahead':
+                s.mode==='glareFree'&&s.glare>.45?'glare':s.delay>=40?'pace':'periodic';
+            const urgent=['queue','incident','slow-progress','delayed','weather','sun-ahead'].includes(trigger);
+            // Space repeat checks across the hour instead of exhausting the budget in the first queue.
+            const interval=s.reduced?720000:trigger!==lastTrigger&&urgent?(backlog?180000:120000):
+                trigger==='periodic'&&s.meters>=30000?480000:300000;
+            const first=upcoming?30000:urgent?60000:trigger==='periodic'?300000:90000;
+            if(now-started<first||now-last<Math.max(interval,failed?Math.min(900000,120000*2**failed):0))return;
+            // No repeated network work while parked at the same point.
+            if(calls.length>=3&&s.progress<lastProbeMeters+120&&trigger===lastTrigger)return;
             const remaining=api.remaining();
-            if(!remaining||remaining.duration<(backlog?180:240))return;
-            const base={...s,start:{...s.start},end:{...s.end}};
+            if(!remaining||remaining.duration<(urgent?180:240))return;
+            const base={...s,start:{...s.start},end:{...s.end},trigger,slow:evidence.creeping};
+            calls.push(now);lastProbeMeters=s.progress;lastTrigger=trigger;
             const controller=new AbortController();
-            controller.base=base;request=controller;attempts++;last=now;
+            controller.base=base;request=controller;last=now;
+            trace('add','offer-search',{trigger,attemptsLastHour:calls.length,remainingSec:Math.round(remaining.duration),reduced:!!s.reduced});
             const timer=setTimeout(()=>controller.abort(),12000);
             try{
                 const result=await api.search(base,remaining,controller.signal);
                 const fresh=api.state();
-                if(!result||controller.signal.aborted||!valid(fresh,base)||api.now()-now>=12000)return;
+                if(!result||controller.signal.aborted||!valid(fresh,base)||api.now()-now>=12000){
+                    if(request===controller)trace('add','offer-skipped',{request:'offer-'+now,reason:controller.signal.aborted?'timeout':result?'stale':'no-result'});
+                    return;
+                }
+                failed=0;
                 const {baseline,data}=result;
                 const quotes=new Map();
                 const quote=r=>{
@@ -169,12 +209,21 @@
                 const reasons=new Map();
                 const seconds=api.availableSeconds?.(data.routes.fastest.durationSec);
                 const limits=Number.isFinite(seconds)?{...s,budget:Math.min(s.budget,seconds/60)}:s;
+                const shapes=new Map();
                 const best=data.routes.all.filter(r=>{
-                    if(seen.has(api.key(r)))reasons.set(r,'already-offered');
+                    // Two bypasses may share their last ten turns. Prefer the branch fingerprint.
+                    if(!remaining.coordinates?.length&&seen.has(api.key(r)))reasons.set(r,'already-offered');
                     else if(!api.aligned(r,fresh,base))reasons.set(r,'origin-moved');
                     else if(['shade','glareFree'].includes(s.mode)&&r.durationSec>baseline.durationSec&&api.timing?.(baseline,r,s.mode)===false)
                         reasons.set(r,'solar-timing');
                     else if(s.mode==='simple'&&!api.simple(baseline,r))reasons.set(r,'comfort-threshold');
+                    if(!reasons.has(r)&&remaining.coordinates?.length){
+                        const split=watch.separate(remaining.coordinates,r.analyzed?.coordinates);
+                        if(!split)reasons.set(r,'same-road');
+                        else if(!watch.safe(split,base,fresh))reasons.set(r,'late-fork');
+                        else if(seen.has(split.key))reasons.set(r,'same-bypass');
+                        else shapes.set(r,split);
+                    }
                     return !reasons.has(r);
                 })
                     .map(r=>{
@@ -183,26 +232,29 @@
                             fastest:fastest.seconds,lowCurrent:current.low,highAlternative:q.high,personal:current.personal||q.personal},reasons);
                     }).filter(Boolean)
                     .sort((a,b)=>b.score-a.score||b.saved-a.saved)[0];
-                globalThis.FieldJournal?.trace?.('offer',data,baseline,best,s,now,quote,reasons);
+                trace('offer',data,baseline,best,base,now,quote,reasons);
                 if(!best)return;
-                seen.add(api.key(best.route));
-                offer={...best,data,base,until:api.now()+25000};
-                api.display(best,remaining.coordinates);
+                const split=shapes.get(best.route);
+                if(split)split.progress=base.progress;
+                seen.set(split?.key??api.key(best.route),now);
+                while(seen.size>128)seen.delete(seen.keys().next().value);
+                offer={...best,split,data,base,id:'offer-'+now,until:api.now()+25000};
+                api.display(offer,remaining.coordinates);
             }catch(error){
-                if(!controller.signal.aborted)api.failed?.(error);
+                if(request===controller){failed=Math.min(4,failed+1);if(!controller.signal.aborted)api.failed?.(error);}
             }finally{
                 clearTimeout(timer);
                 if(request===controller)request=null;
             }
         }
-        function accept(){
-            if(!current()){clear();return;}
-            const {data,route}=offer;
-            globalThis.FieldJournal?.trace?.('add','offer-accepted',{path:globalThis.FieldJournal.trace('path',route)});
-            clear();
-            return api.commit(data,route);
+        function accept(source){
+            if(!current()){clear('stale');return false;}
+            const {data,route,id}=offer;
+            trace('add','offer-accepted',{request:id,path:trace('path',route),method:source==='voice'?'voice':'button'});
+            clear('accepted');
+            return api.commit(data,route)??true;
         }
-        return {tick,clear,accept};
+        return {tick,clear,accept,listen,listening,respond,endListening:token=>{if(token===voice)voice=null;}};
     }
     return {create,eligible,rank,glareAhead,commonApproach};
 });
