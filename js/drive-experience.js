@@ -45,30 +45,13 @@
         }
         const city=root.document.createElement('details');
         city.id='city-humps';
-        city.innerHTML='<summary></summary><small></small><select aria-label="City"></select><a target="_blank" rel="noopener noreferrer"></a><button type="button" class="nav-btn secondary"></button><small role="status"></small>';
-        $('alert-settings-options').after(city);
-        const action=city.querySelector('button'),places=city.querySelector('select');
-        for(const id of Object.keys(root.SpeedHumps.cities)){
-            const option=root.document.createElement('option');
-            option.value=id;option.textContent=id==='DC'?'Washington, DC':id;
-            places.append(option);
+        city.innerHTML='<summary></summary><small></small>';
+        for(const source of Object.values(root.SpeedHumps.cities)){
+            const link=root.document.createElement('a');
+            link.href=source.license;link.textContent=source.credit;
+            link.target='_blank';link.rel='noopener noreferrer';city.append(link);
         }
-        places.addEventListener('change',()=>{city.lastElementChild.textContent='';render();});
-        action.addEventListener('click',async()=>{
-            const panel=city.lastElementChild,id=places.value;
-            action.disabled=places.disabled=true;
-            try{
-                if(root.SpeedHumps.count(id)){
-                    root.SpeedHumps.removeCity(id);
-                    panel.textContent=t('기기에서 삭제했습니다.','Removed from this device.');
-                }else{
-                    panel.textContent=t('시 자료 확인 중…','Checking city data…');
-                    await root.SpeedHumps.importCity(id);
-                    panel.textContent=t('다음 경로 검색부터 반영합니다.','Available on your next route search.');
-                }
-            }catch{panel.textContent=t('자료를 변경하지 못했습니다. 연결과 저장 공간을 확인하세요.','Could not change data. Check your connection and storage.');}
-            finally{action.disabled=places.disabled=false;render();}
-        });
+        $('alert-settings-options').after(city);
         $('btn-clear-entrances').addEventListener('click',()=>{$('experience-status').textContent=root.EntranceMemory.clear(root.localStorage)?t('기억한 입구를 삭제했습니다. 즐겨찾기는 유지됩니다.','Remembered entrances deleted. Favorites are unchanged.'):t('삭제하지 못했습니다.','Could not delete entrances.');});
         $('toggle-compact-controls').addEventListener('change',e=>{try{root.localStorage.setItem('solarless_compact_controls',String(e.target.checked));compact=e.target.checked;open=false;controls();}catch{e.target.checked=compact;$('experience-status').textContent=t('설정을 저장하지 못했습니다.','Could not save settings.');}});
         const button=root.document.createElement('button');button.type='button';button.id='btn-map-tools';button.className='map-floating-btn';button.setAttribute('aria-controls','btn-driving-view btn-route-legend btn-toggle-battery-saver btn-toggle-compass');
@@ -100,14 +83,9 @@
         const labels=ko()?['눈부심 예상','과속','방지턱·도로 표지']:['Predicted glare','Speeding','Speed bumps and signs'];
         ['glare','speeding','road'].forEach((type,i)=>{$('alert-label-'+type).textContent=labels[i];const select=$('alert-mode-'+type);select.value=root.AlertSettings.get()[type];[...select.options].forEach((o,j)=>o.textContent=(ko()?['음성 + 화면','화면만','끔']:['Voice + display','Display only','Off'])[j]);});
         $('alert-settings-note').textContent=t('회전·도착 안내와 경로 색상은 유지됩니다. 회전 안내 중에는 일반 경고 음성을 보류합니다.','Turn/arrival guidance and route colors stay enabled. General alert speech waits while turn guidance is protected.');
-        const city=$('city-humps'),places=city.querySelector('select'),place=places.value;
-        places.setAttribute('aria-label',t('도시 선택','Choose city'));
-        const source=root.SpeedHumps.cities[place],count=root.SpeedHumps.count(place);
-        city.querySelector('summary').textContent=t('도시별 방지턱 보완 자료','City speed hump data');
-        city.querySelector('small').textContent=t('위치를 보내지 않고 시 전체 자료를 기기에 90일간 저장합니다.','Save citywide data on this device for 90 days without sharing your location.');
-        city.querySelector('a').href=source.license;
-        city.querySelector('a').textContent=source.credit+t(' · 출처와 조건',' · Source and terms')+(count?' · '+count:'');
-        city.querySelector('button').textContent=count?t('기기에서 삭제','Remove from device'):t('조건에 동의하고 내려받기','Agree and download');
+        const city=$('city-humps');
+        city.querySelector('summary').textContent=t('방지턱 자료 출처','Speed hump data sources');
+        city.querySelector('small').textContent=t('보스턴·시애틀·워싱턴 D.C. 근처에서는 해당 시 자료를 자동으로 받습니다. 시에 GPS 좌표나 경로를 보내지 않습니다.','City data loads automatically near Boston, Seattle and Washington, DC. Requests omit GPS coordinates and routes.');
         roadRuleAvailability(!!roadErrorAt, roadErrorAt);
         $('btn-clear-entrances').textContent=t('기억한 차량 입구 삭제','Delete remembered vehicle entrances');
         $('search-model-heading').textContent=t('햇빛 경로는 어떻게 계산하나요?','How are sun-aware routes estimated?');controls();

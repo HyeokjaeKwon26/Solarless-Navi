@@ -3837,6 +3837,7 @@ document.addEventListener('DOMContentLoaded', () => {
             accuracyConfidenceLevel: accuracyMetadata.confidenceLevel,
             accuracySource: accuracyMetadata.accuracySource
         };
+        if(accuracy>0&&accuracy<=100&&Math.abs(Date.now()-timestamp)<30000)SpeedHumps.ensureCities([[[lng,lat]]]);
         gpsLastFixSource = source || 'web';
         gpsLastFixAt = timestamp;
         gpsPermissionState = gpsPermissionState === 'fine-granted' ? 'fine-granted' : 'coarse-granted';

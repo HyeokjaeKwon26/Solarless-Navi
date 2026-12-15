@@ -1,4 +1,4 @@
-// Compare the timing model at identical candidate geometry, with city data disabled.
+// Compare the timing model at identical candidate geometry, with optional direct municipal queries.
 const fs=require('fs'),path=require('path'),cp=require('child_process'),vm=require('vm'),zlib=require('zlib'),assert=require('assert').strict;
 const H=require('../js/speed-humps'),C=require('../js/road-controls'),New=require('../js/road-timing')({RoadControls:C});
 const tag='app-v1.3.85';
@@ -7,12 +7,18 @@ const O=load('road-controls'),Old=load('road-timing')({RoadControls:O});
 const routes=require('../docs/data/us-route-candidates.json').routes,kr=Object.values(require('../docs/data/kr-scene-comparison-2026-10-27.json').candidateArchive);
 const benchmarks=require('../docs/data/light-routes-1.3.54.json').rows;
 const stats={cases:0,candidateTimes:0,casesWithHumps:0,candidatesWithHumps:0,oldHumps:0,newHumps:0,changedFastest:0,maxDelta:0,deltaSum:0};
-const [dir,legacy]=process.argv.slice(2);
+const [dir,legacy,mode]=process.argv.slice(2);
 if(!dir||!legacy)throw Error('Pass the speed-humps-v1 and road-controls-v1 asset directories');
 require('../js/control-index');
 require('../js/hump-index');
 const cache=new Map();
 function rows(f){if(!cache.has(f))cache.set(f,fs.existsSync(f)?JSON.parse(zlib.inflateSync(fs.readFileSync(f))):null);return cache.get(f);}
+async function run(){
+if(mode==='--cities'){
+    // Request whole cities. Never use a private route or GPS sample as a query.
+    for(const id of Object.keys(H.cities))await H.importCity(id);
+    console.log('Municipal rows',Object.keys(H.cities).map(id=>[id,H.count(id)]));
+}
 for(let x of benchmarks){
  const reg=x.id.slice(0,2);
  process.env.TZ=({NE:'America/New_York',MW:'America/Chicago',KR:'Asia/Seoul',WE:'America/Los_Angeles',SO:x.id==='SO-M'?'America/Chicago':'America/New_York'})[reg];
@@ -43,3 +49,5 @@ for(let x of benchmarks){
 }
 assert.equal(stats.cases,90);
 console.log(stats);
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

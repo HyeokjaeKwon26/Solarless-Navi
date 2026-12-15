@@ -214,7 +214,7 @@ async function sendInaccurateRoadFix(page){
     });
 }
 
-test('download a city without location, reload and remove on a narrow screen',async({page})=>{
+test('automatic city humps use a fixed request and survive reload with no setup on narrow screens',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,everydaySettings:true});
     await page.setViewportSize({width:320,height:740});
     const urls=[];
@@ -223,21 +223,25 @@ test('download a city without location, reload and remove on a narrow screen',as
         return route.fulfill({headers:{'access-control-allow-origin':'*'},json:url.includes('returnCountOnly')?{count:1}:
             {features:[{geometry:{coordinates:[-71.08,42.31]},properties:{Name:'123 Main St',OBJECTID:12}}]}});
     });
-    const city=page.locator('#settings-alerts #city-humps');
-    async function open(){
-        await page.goto('./');await page.locator('#mobile-toggle-panel').click();
-        await page.locator('#settings-go-alerts').click();await city.locator('summary').click();
-        await expect(city.locator('button')).toBeVisible();
-        expect(await city.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
-    }
-    await open();
-    await city.locator('button').click();
+    await page.goto('./');
+    await page.evaluate(async()=>{
+        window.Capacitor={...window.Capacitor,isNativePlatform:()=>true};
+        window.GradeTiles={load:async()=>null};
+        const lines=[[[-71.08,42.309],[-71.08,42.311]]];
+        await Promise.all([RoadControls.preload(lines),RoadControls.preload(lines)]);
+    });
     await expect.poll(()=>page.evaluate(()=>SpeedHumps.count('Boston'))).toBe(1);
-    await page.screenshot({path:test.info().outputPath('boston-320.png')});
-    await open();
-    expect(await page.evaluate(()=>SpeedHumps.count('Boston'))).toBe(1);
-    await city.locator('button').click();
-    await expect.poll(()=>page.evaluate(()=>SpeedHumps.count('Boston'))).toBe(0);
+    await page.reload();
+    expect(await page.evaluate(()=>RoadControls.match([[-71.08,42.309],[-71.08,42.311]],
+        [{name:'Main Street',distance:222}]).map(h=>h.source))).toContain('Boston');
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#settings-go-alerts').click();
+    const city=page.locator('#settings-alerts #city-humps');
+    await city.locator('summary').click();
+    await expect(city.locator('a')).toHaveCount(3);
+    await expect(city.locator('button,select')).toHaveCount(0);
+    expect(await city.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+    await page.screenshot({path:test.info().outputPath('automatic-320.png')});
     expect(urls).toHaveLength(2);
     expect(urls.every(u=>!u.includes('geometry=')&&!u.includes('42.31'))).toBeTruthy();
     expect(state.errors).toEqual([]);

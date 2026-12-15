@@ -1,5 +1,5 @@
 // Supplemental OSM tiles are independent of road-controls-v1. Municipal data is
-// fetched by the device, on request, with a fixed query and no trip coordinates.
+// fetched directly with fixed citywide queries. GPS and route coordinates stay local.
 (function(root,factory){
     const api=factory(root);
     if(typeof module==='object'&&module.exports)module.exports=api;
@@ -125,6 +125,29 @@
         if(v?.rows?.length&&v.rows.length<=12000&&v.at<=Date.now()&&Date.now()-v.at<90*86400000)restore(id,v);
         else if(v)root.localStorage.removeItem(keyFor(id));
     }catch{}
+    // Start early, but never hold up routing, turn guidance or GPS on municipal I/O.
+    const downloading=new Map(),retryAfter=new Map(),day=86400000;
+    const cityIds=Object.keys(cities);
+    function ensureCities(lines){
+        if(!root.Capacitor?.isNativePlatform?.()||root.navigator?.onLine===false||
+            root.navigator?.connection?.saveData||root.document?.hidden)return;
+        const now=Date.now(),work=[];
+        for(const id of cityIds){
+            const saved=local.get(id);
+            if(saved&&now-saved.at>=90*day)removeCity(id);
+            if((saved&&now-saved.at<30*day)||now<(retryAfter.get(id)||0))continue;
+            const [west,south,east,north]=cities[id].bounds;
+            if(!lines.some(line=>line.some(([x,y])=>x>=west&&x<=east&&y>=south&&y<=north)))continue;
+            if(!downloading.has(id)){
+                const task=importCity(id).catch(()=>{
+                    retryAfter.set(id,Date.now()+15*60000);
+                }).finally(()=>downloading.delete(id));
+                downloading.set(id,task);
+            }
+            work.push(downloading.get(id));
+        }
+        if(work.length)return Promise.all(work);
+    }
     async function importCity(city){
         const config=cities[city];
         const [west,south,east,north]=config.bounds;
@@ -157,17 +180,17 @@
             }
             if(ids.size!==count||!rows.length)throw Error('Incomplete city data');
             const next={rows,at:Date.now()};
-            root.localStorage.setItem(keyFor(city),JSON.stringify(next));
+            try{root.localStorage.setItem(keyFor(city),JSON.stringify(next));}catch{/* Retain a session copy if storage is full. */}
             restore(city,next);
         }finally{clearTimeout(timer);}
     }
-    function removeCity(city){root.localStorage.removeItem(keyFor(city));restore(city,null);}
+    function removeCity(city){try{root.localStorage.removeItem(keyFor(city));}catch{}restore(city,null);}
     function nearby(a,b){
         const id=a*200000+b;
         return tiles.get(tile((a+.5)/500,(b+.5)/500))?.get(id);
     }
     function municipal(a,b){return cityBins?.get(a*200000+b);}
     return {types,fromTags,label,speech,group,lead,canSpeak,delay,burden,register,preload,nearby,municipal,street,
-        cities,importCity,removeCity,count:id=>local.get(id)?.rows.length||0,get cityCount(){return local.size;},
+        cities,ensureCities,importCity,removeCity,count:id=>local.get(id)?.rows.length||0,get cityCount(){return local.size;},
         get revision(){return revision;},get ready(){return !!(tiles.size||cityBins);}};
 });

@@ -713,7 +713,6 @@ body.pip-mode .map-attribution {
 #city-humps { margin:10px 0; border-block:1px solid #899baa55; overflow-wrap:anywhere; }
 #city-humps summary { padding:14px 0; font-weight:650; cursor:pointer; }
 #city-humps a { display:block; color:inherit; padding:12px 0; text-decoration:underline; }
-#city-humps select, #city-humps button { width:100%; min-height:46px; height:auto; white-space:normal; }
 #city-humps small { display:block; margin:6px 0; line-height:1.5; }
 .control-anchor {
     width:0; height:0; pointer-events:none;

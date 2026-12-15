@@ -91,3 +91,37 @@ test('impact candidates require movement, fresh sensor data and location quality
     assert.equal(E.impulseCandidate(row,{},[]),undefined);
     assert.equal(E.impulseCandidate({...row,progress:null},reading,[]).mappedWithin20m,null);
 });
+
+test('automatic city layer requests only relevant data, deduplicates, refreshes and backs off after failure',async()=>{
+    const vm=require('node:vm'),fs=require('node:fs');
+    const saved=new Map(),urls=[];
+    let now=Date.now(),success=true;
+    const ctx={navigator:{connection:{}},document:{},Date:{now:()=>now},URLSearchParams,AbortController,
+        setTimeout,clearTimeout,Capacitor:{isNativePlatform:()=>true},
+        localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},
+        fetch:async url=>{
+            urls.push(url);
+            if(!success)throw Error('unreachable');
+            const [x,y,props]=url.includes('Seattle')||url.includes('Cushions')?[-122.35,47.6,{UNITDESC:'Pine St'}]:
+                url.includes('dcgis')?[-77,38.9,{VERT_DEF_TYPE:'Speed_Hump'}]:[-71.08,42.32,{Name:'Maple Street'}];
+            return Response.json(url.includes('returnCountOnly')?{count:1}:
+                {features:[{properties:{OBJECTID:1,...props},geometry:{coordinates:[x,y]}}]});
+        }};
+    vm.runInNewContext(fs.readFileSync(require.resolve('../js/speed-humps'),'utf8'),ctx);
+    const api=ctx.SpeedHumps,lines=[[[-71.08,42.32]]];
+    await api.ensureCities([[[127,37]]]);
+    ctx.navigator.onLine=false;await api.ensureCities(lines);
+    ctx.navigator.onLine=true;ctx.navigator.connection.saveData=true;await api.ensureCities(lines);
+    ctx.navigator.connection.saveData=false;ctx.document.hidden=true;await api.ensureCities(lines);
+    ctx.document.hidden=false;assert.equal(urls.length,0);
+    await Promise.all([api.ensureCities(lines),api.ensureCities(lines)]);
+    assert.equal(api.count('Boston'),1);assert.equal(api.cityCount,1);assert.equal(urls.length,2);
+    await api.ensureCities([...lines,[[-77,38.9],[-122.35,47.6]]]);
+    assert.equal(urls.length,6);assert.equal(api.cityCount,3);
+    assert.ok(urls.every(u=>!u.includes('geometry=')&&!u.includes('-71.08')));
+    now+=31*86400000;success=false;
+    await api.ensureCities(lines);await api.ensureCities(lines);
+    assert.equal(api.count('Boston'),1);assert.equal(urls.length,7);
+    now+=16*60000;success=true;await api.ensureCities(lines);
+    assert.equal(urls.length,9);assert.equal(saved.size,3);
+});

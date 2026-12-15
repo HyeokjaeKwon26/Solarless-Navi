@@ -3923,3 +3923,22 @@ test('connected solar via candidates retain the two-request quota and reject dis
         assert.equal(urls.length,3);assert.ok(urls[1].includes('0.003000,0.001000'));assert.equal(result.routes.all.length,1);
     }finally{sandbox.fetch=saved.fetch;sandbox.SolarExploration=saved.explore;sandbox.RoadGraph=saved.roads;sandbox.SceneShadow=saved.scene;}
 });
+
+test('city cues for free driving require the matched street and suppress behind and duplicate points', async () => {
+    const oldFetch=sandbox.fetch,oldH=sandbox.SpeedHumps,oldC=sandbox.RoadControls;
+    sandbox.SpeedHumps={cityCount:1,fromTags:require('../js/speed-humps').fromTags};
+    sandbox.RoadControls={match(line,steps){
+        assert.equal(steps[0].name,'Main Street');
+        return [42.3602,42.3598,42.3607].map(lat=>({kind:'bump',source:'Boston',type:'hump',lon:-71.08,lat,bearing:0}));
+    }};
+    sandbox.fetch=async()=>({ok:true,json:async()=>({elements:[
+        {type:'way',id:1,nodes:[11,12],tags:{highway:'residential',name:'Main Street'},
+         geometry:[{lat:42.361,lon:-71.08},{lat:42.359,lon:-71.08}]},
+        {type:'node',id:11,lat:42.36021,lon:-71.08,tags:{traffic_calming:'hump'}}
+    ]})});
+    try{
+        const query=heading=>Geocoder.fetchCurrentRoadSpeedLimitAndRules(42.36,-71.08,{countryCode:'us',roadContext:{heading}});
+        assert.deepEqual(Array.from((await query(0)).controls,h=>h.lat),[42.36021,42.3607]);
+        assert.equal((await query(null)).controls.length,0);
+    }finally{sandbox.fetch=oldFetch;sandbox.SpeedHumps=oldH;sandbox.RoadControls=oldC;}
+});

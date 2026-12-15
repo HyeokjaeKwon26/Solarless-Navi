@@ -488,6 +488,21 @@ window.Geocoder = (function () {
                     roadName = tags.name || tags.ref || '';
                     const direction = match.difference === null ? null : match.difference < 90 ? 'forward' : 'backward';
                     // Only an explicit zone or lane tag on the matched way can supply this context.
+                    // Free driving has no itinerary. Require an unambiguous matching
+                    // street and forward geometry before using city points on it.
+                    if(globalThis.SpeedHumps?.cityCount&&globalThis.RoadControls?.match&&
+                        direction&&roadName&&!isMotorway&&!isTunnel&&targetBearing!==null&&
+                        matchedWay.geometry.every(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon))){
+                        const line=matchedWay.geometry.map(p=>[p.lon,p.lat]);
+                        if(direction==='backward')line.reverse();
+                        for(const h of globalThis.RoadControls.match(line,[{name:roadName,distance:Infinity}])){
+                            if(!h.source||h.kind!=='bump'||bearingDifference(h.bearing,targetBearing)>32||
+                                bearingDifference(wayBearing({lat,lon:lng},h),targetBearing)>32)continue;
+                            const meters=p=>111195*Math.hypot((h.lon-p.lon)*Math.cos(lat*Math.PI/180),h.lat-p.lat);
+                            if(meters({lat,lon:lng})>105||controls.some(p=>p.kind==='bump'&&meters(p)<20))continue;
+                            controls.push({kind:'bump',type:h.type,lat:h.lat,lon:h.lon,heading:targetBearing});
+                        }
+                    }
                     const forwardNodes=matchedWay.geometry.filter(p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&
                         targetBearing!==null&&bearingDifference(wayBearing({lat,lon:lng},p),targetBearing)<30);
                     const contextTag=tags['traffic_sign:'+direction]||'';

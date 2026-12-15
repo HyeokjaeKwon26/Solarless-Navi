@@ -45,6 +45,7 @@
         jobs.set(key,task);return task;
     }
     async function preload(lines,signal){
+        if(!signal?.aborted)humps?.ensureCities?.(lines);
         if(!root.ControlIndex||!root.GradeTiles||!root.Capacitor?.isNativePlatform?.()||!root.crypto?.subtle||root.navigator?.connection?.saveData)return;
         let budget=760000;
         const queue=new Set();
