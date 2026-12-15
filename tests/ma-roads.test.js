@@ -30,9 +30,12 @@ test('Massachusetts fine-road index resolves coastal, island and western cells',
 
 const directory = process.env.SOLARLESS_MA_ROADS;
 test('every requested Massachusetts road file loads in the existing production reader',
-     { skip: !directory }, () => {
+     { skip: !directory && process.env.GITHUB_ACTIONS !== 'true' }, () => {
+    assert.ok(directory, 'SOLARLESS_MA_ROADS must be set by GitHub Actions');
     const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json')));
+    assert.equal(manifest.tag, tag);
     assert.deepEqual(manifest.entries, entries);
+    assert.equal(manifest.grid.coverage.length, Object.keys(entries).length);
     let count = 0;
     for (const [i, cells] of manifest.grid.coverage.entries()) {
         const key = 'm'+String(i).padStart(3, '0');
@@ -55,4 +58,5 @@ test('every requested Massachusetts road file loads in the existing production r
         }), 'No usable public road at '+key);
     }
     assert.equal(count, manifest.stats.points);
+    console.log('%s reader verified %d files, %d points', tag, manifest.grid.coverage.length, count);
 });

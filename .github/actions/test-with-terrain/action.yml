@@ -1,0 +1,29 @@
+name: Test with published road and terrain packs
+description: Verify the app's pinned public data and run all Node tests with both production readers.
+inputs:
+  fresh:
+    description: Fetch every binary from the public release instead of reusing a verified cache.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Restore public terrain test files
+      if: inputs.fresh != 'true'
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ runner.temp }}/solarless-terrain
+        key: terrain-readers-v1-${{ hashFiles('js/ma-roads-index.js', 'js/us-fine-index.js', 'tools/prepare-terrain-tests.cjs') }}
+    - name: Check public manifests, file sizes and SHA-256
+      shell: bash
+      env:
+        FRESH: ${{ inputs.fresh }}
+      run: |
+        args=()
+        if [[ "$FRESH" == true ]]; then args+=(--fresh); fi
+        node tools/prepare-terrain-tests.cjs "$RUNNER_TEMP/solarless-terrain" "${args[@]}"
+    - name: Run unit tests including both production terrain readers
+      shell: bash
+      env:
+        SOLARLESS_MA_ROADS: ${{ runner.temp }}/solarless-terrain/ma-roads
+        US_FINE_ASSETS: ${{ runner.temp }}/solarless-terrain/us-fine
+      run: npm test

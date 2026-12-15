@@ -12,6 +12,22 @@
 
 추가 자료에서 OSM way 수는 373,797개다. 경계를 지나는 한 way가 두 자료에 모두 있을 수 있다. 표본 수로 도로 총연장이나 실제 주행 경로의 개선율을 계산할 수 없다.
 
+## GitHub 자동 검사
+
+기본 브랜치와 PR의 단위 검사, APK 배포 전 검사에서 [공통 검사 단계](../.github/actions/test-with-terrain/action.yml)를 실행한다. 일반 검사에서는 캐시를 확인하고 누락되거나 손상된 파일만 다시 받는다. 배포 전에는 캐시 없이 공개 파일을 받는다. 두 검사 모두 manifest를 고정한 해시와 대조하고, 앱 인덱스에 있는 파일의 크기와 SHA-256을 검사한 후 실제 앱 판독기로 각 파일에서 유효한 도로를 하나 이상 찾는다. 파일이나 검사 경로가 없으면 GitHub 검사가 실패한다. 검사 자료는 APK에 포함하지 않는다.
+
+PowerShell에서 같은 자료를 받아 두 판독 검사를 실행할 수 있다. 최초 전송량은 약 300 MB다. `--fresh`를 생략하면 검사에 통과한 로컬 파일을 재사용한다.
+
+```powershell
+node tools/prepare-terrain-tests.cjs dist-release/ci-terrain --fresh
+if ($LASTEXITCODE) { throw 'Terrain preparation failed' }
+$env:SOLARLESS_MA_ROADS = 'dist-release/ci-terrain/ma-roads'
+$env:US_FINE_ASSETS = 'dist-release/ci-terrain/us-fine'
+node --test tests/ma-roads.test.js tests/us-fine.test.js
+```
+
+새 지형 릴리스를 사용할 때는 앱 인덱스와 함께 [준비 스크립트](../tools/prepare-terrain-tests.cjs)의 해당 manifest 크기와 SHA-256을 검토하고 갱신한다.
+
 ## 출처와 시점
 
 - 도로는 [Geofabrik Massachusetts](https://download.geofabrik.de/north-america/us/massachusetts/)의 `massachusetts-261213.osm.pbf`다. OSM 추출 시각은 2026-12-13 21:20:59 UTC다. [기존 도로 manifest](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/terrain-roads-ma-v1/manifest.json)에 기록된 PBF의 SHA-256과 대조했다. [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 조건을 따른다.

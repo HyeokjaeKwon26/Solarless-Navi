@@ -25,8 +25,8 @@ jobs:
       - name: Audit all dependencies
         run: npm audit --audit-level=high
 
-      - name: Run unit tests
-        run: npm test
+      - name: Run unit tests with verified terrain releases
+        uses: ./.github/actions/test-with-terrain
 
       - name: Labelled drive regression gate
         run: npm run test:drive-regression

@@ -104,10 +104,15 @@ test('US fine packs obey transfer budget, contiguous offsets and public route co
     }
 });
 
-if(process.env.US_FINE_ASSETS)test('published archive decoded by the production reader',()=>{
+const directory=process.env.US_FINE_ASSETS;
+test('published US fine archive decoded by the production reader',
+    {skip:!directory&&process.env.GITHUB_ACTIONS!=='true'},()=>{
+    assert.ok(directory,'US_FINE_ASSETS must be set by GitHub Actions');
     const {UsFine,UsFineIndex:index}=published();
-    const file=name=>fs.readFileSync(path.join(process.env.US_FINE_ASSETS,name));
+    const file=name=>fs.readFileSync(path.join(directory,name));
     const manifest=JSON.parse(file('manifest.json'));
+    assert.equal(manifest.tag,index.tag);
+    assert.deepEqual(manifest.entries,structuredClone(index.entries));
     const packs={},vertices=new Map();
     for(const [id,[size,hash]] of Object.entries(index.entries)){
         const b=file('fine-'+id+'.bin');
@@ -152,6 +157,7 @@ if(process.env.US_FINE_ASSETS)test('published archive decoded by the production 
         }
     }
     assert.deepEqual(actual,manifest.vertexCoverage);
+    console.log('%s reader verified %d files',index.tag,Object.keys(packs).length);
     console.log('US fine midpoint and ±3.6m valid/total',dense,lateral);
     for(const [n,total] of [dense,lateral])assert.ok(n>=total*.98);
     const combined=Object.values(actual).flat();
