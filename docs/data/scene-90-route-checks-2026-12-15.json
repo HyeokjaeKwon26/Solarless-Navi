@@ -65,6 +65,14 @@
       "fastestAnalysisModes": {
         "scene": 15,
         "hybrid-scene": 3
+      },
+      "publicVerification": {
+        "file": "docs/data/us-we-scene-18-route-checks-public-2026-12-15.json",
+        "cases": 18,
+        "errors": 0,
+        "verifiedPacks": 42,
+        "identicalToLocalRows": 18,
+        "checkedAt": "2026-12-15T11:24:39.285Z"
       }
     }
   }
