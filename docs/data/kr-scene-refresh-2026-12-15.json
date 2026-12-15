@@ -1,0 +1,748 @@
+{
+  "extractTimestamp": "2026-12-13T21:20:59Z",
+  "pbfSha256": "dbdd5bac198ea6203128cbad8da7b4df46e4b010bbecb8267eadf21cb7b6bac4",
+  "summary": {
+    "region": "kr",
+    "oldTileCount": 4719,
+    "restoredEmptyTiles": 1,
+    "newTiles": 0,
+    "oldBuildings": 1374945,
+    "currentBuildings": 1402889,
+    "newBuildingIds": 28702,
+    "changedFootprints": 3330,
+    "unchangedFootprints": 1370857,
+    "preservedBuildingGround": 1370857,
+    "newOrChangedGround": 32032,
+    "newTunnelIds": 505,
+    "currentTunnels": 33471,
+    "missingGround": 0,
+    "recoveredGround": 0,
+    "oldTilesWithTerrainGaps": 0,
+    "newTilesWithTerrainGaps": 0,
+    "missingOldBuildingIds": 758,
+    "oldTunnels": 33026,
+    "missingOldTunnelIds": 60,
+    "missingHgtFiles": [],
+    "voidHgtFiles": []
+  },
+  "cases": [
+    {
+      "id": "KR-1",
+      "when": "2026-06-20T23:00:00.000Z",
+      "oldAfter": {
+        "id": "0f93895e5434f70d",
+        "seconds": 526,
+        "base": 515.6,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 9.285,
+        "longest": 6.42,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "0f93895e5434f70d",
+        "seconds": 526,
+        "base": 515.6,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 9.285,
+        "longest": 6.42,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-06-21T04:00:00.000Z",
+      "oldAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-06-21T09:00:00.000Z",
+      "oldAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-12-20T23:00:00.000Z",
+      "oldAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 399,
+        "base": 388.7,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 399,
+        "base": 388.7,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-12-21T04:00:00.000Z",
+      "oldAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-12-21T06:00:00.000Z",
+      "oldAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-06-20T23:00:00.000Z",
+      "oldAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 32.26,
+        "longest": 16.436,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 32.26,
+        "longest": 16.436,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-06-21T04:00:00.000Z",
+      "oldAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-06-21T09:00:00.000Z",
+      "oldAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-12-20T23:00:00.000Z",
+      "oldAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 424,
+        "base": 419,
+        "extra": 5,
+        "controls": [
+          "signal"
+        ],
+        "strong": 66.986,
+        "longest": 35.463,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 424,
+        "base": 419,
+        "extra": 5,
+        "controls": [
+          "signal"
+        ],
+        "strong": 66.986,
+        "longest": 35.463,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-12-21T04:00:00.000Z",
+      "oldAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-12-21T06:00:00.000Z",
+      "oldAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-06-20T23:00:00.000Z",
+      "oldAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.151,
+        "longest": 14.518,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.151,
+        "longest": 14.518,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-06-21T04:00:00.000Z",
+      "oldAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-06-21T09:00:00.000Z",
+      "oldAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.993,
+        "longest": 15.993,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.35
+      },
+      "newAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.993,
+        "longest": 15.993,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.35
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-12-20T23:00:00.000Z",
+      "oldAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 362,
+        "base": 322.9,
+        "extra": 39,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 362,
+        "base": 322.9,
+        "extra": 39,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-12-21T04:00:00.000Z",
+      "oldAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 58.457,
+        "longest": 51.98,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "newAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 58.457,
+        "longest": 51.98,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-12-21T06:00:00.000Z",
+      "oldAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.666
+      },
+      "newAfter": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.666
+      },
+      "unchanged": true
+    }
+  ]
+}

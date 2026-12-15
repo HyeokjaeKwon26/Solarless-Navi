@@ -219,7 +219,7 @@ function mergeRelease(region, oldDir, newDir, dbFile) {
     manifest.tiles = [...entries.values()];
     manifest.terrainDeferred = false;
     manifest.demDataset = 'Original v3 SRTM grids for existing tiles; Mapzen Terrain Tiles Skadi for new tiles and new or changed building ground';
-    manifest.demDatasetVersion = 'v3 grids preserved; Mapzen Skadi fetched 2026-10-28 UTC';
+    manifest.demDatasetVersion = `v3 grids preserved; Mapzen Skadi fetched ${process.env.SCENE_HGT_FETCHED_AT || '2026-10-28'} UTC`;
     manifest.source = `Geofabrik ${manifest.region} OSM + preserved SRTM grids + Mapzen Terrain Tiles Skadi`;
     manifest.sourceMetadata.terrain = { dataset: manifest.demDataset, datasetVersion: manifest.demDatasetVersion,
         originalReleaseTag: oldManifest.releaseTag, newTerrainSource: 'https://registry.opendata.aws/terrain-tiles/', ...result };

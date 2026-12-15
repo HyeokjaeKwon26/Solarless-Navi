@@ -45,7 +45,10 @@ async function check(){
         console.log(index.tag,{count,bytes});
     }
     if(!process.argv.includes('--routes'))return;
-    const scenes=fs.readdirSync('data/scene').map(k=>[k,require('../data/scene/'+k+'/manifest.json')]);
+    const scenes=fs.readdirSync('data/scene').map(k=>[k,
+        k==='kr'&&process.env.SOLARLESS_KR_SCENE_MANIFEST
+            ? JSON.parse(fs.readFileSync(path.resolve(process.env.SOLARLESS_KR_SCENE_MANIFEST),'utf8'))
+            : require('../data/scene/'+k+'/manifest.json')]);
     const pack=new Map(),used=new Set(),errors=[];
     for(const [,m] of scenes)for(const p of Object.values(m.packs))pack.set(m.baseUrl+'/'+p.path,p.sha256);
     const resources=new Map();
@@ -64,7 +67,8 @@ async function check(){
             }
             const sha=pack.get(url);
             assert.ok(sha,'unlisted resource');
-            const bytes=file('packs',sha+'.zip');
+            const candidate=scenes.find(([key,m])=>key==='kr'&&process.env.SOLARLESS_KR_SCENE_RELEASE&&url.startsWith(m.baseUrl+'/'));
+            const bytes=candidate?fs.readFileSync(path.join(process.env.SOLARLESS_KR_SCENE_RELEASE,decodeURIComponent(url.split('/').pop()))):file('packs',sha+'.zip');
             assert.equal(hash(bytes),sha);used.add(sha);
             await new Promise(resolve=>setTimeout(resolve,12));
             return new Response(bytes);
@@ -121,7 +125,7 @@ async function check(){
                 console.log({region,withControls,changed,cost,n,changedChoice,fast,light,removed,added});
             }else assert.deepEqual(JSON.parse(JSON.stringify(on)),expected,region+' changed since 1.3.77');
         }
-        fs.writeFileSync(path.join(dir,(timing?'timed-':'detours-')+region+'.json'),JSON.stringify(on));
+        fs.writeFileSync(path.join(process.env.SOLARLESS_TERRAIN_REPORT_DIR||dir,(timing?'timed-':'detours-')+region+'.json'),JSON.stringify(on));
         cases+=on.length;candidates+=on.reduce((n,row)=>n+row.all.length,0);
         console.log(region,on.length,'matched');
     }
