@@ -493,9 +493,11 @@ CSV, JSON과 SVG 그래프도 보고서와 함께 저장됩니다. 재현 명령
 | 미국 Midwest | 44,083 | 935 | 3 | [v3, 외곽 추가 검토](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-midwest-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028-rings-20261028) |
 | 미국 South | 48,034 | 1,044 | 27 | [v3, multipolygon 추가 검토](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-south-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028) |
 | 미국 West | 42,227 | 930 | 21 | [v3, multipolygon 추가 검토](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-west-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028) |
-| 대한민국 | 4,719 | 161 | 161 | [v3, OSM 2026-12-13](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-kr-hybrid-v3-osm-20261213) |
+| 대한민국 | 4,719 | 161 | 122 | [v3, OSM 2026-12-13 multipolygon](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-kr-hybrid-v3-osm-20261213-multipolygon) |
 
 한국 데이터는 2026-12-13 21:20:59 UTC, 미국 네 권역은 2026-10-27 21:23:59 UTC까지의 OSM 추출본을 사용합니다. 기존 v3의 지형 격자를 보존하고 신규 타일과 새로 생성되거나 형상이 바뀐 건물의 지면 고도에는 Mapzen Terrain Tiles Skadi를 사용합니다. 출처와 비교 결과는 [한국 갱신 기록](docs/SCENE_KR_UPDATE_2026-12-15.md)과 [미국 갱신 및 경로 비교](docs/US_SCENE_UPDATE_2026-10-27.md)에 기록합니다.
+
+한국 multipolygon manifest는 이전 [2026-12-13 way 기반 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-kr-hybrid-v3-osm-20261213)의 변경되지 않은 ZIP도 참조하므로 두 릴리스를 함께 보존해야 합니다.
 
 권역별 원본 기준 시각, 릴리스 공개일과 다음 갱신 때 확인할 사항은 [지도 데이터 현황](docs/SCENE_DATA_STATUS.md)에 모아 둡니다.
 

@@ -1,8 +1,8 @@
 {
   "schema": 3,
   "region": "South Korea",
-  "releaseTag": "scene-kr-hybrid-v3-osm-20261213",
-  "baseUrl": "https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/scene-kr-hybrid-v3-osm-20261213",
+  "releaseTag": "scene-kr-hybrid-v3-osm-20261213-multipolygon",
+  "baseUrl": "https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download",
   "tileSizeM": 5000,
   "tilePaddingMeters": 4500,
   "terrainSpacingM": 100,
@@ -50,6 +50,41 @@
       "missingOldTunnelIds": 60,
       "missingHgtFiles": [],
       "voidHgtFiles": []
+    },
+    "multipolygon": {
+      "baselineReleaseTag": "scene-kr-hybrid-v3-osm-20261213",
+      "method": "validated OSM relations; hole-preserving simple polygon decomposition",
+      "assembly": {
+        "candidates": 5609,
+        "polygons": 5500,
+        "polygons_with_holes": 1213,
+        "assembled": 3952,
+        "conflicting_tagged_outer": 1626,
+        "unsupported_member_or_role": 7,
+        "no_outer_way": 9,
+        "conflicting_legacy_outer_tags": 1,
+        "geometry_error:RuntimeError": 14
+      },
+      "prep": {
+        "relations": 3952,
+        "pieces": 7066,
+        "replaced_way_references": 270,
+        "relations_with_holes": 1213,
+        "rejected": 0
+      },
+      "overlay": {
+        "region": "kr",
+        "candidates": 3952,
+        "appliedRelations": 3952,
+        "pieces": 7066,
+        "removedWays": 253,
+        "changedExistingTiles": 550,
+        "newTiles": 0,
+        "blockedRelations": 0,
+        "holesSupported": true,
+        "missingHgtFiles": [],
+        "voidHgtFiles": []
+      }
     }
   },
   "localFileModifiedAt": "2026-12-14T04:23:50.856Z",
@@ -58,7 +93,7 @@
   "osmPbfSha256": "dbdd5bac198ea6203128cbad8da7b4df46e4b010bbecb8267eadf21cb7b6bac4",
   "demDataset": "Original v3 SRTM grids for existing tiles; Mapzen Terrain Tiles Skadi for new tiles and new or changed building ground",
   "demDatasetVersion": "v3 grids preserved; Mapzen Skadi fetched 2026-12-15 UTC",
-  "generatedAt": "2026-12-15T01:57:55.156Z",
+  "generatedAt": "2026-12-15T02:11:21.900Z",
   "schemaVersion": 3,
   "packWidth": null,
   "maxPackBytes": 10485760,
@@ -95,7 +130,7 @@
   "dataVersion": "hybrid-scene-v3",
   "bounds": null,
   "packaging": {
-    "mode": "adaptive-compressed-size-v2",
+    "mode": "immutable-baseline-plus-updated-packs",
     "logicalTileSizeM": 5000,
     "sparseSeedWidth": 8,
     "normalSeedWidth": 4,
@@ -107,19 +142,25 @@
     "dense2x2ThresholdBytes": 524288,
     "preserveDenseGroups": true,
     "maxAdaptivePackSpanTiles": 8,
-    "maxReleaseAssets": 900
+    "maxReleaseAssets": 1000,
+    "baselineReleaseTag": "scene-kr-hybrid-v3-osm-20261213",
+    "baselineReleaseTags": [
+      "scene-kr-hybrid-v3-osm-20261213"
+    ],
+    "reusedBaselinePacks": 39,
+    "newlyPublishedPacks": 122
   },
   "stats": {
     "tileCount": 4719,
     "packCount": 161,
-    "releaseAssetCount": 162,
-    "totalBytes": 139926784,
+    "releaseAssetCount": 123,
+    "totalBytes": 140712723,
     "minPackBytes": 9107,
-    "maxPackBytes": 3051536
+    "maxPackBytes": 3079923
   },
   "packs": {
     "11_128-13_133-d6507952eb": {
-      "path": "scene-kr-11_128-13_133-d6507952eb.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-11_128-13_133-d6507952eb.zip",
       "bytes": 138135,
       "sha256": "54b72c9d7cc25f805cda5e13059c8c3ed51f6b9192e0b79e1fb6bea076e4a440",
       "tiles": 10,
@@ -132,7 +173,7 @@
       }
     },
     "12_44-12_44-9482a32b07": {
-      "path": "scene-kr-12_44-12_44-9482a32b07.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-12_44-12_44-9482a32b07.zip",
       "bytes": 9107,
       "sha256": "a976bfbb152c9e5c14c87e6b1ba381860949e30abcc196c2d3c9351e3ce9864c",
       "tiles": 1,
@@ -145,7 +186,7 @@
       }
     },
     "19_45-20_46-1bf77778bf": {
-      "path": "scene-kr-19_45-20_46-1bf77778bf.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-19_45-20_46-1bf77778bf.zip",
       "bytes": 50597,
       "sha256": "0153aa88bdcc4e57a179ed85229f49955368101c154a8e490b3bd89de00ea853",
       "tiles": 4,
@@ -158,7 +199,7 @@
       }
     },
     "21_59-21_60-4589f8fbd1": {
-      "path": "scene-kr-21_59-21_60-4589f8fbd1.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-21_59-21_60-4589f8fbd1.zip",
       "bytes": 24301,
       "sha256": "ddc9bde0fa745effc081729ccf35e06686ea6c1e601ccc7f283001b93355f229",
       "tiles": 2,
@@ -171,7 +212,7 @@
       }
     },
     "23_53-23_54-9b1ac10e35": {
-      "path": "scene-kr-23_53-23_54-9b1ac10e35.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-23_53-23_54-9b1ac10e35.zip",
       "bytes": 23282,
       "sha256": "ed67772d37e05c9954e3fb8bff82be701fb52b4d1e2d5d818273a15cdf2455b5",
       "tiles": 2,
@@ -184,7 +225,7 @@
       }
     },
     "24_58-26_60-82517c8d23": {
-      "path": "scene-kr-24_58-26_60-82517c8d23.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-24_58-26_60-82517c8d23.zip",
       "bytes": 90705,
       "sha256": "5d8de19d92ece62d09ccc678661eb78968359823e70abc8c5509c715c5e56c4b",
       "tiles": 7,
@@ -197,7 +238,7 @@
       }
     },
     "26_49-26_49-1bb66c4825": {
-      "path": "scene-kr-26_49-26_49-1bb66c4825.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-26_49-26_49-1bb66c4825.zip",
       "bytes": 11614,
       "sha256": "e00a35f3c4eb5f245c636296922fe2b443883f1195c7c61bbbc48085533d168a",
       "tiles": 1,
@@ -210,7 +251,7 @@
       }
     },
     "28_102-28_102-79c85435d2": {
-      "path": "scene-kr-28_102-28_102-79c85435d2.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-28_102-28_102-79c85435d2.zip",
       "bytes": 10574,
       "sha256": "51ff3441f2af69f4ac1246d0219a7ee98c5f9d69932b123867a3b1bcee21b9fe",
       "tiles": 1,
@@ -223,7 +264,7 @@
       }
     },
     "30_124-30_126-33274a09a9": {
-      "path": "scene-kr-30_124-30_126-33274a09a9.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-30_124-30_126-33274a09a9.zip",
       "bytes": 75177,
       "sha256": "33239fa3cf6ec3976d73e6ccf33783effbbf542ef32d76cff9470d52ce2e0a76",
       "tiles": 3,
@@ -236,7 +277,7 @@
       }
     },
     "32_56-39_63-58d6247a58": {
-      "path": "scene-kr-32_56-39_63-58d6247a58.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-32_56-39_63-58d6247a58.zip",
       "bytes": 567182,
       "sha256": "2c720a97d7693ca812e7ce69f6c8d737d66a4ac75fcab6b1cd9d370f09d0a5af",
       "tiles": 46,
@@ -249,7 +290,7 @@
       }
     },
     "33_48-39_55-b0976dec2c": {
-      "path": "scene-kr-33_48-39_55-b0976dec2c.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-33_48-39_55-b0976dec2c.zip",
       "bytes": 412037,
       "sha256": "84578492039fed6953a43a4c65460a68b91dd1d598ec14c7cddc46a8140c5375",
       "tiles": 33,
@@ -262,7 +303,7 @@
       }
     },
     "33_101-39_103-2dae101204": {
-      "path": "scene-kr-33_101-39_103-2dae101204.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-33_101-39_103-2dae101204.zip",
       "bytes": 59271,
       "sha256": "01cdd2203b35eed6b6dbaf9782a72edd5387fa8c2a98fb42e965db490fe83115",
       "tiles": 6,
@@ -275,7 +316,7 @@
       }
     },
     "33_124-39_127-cb115aec60": {
-      "path": "scene-kr-33_124-39_127-cb115aec60.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-33_124-39_127-cb115aec60.zip",
       "bytes": 78146,
       "sha256": "5be402cdd1291136ad3445a9cef34512883bbe6c50a61c7c36dcfe4cf9dd8d94",
       "tiles": 7,
@@ -288,7 +329,7 @@
       }
     },
     "34_64-39_71-3d2e3c53b2": {
-      "path": "scene-kr-34_64-39_71-3d2e3c53b2.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-34_64-39_71-3d2e3c53b2.zip",
       "bytes": 308343,
       "sha256": "8c57a39acb3843d00df1d197c763216dc49569a4a3f12f16564d12b3d6173452",
       "tiles": 26,
@@ -301,11 +342,11 @@
       }
     },
     "34_112-39_117-b82a1ca638": {
-      "path": "scene-kr-34_112-39_117-b82a1ca638.zip",
-      "bytes": 182130,
-      "sha256": "5c49afbe2c5384386ec305f655fae24bdd70a515b57817ee1b31c5324ccba234",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-34_112-39_117-b82a1ca638.zip",
+      "bytes": 182578,
+      "sha256": "660561d5ab4e685e90682cccc913bb512698d80bb6a6f1e6eb62ae987c4c0fe8",
       "tiles": 15,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 34,
         "maxX": 39,
@@ -314,7 +355,7 @@
       }
     },
     "35_91-37_94-e46d42dd6a": {
-      "path": "scene-kr-35_91-37_94-e46d42dd6a.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-35_91-37_94-e46d42dd6a.zip",
       "bytes": 32558,
       "sha256": "eb51baf7999b9170ae3294d263e3c55cd2eea406b77d67df22bb9406e0aa03cc",
       "tiles": 3,
@@ -327,7 +368,7 @@
       }
     },
     "35_104-39_111-13122bd36e": {
-      "path": "scene-kr-35_104-39_111-13122bd36e.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-35_104-39_111-13122bd36e.zip",
       "bytes": 161578,
       "sha256": "979fb77feabc0d9e0546edcc51996229bbe04d634b80bdbc58f1fc5616a0df89",
       "tiles": 14,
@@ -340,7 +381,7 @@
       }
     },
     "36_72-38_75-499b786fb9": {
-      "path": "scene-kr-36_72-38_75-499b786fb9.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-36_72-38_75-499b786fb9.zip",
       "bytes": 58105,
       "sha256": "02521a600afd420e72a0a800632dde33b9666ba9dd86e849410f31ea91664843",
       "tiles": 5,
@@ -353,7 +394,7 @@
       }
     },
     "37_80-38_81-2264e57cc0": {
-      "path": "scene-kr-37_80-38_81-2264e57cc0.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-37_80-38_81-2264e57cc0.zip",
       "bytes": 30213,
       "sha256": "6e6527896c766df81077f9465205037d1dee9e538f255af1d439fb42f739d235",
       "tiles": 3,
@@ -366,11 +407,11 @@
       }
     },
     "38_27-39_31-742766ee5f": {
-      "path": "scene-kr-38_27-39_31-742766ee5f.zip",
-      "bytes": 110309,
-      "sha256": "49f5e7636b21bc2792a694e092b37aab3a1a2bbe1c98d869965c56c711d151fd",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-38_27-39_31-742766ee5f.zip",
+      "bytes": 110564,
+      "sha256": "57bdbb95d1e70d67eeee759783d07ec83076296ddc63d8dfccce4fafa88368c4",
       "tiles": 7,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 38,
         "maxX": 39,
@@ -379,7 +420,7 @@
       }
     },
     "39_128-39_129-a431f370f9": {
-      "path": "scene-kr-39_128-39_129-a431f370f9.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-39_128-39_129-a431f370f9.zip",
       "bytes": 20084,
       "sha256": "eb2a44aa6e282874d93375d9ec3d03eeb73a441c24c172c31c00840560229f0d",
       "tiles": 2,
@@ -392,11 +433,11 @@
       }
     },
     "40_24-47_31-6f93581afc": {
-      "path": "scene-kr-40_24-47_31-6f93581afc.zip",
-      "bytes": 968092,
-      "sha256": "b01a35dcf963524390244a904ad999735b39b3f5e01078f8844dd40a597e82a0",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_24-47_31-6f93581afc.zip",
+      "bytes": 978100,
+      "sha256": "f324cb9d13dd836a4a0dc30baf3f4bd24578fe052888ebb1d8a04fb2466a41fb",
       "tiles": 44,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -405,11 +446,11 @@
       }
     },
     "40_32-47_34-f9b5a23207": {
-      "path": "scene-kr-40_32-47_34-f9b5a23207.zip",
-      "bytes": 402129,
-      "sha256": "dad98837ea6b83c2d63ab5ac42ed09f81d1a0c63c0b9547ec97d3a662033752a",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_32-47_34-f9b5a23207.zip",
+      "bytes": 404231,
+      "sha256": "e3989896cf015098ff7022cb83c12d968a2c08cccf49d437515c379995fd68ec",
       "tiles": 12,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -418,11 +459,11 @@
       }
     },
     "40_48-47_55-f10073e8fc": {
-      "path": "scene-kr-40_48-47_55-f10073e8fc.zip",
-      "bytes": 577862,
-      "sha256": "daafb4620a7974044595edf0cca88e81f566e553fbb128fcc53da7b481ddc682",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_48-47_55-f10073e8fc.zip",
+      "bytes": 578209,
+      "sha256": "f309de2b9e1c1081f6b312e447ebc6fc504157e12535d7f95a05847cd545ce82",
       "tiles": 42,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -431,11 +472,11 @@
       }
     },
     "40_56-47_63-0231c625c8": {
-      "path": "scene-kr-40_56-47_63-0231c625c8.zip",
-      "bytes": 1064517,
-      "sha256": "a50fe63c49a4fbaa06dd80eb7b93ec5b644ca4c306d2af0daf487f8ae1adaea3",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_56-47_63-0231c625c8.zip",
+      "bytes": 1066124,
+      "sha256": "ea14ec1dbb0593d4ce8eb4c917cafc82ddef83a9409922d4f7e3908be674545d",
       "tiles": 62,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -444,11 +485,11 @@
       }
     },
     "40_64-47_71-08ea85a46a": {
-      "path": "scene-kr-40_64-47_71-08ea85a46a.zip",
-      "bytes": 874964,
-      "sha256": "e8c0d218faa4ee5b263bf92979534e539d7537c766b1e96e00ba3a4a784bfa3d",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_64-47_71-08ea85a46a.zip",
+      "bytes": 875468,
+      "sha256": "6bda9174ca02c4f9437a84634e6c17afff2560e758112f18ce015637d5afa5aa",
       "tiles": 63,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -457,11 +498,11 @@
       }
     },
     "40_72-47_79-32a455a1b6": {
-      "path": "scene-kr-40_72-47_79-32a455a1b6.zip",
-      "bytes": 612004,
-      "sha256": "b477eda6a8a042b19fd9ec7a4d3ba86303bdb8c7edfa730e91c4ca4d55e27881",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_72-47_79-32a455a1b6.zip",
+      "bytes": 614207,
+      "sha256": "0996ca453c54e655ad282ad18d5f3bba0c8e1b69fa3b01939c898b743a98d560",
       "tiles": 43,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -470,11 +511,11 @@
       }
     },
     "40_80-47_87-e775099132": {
-      "path": "scene-kr-40_80-47_87-e775099132.zip",
-      "bytes": 867121,
-      "sha256": "189cb0f5de92549f936e34ad70aa64778bf5017c98d53c7c949dd2ed20360676",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_80-47_87-e775099132.zip",
+      "bytes": 872109,
+      "sha256": "0026470c836c47fbccb56d852806f00f5af39f05a6899dcc54508e73357be5d9",
       "tiles": 36,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -483,11 +524,11 @@
       }
     },
     "40_88-47_95-f1f447e984": {
-      "path": "scene-kr-40_88-47_95-f1f447e984.zip",
-      "bytes": 625553,
-      "sha256": "e1bc991074eaa0b2e4e7e27d34139d7b811daf4d553b0260afcec0e04a339aa2",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_88-47_95-f1f447e984.zip",
+      "bytes": 626298,
+      "sha256": "44b58e5cfa93c4b9750f1926e210f6e23c8789e6a18b0712bd2fee2b4dbf9f82",
       "tiles": 28,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -496,11 +537,11 @@
       }
     },
     "40_96-47_103-a853419d9f": {
-      "path": "scene-kr-40_96-47_103-a853419d9f.zip",
-      "bytes": 1062064,
-      "sha256": "b8f9da9a9c374c25278b49f19743484efbba47bcd2637acd8b84d4b1aeca26ff",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_96-47_103-a853419d9f.zip",
+      "bytes": 1063052,
+      "sha256": "38c504f0defcd71bfc99e1220e6a32374a073a09d72de4563dcc7d6192754b2b",
       "tiles": 55,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -509,11 +550,11 @@
       }
     },
     "40_104-47_111-ba25e0e3a4": {
-      "path": "scene-kr-40_104-47_111-ba25e0e3a4.zip",
-      "bytes": 1094608,
-      "sha256": "3858a96b689ce188efd43cfab838026c22e01321b258fa827153a3fc6d525c9d",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_104-47_111-ba25e0e3a4.zip",
+      "bytes": 1106174,
+      "sha256": "7f1323d4d5a089bfb8f01791c9ba71758ee08626aea87dbe5c13a75d15f22a4f",
       "tiles": 62,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -522,11 +563,11 @@
       }
     },
     "40_112-47_119-b6673fbe46": {
-      "path": "scene-kr-40_112-47_119-b6673fbe46.zip",
-      "bytes": 1575295,
-      "sha256": "2d7adbd00fbf26631abe00d442598058d09775f29b06bebb3817685fb9c5acb0",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_112-47_119-b6673fbe46.zip",
+      "bytes": 1614003,
+      "sha256": "9d283a36ba062a4615e81ad11b5501b4ff2d8f8c480900003b39c90a4c280749",
       "tiles": 41,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -535,11 +576,11 @@
       }
     },
     "40_120-47_127-5deeaba8a9": {
-      "path": "scene-kr-40_120-47_127-5deeaba8a9.zip",
-      "bytes": 2302132,
-      "sha256": "86153866d2642bda4c9ad0f751b00802ef0b2fe10288761c079e5c0ae5aa3fb4",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_120-47_127-5deeaba8a9.zip",
+      "bytes": 2327056,
+      "sha256": "862a89b44d6015c1ed7f9eac79f7e31eadd0c1d71fe9330645b7b66351f44023",
       "tiles": 52,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -548,11 +589,11 @@
       }
     },
     "40_128-47_132-3a15488169": {
-      "path": "scene-kr-40_128-47_132-3a15488169.zip",
-      "bytes": 232287,
-      "sha256": "4960d7e04367991937e5366aa95db2b2ff2d5406442588ee6b16693a5aa1fffa",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-40_128-47_132-3a15488169.zip",
+      "bytes": 233283,
+      "sha256": "a28bd342842c0397280d59c6d426642bab09db18c26ea46e7474209a4b9a320d",
       "tiles": 16,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 40,
         "maxX": 47,
@@ -561,7 +602,7 @@
       }
     },
     "41_42-47_47-fd4a806bec": {
-      "path": "scene-kr-41_42-47_47-fd4a806bec.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-41_42-47_47-fd4a806bec.zip",
       "bytes": 170927,
       "sha256": "026de0fb1a460d230f649698b47c810085b1adfbd878393c3ffeab5748a99c4f",
       "tiles": 10,
@@ -574,11 +615,11 @@
       }
     },
     "44_32-45_33-6416768162": {
-      "path": "scene-kr-44_32-45_33-6416768162.zip",
-      "bytes": 686452,
-      "sha256": "f48121ac58596a87a65ee3280378bc578695e4a33e7fe2af68cfd0876bb6a12c",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-44_32-45_33-6416768162.zip",
+      "bytes": 703592,
+      "sha256": "388df25a2eb7c9718e2d9a5949faa36f75adcfe9f1955b881bbfc91e6dd31a99",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 44,
         "maxX": 45,
@@ -587,11 +628,11 @@
       }
     },
     "46_124-47_125-243f8dd236": {
-      "path": "scene-kr-46_124-47_125-243f8dd236.zip",
-      "bytes": 926794,
-      "sha256": "17433f29b716e5e7c9bf798626ed9c1d05693f208122109e455a0a504f62a3ba",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-46_124-47_125-243f8dd236.zip",
+      "bytes": 929800,
+      "sha256": "8f7d67fb465b89ababa77387e1429e61129d31116e49a26e7b7c0fc693161441",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 46,
         "maxX": 47,
@@ -600,11 +641,11 @@
       }
     },
     "48_28-52_31-8f279c06bc": {
-      "path": "scene-kr-48_28-52_31-8f279c06bc.zip",
-      "bytes": 333549,
-      "sha256": "830c17f0e7732217db528f03891238310df29b023f02353a5633b424d71daa2a",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_28-52_31-8f279c06bc.zip",
+      "bytes": 334376,
+      "sha256": "a1651e272e4c916dac9b3b8e38b360942d11988cda47f2735d49584e0de87777",
       "tiles": 17,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 52,
@@ -613,11 +654,11 @@
       }
     },
     "48_32-53_34-50b94cd279": {
-      "path": "scene-kr-48_32-53_34-50b94cd279.zip",
-      "bytes": 290858,
-      "sha256": "98330d553d2f7a919a466175ec213419585d136b0b586e639d90b4be7f70f230",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_32-53_34-50b94cd279.zip",
+      "bytes": 292693,
+      "sha256": "71860915d07fee7e75c2a587eae68ee19d100e8bad404244edf5c49defcd61f4",
       "tiles": 15,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 53,
@@ -626,7 +667,7 @@
       }
     },
     "48_44-52_47-984c49632b": {
-      "path": "scene-kr-48_44-52_47-984c49632b.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-48_44-52_47-984c49632b.zip",
       "bytes": 46916,
       "sha256": "5e9643c065f2e210c52969442dac0e704271193ba91b000dfa2e707d7393cedc",
       "tiles": 4,
@@ -639,11 +680,11 @@
       }
     },
     "48_48-55_55-18767b861a": {
-      "path": "scene-kr-48_48-55_55-18767b861a.zip",
-      "bytes": 603553,
-      "sha256": "cc69803016605ecc89c8271abcbbf27b5a1a03956e798aec487768a48cf194af",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_48-55_55-18767b861a.zip",
+      "bytes": 603742,
+      "sha256": "a51f01f77e1c0cd8ab492249f788d90800c4550e1d525990b46f1efc5e19c780",
       "tiles": 50,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -652,11 +693,11 @@
       }
     },
     "48_56-55_63-555b139c77": {
-      "path": "scene-kr-48_56-55_63-555b139c77.zip",
-      "bytes": 892007,
-      "sha256": "004fa555134e87562a417c272b4b0a2874378e2952b72a724a3a92fa4b104cb7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_56-55_63-555b139c77.zip",
+      "bytes": 892199,
+      "sha256": "bd10080d357b006f6f111325b4d6afa7b151004edd5acf01c9abdda630597b66",
       "tiles": 63,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -665,11 +706,11 @@
       }
     },
     "48_64-55_71-c7c8b2d30c": {
-      "path": "scene-kr-48_64-55_71-c7c8b2d30c.zip",
-      "bytes": 2127138,
-      "sha256": "d026619de81ab62dbdb53f882a92b551d00acbf4c33a88e4dd01dbe40c71c4c1",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_64-55_71-c7c8b2d30c.zip",
+      "bytes": 2136360,
+      "sha256": "97a4f1e06d6833f314891c6d617f852522470e88f29a9453f347490a8dfa23ae",
       "tiles": 56,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -678,11 +719,11 @@
       }
     },
     "48_72-55_79-a8461e9f5b": {
-      "path": "scene-kr-48_72-55_79-a8461e9f5b.zip",
-      "bytes": 1850998,
-      "sha256": "7293e19c5f5f5b9f6a82ac5aded8caad3a18cb21294edaa1386e4cf7b06a69f2",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_72-55_79-a8461e9f5b.zip",
+      "bytes": 1853200,
+      "sha256": "4b53e5f7bfc2579b99dde15df34678c82b7c1e6d455e86054e746c617b08b050",
       "tiles": 60,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -691,11 +732,11 @@
       }
     },
     "48_80-55_87-7d64f10bbf": {
-      "path": "scene-kr-48_80-55_87-7d64f10bbf.zip",
-      "bytes": 2884242,
-      "sha256": "b54f0e98aa5c5609b3ec2633e54ab9b22e9167351211571bd005953475049255",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_80-55_87-7d64f10bbf.zip",
+      "bytes": 2901420,
+      "sha256": "0a9847124a92f236505f0d3a07f9ded426e8d50d796548f46a227d1ed24f66e6",
       "tiles": 48,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -704,7 +745,7 @@
       }
     },
     "48_86-49_87-dd57162157": {
-      "path": "scene-kr-48_86-49_87-dd57162157.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-48_86-49_87-dd57162157.zip",
       "bytes": 527673,
       "sha256": "b70e86db398b7ee60884eb585645d283bdbce4f661a548ac9797901de861b455",
       "tiles": 4,
@@ -717,11 +758,11 @@
       }
     },
     "48_88-49_89-69d2deedc7": {
-      "path": "scene-kr-48_88-49_89-69d2deedc7.zip",
-      "bytes": 1210682,
-      "sha256": "824332075fbb23aa06c73b98a3cf38cc66f3362760510df8c8e5ff37daab8ed7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_88-49_89-69d2deedc7.zip",
+      "bytes": 1215965,
+      "sha256": "96cfdb26601a5bf2a80f72031fb676dda8b6e9d367a846cd922d18e133184e9b",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 49,
@@ -730,11 +771,11 @@
       }
     },
     "48_88-55_95-67e9a42919": {
-      "path": "scene-kr-48_88-55_95-67e9a42919.zip",
-      "bytes": 1332202,
-      "sha256": "385f73f7360be44f715f2c6cd5a07a79af488686a7d90ee29a1f8bc80a72257c",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_88-55_95-67e9a42919.zip",
+      "bytes": 1336482,
+      "sha256": "7d4a2e4b489c9720f7daf9aa83a7defce2b49babfdc1cb13ebb2e5391df3426d",
       "tiles": 56,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -743,11 +784,11 @@
       }
     },
     "48_96-55_103-91f31ca9f0": {
-      "path": "scene-kr-48_96-55_103-91f31ca9f0.zip",
-      "bytes": 1069335,
-      "sha256": "42fd79507d4629e73c169b205f02140489311385f908e0bda48922ceb59d143e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_96-55_103-91f31ca9f0.zip",
+      "bytes": 1070453,
+      "sha256": "34a6edb691ee038290865c2c135e2bb721ea972351ab2aadf76c588b9f29da64",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -756,11 +797,11 @@
       }
     },
     "48_104-55_111-03999653f6": {
-      "path": "scene-kr-48_104-55_111-03999653f6.zip",
-      "bytes": 1945619,
-      "sha256": "6cb4572a9b6299ea2603add84977e19f4cb9ac3b32487f0cd022ade96830f4b5",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_104-55_111-03999653f6.zip",
+      "bytes": 1953747,
+      "sha256": "bc0295e3de14e407ab0678d182fff735d5791fe30edfb40049c06ec71cac7f90",
       "tiles": 60,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -769,11 +810,11 @@
       }
     },
     "48_112-55_117-dc1e446578": {
-      "path": "scene-kr-48_112-55_117-dc1e446578.zip",
-      "bytes": 1968904,
-      "sha256": "15f2ecfdbc4110bf228380138619647c38fcce251e0676f24a83f0bcfd05245a",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_112-55_117-dc1e446578.zip",
+      "bytes": 1983113,
+      "sha256": "4cef402bc3aa3d6f1735d74216c0512b2b8f1ea418ba4eb4fc35b47f8b75de76",
       "tiles": 39,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -782,11 +823,11 @@
       }
     },
     "48_118-49_119-9890d24180": {
-      "path": "scene-kr-48_118-49_119-9890d24180.zip",
-      "bytes": 526251,
-      "sha256": "e4bf698185c9d1c87c1eb514415dfe83cadfc26ad6be15f058c04116cdec17b9",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_118-49_119-9890d24180.zip",
+      "bytes": 534818,
+      "sha256": "9861ba5d73ac66d84ac606bb05a015566f4b2de63ba27656b04b1cdf2b3fa183",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 49,
@@ -795,11 +836,11 @@
       }
     },
     "48_120-49_121-a18f57ca72": {
-      "path": "scene-kr-48_120-49_121-a18f57ca72.zip",
-      "bytes": 786195,
-      "sha256": "9091e08200c2e0dee8b127e1a798c105876d09331a8d701a327e700ba3469037",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_120-49_121-a18f57ca72.zip",
+      "bytes": 794428,
+      "sha256": "da9b8aeef10ea584af96a71ddf1123cf6d3bea8b0d62567413666e020a3a10c6",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 49,
@@ -808,11 +849,11 @@
       }
     },
     "48_122-49_123-6e328d3177": {
-      "path": "scene-kr-48_122-49_123-6e328d3177.zip",
-      "bytes": 708131,
-      "sha256": "74b76df027e049f6a0fa8bfe92a56a3c6c1e9bc2b0923adeb7d2892a8dabf0ca",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_122-49_123-6e328d3177.zip",
+      "bytes": 720018,
+      "sha256": "dfba8437f558dfb313df0e6a6cecb4e50a8ac760edc244b627ed36ae172c61e1",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 49,
@@ -821,11 +862,11 @@
       }
     },
     "48_124-49_125-ed441f3b2b": {
-      "path": "scene-kr-48_124-49_125-ed441f3b2b.zip",
-      "bytes": 648776,
-      "sha256": "d8ccef2f1542175da68d2a4067d26d8ff74b3a34df223d626dd9dd290d70d736",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_124-49_125-ed441f3b2b.zip",
+      "bytes": 655422,
+      "sha256": "bf64048c7a9de5056870b7b367c0d0a28d93749c600246eed7ff09c63ba81258",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 49,
@@ -834,11 +875,11 @@
       }
     },
     "48_126-49_127-df1ad414cd": {
-      "path": "scene-kr-48_126-49_127-df1ad414cd.zip",
-      "bytes": 665497,
-      "sha256": "ec13ac793c7c8a5dc16d55a43836b68d3b4d584afa369d588a10846e688ad0c2",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_126-49_127-df1ad414cd.zip",
+      "bytes": 669977,
+      "sha256": "56155c83d6ab5dec29ffd1b333209effc7830a58717b30826fd4bbbae238de1b",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 49,
@@ -847,11 +888,11 @@
       }
     },
     "48_128-55_135-42a1d40025": {
-      "path": "scene-kr-48_128-55_135-42a1d40025.zip",
-      "bytes": 1848556,
-      "sha256": "bf94284c5226b1d4930d9f0132e3541a2472ce4abe8caa0e26422d9ab1c28d00",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-48_128-55_135-42a1d40025.zip",
+      "bytes": 1855326,
+      "sha256": "431e6a11ad79c2852b1cf1e4bc4f29344e795ad0d3bb92741831ec3d23b008dd",
       "tiles": 57,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 48,
         "maxX": 55,
@@ -860,11 +901,11 @@
       }
     },
     "50_70-51_71-92afe4beae": {
-      "path": "scene-kr-50_70-51_71-92afe4beae.zip",
-      "bytes": 1144056,
-      "sha256": "b590c0988a20ddbfd4f6efc7864f813ffb712fd81793ad8a2b07db4ffdac2bf6",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-50_70-51_71-92afe4beae.zip",
+      "bytes": 1150884,
+      "sha256": "532e4b42f51def6c2e53a701858a3d172e8714911dec0fb1b065a3470c07c952",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 50,
         "maxX": 51,
@@ -873,11 +914,11 @@
       }
     },
     "50_84-51_85-e4dc3608b5": {
-      "path": "scene-kr-50_84-51_85-e4dc3608b5.zip",
-      "bytes": 827839,
-      "sha256": "713e6f8468ee05ba16b79cc2c12247c7c5bd41faf9d5fbc98b7a4c9b5ffcc8bd",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-50_84-51_85-e4dc3608b5.zip",
+      "bytes": 828042,
+      "sha256": "4789acedde05b178fb1c1e3f9208acdbdffef539c6eedcb50e83094d3f12e494",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 50,
         "maxX": 51,
@@ -886,7 +927,7 @@
       }
     },
     "50_86-51_87-119dc2d6d7": {
-      "path": "scene-kr-50_86-51_87-119dc2d6d7.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-50_86-51_87-119dc2d6d7.zip",
       "bytes": 549628,
       "sha256": "039a7a26fd1ceb50e1f023c6d344cdad5d535990c0240c01a2d512ca859a9f0f",
       "tiles": 4,
@@ -899,7 +940,7 @@
       }
     },
     "50_88-51_89-4be6f39ef7": {
-      "path": "scene-kr-50_88-51_89-4be6f39ef7.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-50_88-51_89-4be6f39ef7.zip",
       "bytes": 724945,
       "sha256": "da80bf2e7a725000e4f2d3e6ba0dce628b433630bd8f2335e02cfcc6de673ade",
       "tiles": 4,
@@ -912,11 +953,11 @@
       }
     },
     "50_118-51_119-5b53e7d2aa": {
-      "path": "scene-kr-50_118-51_119-5b53e7d2aa.zip",
-      "bytes": 942383,
-      "sha256": "02624135992c09ebd9c9b644ee5061bbcf6261a3142814b3c21af65a59ef0c59",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-50_118-51_119-5b53e7d2aa.zip",
+      "bytes": 946523,
+      "sha256": "bd5d3b6d3b5eaa0941a6aa6058728d7bf4a1a0a9379ffa83fb95b6812ba7e53b",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 50,
         "maxX": 51,
@@ -925,11 +966,11 @@
       }
     },
     "50_120-51_121-fff3d78694": {
-      "path": "scene-kr-50_120-51_121-fff3d78694.zip",
-      "bytes": 629895,
-      "sha256": "7211c4815d7c044d8d3af779e1684b8a58717129dfc4721d9b2d45a59a40d40e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-50_120-51_121-fff3d78694.zip",
+      "bytes": 634341,
+      "sha256": "29241b22746a0b89ebc301ba1034af595d8e39db2afe689452df7dc9c3b5028f",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 50,
         "maxX": 51,
@@ -938,11 +979,11 @@
       }
     },
     "50_120-55_127-fdaaa1431c": {
-      "path": "scene-kr-50_120-55_127-fdaaa1431c.zip",
-      "bytes": 1035537,
-      "sha256": "ea556f68250668f648bf49421bc1bb539f86bc04ca2096d3b5f6b26eca70fe6c",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-50_120-55_127-fdaaa1431c.zip",
+      "bytes": 1045027,
+      "sha256": "cb8b40b80913cb3e77cc3d8ca1d97fc730374d18b8faad99bc07907e06da545c",
       "tiles": 12,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 50,
         "maxX": 55,
@@ -951,11 +992,11 @@
       }
     },
     "50_122-51_123-029a65acc0": {
-      "path": "scene-kr-50_122-51_123-029a65acc0.zip",
-      "bytes": 1164240,
-      "sha256": "229a47196ccfa18f9226cc615f060af0d352a40f600c2575725d22c7398977bd",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-50_122-51_123-029a65acc0.zip",
+      "bytes": 1172221,
+      "sha256": "fd08ea4d4e1b90f2bb08a17f04e66c84f8519bd2a6ebdbb157ab3a607ab7b7b2",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 50,
         "maxX": 51,
@@ -964,11 +1005,11 @@
       }
     },
     "50_124-51_125-968ad69765": {
-      "path": "scene-kr-50_124-51_125-968ad69765.zip",
-      "bytes": 840844,
-      "sha256": "1fef9d739e284ffb5511b5714a569cdc29cc3cd43747457c465a2a932d88f995",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-50_124-51_125-968ad69765.zip",
+      "bytes": 847795,
+      "sha256": "d8a714f0721a6ee2b0ae3138c34f627e6c2aa2650d42e7dc5cd590180fc2a5e5",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 50,
         "maxX": 51,
@@ -977,11 +1018,11 @@
       }
     },
     "52_70-53_71-2f979cc421": {
-      "path": "scene-kr-52_70-53_71-2f979cc421.zip",
-      "bytes": 751513,
-      "sha256": "bf0b219590f42370647b7c45a8ca948a16a5c9b79501cec2a1b2381200bc0451",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-52_70-53_71-2f979cc421.zip",
+      "bytes": 754949,
+      "sha256": "31310e69fbe292bbf5353593bf7bcb61c65197aceffca57ac10d7e3b905d6598",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 52,
         "maxX": 53,
@@ -990,11 +1031,11 @@
       }
     },
     "52_72-53_73-54a582d941": {
-      "path": "scene-kr-52_72-53_73-54a582d941.zip",
-      "bytes": 924207,
-      "sha256": "742be60ac8821be707d3e8ba8e5fa9be09989e3f7c6ac4dab36e03e7fc76d7af",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-52_72-53_73-54a582d941.zip",
+      "bytes": 924547,
+      "sha256": "1795efdda8f947e0f8e24ec99a0e908b9735032c7ae5ad780435ca3dd3681f2b",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 52,
         "maxX": 53,
@@ -1003,11 +1044,11 @@
       }
     },
     "52_84-53_85-3b5c9b643b": {
-      "path": "scene-kr-52_84-53_85-3b5c9b643b.zip",
-      "bytes": 1004232,
-      "sha256": "f1ca82ace1363de40d2d33563b8caf3e5ec2ed8471007d6aa7b99ada6bb9b4cd",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-52_84-53_85-3b5c9b643b.zip",
+      "bytes": 1004492,
+      "sha256": "6dc68e6e3b1df62a6aa0cbee96d559cc96775d3919b6c66e9cff6cdab880e543",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 52,
         "maxX": 53,
@@ -1016,11 +1057,11 @@
       }
     },
     "52_118-53_119-45fcd5487a": {
-      "path": "scene-kr-52_118-53_119-45fcd5487a.zip",
-      "bytes": 872953,
-      "sha256": "52340812040870d5e6230d3b492e9a9848940b339e75ca1af860ef0a430bb762",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-52_118-53_119-45fcd5487a.zip",
+      "bytes": 879938,
+      "sha256": "3ffa796112053ae61c4a57c63d0fb04cc23b62b95fb75c45f92de724d7cff960",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 52,
         "maxX": 53,
@@ -1029,11 +1070,11 @@
       }
     },
     "52_120-53_121-8b32df59fd": {
-      "path": "scene-kr-52_120-53_121-8b32df59fd.zip",
-      "bytes": 852387,
-      "sha256": "4412f1ef67e5554ec8368c8f1d1254a4d7ece72a1cac56aaca37eda6d0989042",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-52_120-53_121-8b32df59fd.zip",
+      "bytes": 861881,
+      "sha256": "4445395f9ebdf37541844473be1e08e3853a07a2fd3204d73880203d132a35ba",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 52,
         "maxX": 53,
@@ -1042,11 +1083,11 @@
       }
     },
     "52_122-53_123-74e373df3c": {
-      "path": "scene-kr-52_122-53_123-74e373df3c.zip",
-      "bytes": 2967599,
-      "sha256": "49e34731b7f9d8c7113792d23b148ae6c4bc26392dbb47f1887943967ac21584",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-52_122-53_123-74e373df3c.zip",
+      "bytes": 3016676,
+      "sha256": "0ea12e0d098334c5424d2a4e8a67918309cbfcc1a9d2e7bdf37783c8fa17320a",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 52,
         "maxX": 53,
@@ -1055,11 +1096,11 @@
       }
     },
     "52_124-53_125-cb6c89fda5": {
-      "path": "scene-kr-52_124-53_125-cb6c89fda5.zip",
-      "bytes": 1252242,
-      "sha256": "65d7bfaff81ffe86df920c2ef61422d58d39691f1100c861bbdc4a2f64dbede7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-52_124-53_125-cb6c89fda5.zip",
+      "bytes": 1265439,
+      "sha256": "dd09086a04bdf2bc28ec6800d1969e3a33142a8ec73c1d51e499550f8881f16f",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 52,
         "maxX": 53,
@@ -1068,7 +1109,7 @@
       }
     },
     "52_136-55_139-0a44634923": {
-      "path": "scene-kr-52_136-55_139-0a44634923.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-52_136-55_139-0a44634923.zip",
       "bytes": 175500,
       "sha256": "8ca64b3f2a78a337226ddaa548a3d4a79af2dc80de0bbc451919a65c481f18b5",
       "tiles": 12,
@@ -1081,11 +1122,11 @@
       }
     },
     "54_110-55_111-d700a06658": {
-      "path": "scene-kr-54_110-55_111-d700a06658.zip",
-      "bytes": 1083166,
-      "sha256": "90adb4c62cd1fdf5181a41cf95d88885b00a9178b5326ee0ad297c268c0aaf79",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-54_110-55_111-d700a06658.zip",
+      "bytes": 1085289,
+      "sha256": "37d09d23b1a6b85537543ac6b41e32d21c3fb2d8e89fcc122f52bc3b4769a36a",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 54,
         "maxX": 55,
@@ -1094,11 +1135,11 @@
       }
     },
     "54_114-55_115-e73b72ea6d": {
-      "path": "scene-kr-54_114-55_115-e73b72ea6d.zip",
-      "bytes": 531940,
-      "sha256": "4f99de03682b10bd3356abd3297e94301ea56b93a595569b5dbfa4ece8392d10",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-54_114-55_115-e73b72ea6d.zip",
+      "bytes": 537734,
+      "sha256": "019ac1f8c8d535b98a5c7304e58d036cddc7a6e2725f512ad1366d5bfed6aead",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 54,
         "maxX": 55,
@@ -1107,11 +1148,11 @@
       }
     },
     "54_116-55_117-132e139546": {
-      "path": "scene-kr-54_116-55_117-132e139546.zip",
-      "bytes": 1920877,
-      "sha256": "ab9254523e18227857d0c7e387da0c5e51eec3cd5d6e0194eff70a66b6b8ab7e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-54_116-55_117-132e139546.zip",
+      "bytes": 1939042,
+      "sha256": "a7135f7bcf646cb22a7f6a1d55f1ced87e0bbacea32ba3dbe657532f4585fc7b",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 54,
         "maxX": 55,
@@ -1120,11 +1161,11 @@
       }
     },
     "54_118-55_119-961864ab1f": {
-      "path": "scene-kr-54_118-55_119-961864ab1f.zip",
-      "bytes": 569562,
-      "sha256": "3774cc35feecbfe842a66cc2654376f98ae5f3077eb6fe5b389fa5196a2aacfc",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-54_118-55_119-961864ab1f.zip",
+      "bytes": 603290,
+      "sha256": "574d7f73db39e465bb194512041e3f3a02beda5566898736d9007c0ef15649c7",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 54,
         "maxX": 55,
@@ -1133,11 +1174,11 @@
       }
     },
     "54_122-55_123-f90f3ef9fd": {
-      "path": "scene-kr-54_122-55_123-f90f3ef9fd.zip",
-      "bytes": 2322605,
-      "sha256": "b83d6ff26d8880a812b67e36efa0cb0c48284689b078aba41a8587a1a8b5167f",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-54_122-55_123-f90f3ef9fd.zip",
+      "bytes": 2344628,
+      "sha256": "d71f6526706ddc747a2bff4469cd81d40886550952671d612222904a5a764e68",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 54,
         "maxX": 55,
@@ -1146,11 +1187,11 @@
       }
     },
     "54_124-55_125-f9f636c66d": {
-      "path": "scene-kr-54_124-55_125-f9f636c66d.zip",
-      "bytes": 1581581,
-      "sha256": "073c34a2cfd41219755126dd4b315aecd43485d52db8c3907472a6f55cd42c57",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-54_124-55_125-f9f636c66d.zip",
+      "bytes": 1596843,
+      "sha256": "82790e348b5c120afc588a732c06a4ab0dd1c4fbc36c3abf0382ba60ac6c8ff6",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 54,
         "maxX": 55,
@@ -1159,11 +1200,11 @@
       }
     },
     "54_126-55_127-206e6fda4e": {
-      "path": "scene-kr-54_126-55_127-206e6fda4e.zip",
-      "bytes": 654542,
-      "sha256": "16f2be31a03da5780d7904144d3125afa02a713b1f25c8277bfc6ca5872b70b5",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-54_126-55_127-206e6fda4e.zip",
+      "bytes": 664508,
+      "sha256": "02b18b2b405edb2983726cc64ce9634bd8399fb3c784d5260ab62ee5847af1e2",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 54,
         "maxX": 55,
@@ -1172,7 +1213,7 @@
       }
     },
     "56_49-63_55-31cfecc3f9": {
-      "path": "scene-kr-56_49-63_55-31cfecc3f9.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-56_49-63_55-31cfecc3f9.zip",
       "bytes": 296060,
       "sha256": "3f7e438a8b2b140fd059937a4b56f73a7ba29995966f0aa05b977585502d2c0e",
       "tiles": 24,
@@ -1185,11 +1226,11 @@
       }
     },
     "56_56-63_63-347a15d2fb": {
-      "path": "scene-kr-56_56-63_63-347a15d2fb.zip",
-      "bytes": 825432,
-      "sha256": "ce8333678212d94a6d80d84c590469fb25aeeb5a6663a2509b6f3fc63a0b8075",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_56-63_63-347a15d2fb.zip",
+      "bytes": 826609,
+      "sha256": "7ad68cb769649cb1bc87464176136647158e52c4350aa0044589020de0bed7ee",
       "tiles": 62,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1198,11 +1239,11 @@
       }
     },
     "56_64-63_71-593a69047c": {
-      "path": "scene-kr-56_64-63_71-593a69047c.zip",
-      "bytes": 1084268,
-      "sha256": "ff99fde5590b243320d4af24fba0b11cb0f9d9deda8ba5f9ae7f2da1c38ee26c",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_64-63_71-593a69047c.zip",
+      "bytes": 1086767,
+      "sha256": "7588281bc1c15e5c418b1a1a19b082280ea37e65f972553ebb80b0e07be1fde2",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1211,11 +1252,11 @@
       }
     },
     "56_72-63_79-9d7213db37": {
-      "path": "scene-kr-56_72-63_79-9d7213db37.zip",
-      "bytes": 948561,
-      "sha256": "48c83ed2f3d1d2ad91355ee4709e5997f4f135e3d30af2a31c3f627e04001786",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_72-63_79-9d7213db37.zip",
+      "bytes": 949184,
+      "sha256": "57f4dbd3f46fa6222f8adfbe64141d6b3b2eb2c049832a2c0e02a28ff4b3ab94",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1224,11 +1265,11 @@
       }
     },
     "56_80-63_87-5719c32f9c": {
-      "path": "scene-kr-56_80-63_87-5719c32f9c.zip",
-      "bytes": 927083,
-      "sha256": "9750266ac0cd92ec389e36dbea9022d2bfefc50bbdee64ef3fcffce149ffa592",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_80-63_87-5719c32f9c.zip",
+      "bytes": 927241,
+      "sha256": "82b59a748498124b9cf0e84e5b5a42717c4774b3f936b6e36e10ef4bdab453ef",
       "tiles": 60,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1237,11 +1278,11 @@
       }
     },
     "56_84-57_85-13ec94253d": {
-      "path": "scene-kr-56_84-57_85-13ec94253d.zip",
-      "bytes": 921937,
-      "sha256": "cc75d7eb9bc035640913aba4860819a0a94eebbcbd88f3ca6f181bfb44f1fbb2",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_84-57_85-13ec94253d.zip",
+      "bytes": 926034,
+      "sha256": "0094d623d4c9e93f92057d6a3838c5d51083663aaa4c37beb54e05fbc8c458e6",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 57,
@@ -1250,11 +1291,11 @@
       }
     },
     "56_88-63_95-2b7e4da0dd": {
-      "path": "scene-kr-56_88-63_95-2b7e4da0dd.zip",
-      "bytes": 1154859,
-      "sha256": "6b128b6e17ad051be4c635770a5597979b1cbac0506d1fbb9414bdbb08ce1dcb",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_88-63_95-2b7e4da0dd.zip",
+      "bytes": 1164594,
+      "sha256": "24d664782ebde304d4c2fb05d5eb4e658a4a5ecedbfe4ff7d9c29998394468f9",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1263,11 +1304,11 @@
       }
     },
     "56_96-63_103-b9f8e71ea2": {
-      "path": "scene-kr-56_96-63_103-b9f8e71ea2.zip",
-      "bytes": 3051536,
-      "sha256": "2f625682bbdacd8ee5297386fee60836f2d6b142bb185f5a86a3f20ff80762c9",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_96-63_103-b9f8e71ea2.zip",
+      "bytes": 3079923,
+      "sha256": "f619b0a1bc45af9a6cf6fd93df38c6fa81a3a87e01dffd0e65c9df320de89b0e",
       "tiles": 56,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1276,11 +1317,11 @@
       }
     },
     "56_104-63_111-f9487d2c6d": {
-      "path": "scene-kr-56_104-63_111-f9487d2c6d.zip",
-      "bytes": 1799035,
-      "sha256": "eeb4b07352a42171069408a601b55c41b954ff81e9122b55be6bb92cb3eb12b3",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_104-63_111-f9487d2c6d.zip",
+      "bytes": 1804437,
+      "sha256": "4e01d9737a262946b71e138453c48de068d59524a3a989ca0b6c35f622a2df0a",
       "tiles": 60,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1289,11 +1330,11 @@
       }
     },
     "56_106-57_107-c515344d51": {
-      "path": "scene-kr-56_106-57_107-c515344d51.zip",
-      "bytes": 525300,
-      "sha256": "ccb58f6fd0ea1ae8dda75b6e2954e1c0943d3e9d834080a301c2ce0071d43d1e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_106-57_107-c515344d51.zip",
+      "bytes": 535460,
+      "sha256": "474f4abc1453bc138a4ce43b8af23c1d922f11c0beebe69fad1ac210b06ed42e",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 57,
@@ -1302,11 +1343,11 @@
       }
     },
     "56_112-63_119-62d0c8cf50": {
-      "path": "scene-kr-56_112-63_119-62d0c8cf50.zip",
-      "bytes": 1692397,
-      "sha256": "4e6b1ae46dec5bb49818608a5dd48727741963c7ecce277d6272b15992606d5e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_112-63_119-62d0c8cf50.zip",
+      "bytes": 1707758,
+      "sha256": "977c611366102cc1f3dccad0d68a21992769e55f38acebb0a4d3c6b4bbbb8e59",
       "tiles": 60,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1315,11 +1356,11 @@
       }
     },
     "56_118-57_119-b21aae0676": {
-      "path": "scene-kr-56_118-57_119-b21aae0676.zip",
-      "bytes": 684524,
-      "sha256": "ccdfbac631d45a79a3c3b854e5b509b3be56241483eb201d8282c9ee482cbb94",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_118-57_119-b21aae0676.zip",
+      "bytes": 701295,
+      "sha256": "ab5557de644022f304ca259f157031bf4ae092d776c5855580c802d9af66b5c3",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 57,
@@ -1328,11 +1369,11 @@
       }
     },
     "56_120-57_121-ff1234228d": {
-      "path": "scene-kr-56_120-57_121-ff1234228d.zip",
-      "bytes": 1302179,
-      "sha256": "41bc0707109024a385957f2595cca98b661f71643aaa032ae181ffed0154d3c7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_120-57_121-ff1234228d.zip",
+      "bytes": 1333957,
+      "sha256": "6adafd6ebcb8f72249a2a4a14cbe22c98bc1e34ec0a4a92c7218c84746a5cf01",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 57,
@@ -1341,11 +1382,11 @@
       }
     },
     "56_120-63_127-ea7bdc02d6": {
-      "path": "scene-kr-56_120-63_127-ea7bdc02d6.zip",
-      "bytes": 1625642,
-      "sha256": "474b84d0d3465e37cb9b0608f2137d428cfc17bb86a8d8aa8437fd4a8803654e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_120-63_127-ea7bdc02d6.zip",
+      "bytes": 1628144,
+      "sha256": "8ae4d82d2ff4c41cd42f3f425e976abbba7a748ffeb9e85f3a5e9e40f81281fb",
       "tiles": 52,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1354,11 +1395,11 @@
       }
     },
     "56_122-57_123-b4afdec56f": {
-      "path": "scene-kr-56_122-57_123-b4afdec56f.zip",
-      "bytes": 897859,
-      "sha256": "b5cb69a1c4b8fb0cd085d37374b1a8147cfc4aa1678ca12f4e7cbf2ad4835e31",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_122-57_123-b4afdec56f.zip",
+      "bytes": 914462,
+      "sha256": "4e625952f9cb71bdf5fb04c3897adc526222e65e5a07724bb106cde4f98a2704",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 57,
@@ -1367,11 +1408,11 @@
       }
     },
     "56_124-57_125-768c6a4dd9": {
-      "path": "scene-kr-56_124-57_125-768c6a4dd9.zip",
-      "bytes": 676175,
-      "sha256": "c853aad3db00ea2ee83758b136a584b4de7a254bb83b3d0314eaf033e0e5b7b6",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_124-57_125-768c6a4dd9.zip",
+      "bytes": 694777,
+      "sha256": "b4ce6c121be958d17804246b27bbbefd8e122a55edc0caa539dc6625ffed9907",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 57,
@@ -1380,11 +1421,11 @@
       }
     },
     "56_128-63_135-14188b388b": {
-      "path": "scene-kr-56_128-63_135-14188b388b.zip",
-      "bytes": 1289733,
-      "sha256": "d404409b5f63aeb79b2b4ce65d8665cba706674a000873f7e27224833c603b05",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-56_128-63_135-14188b388b.zip",
+      "bytes": 1291721,
+      "sha256": "764c8bfbe8862b36968f997ef1de34b2661d879d5ba65d3dc7091b5d6e6e12c6",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 56,
         "maxX": 63,
@@ -1393,7 +1434,7 @@
       }
     },
     "56_136-63_141-1b8da9fa45": {
-      "path": "scene-kr-56_136-63_141-1b8da9fa45.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-56_136-63_141-1b8da9fa45.zip",
       "bytes": 606028,
       "sha256": "60836f20a9cf7026f36ad709152b62a74f43b1ee872bc66c00a77a7fd4724fb2",
       "tiles": 42,
@@ -1406,11 +1447,11 @@
       }
     },
     "58_98-59_99-44af5eb7a3": {
-      "path": "scene-kr-58_98-59_99-44af5eb7a3.zip",
-      "bytes": 525049,
-      "sha256": "622ce0e3da9868e47f03f6b81ae0d2b5684d4ccff61eca94e63f9b14278443ae",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-58_98-59_99-44af5eb7a3.zip",
+      "bytes": 530055,
+      "sha256": "27dfae8b09f23b42a77032b11fdabc993d4c6cc240c5acb12e46b53526e8d6e8",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 58,
         "maxX": 59,
@@ -1419,7 +1460,7 @@
       }
     },
     "59_44-59_45-f74d407feb": {
-      "path": "scene-kr-59_44-59_45-f74d407feb.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-59_44-59_45-f74d407feb.zip",
       "bytes": 30457,
       "sha256": "78a55ef154588e4ac6c086bee66bd525954cf63898a649825c2a5499e60be951",
       "tiles": 2,
@@ -1432,11 +1473,11 @@
       }
     },
     "60_96-61_97-95b3b0e971": {
-      "path": "scene-kr-60_96-61_97-95b3b0e971.zip",
-      "bytes": 621966,
-      "sha256": "171032307b2ccb9b8a4c8146d5f4894d780694e26fc3837c0f05368fd1833fd2",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-60_96-61_97-95b3b0e971.zip",
+      "bytes": 644136,
+      "sha256": "cb2dc3e72c608d6daea4b9b5c7e82f1aaf008566c14396981f6c989ae0c528cc",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 60,
         "maxX": 61,
@@ -1445,11 +1486,11 @@
       }
     },
     "64_56-71_63-811741af6e": {
-      "path": "scene-kr-64_56-71_63-811741af6e.zip",
-      "bytes": 1317276,
-      "sha256": "4be0ad5032e0580f671757faef2b0093ebb56c9f93df7ea687df1982c7e5dd1e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_56-71_63-811741af6e.zip",
+      "bytes": 1317969,
+      "sha256": "f8f10c2e5be41787537259e79bd7cb340468e2302263758a81a80248117804b9",
       "tiles": 45,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1458,11 +1499,11 @@
       }
     },
     "64_64-71_71-fc23ad96e7": {
-      "path": "scene-kr-64_64-71_71-fc23ad96e7.zip",
-      "bytes": 1206792,
-      "sha256": "19ac8ca88d53e07ccb8401efce7d0772de5d66d36a7bc291a5d45f4ea80dfb0a",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_64-71_71-fc23ad96e7.zip",
+      "bytes": 1209621,
+      "sha256": "a95ed7f1755498d767fdcb4542e7adbd4edd70d4603a735f69a7bcba99849cb7",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1471,11 +1512,11 @@
       }
     },
     "64_72-71_79-3a96088c32": {
-      "path": "scene-kr-64_72-71_79-3a96088c32.zip",
-      "bytes": 1144468,
-      "sha256": "07a25769fe5ec97a4ebce457c84bc1f44ce54d82ddb2a1854031e68a03456828",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_72-71_79-3a96088c32.zip",
+      "bytes": 1145249,
+      "sha256": "af9fa02e509213ba54803b720c874cdff8aee23c3d7e26dc70cd83cb10dadfc5",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1484,7 +1525,7 @@
       }
     },
     "64_80-71_87-a99b7005ff": {
-      "path": "scene-kr-64_80-71_87-a99b7005ff.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-64_80-71_87-a99b7005ff.zip",
       "bytes": 981888,
       "sha256": "29ca8dcf3c2538cfdf83ed91e7e01d11f31f15ef7d4c6a8a3f9e77ee0caa99ca",
       "tiles": 64,
@@ -1497,11 +1538,11 @@
       }
     },
     "64_88-71_95-41f19365a2": {
-      "path": "scene-kr-64_88-71_95-41f19365a2.zip",
-      "bytes": 1018987,
-      "sha256": "f9b8fe7f9a096aa8de38a9bfb17ab2ed96fd922a53a3766f6960a6ca85d3d82c",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_88-71_95-41f19365a2.zip",
+      "bytes": 1019731,
+      "sha256": "832cfb748b295a98531b235870dad6b7129b12028a923b791dc856c7581c1543",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1510,11 +1551,11 @@
       }
     },
     "64_96-71_103-1e1a7e6172": {
-      "path": "scene-kr-64_96-71_103-1e1a7e6172.zip",
-      "bytes": 948712,
-      "sha256": "ea9fd823e5d5842bba97432d8e46740556d562d6859fedcf15a25f004661565d",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_96-71_103-1e1a7e6172.zip",
+      "bytes": 949004,
+      "sha256": "c9fcbfb5cb26b65c7d43122b9ab4e748a1b1c45e5ef0a7490dd62ff983351c6f",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1523,11 +1564,11 @@
       }
     },
     "64_104-71_111-9f36afc895": {
-      "path": "scene-kr-64_104-71_111-9f36afc895.zip",
-      "bytes": 1446055,
-      "sha256": "34b8d61be826933fe4f9e5d08f9111670bc2088d4335ecd0eb93c7644c2aab29",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_104-71_111-9f36afc895.zip",
+      "bytes": 1447614,
+      "sha256": "7031154c7707dfbc803b2c9dfbd7e1ea89b917323fa4da8f9f585e674e8dfa67",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1536,11 +1577,11 @@
       }
     },
     "64_112-71_119-c06817c970": {
-      "path": "scene-kr-64_112-71_119-c06817c970.zip",
-      "bytes": 1035305,
-      "sha256": "f2875f16ddd928edf4456f7510b927d64aba29f7a68854c22d207b6577040ae7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_112-71_119-c06817c970.zip",
+      "bytes": 1037920,
+      "sha256": "098988203c5a417c918f528fe18c76885df2bd4a58c1044176c9900e5faba120",
       "tiles": 60,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1549,11 +1590,11 @@
       }
     },
     "64_120-71_127-2a4b7eb3ba": {
-      "path": "scene-kr-64_120-71_127-2a4b7eb3ba.zip",
-      "bytes": 1063984,
-      "sha256": "69c6a7c78bed1e71261948561f2b3c4082bbc33261a9938791ff0986116094bd",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_120-71_127-2a4b7eb3ba.zip",
+      "bytes": 1065078,
+      "sha256": "3fbc9072d8548a211936ad68e0c7c0741c13fc4dc479687f3098239f1bd50dc4",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1562,11 +1603,11 @@
       }
     },
     "64_128-71_135-b34e1342ba": {
-      "path": "scene-kr-64_128-71_135-b34e1342ba.zip",
-      "bytes": 1262777,
-      "sha256": "5d0bdd66224ba1575d9085c9f9868eeb85335411b51a5a421b79650adfb6c89e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-64_128-71_135-b34e1342ba.zip",
+      "bytes": 1267557,
+      "sha256": "cbb6bd17583180af348333ee3bf578e38da612e035f0a817821e062c64885b46",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 64,
         "maxX": 71,
@@ -1575,7 +1616,7 @@
       }
     },
     "64_136-71_140-5ca8e919d2": {
-      "path": "scene-kr-64_136-71_140-5ca8e919d2.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-64_136-71_140-5ca8e919d2.zip",
       "bytes": 583234,
       "sha256": "ed073a4ee49c6537878e3bd6d51da453107c8fcf9a92b41aac9175217591a69e",
       "tiles": 39,
@@ -1588,11 +1629,11 @@
       }
     },
     "66_60-67_61-d5fd6310ce": {
-      "path": "scene-kr-66_60-67_61-d5fd6310ce.zip",
-      "bytes": 1439760,
-      "sha256": "25cefd5083e87953ebce9617b012def1389ea0f5608aba89aa67566d6d6820e5",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-66_60-67_61-d5fd6310ce.zip",
+      "bytes": 1443803,
+      "sha256": "62d9a228b96230e427b2849c7cd30ba61e9d6481430d439f7f81b3ba568f7efd",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 66,
         "maxX": 67,
@@ -1601,7 +1642,7 @@
       }
     },
     "67_53-68_55-e66296da4a": {
-      "path": "scene-kr-67_53-68_55-e66296da4a.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-67_53-68_55-e66296da4a.zip",
       "bytes": 52753,
       "sha256": "c36dbb196f9f8689f6895c501109b708ab83dc3bfcb53f83d54d1be17b27d3cd",
       "tiles": 4,
@@ -1614,11 +1655,11 @@
       }
     },
     "70_118-71_119-88f28882a2": {
-      "path": "scene-kr-70_118-71_119-88f28882a2.zip",
-      "bytes": 703022,
-      "sha256": "56fc7ef082cce9a2a53faf946fff3a902a4105b8c0978283bdd80466f10c6a11",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-70_118-71_119-88f28882a2.zip",
+      "bytes": 704030,
+      "sha256": "f9f7038fab9b82caa82760899a70e47b5be08fe9c0876a77b602d24b07ad3102",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 70,
         "maxX": 71,
@@ -1627,7 +1668,7 @@
       }
     },
     "72_56-79_63-3b1c513bf4": {
-      "path": "scene-kr-72_56-79_63-3b1c513bf4.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-72_56-79_63-3b1c513bf4.zip",
       "bytes": 462859,
       "sha256": "20fbd126f2c7a5b9e5e5df0db94bae97770f64e481a6a191bfe59a00d4f03d5a",
       "tiles": 33,
@@ -1640,11 +1681,11 @@
       }
     },
     "72_64-79_71-0899e39dd1": {
-      "path": "scene-kr-72_64-79_71-0899e39dd1.zip",
-      "bytes": 1743553,
-      "sha256": "864c62191d7da338ab6bcd323df65c31a48ae9626d199e7efbafdd2092e2ca8f",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_64-79_71-0899e39dd1.zip",
+      "bytes": 1755515,
+      "sha256": "ef05b44ca03d42b2e218940912ba0f1eddcf963c82256a033683dabd99ec503e",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1653,11 +1694,11 @@
       }
     },
     "72_72-79_79-0614a18a52": {
-      "path": "scene-kr-72_72-79_79-0614a18a52.zip",
-      "bytes": 925769,
-      "sha256": "d25aa5b65eb4695c9b5dbdf2ebab2ead85e68f8d108c3d27f97fef9a2dc4d48e",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_72-79_79-0614a18a52.zip",
+      "bytes": 926970,
+      "sha256": "bc942daf6d103004786bb62c2171825a30c49e261acf55c7c5590fb0f5e32e6c",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1666,11 +1707,11 @@
       }
     },
     "72_80-79_87-4ec4b629b0": {
-      "path": "scene-kr-72_80-79_87-4ec4b629b0.zip",
-      "bytes": 984740,
-      "sha256": "c61776150cef06065233fce604f0f25e39ed2063e517c18e876ec086d70dd4ee",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_80-79_87-4ec4b629b0.zip",
+      "bytes": 985129,
+      "sha256": "9617afc9190eec2fb4200bd847c2946725365db42d17a1a3cf80b2628d3901af",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1679,11 +1720,11 @@
       }
     },
     "72_88-79_95-13e7fcdd7b": {
-      "path": "scene-kr-72_88-79_95-13e7fcdd7b.zip",
-      "bytes": 1446189,
-      "sha256": "9a1570d9a4d1fbba18618eee499fc3ac1ad248ba188353859cf558c69bb34ae6",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_88-79_95-13e7fcdd7b.zip",
+      "bytes": 1448720,
+      "sha256": "74705c07bc935c0facaadbc2b1cb1424967a4bc343fcd5d8cd09a4cc7140eb81",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1692,11 +1733,11 @@
       }
     },
     "72_96-79_103-0c8169b435": {
-      "path": "scene-kr-72_96-79_103-0c8169b435.zip",
-      "bytes": 1021212,
-      "sha256": "b1d5f5c442e958e54277017de8771c92b7efb8285ac9274edf45fdbb24072180",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_96-79_103-0c8169b435.zip",
+      "bytes": 1023015,
+      "sha256": "9f7c15731d83f53d514a69720a03c556666833dd41ef43e38051eb6e5d7ff474",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1705,11 +1746,11 @@
       }
     },
     "72_104-79_111-1dc2597749": {
-      "path": "scene-kr-72_104-79_111-1dc2597749.zip",
-      "bytes": 987819,
-      "sha256": "915d4937ac6d4df3e447cd0b98d4a6f301128709c2726a9dc966a6551d1b6e66",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_104-79_111-1dc2597749.zip",
+      "bytes": 988239,
+      "sha256": "a10824f3693798971f5428f94b5cb18673906595596f54fa0a55892d4461a00e",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1718,11 +1759,11 @@
       }
     },
     "72_112-79_119-2593208d9e": {
-      "path": "scene-kr-72_112-79_119-2593208d9e.zip",
-      "bytes": 1059707,
-      "sha256": "e98cd137b2e7ddef5257b3a12abc12929c7dbd5832f89d4fef2082cb4174d2f7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_112-79_119-2593208d9e.zip",
+      "bytes": 1061202,
+      "sha256": "f3a53f2c4a170129e98710965ab47c397f3dc29b2c1efe7cf45ce619b9ee31ae",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1731,7 +1772,7 @@
       }
     },
     "72_120-79_127-e391914392": {
-      "path": "scene-kr-72_120-79_127-e391914392.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-72_120-79_127-e391914392.zip",
       "bytes": 979339,
       "sha256": "28f350fe29b8f0b3fe5821f117813a1d1bde639b81af9e9e5759cc398e861b9f",
       "tiles": 64,
@@ -1744,11 +1785,11 @@
       }
     },
     "72_128-79_135-bf3d6c6baa": {
-      "path": "scene-kr-72_128-79_135-bf3d6c6baa.zip",
-      "bytes": 974364,
-      "sha256": "e39e0f4da9a083e1b2bfc1177045c66dacad0180bdcccb441a26fdca88c0bc39",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-72_128-79_135-bf3d6c6baa.zip",
+      "bytes": 975205,
+      "sha256": "bfaf20cd2f54e20f58fc467deeaeaf1afb8b6e4922d42aa1b1821da192fbe9b8",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 72,
         "maxX": 79,
@@ -1757,7 +1798,7 @@
       }
     },
     "72_136-79_143-0c15b6a273": {
-      "path": "scene-kr-72_136-79_143-0c15b6a273.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-72_136-79_143-0c15b6a273.zip",
       "bytes": 789273,
       "sha256": "84ce5c82242af2f8aea7603aae7b1628d25abf1b52b5197ecbe1c0d9d5a3676d",
       "tiles": 52,
@@ -1770,7 +1811,7 @@
       }
     },
     "77_144-79_147-cd9f7e2d20": {
-      "path": "scene-kr-77_144-79_147-cd9f7e2d20.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-77_144-79_147-cd9f7e2d20.zip",
       "bytes": 143124,
       "sha256": "0a57a5b659ef4ad16dd3d8ac5bdd05ed059d7da96166c1b4d431ecfb7ab7c82d",
       "tiles": 10,
@@ -1783,11 +1824,11 @@
       }
     },
     "80_56-85_63-a66803824b": {
-      "path": "scene-kr-80_56-85_63-a66803824b.zip",
-      "bytes": 1323295,
-      "sha256": "05d2bff6cf191210d3df31819a5e810396664917fcf89f409673885946ae1381",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_56-85_63-a66803824b.zip",
+      "bytes": 1324197,
+      "sha256": "2644a46bfdd1474b329420729b526908cca71a95c58978ad3d93bc8a03f470b8",
       "tiles": 27,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 85,
@@ -1796,11 +1837,11 @@
       }
     },
     "80_64-87_71-475ddbc3f3": {
-      "path": "scene-kr-80_64-87_71-475ddbc3f3.zip",
-      "bytes": 1998675,
-      "sha256": "8db9007287a2a506d2dc7f3fc88d7968aa16f27e2ea011c48fc3d0a7ead3f02a",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_64-87_71-475ddbc3f3.zip",
+      "bytes": 2005193,
+      "sha256": "d536ef1fbd15104cc24747713f5b73aeb0c5ef8672129ecc5d8bfc5e6709aa5d",
       "tiles": 55,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1809,11 +1850,11 @@
       }
     },
     "80_72-87_79-227bb98f2f": {
-      "path": "scene-kr-80_72-87_79-227bb98f2f.zip",
-      "bytes": 1180477,
-      "sha256": "7a545fdfef3dabfeea24c8acab609173b58bfc6fab8de0d6bd17ae4834609119",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_72-87_79-227bb98f2f.zip",
+      "bytes": 1184676,
+      "sha256": "faa6f48bb01d614144060692c3237cd578b3cbee3895da12b80ac35ef2fdfd5d",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1822,11 +1863,11 @@
       }
     },
     "80_80-87_87-8ce09df6ab": {
-      "path": "scene-kr-80_80-87_87-8ce09df6ab.zip",
-      "bytes": 1539690,
-      "sha256": "5e858f268b325bf4662042e38d3099f7a16a6533554d8e4904b54e581bc01893",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_80-87_87-8ce09df6ab.zip",
+      "bytes": 1551024,
+      "sha256": "2c4f72485fdb62d8dd77f055e5325493f4937a7dfaf5f4a1cfdbee7f26cf562e",
       "tiles": 56,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1835,11 +1876,11 @@
       }
     },
     "80_88-87_95-745c42ae62": {
-      "path": "scene-kr-80_88-87_95-745c42ae62.zip",
-      "bytes": 1069660,
-      "sha256": "1651db45ecd2708666f5697d35020166ae14fa1d737b829779403850fdcb8b43",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_88-87_95-745c42ae62.zip",
+      "bytes": 1070026,
+      "sha256": "87a28c3cc0422137cf8ec96820f66fbeb78dc3f54a63ad959c9d498e18ce4a46",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1848,11 +1889,11 @@
       }
     },
     "80_96-87_103-2864a53fb9": {
-      "path": "scene-kr-80_96-87_103-2864a53fb9.zip",
-      "bytes": 1091156,
-      "sha256": "393ae29c421f309968b05295a7c06e12c004e9405e8214209d80ab186fb38a13",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_96-87_103-2864a53fb9.zip",
+      "bytes": 1095540,
+      "sha256": "730837ea15ae8857c890ed162eafd1e1d7a561650ca9321755e370805fc48a95",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1861,11 +1902,11 @@
       }
     },
     "80_104-87_111-4c4226e9cf": {
-      "path": "scene-kr-80_104-87_111-4c4226e9cf.zip",
-      "bytes": 1029298,
-      "sha256": "9a54cb93fd024aeeff7757a6387b4dc0d4f949201e41494681d051ae076af2d7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_104-87_111-4c4226e9cf.zip",
+      "bytes": 1030607,
+      "sha256": "f9abac2ce988d8b8b7c2335c270a7582a2e04c66d14c3632fdd8670029e011e3",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1874,11 +1915,11 @@
       }
     },
     "80_112-87_119-e7ba24ed8c": {
-      "path": "scene-kr-80_112-87_119-e7ba24ed8c.zip",
-      "bytes": 985025,
-      "sha256": "54c0627cdc1f942e7db34aceef2735518de5b0b10ce05a6ac3cc970f03b71dd9",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_112-87_119-e7ba24ed8c.zip",
+      "bytes": 985901,
+      "sha256": "e4cf5517b2baaf76a4d3933782842e51625b9230c7109b09b72556c773242332",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1887,11 +1928,11 @@
       }
     },
     "80_120-87_127-3571dab437": {
-      "path": "scene-kr-80_120-87_127-3571dab437.zip",
-      "bytes": 1010706,
-      "sha256": "1ae99eb23ce4a7d970b76b02737881d1a9b9b59a30783a2c5a40708bd4437cfa",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_120-87_127-3571dab437.zip",
+      "bytes": 1011650,
+      "sha256": "f7a9f6762f76769f8d47bff34a5b2937023d4fa9b45218cf7077a0f348fc033b",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1900,11 +1941,11 @@
       }
     },
     "80_128-87_135-1a8b3c7210": {
-      "path": "scene-kr-80_128-87_135-1a8b3c7210.zip",
-      "bytes": 942583,
-      "sha256": "0dad3cac3cf3acc80d68c9f6c2844962e040220069f902026fdf8641a298c8d7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_128-87_135-1a8b3c7210.zip",
+      "bytes": 943395,
+      "sha256": "0dd7703881e39a00ffdd3c9f232a29d876653ba79f4a0f61710af9886ef7aa70",
       "tiles": 54,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 87,
@@ -1913,11 +1954,11 @@
       }
     },
     "80_136-83_143-a4d6951e04": {
-      "path": "scene-kr-80_136-83_143-a4d6951e04.zip",
-      "bytes": 487129,
-      "sha256": "ea0a90f78cc6c4c65de63f4a62ec9e419bf6c4b9c77fd6fb0d192a39f93a5295",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-80_136-83_143-a4d6951e04.zip",
+      "bytes": 488166,
+      "sha256": "86fcb88c37386a3acc0e4aa3a2ab7d397fae697a9ad7283116e6fe28eefe1eb0",
       "tiles": 20,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 80,
         "maxX": 83,
@@ -1926,11 +1967,11 @@
       }
     },
     "82_64-83_65-b5593933a9": {
-      "path": "scene-kr-82_64-83_65-b5593933a9.zip",
-      "bytes": 545286,
-      "sha256": "eeaedbb65cc134eb9ebf9e0435409d069903097b92437c8d679dd38911e63364",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-82_64-83_65-b5593933a9.zip",
+      "bytes": 546502,
+      "sha256": "e728b896619623ede30c72e14bc262a518c7ab3314a5e34bffd916c7489242f8",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 82,
         "maxX": 83,
@@ -1939,11 +1980,11 @@
       }
     },
     "82_84-83_85-5b44c2e04b": {
-      "path": "scene-kr-82_84-83_85-5b44c2e04b.zip",
-      "bytes": 580545,
-      "sha256": "48710405bad149bac98576e8153c1937368b46b7c0780e0e08e0ed1ba7420543",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-82_84-83_85-5b44c2e04b.zip",
+      "bytes": 583671,
+      "sha256": "c0750cba31eed31a1bd9bfe4351c045262d4e8aa6a5361f78e66258f4d0546ae",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 82,
         "maxX": 83,
@@ -1952,11 +1993,11 @@
       }
     },
     "82_86-83_87-da6b66ee83": {
-      "path": "scene-kr-82_86-83_87-da6b66ee83.zip",
-      "bytes": 1245868,
-      "sha256": "b535f9bbb3ce8301e274d62fb90d14e52a0b55c37391f89728de4dd8a6c6f2c7",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-82_86-83_87-da6b66ee83.zip",
+      "bytes": 1252641,
+      "sha256": "7234a8ed6f9b6f4149ef4f376a5c02bf687cd7281cf6d5dfa07646cbae728c28",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 82,
         "maxX": 83,
@@ -1965,11 +2006,11 @@
       }
     },
     "88_66-94_71-1db0aff6d8": {
-      "path": "scene-kr-88_66-94_71-1db0aff6d8.zip",
-      "bytes": 1144878,
-      "sha256": "fe8f4d250ed0329b6935aeadc23491ccb5b5c72e4668bea25f45408407106fed",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_66-94_71-1db0aff6d8.zip",
+      "bytes": 1152850,
+      "sha256": "4730ddddddea3d2ca3bd736d603438dac974f1deee0525a74615f6c557d85a1b",
       "tiles": 20,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 94,
@@ -1978,11 +2019,11 @@
       }
     },
     "88_72-95_79-27efa8aa03": {
-      "path": "scene-kr-88_72-95_79-27efa8aa03.zip",
-      "bytes": 2335736,
-      "sha256": "47e21f704c3206078ff243d6cdc6e3678cee036dff8b8b659319ac852ff4474b",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_72-95_79-27efa8aa03.zip",
+      "bytes": 2349256,
+      "sha256": "2d19de0d2ccf50d91f34641f2d46275cf16550aec6369cb195b900492fd5046d",
       "tiles": 63,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 95,
@@ -1991,11 +2032,11 @@
       }
     },
     "88_80-95_87-92a6540ab9": {
-      "path": "scene-kr-88_80-95_87-92a6540ab9.zip",
-      "bytes": 1328066,
-      "sha256": "140aa5f00edde50957d8e9fdf91a68aa63421e44ad36f150ba3d62ae7e783ecb",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_80-95_87-92a6540ab9.zip",
+      "bytes": 1330418,
+      "sha256": "c9c9167e0c5c6e582808c3e5073d4bb212af40d811104317493a5086c4fe2444",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 95,
@@ -2004,11 +2045,11 @@
       }
     },
     "88_88-95_95-3ab1082259": {
-      "path": "scene-kr-88_88-95_95-3ab1082259.zip",
-      "bytes": 991696,
-      "sha256": "b68572aff4b7218a87c3dfde6d45e1dcf9eca349e6b262d08048240d004dbadb",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_88-95_95-3ab1082259.zip",
+      "bytes": 993600,
+      "sha256": "85147ca75d7655326bab1752e27589568d0152b6e7c44e3a4fffecf3267426bb",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 95,
@@ -2017,11 +2058,11 @@
       }
     },
     "88_96-95_103-1158acdf3e": {
-      "path": "scene-kr-88_96-95_103-1158acdf3e.zip",
-      "bytes": 954752,
-      "sha256": "24c440687cfbd789f7367a33a613c7f47344b3b3022016769d10f66b5a3056d1",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_96-95_103-1158acdf3e.zip",
+      "bytes": 956894,
+      "sha256": "3753a93bddc4a00adbea4852617160f992addb45c2a962d7b9ddd5bd9d60136e",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 95,
@@ -2030,11 +2071,11 @@
       }
     },
     "88_104-95_111-c3b9e5f814": {
-      "path": "scene-kr-88_104-95_111-c3b9e5f814.zip",
-      "bytes": 921771,
-      "sha256": "1635cec8ba90d3fd322c2d1d74d8d3b93f5ed56a7fe2f0242cf2b4bcbdc7647d",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_104-95_111-c3b9e5f814.zip",
+      "bytes": 922255,
+      "sha256": "20c8e51b49c8d00392cc6ad096afce14a09d40f379080c37eb113220964a1f05",
       "tiles": 64,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 95,
@@ -2043,11 +2084,11 @@
       }
     },
     "88_112-95_119-15715a4b1d": {
-      "path": "scene-kr-88_112-95_119-15715a4b1d.zip",
-      "bytes": 959081,
-      "sha256": "894b1feef0b5726e68b789b6fd538eb63d10ce846ee192a69d87d799b00eff86",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_112-95_119-15715a4b1d.zip",
+      "bytes": 962434,
+      "sha256": "28c854b1b59112fb2e809f5a5303b423bc8d56298b80114735f2d8547d856add",
       "tiles": 63,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 95,
@@ -2056,11 +2097,11 @@
       }
     },
     "88_120-93_127-d39262029c": {
-      "path": "scene-kr-88_120-93_127-d39262029c.zip",
-      "bytes": 764630,
-      "sha256": "fb74aef9cef7d5f08c550cf78d5f2d9658500507c610dcc15aa0876ee669a4d2",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_120-93_127-d39262029c.zip",
+      "bytes": 765490,
+      "sha256": "426c34d3b9d1079a9c201baaf84674ffda3337be7d9a55d75438f45f036c33e5",
       "tiles": 36,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 93,
@@ -2069,11 +2110,11 @@
       }
     },
     "88_128-89_129-7ff896d846": {
-      "path": "scene-kr-88_128-89_129-7ff896d846.zip",
-      "bytes": 180966,
-      "sha256": "80404ed9f376622ecf9f0c506b08a4c9f08326c7bf3ecb3c879a92b70cfcade8",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-88_128-89_129-7ff896d846.zip",
+      "bytes": 181031,
+      "sha256": "7f7fcb6254beef7a85d6e1630f0af7227915d9cd8594f7de88049a7e4d728cd0",
       "tiles": 3,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 88,
         "maxX": 89,
@@ -2082,11 +2123,11 @@
       }
     },
     "90_68-91_69-5597b27ed3": {
-      "path": "scene-kr-90_68-91_69-5597b27ed3.zip",
-      "bytes": 754339,
-      "sha256": "f3889301e7cdc85c9b932a5dd7a3b4de903614845136ccc4ff7bb7ea286cdcc6",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-90_68-91_69-5597b27ed3.zip",
+      "bytes": 757956,
+      "sha256": "64748617ea7e9a50e73828278cde9adf9260c53de3ee8118a3345eefbd5c5264",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 90,
         "maxX": 91,
@@ -2095,11 +2136,11 @@
       }
     },
     "90_70-91_71-6e0e36875f": {
-      "path": "scene-kr-90_70-91_71-6e0e36875f.zip",
-      "bytes": 687680,
-      "sha256": "2febfa64884f41258942cbc78a3a0b01d5044a37fed731598c14abb5377f99ee",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-90_70-91_71-6e0e36875f.zip",
+      "bytes": 693283,
+      "sha256": "609c6cc89860540a2e071fb16a1782a7b50ae95745f2ceee2c80ec2516c22651",
       "tiles": 4,
-      "density": "dense-2x2",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 90,
         "maxX": 91,
@@ -2108,11 +2149,11 @@
       }
     },
     "96_74-98_79-975e7853ba": {
-      "path": "scene-kr-96_74-98_79-975e7853ba.zip",
-      "bytes": 495988,
-      "sha256": "9c9fc89165b5aff9c173514864399fe69a6e912235334a1ccd6595082d3d11f2",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-96_74-98_79-975e7853ba.zip",
+      "bytes": 498569,
+      "sha256": "e00ea13aa6fa496eb1b14c06d5924612d2315076ad77dd3d3dfc2cd7ec425410",
       "tiles": 11,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 96,
         "maxX": 98,
@@ -2121,11 +2162,11 @@
       }
     },
     "96_80-99_87-c4cd741f9d": {
-      "path": "scene-kr-96_80-99_87-c4cd741f9d.zip",
-      "bytes": 761944,
-      "sha256": "dffaddf4f08a4392de69c9813e95c1ffc70aded3526c0a62edbebea0ae25af32",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-96_80-99_87-c4cd741f9d.zip",
+      "bytes": 762542,
+      "sha256": "ed4dfe5e2da4465b0d34d1c9200a3e5de6e94972ee3c26c35eb27f2cd7373676",
       "tiles": 28,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 96,
         "maxX": 99,
@@ -2134,11 +2175,11 @@
       }
     },
     "96_88-100_95-09ef6af7ac": {
-      "path": "scene-kr-96_88-100_95-09ef6af7ac.zip",
-      "bytes": 475385,
-      "sha256": "459f5c77642a6040236539acbc8d1ea3688557d32067bb90e17e45c0c973ac45",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-96_88-100_95-09ef6af7ac.zip",
+      "bytes": 476433,
+      "sha256": "4a12cddd2d8a0367948b08cf0ff95109b6dc0c0eb362c01034e8dad88695fb4a",
       "tiles": 22,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 96,
         "maxX": 100,
@@ -2147,11 +2188,11 @@
       }
     },
     "96_96-98_103-5354f67178": {
-      "path": "scene-kr-96_96-98_103-5354f67178.zip",
-      "bytes": 242016,
-      "sha256": "8fbee16a83438deef9d46acfd28dba65b595f6797e8dd7d8ade85ca7672e73b6",
+      "path": "scene-kr-hybrid-v3-osm-20261213-multipolygon/scene-kr-96_96-98_103-5354f67178.zip",
+      "bytes": 242291,
+      "sha256": "8e41905a00a0dd6e7c01e4cdb1e37244d8793682ae71f1c951aafb7573f339d2",
       "tiles": 18,
-      "density": "adaptive-sparse",
+      "density": "multipolygon-updated",
       "bounds": {
         "minX": 96,
         "maxX": 98,
@@ -2160,7 +2201,7 @@
       }
     },
     "96_104-98_111-4d12c6cd83": {
-      "path": "scene-kr-96_104-98_111-4d12c6cd83.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-96_104-98_111-4d12c6cd83.zip",
       "bytes": 299221,
       "sha256": "f6d34533fd101975f31eea5ddd3b640796f49ab644f61de1eea730933d9ef1e5",
       "tiles": 20,
@@ -2173,7 +2214,7 @@
       }
     },
     "96_112-97_116-fc2b4b652e": {
-      "path": "scene-kr-96_112-97_116-fc2b4b652e.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-96_112-97_116-fc2b4b652e.zip",
       "bytes": 138174,
       "sha256": "97cc0f6878877b47d3cb707aba583c76408250fbc9e2c25f836e001d8068ffed",
       "tiles": 7,
@@ -2186,7 +2227,7 @@
       }
     },
     "122_121-124_123-39a2721b51": {
-      "path": "scene-kr-122_121-124_123-39a2721b51.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-122_121-124_123-39a2721b51.zip",
       "bytes": 150155,
       "sha256": "4fc89f5c63d97a79d0c1cc916c5532300f90f642607ef57a3b989a3f2656fc8b",
       "tiles": 9,
@@ -2199,7 +2240,7 @@
       }
     },
     "141_116-141_116-846627447f": {
-      "path": "scene-kr-141_116-141_116-846627447f.zip",
+      "path": "scene-kr-hybrid-v3-osm-20261213/scene-kr-141_116-141_116-846627447f.zip",
       "bytes": 14268,
       "sha256": "38ddad0970dd532650d456a66b0a083c4ecef74c12476b66273ed8f7c7a25a14",
       "tiles": 1,
@@ -21090,5 +21131,5 @@
       "file": "141_116.json"
     }
   },
-  "manifestHash": "87296fa695df13da0bb1008a88b587f022e3564179ee6638b0920abd17fdef44"
+  "manifestHash": "dbdaa728bb5a2cb9774789c4f831eeca27fde9205484948cca1ea95864c3a265"
 }

@@ -1,0 +1,777 @@
+{
+  "sourceTimestamp": "2026-12-13T21:20:59Z",
+  "memberAudit": {
+    "total_multipolygons": 16094,
+    "member_way_ids": 57930,
+    "member_ways_found": 51073,
+    "relation-tagged": 5602,
+    "candidate_with_tagged_outer": 1734,
+    "candidate_with_inner": 1189,
+    "candidate_with_missing_way": 0,
+    "outer-tagged-legacy": 7,
+    "noncandidate_with_tagged_outer": 8,
+    "candidate_total": 5609,
+    "selected_member_ways_found": 13287
+  },
+  "assembly": {
+    "candidates": 5609,
+    "polygons": 5500,
+    "polygons_with_holes": 1213,
+    "assembled": 3952,
+    "conflicting_tagged_outer": 1626,
+    "unsupported_member_or_role": 7,
+    "no_outer_way": 9,
+    "conflicting_legacy_outer_tags": 1,
+    "geometry_error:RuntimeError": 14
+  },
+  "preparation": {
+    "relations": 3952,
+    "pieces": 7066,
+    "replaced_way_references": 270,
+    "relations_with_holes": 1213,
+    "rejected": 0
+  },
+  "overlay": {
+    "region": "kr",
+    "candidates": 3952,
+    "appliedRelations": 3952,
+    "pieces": 7066,
+    "removedWays": 253,
+    "changedExistingTiles": 550,
+    "newTiles": 0,
+    "blockedRelations": 0,
+    "holesSupported": true,
+    "missingHgtFiles": [],
+    "voidHgtFiles": []
+  },
+  "validation": {
+    "region": "kr",
+    "tiles": 4719,
+    "referencedPacks": 161,
+    "releaseAssets": 123,
+    "relationPieces": 7066,
+    "baseline": "scene-kr-hybrid-v3-osm-20261213",
+    "checksums": "verified",
+    "coverage": "exactly once"
+  },
+  "cases": [
+    {
+      "id": "KR-1",
+      "when": "2026-06-20T23:00:00.000Z",
+      "old": {
+        "id": "0f93895e5434f70d",
+        "seconds": 526,
+        "base": 515.6,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 9.285,
+        "longest": 6.42,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "0f93895e5434f70d",
+        "seconds": 526,
+        "base": 515.6,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 9.285,
+        "longest": 6.42,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-06-21T04:00:00.000Z",
+      "old": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-06-21T09:00:00.000Z",
+      "old": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-12-20T23:00:00.000Z",
+      "old": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 399,
+        "base": 388.7,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 399,
+        "base": 388.7,
+        "extra": 10,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-12-21T04:00:00.000Z",
+      "old": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-1",
+      "when": "2026-12-21T06:00:00.000Z",
+      "old": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "ae9e71da3733c33a",
+        "seconds": 397,
+        "base": 388.7,
+        "extra": 8,
+        "controls": [
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-06-20T23:00:00.000Z",
+      "old": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 32.26,
+        "longest": 16.436,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 32.26,
+        "longest": 16.436,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-06-21T04:00:00.000Z",
+      "old": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-06-21T09:00:00.000Z",
+      "old": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-12-20T23:00:00.000Z",
+      "old": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 424,
+        "base": 419,
+        "extra": 5,
+        "controls": [
+          "signal"
+        ],
+        "strong": 66.986,
+        "longest": 35.463,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 424,
+        "base": 419,
+        "extra": 5,
+        "controls": [
+          "signal"
+        ],
+        "strong": 66.986,
+        "longest": 35.463,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-12-21T04:00:00.000Z",
+      "old": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-2",
+      "when": "2026-12-21T06:00:00.000Z",
+      "old": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "b1a84468a4cdf615",
+        "seconds": 423,
+        "base": 419,
+        "extra": 4,
+        "controls": [
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-06-20T23:00:00.000Z",
+      "old": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.151,
+        "longest": 14.518,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.151,
+        "longest": 14.518,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-06-21T04:00:00.000Z",
+      "old": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-06-21T09:00:00.000Z",
+      "old": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.993,
+        "longest": 15.993,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.35
+      },
+      "new": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 15.993,
+        "longest": 15.993,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.35
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-12-20T23:00:00.000Z",
+      "old": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 362,
+        "base": 322.9,
+        "extra": 39,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 362,
+        "base": 322.9,
+        "extra": 39,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-12-21T04:00:00.000Z",
+      "old": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 58.457,
+        "longest": 51.98,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "new": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 58.457,
+        "longest": 51.98,
+        "mode": "scene",
+        "turns": 0,
+        "turnCost": 0
+      },
+      "unchanged": true
+    },
+    {
+      "id": "KR-3",
+      "when": "2026-12-21T06:00:00.000Z",
+      "old": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.666
+      },
+      "new": {
+        "id": "481a3ce0b1d532b8",
+        "seconds": 354,
+        "base": 322.9,
+        "extra": 31,
+        "controls": [
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal",
+          "signal"
+        ],
+        "strong": 0,
+        "longest": 0,
+        "mode": "scene",
+        "turns": 1,
+        "turnCost": 1.666
+      },
+      "unchanged": true
+    }
+  ]
+}

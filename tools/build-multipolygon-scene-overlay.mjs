@@ -11,13 +11,13 @@ const require = createRequire(import.meta.url);
 const { SceneElevationStore, terrainGridForKey } = require('./scene-elevation.cjs');
 
 const [region, workspaceArg] = process.argv.slice(2);
-if (!region || !workspaceArg || !/^us-(northeast|midwest|south|west)$/.test(region)) throw new Error('Expected region and workspace');
+if (!region || !workspaceArg || !/^(kr|us-(northeast|midwest|south|west))$/.test(region)) throw new Error('Expected region and workspace');
 const workspace = path.resolve(workspaceArg);
 const last = process.env.SCENE_OVERLAY_LAST === 'true';
 const followup = last || process.env.SCENE_OVERLAY_FOLLOWUP === 'true';
 const incremental = followup || process.env.SCENE_OVERLAY_INCREMENTAL === 'true';
-const auditDir = path.join(workspace, `${last ? 'multipolygon-last' : followup ? 'multipolygon-followup' : incremental ? 'multipolygon-recheck' : 'multipolygon'}-${region}`);
-const baseDir = path.join(workspace, `build-${region}`, 'generated');
+const auditDir = process.env.SCENE_RELATION_AUDIT_DIR ? path.resolve(process.env.SCENE_RELATION_AUDIT_DIR) : path.join(workspace, `${last ? 'multipolygon-last' : followup ? 'multipolygon-followup' : incremental ? 'multipolygon-recheck' : 'multipolygon'}-${region}`);
+const baseDir = process.env.SCENE_BASELINE_LOOSE_DIR ? path.resolve(process.env.SCENE_BASELINE_LOOSE_DIR) : path.join(workspace, `build-${region}`, 'generated');
 const priorChangedDir = path.join(workspace, `multipolygon-${region}`, 'changed-tiles');
 const recheckChangedDir = path.join(workspace, `multipolygon-recheck-${region}`, 'changed-tiles');
 const followupChangedDir = path.join(workspace, `multipolygon-followup-${region}`, 'changed-tiles');
@@ -32,7 +32,7 @@ function baselineTile(file) {
     const prior = path.join(priorChangedDir, file);
     return JSON.parse(fs.readFileSync(last && fs.existsSync(followed) ? followed : followup && fs.existsSync(rechecked) ? rechecked : incremental && fs.existsSync(prior) ? prior : path.join(baseDir, file)));
 }
-const elevation = new SceneElevationStore(path.join(workspace, 'us-hgt'));
+const elevation = new SceneElevationStore(process.env.SCENE_HGT_DIR ? path.resolve(process.env.SCENE_HGT_DIR) : path.join(workspace, 'us-hgt'));
 const rows = [];
 const readRows = async (file, fn) => {
     const lines = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });

@@ -67,8 +67,14 @@ async function check(){
             }
             const sha=pack.get(url);
             assert.ok(sha,'unlisted resource');
-            const candidate=scenes.find(([key,m])=>key==='kr'&&process.env.SOLARLESS_KR_SCENE_RELEASE&&url.startsWith(m.baseUrl+'/'));
-            const bytes=candidate?fs.readFileSync(path.join(process.env.SOLARLESS_KR_SCENE_RELEASE,decodeURIComponent(url.split('/').pop()))):file('packs',sha+'.zip');
+            const candidate=scenes.find(([key,m])=>key==='kr'&&process.env.SOLARLESS_KR_SCENE_RELEASE&&Object.values(m.packs).some(p=>m.baseUrl+'/'+p.path===url));
+            let bytes;
+            if(candidate){
+                const m=candidate[1],relative=url.slice(m.baseUrl.length+1),parts=relative.split('/');
+                const directory=parts.length===1||parts[0]===m.releaseTag ? process.env.SOLARLESS_KR_SCENE_RELEASE : process.env.SOLARLESS_KR_SCENE_PRIOR;
+                assert.ok(directory,'missing local prior Korean scene release');
+                bytes=fs.readFileSync(path.join(directory,decodeURIComponent(parts.at(-1))));
+            }else bytes=file('packs',sha+'.zip');
             assert.equal(hash(bytes),sha);used.add(sha);
             await new Promise(resolve=>setTimeout(resolve,12));
             return new Response(bytes);
