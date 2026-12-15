@@ -10,6 +10,10 @@ West 원본도 03:10 UTC에 다운로드를 완료하고 공급처 MD5와 대조
 
 Northeast [릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-northeast-hybrid-v3-osm-20261214-multipolygon)는 2026-12-15 03:55:28 UTC에 공개했다. 공개 전 로컬에서 ZIP 772개와 15,466개 타일의 크기·SHA-256·파싱·타일 매핑을 검사했고, 03:55 UTC에 GitHub에 등록된 ZIP과 manifest 773개 전체의 크기·SHA-256이 일치했다. 원본 추출 시각, 검사 시각과 릴리스 공개 시각은 다르다. 이전 릴리스도 보존한다.
 
+앱은 manifest를 최대 24시간 재검증 주기로 캐시한다. 공개 저장소의 manifest가 새 파일과 일치해도 이미 실행 중인 기기에서는 다음 재검증 때까지 이전 장면이 보일 수 있다.
+
+2026-12-15 UTC에 새 건물 지면과 신규 타일을 위해 확보한 Skadi HGT 파일은 Northeast 150개, South 612개, Midwest 375개, West 608개다. [크기·SHA-256·서버 메타데이터](data/us-scene-hgt-sources-2026-12-15.json)를 보존한다. 파일별 서버 수정 시각은 지형 관측일을 뜻하지 않는다.
+
 2026-12-15 03:09 UTC까지 네 권역의 기존 ZIP 3,679개 전체를 manifest의 크기·SHA-256과 대조하고 기존 관계를 색인했다. Northeast 기존 관계 19,216개 중 18,694개, South 기존 관계 30,052개 중 29,849개를 새 원본에서 형상 조립했다. 나머지는 태그 충돌, 구성 방식 차이, 새 multipolygon 목록에서 미발견 등의 이유로 자동 조립되지 않았다. 미발견은 삭제 확정이 아니다. 기존 관계별 분류는 작업 캐시의 `audit-latest/baseline-relation-comparison.json`에 남겼으며, 실제 타일 적용 및 겹침·경로·배포 검증은 그 시점에 완료되지 않았다. 기존 지도는 그대로다.
 
 2026-12-15 UTC에 Geofabrik latest PBF 헤더를 읽었을 때 미국 Northeast, Midwest, South, West는 모두 **2026-12-14 21:21:21 UTC** 기준이었다. 배포된 네 권역 장면은 **2026-10-27 21:23:59 UTC** 원본을 사용한다. 헤더 확인은 변경 객체 전체 비교나 지도 갱신이 아니다.
