@@ -177,6 +177,15 @@ document.addEventListener('DOMContentLoaded', () => {
             const obstacles=[rect('speedometer-bottom-left'),document.querySelector('.map-controls-group')?.getBoundingClientRect(),
                 rect('field-actions'),rect('arrival-pin-note'),rect('route-summary-box')].filter(r=>r?.width&&r.height);
             const tilted=drivingView?.active(),screen=tilted?rect('driving-map'):frame;
+            // Keep the turn, exit number, destination and vehicle unobstructed even when zooming out.
+            const markers=tilted?'#driving-map .driving-road-label:not([hidden]),#driving-map .driving-end,#driving-map .driving-vehicle':
+                '#map .custom-vehicle-marker,#map .custom-map-marker.end';
+            for(const el of document.querySelectorAll(markers)){
+                const b=el.getBoundingClientRect();
+                if(b.width&&b.height)obstacles.push(b);
+            }
+            const clearance=Math.max(84,bubble.offsetHeight+16);
+            const blocked=(x,from,to)=>obstacles.some(r=>x+88>r.left&&x-88<r.right&&to+6>r.top&&from-6<r.bottom);
             let anchor;
             for(const p of split.anchors){
                 let x,y;
@@ -189,18 +198,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     x=screen.left+screen.width/2+cos*dx-sin*dy;
                     y=screen.top+screen.height/2+sin*dx+cos*dy;
                 }
-                if(x<frame.left+86||x>frame.right-86||y<top+80||y>bottom||
-                    obstacles.some(r=>x+88>r.left&&x-88<r.right&&y>r.top&&y-80<r.bottom))continue;
-                anchor={x,y};break;
+                if(x<frame.left+86||x>frame.right-86||y<top+clearance||y>bottom||blocked(x,y-clearance,y))continue;
+                const lateral=Math.abs(x-frame.left-frame.width/2);
+                if(!anchor||lateral>anchor.lateral)anchor={x,y,lateral};
+                if(lateral>=90)break;
             }
             const left=Math.max(0,split.at+start-(navigationRouteProgress.snap?.progressMeters||0));
             const label=anchor?bubble.dataset.detail:(I18n.getLanguage().startsWith('ko')?'분기까지 ':'Fork in ')+NavigationUnits.distance(left);
             if(bubble.lastElementChild.textContent!==label)bubble.lastElementChild.textContent=label;
             bubble.classList.toggle('on-route',!!anchor);
-            const fallbackX=frame.width>=360?94:frame.width/2;
+            const fallbackX=[94,frame.width-94,frame.width/2].find(x=>!blocked(frame.left+x,top,top+clearance));
+            if(!anchor&&fallbackX==null){bubble.hidden=true;return;}
             bubble.style.left=(anchor?anchor.x-frame.left:fallbackX)+'px';
             bubble.style.top=((anchor?anchor.y:top)-frame.top)+'px';
-            bubble.hidden=!anchor&&obstacles.some(r=>frame.left+fallbackX+85>r.left&&frame.left+fallbackX-85<r.right&&top+72>r.top&&top<r.bottom);
+            bubble.hidden=false;
         };
         update();
         bubbleTimer=setInterval(update,160);

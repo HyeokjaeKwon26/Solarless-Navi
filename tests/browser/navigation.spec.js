@@ -4002,6 +4002,16 @@ for(const input of ['button','voice'])test('live alternative compares the remain
     await expect(page.locator('#alternative-bubble')).toBeVisible();
     await expect(page.locator('#alternative-bubble b')).toContainText('faster');
     await expect.poll(()=>page.evaluate(()=>document.querySelector('.driving-vehicle').getBoundingClientRect().bottom<=document.getElementById('live-alternative').getBoundingClientRect().top)).toBe(true);
+    await page.evaluate(()=>drivingTestController.zoom(-2));
+    await expect.poll(()=>page.evaluate(()=>{
+        const bubble=document.getElementById('alternative-bubble');
+        if(!bubble.classList.contains('on-route')||bubble.hidden)return false;
+        const b=bubble.getBoundingClientRect();
+        return Array.from(document.querySelectorAll('.driving-road-label:not([hidden]),.driving-vehicle,.driving-end')).every(el=>{
+            const r=el.getBoundingClientRect();
+            return b.right<=r.left||b.left>=r.right||b.bottom<=r.top||b.top>=r.bottom;
+        });
+    })).toBe(true);
     await page.screenshot({path:test.info().outputPath('alternative-3d.png')});
     await page.evaluate(()=>document.getElementById('btn-driving-view').click());
     await expect(page.locator('#driving-map')).not.toHaveClass(/ready/);
