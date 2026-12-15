@@ -18,6 +18,12 @@ if source['osmPbfSha256'] != node_meta.get('pbfSha256'):
 grid = source['grid']
 rows = json.loads((root / 'baseline-relation-comparison.json').read_text(encoding='utf-8'))['rows']
 unprepared = {x['id'] for x in rows if x['status'] != 'prepared_for_overlay'}
+blocked_file = root / 'overlay-blocked.jsonl'
+if blocked_file.exists():
+    old_ids = {x['id'] for x in rows}
+    with blocked_file.open(encoding='utf-8') as source_lines:
+        unprepared.update(row['id'] for line in source_lines if line.strip()
+                          for row in [json.loads(line)] if row['id'] in old_ids)
 def lines(name):
     with (root / name).open(encoding='utf-8') as source:
         for line in source:

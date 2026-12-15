@@ -9104,6 +9104,15 @@
         "sha256": "474e757d569230258fbd769686abdb39eab4644d032be5125eae5ffc303ea7dc",
         "etag": "\"b0d22f01de1874906d09eb3c1c455b64-2\"",
         "lastModified": "Sat, 23 Apr 2016 04:06:04 GMT"
+      },
+      {
+        "name": "N42W079",
+        "status": 200,
+        "bytes": 7666974,
+        "sha256": "87024b6dce843f00b56f45b0a99cba55f3a8ac4df03b959d4fbb00f4d2e54d54",
+        "etag": "\"3514be52972605d21f9042c4f0328e8d\"",
+        "lastModified": "Thu, 28 Apr 2016 15:24:08 GMT",
+        "borrowedFrom": "Northeast verified download"
       }
     ],
     "west": [

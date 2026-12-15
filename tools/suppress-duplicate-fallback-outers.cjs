@@ -20,9 +20,17 @@ async function main() {
     if (!manifest.sourceMetadata?.relationFallback || manifest.osmPbfSha256 !== source.osmPbfSha256 || !Array.isArray(manifest.tiles)) throw new Error('Mismatched merged scene provenance');
     const comparison = JSON.parse(fs.readFileSync(path.join(audit, 'baseline-relation-comparison.json')));
     const statuses = new Map(comparison.rows.map(r => [r.id, r.status]));
+    const blocked = new Set(fs.readFileSync(path.join(audit, 'overlay-blocked.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line).id));
     const evidence = JSON.parse(fs.readFileSync(path.join(audit, 'fallback-overlap-audit.json')));
-    const candidates = evidence.details.filter(r => r.closed === true && r.relativeExteriorDifference <= 1e-9 &&
-        r.wayTags?.building && !r.wayTags?.['building:part'] && statuses.get(r.relation)?.startsWith('assembly_rejected:'));
+    const matched = evidence.details.filter(r => r.closed === true && r.relativeExteriorDifference <= 1e-9 &&
+        r.wayTags?.building && !r.wayTags?.['building:part'] && (statuses.get(r.relation)?.startsWith('assembly_rejected:') || blocked.has(r.relation)));
+    const deduplicated = new Map();
+    for (const row of matched) {
+        const key = `${row.relation}:${row.way}`, previous = deduplicated.get(key);
+        if (previous && (previous.wayTileKey !== row.wayTileKey || footprintHash(previous.wayPolygon) !== footprintHash(row.wayPolygon))) throw new Error(`Inconsistent repeated member ${key}`);
+        deduplicated.set(key, row);
+    }
+    const candidates = [...deduplicated.values()];
     const uses = JSON.parse(fs.readFileSync(path.join(audit, 'way-relation-memberships.json')));
     if (uses.pbfSha256 !== source.osmPbfSha256) throw new Error('Way membership audit belongs to a different extract');
     // A type=building outline relation groups the same outline with its 3-D
@@ -31,7 +39,7 @@ async function main() {
     const unique = candidates.filter(r => {
         const memberships = uses.ways[r.way] || [];
         const own = memberships.filter(m => m.relation === r.relation && ['outer', ''].includes(m.role));
-        return own.length === 1 && memberships.every(m => m === own[0] || (m.type === 'building' && m.role === 'outline'));
+        return own.length >= 1 && memberships.every(m => (m.relation === r.relation && ['outer', ''].includes(m.role)) || (m.type === 'building' && m.role === 'outline'));
     });
     if (new Set(unique.map(r => r.way)).size !== unique.length) throw new Error('Duplicate suppressed way ID');
     const entries = new Map(manifest.tiles.map(e => [e.key, e]));

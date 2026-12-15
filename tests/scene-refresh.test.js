@@ -10,22 +10,23 @@ const { zipSync, strToU8 } = require('fflate');
 const { terrainGridForKey } = require('../tools/scene-elevation.cjs');
 
 test('US scene manifests identify the verified multipolygon refresh and fit GitHub release limits', () => {
-    const expected = { 'us-northeast': [15466, 772, 772], 'us-midwest': [44083, 935, 3],
+    const expected = { 'us-northeast': [15466, 772, 772], 'us-midwest': [44427, 999, 999],
         'us-south': [48034, 1044, 27], 'us-west': [42227, 930, 21] };
     for (const [region, [tiles, packs, newPacks]] of Object.entries(expected)) {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../data/scene/${region}/manifest.json`)));
         assert.equal(manifest.schema, 3);
-        if (region === 'us-northeast') {
-            assert.equal(manifest.releaseTag, 'scene-us-northeast-hybrid-v3-osm-20261214-multipolygon');
+        if (region === 'us-northeast' || region === 'us-midwest') {
+            const fallback = region === 'us-northeast' ? [522,1156,474] : [121,428,20];
+            assert.equal(manifest.releaseTag, `scene-${region}-hybrid-v3-osm-20261214-multipolygon`);
             assert.equal(manifest.osmExtractTimestamp, '2026-12-14T21:21:21Z');
             assert.match(manifest.osmPbfSha256, /^[a-f0-9]{64}$/);
             assert.equal(manifest.stats.tileCount, tiles);
             assert.equal(manifest.stats.packCount, packs);
             assert.equal(manifest.stats.releaseAssetCount, newPacks + 1);
             assert.equal(manifest.sourceMetadata.relationFallback.osmExtractTimestamp, '2026-10-27T21:23:59Z');
-            assert.equal(manifest.sourceMetadata.relationFallback.relations, 522);
-            assert.equal(manifest.sourceMetadata.relationFallback.pieces, 1156);
-            assert.equal(manifest.sourceMetadata.relationFallback.suppressedDuplicateOuterWays, 474);
+            assert.equal(manifest.sourceMetadata.relationFallback.relations, fallback[0]);
+            assert.equal(manifest.sourceMetadata.relationFallback.pieces, fallback[1]);
+            assert.equal(manifest.sourceMetadata.relationFallback.suppressedDuplicateOuterWays, fallback[2]);
             assert.equal(manifest.uncertaintyModel.terrain.confidenceLevel, null);
             continue;
         }

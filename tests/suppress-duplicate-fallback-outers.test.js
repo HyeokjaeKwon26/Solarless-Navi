@@ -20,6 +20,7 @@ test('only an exclusive, verified outer is suppressed and original tiles are bac
         fs.writeFileSync(path.join(loose,'manifest.json'), JSON.stringify(manifest));
         fs.writeFileSync(path.join(audit,'source-manifest.json'), JSON.stringify({osmPbfSha256:'source'}));
         fs.writeFileSync(path.join(audit,'baseline-relation-comparison.json'), JSON.stringify({rows:[{id:1,status:'assembly_rejected:conflicting_tagged_outer'}]}));
+        fs.writeFileSync(path.join(audit,'overlay-blocked.jsonl'), '');
         fs.writeFileSync(path.join(audit,'fallback-overlap-audit.json'), JSON.stringify({details:[{relation:1,way:100,closed:true,relativeExteriorDifference:0,wayTileKey:'0:0',wayPolygon:polygon,wayTags:{building:'yes'}}]}));
         fs.writeFileSync(path.join(audit,'way-relation-memberships.json'), JSON.stringify({pbfSha256:'source',ways:{100:[{relation:1,role:'outer',type:'multipolygon'}]}}));
         const dbPath = path.join(root,'index.sqlite'), db = new DatabaseSync(dbPath);
@@ -40,6 +41,14 @@ test('only an exclusive, verified outer is suppressed and original tiles are bac
         assert.equal(shared.status,0,shared.stderr);
         assert.deepEqual(JSON.parse(fs.readFileSync(path.join(loose,'0_0.json'))).buildings.map(b=>b.id),[relation.id,way.id]);
         assert.equal(JSON.parse(fs.readFileSync(path.join(audit,'fallback-suppressed-outers.json'))).skippedSharedWays,1);
+        fs.unlinkSync(path.join(audit,'fallback-suppressed-outers.json'));
+        fs.writeFileSync(path.join(audit,'way-relation-memberships.json'), JSON.stringify({pbfSha256:'source',ways:{100:[{relation:1,role:'outer'},{relation:1,role:'outer'}]}}));
+        const evidence = JSON.parse(fs.readFileSync(path.join(audit,'fallback-overlap-audit.json')));
+        evidence.details.push(evidence.details[0]);
+        fs.writeFileSync(path.join(audit,'fallback-overlap-audit.json'),JSON.stringify(evidence));
+        const repeated = spawnSync(process.execPath,[tool,loose,audit,dbPath,path.join(root,'backup-repeated')],{encoding:'utf8'});
+        assert.equal(repeated.status,0,repeated.stderr);
+        assert.deepEqual(JSON.parse(fs.readFileSync(path.join(loose,'0_0.json'))).buildings.map(b=>b.id),[relation.id]);
     } finally {
         assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir()) + path.sep));
         fs.rmSync(root,{recursive:true,force:true});
