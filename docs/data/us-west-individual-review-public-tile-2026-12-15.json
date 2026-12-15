@@ -1,0 +1,10 @@
+{
+  "checkedAt": "2026-12-15T11:51:46.047Z",
+  "tile": "-670:-13",
+  "building": "relation/1745097/piece/1",
+  "height": 3.2,
+  "heightSource": "osm-building-levels",
+  "tilesRead": 2,
+  "newReleaseAssetFetched": true,
+  "requests": 2
+}

@@ -11,13 +11,15 @@ const { terrainGridForKey } = require('../tools/scene-elevation.cjs');
 
 test('US scene manifests identify the verified multipolygon refresh and fit GitHub release limits', () => {
     const expected = { 'us-northeast': [15466, 772, 772], 'us-midwest': [44427, 999, 999],
-        'us-south': [48347, 999, 999], 'us-west': [42486, 999, 999] };
+        'us-south': [48347, 999, 999], 'us-west': [42486, 999, 76] };
     for (const [region, [tiles, packs, newPacks]] of Object.entries(expected)) {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../data/scene/${region}/manifest.json`)));
         assert.equal(manifest.schema, 3);
         {
-            const fallback = {'us-northeast':[522,1156,474], 'us-midwest':[121,428,20], 'us-south':[204,432,14], 'us-west':[168,379,79]}[region];
-            assert.equal(manifest.releaseTag, `scene-${region}-hybrid-v3-osm-20261214-multipolygon`);
+            const fallback = {'us-northeast':[522,1156,474], 'us-midwest':[121,428,20], 'us-south':[204,432,14], 'us-west':[33,74,79]}[region];
+            assert.equal(manifest.releaseTag, region === 'us-west'
+                ? 'scene-us-west-hybrid-v3-osm-20261214-review-20261215'
+                : `scene-${region}-hybrid-v3-osm-20261214-multipolygon`);
             assert.equal(manifest.osmExtractTimestamp, '2026-12-14T21:21:21Z');
             assert.match(manifest.osmPbfSha256, /^[a-f0-9]{64}$/);
             assert.equal(manifest.stats.tileCount, tiles);
@@ -27,6 +29,13 @@ test('US scene manifests identify the verified multipolygon refresh and fit GitH
             assert.equal(manifest.sourceMetadata.relationFallback.relations, fallback[0]);
             assert.equal(manifest.sourceMetadata.relationFallback.pieces, fallback[1]);
             assert.equal(manifest.sourceMetadata.relationFallback.suppressedDuplicateOuterWays, fallback[2]);
+            if (region === 'us-west') {
+                assert.equal(manifest.sourceMetadata.relationFallback.outerHeightAppliedToRelation, 13);
+                assert.equal(manifest.sourceMetadata.individualReview.latestTagsOnRetainedGeometry, 7);
+                assert.equal(manifest.sourceMetadata.individualReview.legacyRelationsReplacedByWays, 11);
+                assert.equal(manifest.packaging.reusedBaselinePacks, 923);
+                assert.ok(Object.values(manifest.packs).every(pack => /^scene-us-west-hybrid-v3-osm-20261214-(?:review-20261215|multipolygon)\//.test(pack.path)));
+            }
             assert.equal(manifest.uncertaintyModel.terrain.confidenceLevel, null);
         }
         assert.ok(manifest.stats.releaseAssetCount <= 1000);

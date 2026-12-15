@@ -1,5 +1,7 @@
 # 지도 장면 데이터 현황
 
+**2026-12-15 11:48:40 UTC 미국 West 관계 개별 갱신.** 168개를 재검토해 최신 관계 형상 118개를 적용했고, 별도 최신 외곽으로 기존 면적이 모두 대체된 13개와 OSM 철거 태그 4개를 정리했다. 구형 형상을 유지한 33개 중 7개에는 최신 관계 태그·높이를 적용했다. 이 168개에 포함된 중복 외곽 79개 중 13개는 호환되는 외곽의 높이·층수를 적용했고, 나머지 외곽 높이는 건물 부분·전체의 차이 또는 충돌 때문에 합치지 않았다. 원본 OSM 추출은 2026-12-14 21:21:21 UTC다. [개별 근거와 한계](US_SCENE_RECHECK_2026-12-15.md).
+
 **2026-12-15 11:20 UTC 미국 West 장면 갱신.** GitHub API 한도가 초기화된 뒤 기존 임시 자산 369개를 크기·SHA-256으로 대조하고 업로드를 재개했다. OSM 2026-12-14 21:21:21 UTC 원본을 사용한 [릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-west-hybrid-v3-osm-20261214-multipolygon)를 공개하고 자산 1,000개 전체의 GitHub 등록 크기·SHA-256을 확인했다. 기존 관계 168개는 2026-10-27 형상으로 보존했고 중복 외곽 79개의 새 태그·높이는 미반영이다. 3개 경로·4개 시각 조건에서 확정 그늘 비율은 최대 −0.5029%p 변했고 추천 경로는 같았다. [결과와 제한](US_SCENE_RECHECK_2026-12-15.md).
 
 **2026-12-15 05:05 UTC 미국 West 로컬 검증·공개 보류.** OSM 2026-12-14 21:21:21 UTC 원본으로 갱신하고 관계 168개는 2026-10-27 형상으로 보존했다. 타일 42,486개와 ZIP 999개는 로컬 검증을 통과했다. GitHub 임시 릴리스 업로드 중 API 한도 초과로 중단되어 현재 앱은 기존 West 릴리스를 사용한다. 한도 초기화 예정은 2026-12-15 05:48:10 UTC다. 한국·미국의 저장된 경로 90개 조건은 오류 없이 실행했으며 West 18건은 공개 전 작업본으로 검사했다. [재개 조건과 제한](US_SCENE_RECHECK_2026-12-15.md).
@@ -36,7 +38,7 @@
 | 미국 Northeast | 2026-12-14 21:21:21; 기존 관계 522개는 2026-10-27 | 2026-12-15 03:55:28 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-northeast-hybrid-v3-osm-20261214-multipolygon) · [manifest](../data/scene/us-northeast/manifest.json) |
 | 미국 Midwest | 2026-12-14 21:21:21; 기존 관계 121개는 2026-10-27 | 2026-12-15 04:54:37 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-midwest-hybrid-v3-osm-20261214-multipolygon) · [manifest](../data/scene/us-midwest/manifest.json) |
 | 미국 South | 2026-12-14 21:21:21; 기존 관계 204개는 2026-10-27 | 2026-12-15 05:03:17 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-south-hybrid-v3-osm-20261214-multipolygon) · [manifest](../data/scene/us-south/manifest.json) |
-| 미국 West | 2026-12-14 21:21:21; 기존 관계 168개는 2026-10-27 | 2026-12-15 11:20:05 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-west-hybrid-v3-osm-20261214-multipolygon) · [manifest](../data/scene/us-west/manifest.json) |
+| 미국 West | 2026-12-14 21:21:21; 관계 33개는 2026-10-27 형상 (7개 최신 태그) | 2026-12-15 11:48:40 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-west-hybrid-v3-osm-20261214-review-20261215) · [manifest](../data/scene/us-west/manifest.json) |
 
 **OSM 추출 시각과 공개 시각은 다르다.** 추출 기준 시각은 원본 PBF에 반영된 OSM 변경의 기준이며, 공개 시각은 그 원본으로 만든 지도 파일의 GitHub Release 공개 시각이다. 미국의 10월 28일 multipolygon 추가 검토는 같은 10월 27일 추출본을 사용했으므로 OSM 원본 자체가 10월 28일까지 갱신된 것은 아니다. 각 원본 PBF의 SHA-256은 해당 manifest의 `osmPbfSha256`에 있다.
 

@@ -1,0 +1,4719 @@
+{
+  "region": "us-west",
+  "baselineReleaseTag": "scene-us-west-hybrid-v3-osm-20261214-multipolygon",
+  "sourceOsmExtractTimestamp": "2026-12-14T21:21:21Z",
+  "sourcePbfSha256": "3504f6f4c99ad8c60a0c25c7971ed295137eca517bbf466b7f74d99ebad07b2c",
+  "generatedAt": "2026-12-15T11:43:31.878Z",
+  "reviewed": 168,
+  "updatedRelations": 118,
+  "explicitDemolitions": 4,
+  "exactReplacementWays": 2,
+  "legacyRelationsReplacedByWays": 11,
+  "retainedRelations": 33,
+  "retainedPieces": 74,
+  "latestTagsOnRetainedGeometry": 7,
+  "suppressedOuterWays": 79,
+  "outerHeightInherited": 13,
+  "changedExistingTiles": 87,
+  "newTiles": 0,
+  "note": "Outer ways are not deleted. Suppressed outer-way tags are retained as source metadata; incompatible whole-building and part heights are not merged.",
+  "rows": [
+    {
+      "id": 22601,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.63888001154798e-12,
+      "relationTags": {
+        "building": "university",
+        "building:levels": "3",
+        "name": "Charles W. Davidson College of Engineering",
+        "source": "survey",
+        "type": "multipolygon",
+        "website": "http://www.engr.sjsu.edu/"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 22601,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 14305343545,
+            "role": "entrance / exit"
+          },
+          {
+            "type": "node",
+            "id": 12216237901,
+            "role": "entrance / exit"
+          },
+          {
+            "type": "node",
+            "id": 7121789354,
+            "role": "entrance / exit"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 79509,
+      "action": "retained-prior-geometry",
+      "oldPieces": 5,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 79509,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/79509.json",
+        "checkedAt": "2026-12-15T11:31:29.457Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 237203,
+      "action": "removed-explicitly-demolished-in-osm",
+      "oldPieces": 2,
+      "relationTags": {
+        "demolished:building": "church",
+        "denomination": "mormon",
+        "ele": "1314",
+        "gnis:feature_id": "1450848",
+        "name": "The Church of Jesus Christ of Latter-day Saints",
+        "religion": "christian",
+        "type": "multipolygon"
+      }
+    },
+    {
+      "id": 1745097,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 5.941753421182797e-12,
+      "relationTags": {
+        "building": "public",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 1745097,
+        "way": 129255854,
+        "wayTileKey": "-670:-13"
+      },
+      "outerTags": {
+        "addr:housenumber": "800",
+        "addr:postcode": "94025",
+        "addr:street": "Middle Avenue",
+        "building": "yes",
+        "building:levels": "1",
+        "ele": "22",
+        "gnis:feature_id": "1786232",
+        "layer": "1",
+        "name": "Little House Recreation Center",
+        "source": "bing",
+        "website": "https://www.penvol.org/littlehouse/"
+      },
+      "heightDecision": "matching-outer-way/129255854",
+      "normalization": null
+    },
+    {
+      "id": 2095504,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.130025382802085e-12,
+      "relationTags": {
+        "building:levels": "7",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 2095504,
+        "way": 398436642,
+        "wayTileKey": "-679:167"
+      },
+      "outerTags": {
+        "addr:city": "Portland",
+        "addr:housenumber": "1420",
+        "addr:postcode": "97209",
+        "addr:state": "OR",
+        "addr:street": "Northwest Lovejoy Street",
+        "building": "yes",
+        "building:levels": "8"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 2694297,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 8.970043369155401e-12,
+      "relationTags": {
+        "addr:housenumber": "4385",
+        "addr:street": "Comanche Drive",
+        "building": "residential",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 2694297,
+        "way": 200501929,
+        "wayTileKey": "-395:44"
+      },
+      "outerTags": {
+        "addr:city": "Boulder",
+        "addr:housenumber": "4385",
+        "addr:postcode": "80303",
+        "addr:state": "CO",
+        "addr:street": "Comanche Drive",
+        "building": "house"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 2694298,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 4.610377227214646e-12,
+      "relationTags": {
+        "addr:housenumber": "4425",
+        "addr:street": "Comanche Drive",
+        "building": "residential",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 2694298,
+        "way": 200501919,
+        "wayTileKey": "-395:44"
+      },
+      "outerTags": {
+        "addr:city": "Boulder",
+        "addr:housenumber": "4425",
+        "addr:postcode": "80303",
+        "addr:state": "CO",
+        "addr:street": "Comanche Drive",
+        "building": "house"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 2694299,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 8.325666197001415e-12,
+      "relationTags": {
+        "addr:housenumber": "4325",
+        "addr:street": "Comanche Drive",
+        "building": "residential",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 2694299,
+        "way": 200501927,
+        "wayTileKey": "-395:44"
+      },
+      "outerTags": {
+        "addr:city": "Boulder",
+        "addr:housenumber": "4325",
+        "addr:postcode": "80303",
+        "addr:state": "CO",
+        "addr:street": "Comanche Drive",
+        "building": "house"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 2694300,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.457762147610822e-11,
+      "relationTags": {
+        "addr:housenumber": "4345",
+        "addr:street": "Comanche Drive",
+        "building": "residential",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 2694300,
+        "way": 200501928,
+        "wayTileKey": "-395:44"
+      },
+      "outerTags": {
+        "addr:city": "Boulder",
+        "addr:housenumber": "4345",
+        "addr:postcode": "80303",
+        "addr:state": "CO",
+        "addr:street": "Comanche Drive",
+        "building": "house"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 2881960,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 3,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.4250185770002845,
+      "relationTags": {
+        "addr:city": "Seattle",
+        "addr:housenumber": "1100",
+        "addr:postcode": "98109",
+        "addr:street": "Fairview Avenue North",
+        "building": "industrial",
+        "name": "Fred Hutchinson Cancer Research Center",
+        "source": "King County GIS;data.seattle.gov",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 3713809,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 5,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.5316108423924051,
+      "relationTags": {
+        "addr:housenumber": "1600",
+        "addr:postcode": "80206",
+        "addr:street": "Fillmore Street",
+        "alt_name": "imt At City Park",
+        "building": "apartments",
+        "building:levels": "5",
+        "name": "IMT At City Park",
+        "old_name": "Retreat at the Park",
+        "opening_hours": "Mo-Fr 10:00-18:00, Sa 10:00-17:00, Su closed",
+        "phone": "+1-303-747-4710",
+        "source": "Bing",
+        "type": "multipolygon",
+        "website": "https://www.imtresidential.com/imtatcitypark/"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 4078022,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 5.519623847087286e-13,
+      "relationTags": {
+        "building": "school",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 4078022,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 12108564387,
+            "role": "sports area"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 4163097,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 2,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.9707631804679373,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 4174598,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 2,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.2707666152257714,
+      "relationTags": {
+        "addr:city": "Los Banos",
+        "building": "public",
+        "description": "Out Building",
+        "name": "Templo De Alabanza",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 5449167,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 4,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.13204308795306285,
+      "relationTags": {
+        "addr:city": "Mount Vernon",
+        "addr:housenumber": "811",
+        "addr:street": "South Laventure Road",
+        "building": "apartments",
+        "name": "Home Court Condominiums",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 5583825,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 4,
+      "latestPieces": 4,
+      "geometrySame": true,
+      "relativeAreaDifference": 5.671262159289431e-12,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 5583825,
+        "way": 375225627,
+        "wayTileKey": "-505:60"
+      },
+      "outerTags": {
+        "addr:city": "Salt Lake City",
+        "addr:housenumber": "4701",
+        "addr:postcode": "84120",
+        "addr:state": "UT",
+        "addr:street": "West 2100 South",
+        "building": "school",
+        "building:levels": "2",
+        "name": "C.R. England",
+        "website": "https://www.crengland.com/"
+      },
+      "heightDecision": "matching-outer-way/375225627",
+      "normalization": null
+    },
+    {
+      "id": 5674998,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 5674998,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/5674998.json",
+        "checkedAt": "2026-12-15T11:31:29.506Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 5729008,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 7,
+      "latestPieces": 7,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.608976868808413e-12,
+      "relationTags": {
+        "addr:housenumber": "101",
+        "addr:postcode": "94080",
+        "addr:street": "McLellan Drive",
+        "building": "residential",
+        "old_name": "Archstone South San Francisco",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 5729008,
+        "way": 67476580,
+        "wayTileKey": "-675:-8"
+      },
+      "outerTags": {
+        "building": "apartments",
+        "parking": "multi-storey"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 5748717,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.584793698793332e-12,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 5748717,
+        "way": 386284820,
+        "wayTileKey": "-610:-88"
+      },
+      "outerTags": {
+        "building": "house",
+        "building:units": "1",
+        "ele": "219.9",
+        "height": "9.5",
+        "lacounty:ain": "8430027046",
+        "lacounty:bld_id": "2014102405420000",
+        "start_date": "2011"
+      },
+      "heightDecision": "matching-outer-way/386284820",
+      "normalization": null
+    },
+    {
+      "id": 5750454,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.3471325496810627e-11,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 5750454,
+        "way": 386442531,
+        "wayTileKey": "-609:-88"
+      },
+      "outerTags": {
+        "building": "house",
+        "building:units": "1",
+        "ele": "124.0",
+        "height": "8.5",
+        "lacounty:ain": "4360019008",
+        "lacounty:bld_id": "430096846607",
+        "start_date": "1929"
+      },
+      "heightDecision": "matching-outer-way/386442531",
+      "normalization": null
+    },
+    {
+      "id": 5837432,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.0482652115923914e-12,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 5837432,
+        "way": 390195710,
+        "wayTileKey": "-609:-87"
+      },
+      "outerTags": {
+        "building": "house",
+        "building:units": "1",
+        "ele": "288.1",
+        "height": "10.5",
+        "lacounty:ain": "4386025017",
+        "lacounty:bld_id": "2014102426820000",
+        "start_date": "1993"
+      },
+      "heightDecision": "matching-outer-way/390195710",
+      "normalization": null
+    },
+    {
+      "id": 6158427,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "addr:city": "Grand Junction",
+        "addr:housenumber": "2761",
+        "addr:postcode": "81506",
+        "addr:state": "CO",
+        "addr:street": "Crossroads Boulevard",
+        "brand": "La Quinta Inn & Suites",
+        "brand:wikidata": "Q6464734",
+        "check_date": "2024-06-02",
+        "internet_access": "wlan",
+        "name": "La Quinta Inn & Suites Grand Junction",
+        "official_name": "La Quinta Inn & Suites by Wyndham",
+        "phone": "+1-970-241-2929",
+        "tourism": "hotel",
+        "type": "multipolygon",
+        "website": "https://www.wyndhamhotels.com/laquinta/grand-junction-colorado/la-quinta-grand-junction/overview"
+      },
+      "replacement": {
+        "id": 6158427,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/230778286",
+          "way/230778288"
+        ],
+        "wayKeys": [
+          "-448:24",
+          "-448:24"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 6158428,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "assembled-boundary-does-not-cover-all-source-ways",
+      "unrepresentedBoundaries": [
+        {
+          "way": 230776668,
+          "role": "outer",
+          "missingFraction": 0.09984137610615361
+        },
+        {
+          "way": 230776662,
+          "role": "outer",
+          "missingFraction": 0.3513598097853762
+        }
+      ],
+      "relationTags": {
+        "addr:city": "Grand Junction",
+        "addr:housenumber": "754",
+        "addr:postcode": "81506",
+        "addr:state": "CO",
+        "addr:street": "Horizon Drive",
+        "brand": "Baymont",
+        "brand:wikidata": "Q4874634",
+        "building": "hotel",
+        "check_date": "2024-05-31",
+        "layer": "1",
+        "name": "Baymont by Windham Grand Junction",
+        "official_name": "Baymont by Wyndham",
+        "phone": "+1-970-245-1410",
+        "source": "Bing",
+        "tourism": "hotel",
+        "type": "multipolygon",
+        "website": "https://www.wyndhamhotels.com/baymont/grand-junction-colorado/baymont-grand-junction/overview"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 6256862,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.869457257507282e-13,
+      "relationTags": {
+        "building": "apartments",
+        "building:units": "22",
+        "ele": "46.0",
+        "height": "10.1",
+        "lacounty:ain": "4122005021",
+        "lacounty:bld_id": "439147807936",
+        "start_date": "1990",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 6256862,
+        "way": 420983386,
+        "wayTileKey": "-609:-90"
+      },
+      "outerTags": {
+        "addr:city": "Los Angeles",
+        "addr:housenumber": "8600",
+        "addr:postcode": "90045",
+        "addr:state": "CA",
+        "addr:street": "Emerson Avenue",
+        "building": "house"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 6263421,
+      "action": "removed-explicitly-demolished-in-osm",
+      "oldPieces": 2,
+      "relationTags": {
+        "addr:city": "Beverly Hills",
+        "addr:housenumber": "420",
+        "addr:postcode": "90210",
+        "addr:state": "CA",
+        "addr:street": "Trousdale Place",
+        "building:units": "1",
+        "demolished:building": "house",
+        "ele": "327.5",
+        "height": "5.1",
+        "lacounty:ain": "4391017019",
+        "lacounty:bld_id": "441704859496",
+        "start_date": "1965",
+        "type": "multipolygon"
+      }
+    },
+    {
+      "id": 6263430,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 6263430,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/6263430.json",
+        "checkedAt": "2026-12-15T11:31:29.819Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 6263431,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "no_outer_way",
+      "unrepresentedBoundaries": null,
+      "relationTags": {
+        "building": "house",
+        "building:units": "1",
+        "ele": "270.7",
+        "height": "6.0",
+        "lacounty:ain": "4391026018",
+        "lacounty:bld_id": "442348858993",
+        "start_date": "1960",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 6263437,
+      "action": "removed-explicitly-demolished-in-osm",
+      "oldPieces": 2,
+      "relationTags": {
+        "building:units": "1",
+        "demolished:building": "house",
+        "ele": "288.5",
+        "height": "5.1",
+        "lacounty:ain": "4391028018",
+        "lacounty:bld_id": "442609858647",
+        "start_date": "1963",
+        "type": "multipolygon"
+      }
+    },
+    {
+      "id": 6263444,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 6263444,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/6263444.json",
+        "checkedAt": "2026-12-15T11:31:29.821Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 6267723,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 4,
+      "latestPieces": 4,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.8657819312285105e-12,
+      "relationTags": {
+        "addr:housenumber": "6081",
+        "addr:street": "Center Drive",
+        "building": "commercial",
+        "ele": "42.8",
+        "height": "26.2",
+        "lacounty:ain": "4104001034;4104001036;4104001037;4104001065;4104001066;4104001086;4104001035",
+        "lacounty:bld_id": "442545814965;442827814664;443000814508;443110814446;443275814293;443286814175;442638814837",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 6267723,
+        "way": 421666768,
+        "wayTileKey": "-609:-90"
+      },
+      "outerTags": {
+        "addr:housenumber": "608",
+        "addr:street": "Center Drive",
+        "building": "retail",
+        "name": "HHLA",
+        "old_name": "Howard Hughes Center",
+        "shop": "mall"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 6287521,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "name": "Bonneville Powerhouses",
+        "operator": "USACE Northwestern Division",
+        "plant:method": "run-of-the-river",
+        "plant:output:electricity": "1162 MW",
+        "plant:source": "hydro",
+        "power": "plant",
+        "ref:US:EIA": "3075",
+        "source": "U.S. Energy Information Administration - EIA-860 - 2020",
+        "start_date": "1938-07",
+        "type": "multipolygon",
+        "wikidata": "Q892800"
+      },
+      "replacement": {
+        "id": 6287521,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/27440200",
+          "way/35125992"
+        ],
+        "wayKeys": [
+          "-666:170",
+          "-666:169"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 6394320,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 4,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.4052232542006146,
+      "relationTags": {
+        "addr:city": "Van Nuys",
+        "addr:housenumber": "15105",
+        "addr:postcode": "91405",
+        "addr:state": "CA",
+        "addr:street": "Sherman Way",
+        "building": "apartments",
+        "building:levels": "3",
+        "building:units": "54",
+        "ele": "241.5",
+        "height": "10.3",
+        "lacounty:ain": "2221019037",
+        "lacounty:bld_id": "421887896067",
+        "name": "Sherman Plaza Apartments",
+        "operator": "Moss And Company Management",
+        "start_date": "1972",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 6416513,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "no_longer_building_candidate",
+      "unrepresentedBoundaries": null,
+      "relationTags": {
+        "building:units": "5",
+        "ele": "250.9",
+        "lacounty:ain": "7573014016",
+        "lacounty:bld_id": "2014112854470000",
+        "landuse": "residential",
+        "name": "Oasis at Lake Encino",
+        "residential": "apartments",
+        "start_date": "2008",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 6583751,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.234083932543942e-12,
+      "relationTags": {
+        "building:levels": "2",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 6583751,
+        "way": 442227177,
+        "wayTileKey": "-608:-93"
+      },
+      "outerTags": {
+        "addr:housenumber": "2615",
+        "addr:street": "West 190th Street",
+        "building": "commercial",
+        "building:levels": "2",
+        "ele": "39.8",
+        "height": "7.5",
+        "lacounty:ain": "4158017011",
+        "lacounty:bld_id": "451816771120",
+        "name": "Redondo Gateway",
+        "roof:levels": "0",
+        "roof:shape": "quadruple_saltbox",
+        "start_date": "1988"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 6598607,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 4.456800391827711e-12,
+      "relationTags": {
+        "building": "house",
+        "building:units": "1",
+        "ele": "43.5",
+        "height": "8.1",
+        "lacounty:ain": "4021020041",
+        "lacounty:bld_id": "454256806742",
+        "start_date": "1972",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 6598607,
+        "way": 443400245,
+        "wayTileKey": "-608:-90"
+      },
+      "outerTags": {
+        "building": "apartments",
+        "name": "THE Hillcrest"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 6796601,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "no_longer_building_candidate",
+      "unrepresentedBoundaries": null,
+      "relationTags": {
+        "addr:city": "Elk Grove",
+        "addr:housenumber": "9727",
+        "addr:postcode": "95624",
+        "addr:state": "CA",
+        "addr:street": "Elk Grove Florin Rd.",
+        "addr:unit": "#120",
+        "amenity": "clinic",
+        "healthcare": "clinic",
+        "healthcare:speciality": "medical_spa",
+        "name": "Humble Hydration and Wellness",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 6857961,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 1,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "North Hills",
+        "addr:housenumber": "9513",
+        "addr:postcode": "91343",
+        "addr:state": "CA",
+        "addr:street": "Natick Avenue",
+        "building": "yes",
+        "name": "Vanessa's Beauty Salon",
+        "shop": "hairdresser",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 6857961,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 4595416488,
+            "role": "entrance"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 6928965,
+      "action": "retained-prior-geometry",
+      "oldPieces": 12,
+      "reason": "geometry_error:RuntimeError",
+      "unrepresentedBoundaries": null,
+      "relationTags": {
+        "building": "apartments",
+        "building:units": "56",
+        "ele": "353.9",
+        "height": "6.6",
+        "lacounty:ain": "8311021003",
+        "lacounty:bld_id": "642267858146",
+        "layer": "1",
+        "start_date": "1960",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 6931402,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 6931402,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/6931402.json",
+        "checkedAt": "2026-12-15T11:31:29.910Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 7000783,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 7000783,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/7000783.json",
+        "checkedAt": "2026-12-15T11:31:30.002Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 7000784,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 7000784,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/7000784.json",
+        "checkedAt": "2026-12-15T11:31:30.061Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 7296784,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.9994882182466167e-12,
+      "relationTags": {
+        "building:levels": "5",
+        "building:material": "glass",
+        "building:part": "yes",
+        "height": "20.8",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 7296784,
+        "way": 390099393,
+        "wayTileKey": "-673:214"
+      },
+      "outerTags": {
+        "addr:city": "Seattle",
+        "addr:housenumber": "744",
+        "addr:postcode": "98103",
+        "addr:street": "North 34th Street",
+        "building": "office",
+        "building:material": "glass",
+        "check_date": "2024-06-27",
+        "name": "Data1",
+        "office": "it",
+        "website": "https://www.tableau.com/",
+        "wheelchair": "yes"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 7354850,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 7.416083873096487e-12,
+      "relationTags": {
+        "addr:city": "Portland",
+        "addr:housenumber": "1620",
+        "addr:postcode": "97232",
+        "addr:state": "OR",
+        "addr:street": "Northeast Broadway",
+        "building": "apartments",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 7354850,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 13731615754,
+            "role": "part"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 7359120,
+      "action": "removed-explicitly-demolished-in-osm",
+      "oldPieces": 1,
+      "relationTags": {
+        "demolished:building": "school",
+        "type": "multipolygon"
+      }
+    },
+    {
+      "id": 7529681,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "addr:city": "Anaheim",
+        "addr:housenumber": "1240",
+        "addr:postcode": "92802",
+        "addr:state": "CA",
+        "addr:street": "South Walnut Street",
+        "branch": "Anaheim",
+        "brand": "Holiday Inn",
+        "brand:wikidata": "Q2717882",
+        "internet_access": "wlan",
+        "name": "Holiday Inn Hotel and Suites",
+        "operator": "Holiday Inn",
+        "tourism": "hotel",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 7529681,
+        "waysExpected": 4,
+        "waysFound": 4,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/520416560",
+          "way/520416562",
+          "way/520416559",
+          "way/520416554"
+        ],
+        "wayKeys": [
+          "-601:-94",
+          "-601:-94",
+          "-601:-94",
+          "-601:-94"
+        ],
+        "sourceDeltas": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 7681591,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "description": "National Register of Historic Places # 02000671",
+        "heritage": "2",
+        "heritage:operator": "nrhp",
+        "historic": "building",
+        "name": "Oregon State Fair Stadium and Poultry Building Ensemble",
+        "nrhp:criteria": "A;C",
+        "nrhp:inscription_date": "2002-06-20",
+        "ref:nrhp": "02000671",
+        "source": "National Register nomination file http://heritagedata.prd.state.or.us/historic/index.cfm?do=main.loadFile&load=NR_Noms/02000671.pdf",
+        "type": "multipolygon",
+        "wikidata": "Q7101359"
+      },
+      "replacement": {
+        "id": 7681591,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/39514303",
+          "way/39514301"
+        ],
+        "wayKeys": [
+          "-684:154",
+          "-684:154"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 7704245,
+      "action": "updated-tags-prior-geometry-retained",
+      "oldPieces": 1,
+      "relationTags": {
+        "addr:city": "Irvine",
+        "addr:housenumber": "19100",
+        "addr:postcode": "92612",
+        "addr:state": "CA",
+        "addr:street": "Von Karman Avenue",
+        "building": "commercial",
+        "height": "46.16",
+        "name": "The Atrium",
+        "smoking": "outside",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "relativeAreaDifference": 0,
+      "unrepresentedBoundaries": [
+        {
+          "way": 537819335,
+          "role": "outer",
+          "missingFraction": 0.9054157450494841
+        },
+        {
+          "way": 537821382,
+          "role": "outer",
+          "missingFraction": 0.636977047812583
+        },
+        {
+          "way": 537821383,
+          "role": "outer",
+          "missingFraction": 0.6400598591823948
+        }
+      ],
+      "normalization": null
+    },
+    {
+      "id": 7786532,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 7786532,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/7786532.json",
+        "checkedAt": "2026-12-15T11:31:30.096Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 7809181,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "addr:city": "Wildomar",
+        "addr:housenumber": "32374",
+        "addr:postcode": "92595",
+        "addr:state": "CA",
+        "addr:street": "Clinton Keith Road",
+        "description": "Bear Creek Car Wash",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 7809181,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/546660618",
+          "way/1193419343"
+        ],
+        "wayKeys": [
+          "-590:-99",
+          "-590:-99"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 8604999,
+      "action": "retained-prior-geometry",
+      "oldPieces": 6,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 8604999,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/8604999.json",
+        "checkedAt": "2026-12-15T11:31:30.156Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 9072225,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 18,
+      "latestPieces": 18,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 9072225,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 5893976825,
+            "role": "label"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 9457824,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.3730378869283536e-11,
+      "relationTags": {
+        "building:levels": "5",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 9457824,
+        "way": 681548499,
+        "wayTileKey": "-678:167"
+      },
+      "outerTags": {
+        "addr:city": "Portland",
+        "addr:housenumber": "1218",
+        "addr:postcode": "97205",
+        "addr:state": "OR",
+        "addr:street": "Southwest Washington Street",
+        "building": "yes",
+        "building:levels": "5",
+        "name": "Rosenbaum Plaza",
+        "phone": "+1-503-228-5355"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 9757397,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 2,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.01451182828704951,
+      "relationTags": {
+        "building": "school",
+        "height": "8",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 9773266,
+      "action": "updated-tags-prior-geometry-retained",
+      "oldPieces": 2,
+      "relationTags": {
+        "building:levels": "15",
+        "building:part": "yes",
+        "roof:colour": "white",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "relativeAreaDifference": 0,
+      "unrepresentedBoundaries": [
+        {
+          "way": 703246833,
+          "role": "outer",
+          "missingFraction": 0.41020948704573146
+        },
+        {
+          "way": 703246834,
+          "role": "inner",
+          "missingFraction": 0.4290725042006188
+        }
+      ],
+      "normalization": null
+    },
+    {
+      "id": 9792036,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 4.420072361535279e-12,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 9792036,
+        "way": 461735616,
+        "wayTileKey": "-406:-52"
+      },
+      "outerTags": {
+        "building": "yes",
+        "building:levels": "3"
+      },
+      "heightDecision": "matching-outer-way/461735616",
+      "normalization": null
+    },
+    {
+      "id": 9873854,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "building": "yes",
+        "name": "Connor Hall",
+        "ref": "25",
+        "short_name": "CONH",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 10133135,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 2,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.22580090291711022,
+      "relationTags": {
+        "building": "college",
+        "building:levels": "1",
+        "building:units": "1",
+        "ele": "104.5",
+        "height": "6.9",
+        "lacounty:ain": "7569010015",
+        "lacounty:bld_id": "2014062077290000",
+        "name": "Physical Education",
+        "start_date": "1951",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 10301779,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 4,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.012934695325305041,
+      "relationTags": {
+        "addr:city": "Sedro Woolley",
+        "addr:housenumber": "1501",
+        "addr:postcode": "98284",
+        "addr:street": "Collins Road",
+        "building": "apartments",
+        "name": "Country Meadows Village",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 10322729,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "building": "apartments",
+        "name": "Arras",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 10322729,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 12576941689,
+            "role": "address"
+          },
+          {
+            "type": "node",
+            "id": 12576941688,
+            "role": "address"
+          },
+          {
+            "type": "node",
+            "id": 12576941674,
+            "role": "address"
+          },
+          {
+            "type": "node",
+            "id": 13869355996,
+            "role": "entrance / exit"
+          },
+          {
+            "type": "node",
+            "id": 13869355995,
+            "role": "entrance / exit"
+          },
+          {
+            "type": "node",
+            "id": 13869355993,
+            "role": "entrance / exit"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 10641853,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "addr:city": "Edmonds",
+        "addr:housenumber": "22327",
+        "addr:postcode": "98026",
+        "addr:street": "Highway 99",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 10641853,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/309291950",
+          "way/589727655"
+        ],
+        "wayKeys": [
+          "-673:217",
+          "-673:217"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 10643399,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 4,
+      "relationTags": {
+        "addr:city": "Edmonds",
+        "addr:housenumber": "7631",
+        "addr:postcode": "98026",
+        "addr:street": "212th Street Southwest",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 10643399,
+        "waysExpected": 4,
+        "waysFound": 4,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/764424958",
+          "way/764424941",
+          "way/764424957",
+          "way/702308120"
+        ],
+        "wayKeys": [
+          "-673:218",
+          "-673:218",
+          "-673:218",
+          "-673:218"
+        ],
+        "sourceDeltas": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 11004547,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 3,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.008313236418209526,
+      "relationTags": {
+        "building": "yes",
+        "building:levels": "4",
+        "height": "16",
+        "name": "Esri Building E",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12026298,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 4,
+      "latestPieces": 4,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:housenumber": "650",
+        "addr:street": "West 12th Avenue",
+        "building": "school",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 12026298,
+        "way": 284929600,
+        "wayTileKey": "-685:134"
+      },
+      "outerTags": {
+        "addr:housenumber": "650",
+        "addr:street": "West 12th Avenue",
+        "building": "school",
+        "building:levels": "2",
+        "name": "Lincoln School COA"
+      },
+      "heightDecision": "matching-outer-way/284929600",
+      "normalization": null
+    },
+    {
+      "id": 12180573,
+      "action": "retained-prior-geometry",
+      "oldPieces": 4,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 12180573,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/12180573.json",
+        "checkedAt": "2026-12-15T11:31:30.187Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 12318214,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 4,
+      "latestPieces": 5,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.21968575019053652,
+      "relationTags": {
+        "building": "yes",
+        "building:levels": "3",
+        "name": "Silverleaf Club",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12322315,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 8.661979358367243e-12,
+      "relationTags": {
+        "building": "commercial",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 12322315,
+        "way": 907578601,
+        "wayTileKey": "-686:134"
+      },
+      "outerTags": {
+        "addr:city": "Eugene",
+        "addr:housenumber": "1925",
+        "addr:postcode": "97405",
+        "addr:state": "OR",
+        "addr:street": "Bailey Hill Road",
+        "building": "commercial",
+        "building:levels": "2",
+        "smoking": "no"
+      },
+      "heightDecision": "matching-outer-way/907578601",
+      "normalization": null
+    },
+    {
+      "id": 12687325,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Folsom",
+        "addr:housenumber": "745",
+        "addr:postcode": "95630",
+        "addr:state": "CA",
+        "addr:street": "Oak Avenue Parkway",
+        "amenity": "place_of_worship",
+        "building": "yes",
+        "denomination": "nondenominational",
+        "name": "Lakeside Church",
+        "phone": "+1 91 69 853245",
+        "religion": "christian",
+        "site": "church",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12691057,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.5845025100242586e-11,
+      "relationTags": {
+        "building:levels": "3",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 12691057,
+        "way": 163748508,
+        "wayTileKey": "-684:154"
+      },
+      "outerTags": {
+        "addr:city": "Salem",
+        "addr:housenumber": "635",
+        "addr:postcode": "97301",
+        "addr:state": "OR",
+        "addr:street": "Capitol Street Northeast",
+        "building": "yes",
+        "government": "administrative",
+        "name": "Oregon Department of Agriculture",
+        "office": "government"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12691058,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.788465073383138e-12,
+      "relationTags": {
+        "building:levels": "3",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 12691058,
+        "way": 163748510,
+        "wayTileKey": "-684:154"
+      },
+      "outerTags": {
+        "addr:city": "Salem",
+        "addr:housenumber": "700",
+        "addr:postcode": "97301",
+        "addr:state": "OR",
+        "addr:street": "Summer Street Northeast",
+        "building": "office",
+        "name": "Oregon Department of Veterans Affairs",
+        "office": "government"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12796895,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:state": "CA",
+        "building": "yes",
+        "source": "esri/Huntington_Beach_CA_Buildings",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12809197,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 2,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.7501764225345701,
+      "relationTags": {
+        "addr:state": "CA",
+        "building": "yes",
+        "source": "esri/Huntington_Beach_CA_Buildings",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12828940,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "building": "yes",
+        "name": "The Meeteetse Inn",
+        "tourism": "motel",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 12845715,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.814486538496182e-12,
+      "relationTags": {
+        "addr:city": "San Andreas",
+        "addr:housenumber": "150",
+        "addr:postcode": "95249",
+        "addr:state": "CA",
+        "addr:street": "Old Oak Road",
+        "building": "school",
+        "name:left": "Calaveras River Academy",
+        "name:right": "Mountain Oaks School",
+        "operator": "Calaveras County Office of Education",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 12845715,
+        "way": 582594850,
+        "wayTileKey": "-646:4"
+      },
+      "outerTags": {
+        "addr:city": "San Andreas",
+        "addr:housenumber": "150",
+        "addr:postcode": "95249",
+        "addr:state": "CA",
+        "addr:street": "Old Oak Road",
+        "building": "school",
+        "height": "4.97576225705",
+        "name:left": "Calaveras River Academy",
+        "name:right": "Mountain Oaks School"
+      },
+      "heightDecision": "matching-outer-way/582594850",
+      "normalization": null
+    },
+    {
+      "id": 12887078,
+      "action": "updated-tags-prior-geometry-retained",
+      "oldPieces": 2,
+      "relationTags": {
+        "building": "retail",
+        "name": "Tahoe Crescent V Shopping Center",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "relativeAreaDifference": 0,
+      "unrepresentedBoundaries": [
+        {
+          "way": 38246103,
+          "role": "outer",
+          "missingFraction": 0.0907378187872084
+        },
+        {
+          "way": 440682758,
+          "role": "outer",
+          "missingFraction": 0.29019353231137435
+        },
+        {
+          "way": 440682759,
+          "role": "outer",
+          "missingFraction": 0.337217720229727
+        }
+      ],
+      "normalization": null
+    },
+    {
+      "id": 12938321,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.0287188339218156e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "91.56",
+        "height": "63.35",
+        "roof:colour": "lightgray",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 12938321,
+        "way": 39244225,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "333",
+        "addr:postcode": "95110",
+        "addr:street": "West San Carlos Street",
+        "building": "commercial",
+        "building:colour": "tan",
+        "building:levels": "16",
+        "name": "Riverpark Tower I",
+        "website": "https://legacypartners.com/commercial/portfolio/property/riverpark_tower_i"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13015285,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:state": "OR",
+        "building": "commercial",
+        "source": "esri/Jackson_County_OR_Buildings",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13018476,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.504443543908027e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "77.16",
+        "height": "25.13",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13018476,
+        "way": 31613850,
+        "wayTileKey": "-667:-16"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "5300",
+        "addr:postcode": "95129",
+        "addr:street": "Stevens Creek Boulevard",
+        "building": "office"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13076143,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.0774567289611678e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "40.54",
+        "height": "14.08",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13076143,
+        "way": 355058985,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "building": "apartments",
+        "building:levels": "4"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13093001,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.7461285802216894e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "28.84",
+        "height": "4.61",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13093001,
+        "way": 25774833,
+        "wayTileKey": "-665:-15"
+      },
+      "outerTags": {
+        "addr:postcode": "95192",
+        "building": "university",
+        "building:levels": "9",
+        "layer": "1",
+        "name": "Business Tower",
+        "official_name": "The Donald & Sally Lucas College and Graduate School of Business Tower",
+        "official_name:etymology": "Donald Lucas;Sally Lucas",
+        "official_name:etymology:wikidata": "Q113033450;Q113033548",
+        "operator": "Donald and Sally Lucas Graduate School of Business",
+        "operator:wikidata": "Q18157514"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13093002,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.220589875760552e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "41.62",
+        "height": "15.77",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13093002,
+        "way": 25774691,
+        "wayTileKey": "-665:-15"
+      },
+      "outerTags": {
+        "building": "university",
+        "building:levels": "4",
+        "name": "Boccardo Business Center",
+        "name:etymology": "James F. Boccardo",
+        "name:etymology:wikidata": "Q6133585",
+        "official_name": "The James F. Boccardo Business Education Center",
+        "short_name": "BBC"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13093583,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.7543825831214504e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "37.64",
+        "height": "25.30",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13093583,
+        "way": 44334741,
+        "wayTileKey": "-666:-14"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "2107",
+        "addr:postcode": "95131",
+        "addr:street": "North 1st Street",
+        "building": "office",
+        "name": "Bayshore Plaza"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13193450,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.2660009902290735e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "36.79",
+        "height": "23.29",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13193450,
+        "way": 44334184,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "1737",
+        "addr:postcode": "95112",
+        "addr:street": "North 1st Street",
+        "building": "office"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13253225,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.156648259637626e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "66.39",
+        "height": "38.81",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13253225,
+        "way": 158248750,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "121",
+        "addr:postcode": "95113",
+        "addr:state": "CA",
+        "addr:street": "South Market Street",
+        "amenity": "bank",
+        "brand": "Wells Fargo",
+        "brand:wikidata": "Q744149",
+        "building": "yes",
+        "building:levels": "9",
+        "name": "Wells Fargo"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13287513,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 8.654507761644566e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "30.42",
+        "height": "20.87",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13287513,
+        "way": 220938272,
+        "wayTileKey": "-666:-14"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "2580",
+        "addr:postcode": "95131",
+        "addr:street": "North 1st Street",
+        "building": "office",
+        "building:levels": "5"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13287514,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.678834975839907e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "30.42",
+        "height": "20.85",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13287514,
+        "way": 220938273,
+        "wayTileKey": "-666:-14"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "2570",
+        "addr:postcode": "95131",
+        "addr:street": "North 1st Street",
+        "building": "yes"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13287515,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.4633843118579266e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "30.66",
+        "height": "20.78",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13287515,
+        "way": 220938270,
+        "wayTileKey": "-666:-14"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "2550",
+        "addr:postcode": "95131",
+        "addr:street": "North 1st Street",
+        "building": "office"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13298339,
+      "action": "updated-tags-prior-geometry-retained",
+      "oldPieces": 4,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "62.31",
+        "height": "15.77",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13298339,
+        "way": 225801529,
+        "wayTileKey": "-666:-16"
+      },
+      "outerTags": {
+        "building": "yes",
+        "ref": "K"
+      },
+      "relativeAreaDifference": 1.2996502498886196e-11,
+      "unrepresentedBoundaries": [
+        {
+          "way": 990569401,
+          "role": "inner",
+          "missingFraction": 0.31344481580662775
+        },
+        {
+          "way": 990569403,
+          "role": "inner",
+          "missingFraction": 0.32999285670655143
+        },
+        {
+          "way": 990569402,
+          "role": "inner",
+          "missingFraction": 0.025175176159582896
+        }
+      ],
+      "normalization": null
+    },
+    {
+      "id": 13298342,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 7.926140363895153e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "64.09",
+        "height": "17.33",
+        "ref": "H",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13298342,
+        "way": 35107401,
+        "wayTileKey": "-666:-16"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "2325",
+        "addr:postcode": "95128",
+        "addr:state": "CA",
+        "addr:street": "Enborg Lane",
+        "building": "yes"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13363037,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.042238522339418e-11,
+      "relationTags": {
+        "building:levels": "4",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13363037,
+        "way": 37919262,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "alt_name": "Three Sixty Residences",
+        "building": "apartments",
+        "layer": "1",
+        "name": "360 Residences",
+        "website": "http://www.360residences.com/",
+        "wikidata": "Q14684141",
+        "wikipedia": "en:Three Sixty Residences"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13363040,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.3755354206574575e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "59.72",
+        "height": "32.18",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13363040,
+        "way": 39018229,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "200",
+        "addr:postcode": "95113",
+        "addr:street": "South Market Street",
+        "amenity": "social_facility",
+        "building": "apartments",
+        "building:levels": "12",
+        "name": "Casa del Pueblo",
+        "social_facility:for": "senior"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13403850,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.490766363925617e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "46.20",
+        "height": "22.33",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13403850,
+        "way": 157805309,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "building": "yes"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13403851,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.507589155824932e-10,
+      "relationTags": {
+        "building:colour": "antiquewhite",
+        "building:part": "yes",
+        "ele": "41.29",
+        "height": "18.64",
+        "roof:colour": "gray",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13403851,
+        "way": 158248752,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "161",
+        "addr:postcode": "95113",
+        "addr:state": "CA",
+        "addr:street": "North 1st Street",
+        "alt_name": "Old Santa Clara County Courthouse",
+        "amenity": "courthouse",
+        "building": "public",
+        "ele": "26",
+        "gnis:feature_id": "1667504",
+        "heritage": "2",
+        "heritage:operator": "nrhp",
+        "heritage:ref": "79000546",
+        "heritage:since": "1979-11-27",
+        "historic": "heritage",
+        "loc_name": "Old Courthouse",
+        "name": "Old Superior Courthouse",
+        "old_name": "Santa Clara County Courthouse",
+        "operator": "Superior Court of California, County of Santa Clara",
+        "operator:wikidata": "Q7419320",
+        "ref:nrhp": "79000546",
+        "website": "https://www.scscourt.org/general_info/contact/courthouses/och.shtml",
+        "wikidata": "Q106991842"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13642573,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.759840258113856e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "82.45",
+        "height": "52.31",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13642573,
+        "way": 34852504,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "building": "yes",
+        "building:levels": "13",
+        "name": "Towers @ 2nd South Tower"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13642574,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.764285334735983e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "79.42",
+        "height": "49.88",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13642574,
+        "way": 34852509,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "4",
+        "addr:postcode": "95113",
+        "addr:state": "CA",
+        "addr:street": "North 2nd Street",
+        "alt_name": "San Jose Mercury News",
+        "building": "office",
+        "building:levels": "13",
+        "name": "Towers @ 2nd North Tower"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13642576,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.351307421744139e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "54.04",
+        "height": "29.08",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13642576,
+        "way": 39018374,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "60",
+        "addr:postcode": "95112",
+        "addr:state": "CA",
+        "addr:street": "North 3rd Street",
+        "amenity": "social_facility",
+        "architect": "Goodwin Steinberg",
+        "architect:wikidata": "Q114147371",
+        "building": "apartments",
+        "building:levels": "10",
+        "name": "Town Park Towers",
+        "social_facility:for": "senior",
+        "website": "http://www.ncphs.org/affordable-housing/town-park-towers-san-jose"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13642577,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 7.562901135975437e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "50.07",
+        "height": "25.44",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13642577,
+        "way": 34852491,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "96",
+        "addr:postcode": "95112",
+        "addr:street": "North 3rd Street",
+        "building": "yes",
+        "building:levels": "6"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13824341,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "assembled-boundary-does-not-cover-all-source-ways",
+      "unrepresentedBoundaries": [
+        {
+          "way": 369325180,
+          "role": "outer",
+          "missingFraction": 0.06476861968370595
+        },
+        {
+          "way": 369325182,
+          "role": "outer",
+          "missingFraction": 0.592020279191438
+        },
+        {
+          "way": 369325183,
+          "role": "outer",
+          "missingFraction": 0.40511892391895576
+        },
+        {
+          "way": 369325178,
+          "role": "outer",
+          "missingFraction": 0.6271833875466537
+        },
+        {
+          "way": 369325184,
+          "role": "outer",
+          "missingFraction": 0.5519874328755278
+        },
+        {
+          "way": 369325185,
+          "role": "outer",
+          "missingFraction": 0.5826795267764828
+        },
+        {
+          "way": 369325186,
+          "role": "outer",
+          "missingFraction": 0.5966202174151629
+        },
+        {
+          "way": 369325187,
+          "role": "outer",
+          "missingFraction": 0.4866041080193822
+        },
+        {
+          "way": 369325179,
+          "role": "outer",
+          "missingFraction": 0.699006515233605
+        }
+      ],
+      "relationTags": {
+        "building": "roof",
+        "layer": "1",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 13904833,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 7.595280969080732e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "32.29",
+        "height": "25.56",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13904833,
+        "way": 220799910,
+        "wayTileKey": "-666:-14"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "250",
+        "addr:postcode": "95134",
+        "addr:street": "Innovation Drive",
+        "building": "yes",
+        "name": "Broadcom (250/#1)"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13904834,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.0838102724795175e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "32.29",
+        "height": "25.71",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13904834,
+        "way": 220799911,
+        "wayTileKey": "-666:-14"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "280",
+        "addr:postcode": "95134",
+        "addr:street": "Innovation Drive",
+        "building": "yes",
+        "name": "Broadcom (280/#2)"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 13944516,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.6414730411282115e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "67.47",
+        "height": "41.51",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 13944516,
+        "way": 347429052,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "building": "apartments",
+        "building:levels": "10",
+        "heritage": "8",
+        "heritage:operator": "City of San José",
+        "name": "Commercial Building"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14074206,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.496825785041791e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "39.93",
+        "height": "25.44",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14074206,
+        "way": 44334045,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "1732",
+        "addr:postcode": "95112",
+        "addr:street": "North 1st Street",
+        "building": "office",
+        "name": "Sony"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14074207,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.194863852200426e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "39.93",
+        "height": "25.28",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14074207,
+        "way": 44334040,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "1730",
+        "addr:postcode": "95112",
+        "addr:street": "North 1st Street",
+        "building": "office",
+        "name": "Sony",
+        "office": "company"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14103297,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 8.52700593195214e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "73.83",
+        "height": "47.87",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14103297,
+        "way": 39018266,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "1",
+        "addr:postcode": "95113",
+        "addr:state": "CA",
+        "addr:street": "Almaden Boulevard",
+        "building": "office",
+        "building:levels": "12",
+        "name": "Almaden Financial Plaza"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14103299,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.1437706011653597e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "59.55",
+        "height": "32.81",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14103299,
+        "way": 39018264,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "55",
+        "addr:postcode": "95113",
+        "addr:state": "CA",
+        "addr:street": "Almaden Boulevard",
+        "building": "yes",
+        "building:levels": "8"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14148615,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.3767509656080852e-11,
+      "relationTags": {
+        "building:levels": "3",
+        "building:min_level": "1",
+        "building:part": "yes",
+        "ele": "33.99",
+        "height": "9.47",
+        "min_height": "3",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14148615,
+        "way": 355059007,
+        "wayTileKey": "-665:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "25",
+        "addr:postcode": "95112",
+        "addr:state": "CA",
+        "addr:street": "North 14th Street",
+        "alt_name": "MNM Business Center",
+        "building": "commercial",
+        "building:levels": "10",
+        "name": "San Jose Business Center",
+        "operator": "MNM Business Center, LLC",
+        "website": "https://mnmpropertymanagement.com/"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14180280,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.856951547231809e-11,
+      "relationTags": {
+        "building:part": "yes",
+        "ele": "65.53",
+        "height": "34.59",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14180280,
+        "way": 230610670,
+        "wayTileKey": "-666:-15"
+      },
+      "outerTags": {
+        "addr:city": "San Jose",
+        "addr:housenumber": "1625",
+        "addr:postcode": "95126",
+        "addr:street": "The Alameda",
+        "building": "yes"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14354337,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 2,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.08913378757001579,
+      "relationTags": {
+        "building": "house",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 14989466,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.0646035689678514e-12,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14989466,
+        "way": 911428131,
+        "wayTileKey": "-390:37"
+      },
+      "outerTags": {
+        "addr:city": "Denver",
+        "addr:housenumber": "5512",
+        "addr:postcode": "80246",
+        "addr:state": "CO",
+        "addr:street": "Leetsdale Drive",
+        "building": "apartments",
+        "building:levels": "3",
+        "description": "Hilltop Reserve Senior Living Community",
+        "source": "Maxar"
+      },
+      "heightDecision": "matching-outer-way/911428131",
+      "normalization": null
+    },
+    {
+      "id": 14989467,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 5.176661829451056e-12,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 14989467,
+        "way": 911428130,
+        "wayTileKey": "-390:37"
+      },
+      "outerTags": {
+        "addr:city": "Denver",
+        "addr:housenumber": "525",
+        "addr:postcode": "80246",
+        "addr:state": "CO",
+        "addr:street": "South Holly Street",
+        "building": "yes",
+        "building:levels": "3",
+        "description": "Hilltop Reserve Senior Living Community",
+        "source": "Maxar"
+      },
+      "heightDecision": "matching-outer-way/911428130",
+      "normalization": null
+    },
+    {
+      "id": 15473774,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 15473774,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/15473774.json",
+        "checkedAt": "2026-12-15T11:31:30.248Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 15795973,
+      "action": "updated-tags-prior-geometry-retained",
+      "oldPieces": 1,
+      "relationTags": {
+        "aeroway": "terminal",
+        "building": "yes",
+        "type": "multipolygon",
+        "wheelchair": "yes"
+      },
+      "suppressedOuter": null,
+      "relativeAreaDifference": 0,
+      "unrepresentedBoundaries": [
+        {
+          "way": 1465174653,
+          "role": "outer",
+          "missingFraction": 0.12569524402994678
+        },
+        {
+          "way": 1465203497,
+          "role": "inner",
+          "missingFraction": 0.9999991165464983
+        }
+      ],
+      "normalization": {
+        "id": 15795973,
+        "removedNodes": [],
+        "normalizedRoles": [
+          {
+            "type": "way",
+            "id": 1465203497,
+            "role": "innner"
+          }
+        ]
+      }
+    },
+    {
+      "id": 15804384,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 8.55948478304388e-12,
+      "relationTags": {
+        "building:levels": "15",
+        "building:part": "yes",
+        "height": "63",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 15804384,
+        "way": 102367783,
+        "wayTileKey": "-678:167"
+      },
+      "outerTags": {
+        "architect": "A. E. Doyle",
+        "architect:wikidata": "Q4647721",
+        "architect:wikipedia": "en:A. E. Doyle",
+        "building": "office",
+        "building:levels": "15",
+        "height": "63",
+        "heritage": "2",
+        "heritage:operator": "nrhp",
+        "heritage:website": "https://npgallery.nps.gov/AssetDetail/NRIS/82003744",
+        "historic": "building",
+        "name": "Meier & Frank Building",
+        "name:etymology": "Meier & Frank",
+        "name:etymology:wikidata": "Q6809977",
+        "name:etymology:wikipedia": "en:Meier & Frank",
+        "nrhp:criteria": "A;C",
+        "nrhp:inscription_date": "1982-07-08",
+        "operator": "KBS;Sterling Bay",
+        "ref:nrhp": "82003744",
+        "start_date": "1909",
+        "website": "https://www.meierandfrankpdx.com/",
+        "wikidata": "Q6809979",
+        "wikipedia": "en:Meier & Frank Building"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 15804386,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 4.384918486494186e-12,
+      "relationTags": {
+        "building:colour": "#dfe0db",
+        "building:levels": "4",
+        "building:part": "yes",
+        "height": "15",
+        "roof:colour": "#dfe0db",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 15804386,
+        "way": 152294638,
+        "wayTileKey": "-678:167"
+      },
+      "outerTags": {
+        "addr:city": "Portland",
+        "addr:housenumber": "700",
+        "addr:postcode": "97204",
+        "addr:street": "Southwest 5th Avenue",
+        "building": "yes",
+        "building:levels": "3",
+        "phone": "+1-503-228-5800"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 15860660,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.0666779873547778e-11,
+      "relationTags": {
+        "building:levels": "2",
+        "building:part": "yes",
+        "roof:colour": "#696a64",
+        "roof:levels": "1",
+        "roof:shape": "hipped",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 15860660,
+        "way": 415825327,
+        "wayTileKey": "-503:59"
+      },
+      "outerTags": {
+        "building": "yes"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 16564295,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 4,
+      "latestPieces": 4,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Kanab",
+        "addr:housenumber": "125 W",
+        "addr:postcode": "84741",
+        "addr:state": "UT",
+        "addr:street": "Center Street",
+        "brand": "Best Western",
+        "brand:wikidata": "Q830334",
+        "building": "yes",
+        "name": "Best Western",
+        "tourism": "hotel",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 16819996,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 3,
+      "relationTags": {
+        "addr:city": "Irvine",
+        "addr:housenumber": "16281",
+        "addr:postcode": "92606",
+        "addr:state": "CA",
+        "addr:street": "Construction Circle West",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 16819996,
+        "waysExpected": 3,
+        "waysFound": 3,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/1167563020",
+          "way/1167563019",
+          "way/505424820"
+        ],
+        "wayKeys": [
+          "-599:-96",
+          "-599:-96",
+          "-599:-96"
+        ],
+        "sourceDeltas": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 16820525,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.89730917801748e-12,
+      "relationTags": {
+        "building:levels": "4",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 16820525,
+        "way": 409214763,
+        "wayTileKey": "-608:-92"
+      },
+      "outerTags": {
+        "addr:housenumber": "18411",
+        "addr:street": "Crenshaw Boulevard",
+        "building": "commercial",
+        "building:levels": "6",
+        "ele": "46.8",
+        "height": "26.1",
+        "lacounty:ain": "4090007024",
+        "lacounty:bld_id": "462378772805",
+        "name": "American Institute of Law",
+        "office": "lawyer",
+        "start_date": "1979"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 16924574,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "addr:city": "Irvine",
+        "addr:housenumber": "18182",
+        "addr:postcode": "92612",
+        "addr:state": "CA",
+        "addr:street": "Culver Drive",
+        "height": "9.52",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 16924574,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/1134967736",
+          "way/1134967724"
+        ],
+        "wayKeys": [
+          "-599:-97",
+          "-599:-97"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 17255351,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 17255351,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/17255351.json",
+        "checkedAt": "2026-12-15T11:31:30.281Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 17388418,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 17388418,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/17388418.json",
+        "checkedAt": "2026-12-15T11:31:30.340Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 17529825,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "addr:city": "North Bend",
+        "addr:housenumber": "227",
+        "addr:postcode": "98045",
+        "addr:street": "West North Bend Way",
+        "check_date": "2024-04-27",
+        "name": "Sunset Motel",
+        "tourism": "motel",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 17529825,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/164847278",
+          "way/1288634419"
+        ],
+        "wayKeys": [
+          "-664:211",
+          "-664:211"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 17811215,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.2730340905122966e-12,
+      "relationTags": {
+        "building:levels": "1",
+        "building:part": "roof",
+        "height": "5.48",
+        "min_height": "3.05",
+        "roof:colour": "#878590",
+        "roof:height": "2.43",
+        "roof:material": "fabric",
+        "roof:shape": "pyramidal",
+        "type": "multipolygon",
+        "wall": "no"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 17811215,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 12038669423,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669422,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669433,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669432,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669431,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669430,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669429,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669428,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669427,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669426,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669425,
+            "role": "flag"
+          },
+          {
+            "type": "node",
+            "id": 12038669424,
+            "role": "flag"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 17865896,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 17865896,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/17865896.json",
+        "checkedAt": "2026-12-15T11:31:30.374Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 18113865,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.2231871053041506e-11,
+      "relationTags": {
+        "building:colour": "#fafaf8",
+        "building:levels": "1",
+        "building:material": "concrete",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 18113866,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.2231871053041506e-11,
+      "relationTags": {
+        "building:colour": "#171717",
+        "building:levels": "3",
+        "building:material": "glass",
+        "building:min_level": "1",
+        "building:part": "yes",
+        "roof:colour": "#ccc4af",
+        "roof:levels": "0",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 18125999,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.2082929992112854e-12,
+      "relationTags": {
+        "building:levels": "7",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 18125999,
+        "way": 141453104,
+        "wayTileKey": "-678:167"
+      },
+      "outerTags": {
+        "addr:city": "Portland",
+        "addr:housenumber": "620",
+        "addr:postcode": "97205",
+        "addr:state": "OR",
+        "addr:street": "Southwest Main Street",
+        "building": "government",
+        "building:levels": "7",
+        "name": "Gus J. Solomon United States Courthouse",
+        "name:etymology:wikidata": "Q5620690",
+        "opening_hours": "Mo-Fr 07:00-17:00",
+        "was:amenity": "courthouse",
+        "wheelchair": "yes",
+        "wikidata": "Q5620689",
+        "wikipedia": "en:Gus J. Solomon United States Courthouse"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 18154895,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Castle Rock",
+        "addr:housenumber": "3160",
+        "addr:postcode": "80109",
+        "addr:state": "CO",
+        "addr:street": "North Industrial Way",
+        "building": "yes",
+        "name": "Secure Commercial Storage Corporation",
+        "phone": "+1-303-995-5277",
+        "shop": "storage_rental",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 18240004,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.5812037053776287e-11,
+      "relationTags": {
+        "building:colour": "#e3dbc3",
+        "building:levels": "5",
+        "building:part": "yes",
+        "roof:colour": "#e2e7e6",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 18240004,
+        "way": 134721770,
+        "wayTileKey": "-678:167"
+      },
+      "outerTags": {
+        "addr:city": "Portland",
+        "addr:housenumber": "1021",
+        "addr:postcode": "97204",
+        "addr:state": "OR",
+        "addr:street": "Southwest 4th Avenue",
+        "building": "yes",
+        "building:levels": "6",
+        "check_date": "2026-09-03",
+        "disused:amenity": "courthouse",
+        "old_name": "Multnomah County Court House",
+        "wheelchair": "limited",
+        "wikidata": "Q6935179",
+        "wikimedia_commons": "File:Multcocourthouse.jpg",
+        "wikipedia": "en:Multnomah County Courthouse"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 18252671,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Las Vegas",
+        "addr:housenumber": "8460",
+        "addr:postcode": "89113",
+        "addr:state": "NV",
+        "addr:street": "Rozita Lee Avenue",
+        "amenity": "events_venue",
+        "building": "yes",
+        "name": "The Assembly",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 18252671,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 13994084387,
+            "role": "vendor"
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 18909514,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.6430051675783518e-11,
+      "relationTags": {
+        "addr:city": "Medford",
+        "addr:flats": "65-74",
+        "addr:housenumber": "2300",
+        "addr:postcode": "97504",
+        "addr:state": "OR",
+        "addr:street": "East Barnett Road",
+        "building": "apartments",
+        "building:flats": "10",
+        "operator": "Cedar Tree Apartments",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 18909514,
+        "way": 953222700,
+        "wayTileKey": "-681:95"
+      },
+      "outerTags": {
+        "addr:state": "OR",
+        "building": "commercial",
+        "source": "esri/Jackson_County_OR_Buildings"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19091791,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 4.03408143984055e-12,
+      "relationTags": {
+        "addr:city": "Medford",
+        "addr:housenumber": "1530",
+        "addr:postcode": "97504",
+        "addr:state": "OR",
+        "addr:street": "Poplar Drive",
+        "building": "apartments",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19091791,
+        "way": 953914130,
+        "wayTileKey": "-681:96"
+      },
+      "outerTags": {
+        "addr:state": "OR",
+        "building": "commercial",
+        "source": "esri/Jackson_County_OR_Buildings"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19091792,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.5638568188324712e-12,
+      "relationTags": {
+        "addr:city": "Medford",
+        "addr:housenumber": "1550",
+        "addr:postcode": "97504",
+        "addr:state": "OR",
+        "addr:street": "Poplar Drive",
+        "building": "apartments",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19091792,
+        "way": 1383958448,
+        "wayTileKey": "-681:96"
+      },
+      "outerTags": {
+        "addr:state": "OR",
+        "building": "commercial",
+        "source": "esri/Jackson_County_OR_Buildings"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19092919,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 1,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Richfield",
+        "addr:country": "US",
+        "addr:housenumber": "178 W",
+        "addr:postcode": "84701",
+        "addr:state": "UT",
+        "addr:street": "1500 South",
+        "addr:unit": "130",
+        "amenity": "dentist",
+        "building": "commercial",
+        "check_date": "2026-08-06",
+        "healthcare": "dentist",
+        "name": "Richfield Kids Dental",
+        "phone": "+1 435-896-0118",
+        "type": "multipolygon",
+        "wheelchair": "yes"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 19092919,
+        "removedNodes": [],
+        "normalizedRoles": [
+          {
+            "type": "way",
+            "id": 1384028397,
+            "role": "Outer"
+          },
+          {
+            "type": "way",
+            "id": 1384028402,
+            "role": "Outer"
+          },
+          {
+            "type": "way",
+            "id": 1384028393,
+            "role": "Outer"
+          },
+          {
+            "type": "way",
+            "id": 1384028412,
+            "role": "Outer"
+          }
+        ]
+      }
+    },
+    {
+      "id": 19131550,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.757262799046846e-11,
+      "relationTags": {
+        "building:levels": "1",
+        "building:part": "yes",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19131550,
+        "way": 442679478,
+        "wayTileKey": "-608:-93"
+      },
+      "outerTags": {
+        "addr:housenumber": "800",
+        "addr:street": "Torrance Boulevard",
+        "building": "retail",
+        "building:levels": "2",
+        "building:units": "1",
+        "ele": "45.4",
+        "height": "7.0",
+        "lacounty:ain": "7506017031",
+        "lacounty:bld_id": "446726763679",
+        "name": "Woodstock Plaza",
+        "panoramax": "0d298fee-0feb-42e0-a5de-789220f6ff93",
+        "start_date": "1987"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19134232,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 19134232,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/19134232.json",
+        "checkedAt": "2026-12-15T11:31:30.431Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 19318635,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "assembled-boundary-does-not-cover-all-source-ways",
+      "unrepresentedBoundaries": [
+        {
+          "way": 697041193,
+          "role": "outer",
+          "missingFraction": 0.05111827944293714
+        },
+        {
+          "way": 697041192,
+          "role": "outer",
+          "missingFraction": 0.036337447985443826
+        }
+      ],
+      "relationTags": {
+        "amenity": "parking",
+        "building": "yes",
+        "name": "PreFlight Airport Parking PHX",
+        "parking": "multi-storey",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 19380512,
+      "action": "updated-tags-prior-geometry-retained",
+      "oldPieces": 1,
+      "relationTags": {
+        "addr:city": "Etna",
+        "addr:housenumber": "605",
+        "addr:postcode": "96027",
+        "addr:state": "CA",
+        "addr:street": "Wilcox Street",
+        "building": "house",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "relativeAreaDifference": 0,
+      "unrepresentedBoundaries": [
+        {
+          "way": 1414844929,
+          "role": "outer",
+          "missingFraction": 0.07910542293752361
+        },
+        {
+          "way": 1414844931,
+          "role": "inner",
+          "missingFraction": 0.16845656371994483
+        }
+      ],
+      "normalization": null
+    },
+    {
+      "id": 19473235,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.7356553429211732e-11,
+      "relationTags": {
+        "building:levels": "2",
+        "building:part": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19473235,
+        "way": 442295377,
+        "wayTileKey": "-608:-92"
+      },
+      "outerTags": {
+        "addr:housenumber": "4604",
+        "addr:street": "West 173rd Street",
+        "building": "apartments",
+        "building:levels": "3",
+        "building:units": "6",
+        "ele": "39.9",
+        "height": "9.5",
+        "lacounty:ain": "4081010006",
+        "lacounty:bld_id": "453026776524",
+        "roof:shape": "flat",
+        "start_date": "1964"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19622568,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "architect": "Gin Wong",
+        "building": "tower",
+        "name": "Watt Plaza Towers",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19659543,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "unsupported_member_or_role",
+      "unrepresentedBoundaries": null,
+      "relationTags": {
+        "artist": "Dale Brotherton",
+        "building": "yes",
+        "historic": "city_gate",
+        "historic:civilization": "japan",
+        "image": "File:Bellevue Botanical Garden 15 - entrance to Yao Garden.jpg",
+        "layer": "1",
+        "material": "wood",
+        "name": "Yao Gate",
+        "start_date": "1993",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null
+    },
+    {
+      "id": 19669533,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.885796134586461e-11,
+      "relationTags": {
+        "building:levels": "3",
+        "building:part": "yes",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19669533,
+        "way": 438552758,
+        "wayTileKey": "-609:-93"
+      },
+      "outerTags": {
+        "addr:housenumber": "1611",
+        "addr:street": "South Pacific Coast Highway",
+        "building": "commercial",
+        "building:levels": "3",
+        "building:units": "16",
+        "ele": "38.5",
+        "height": "16.6",
+        "lacounty:ain": "7511007004",
+        "lacounty:bld_id": "444480757006",
+        "roof:levels": "0",
+        "roof:shape": "flat",
+        "start_date": "1957"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19704694,
+      "action": "updated-tags-prior-geometry-retained",
+      "oldPieces": 1,
+      "relationTags": {
+        "addr:housenumber": "1583",
+        "addr:street": "Dry Creek Road",
+        "building": "detached",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "relativeAreaDifference": 0,
+      "unrepresentedBoundaries": [
+        {
+          "way": 1434976963,
+          "role": "outer",
+          "missingFraction": 0.050592378920172466
+        },
+        {
+          "way": 1434976964,
+          "role": "outer",
+          "missingFraction": 0.16830448389849673
+        },
+        {
+          "way": 1434976966,
+          "role": "outer",
+          "missingFraction": 0.5889039466558309
+        },
+        {
+          "way": 1434976965,
+          "role": "outer",
+          "missingFraction": 0.04394091183723702
+        }
+      ],
+      "normalization": null
+    },
+    {
+      "id": 19745997,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 4.415540139853031e-12,
+      "relationTags": {
+        "building:part": "yes",
+        "height": "154.25",
+        "min_height": "154.15",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19927551,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.178534970439943e-11,
+      "relationTags": {
+        "building:levels": "1",
+        "building:part": "roof",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19927551,
+        "way": 132297319,
+        "wayTileKey": "-679:7"
+      },
+      "outerTags": {
+        "building": "retail"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19927552,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.270850333911467e-10,
+      "relationTags": {
+        "building:levels": "1",
+        "building:part": "roof",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19927552,
+        "way": 132297318,
+        "wayTileKey": "-679:7"
+      },
+      "outerTags": {
+        "building": "retail"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 19954668,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 5.085579446845773e-12,
+      "relationTags": {
+        "building:levels": "1",
+        "building:part": "roof",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 19954668,
+        "way": 344186698,
+        "wayTileKey": "-678:7"
+      },
+      "outerTags": {
+        "building": "school",
+        "name": "Charles Ives Hall"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 20018790,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Winchester Bay",
+        "addr:housenumber": "1020",
+        "addr:postcode": "97467",
+        "addr:state": "OR",
+        "addr:street": "Lighthouse Road",
+        "building": "military",
+        "heritage": "2",
+        "heritage:operator": "nrhp",
+        "heritage:website": "https://npgallery.nps.gov/AssetDetail/NRIS/92000662",
+        "historic": "building",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/2/29/Umpqua_Lighthouse_-_DPLA_-_a5fe20a0b3abdc2d55a1ba1e5ba7b907.jpg",
+        "image:creator": "Gary Halvorson, Oregon State Archives",
+        "image:license": "CC-BY-4.0",
+        "image:license:wikidata": "Q20007257",
+        "name": "U.S. Coast Guard Station--Umpqua River, Administration and Equipment Buildings",
+        "nrhp:criteria": "A;C",
+        "nrhp:inscription_date": "1992-06-04",
+        "ref:nrhp": "92000662",
+        "start_date": "1895",
+        "type": "multipolygon",
+        "wikimedia_commons": "Category:Umpqua River Lighthouse Museum"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 20034616,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Portland",
+        "addr:housenumber": "205",
+        "addr:postcode": "97212",
+        "addr:state": "OR",
+        "addr:street": "Northeast Russell Street",
+        "air_conditioning": "yes",
+        "amenity": "library",
+        "building": "library",
+        "building:levels": "3",
+        "internet_access": "wlan",
+        "internet_access:fee": "no",
+        "kids_area": "yes",
+        "kids_area:indoor": "yes",
+        "name": "Albina Library",
+        "opening_hours": "Mo,Th-Sa 10:00-18:00; Su 12:00-18:00; Tu-We 12:00-20:00",
+        "operator": "Multnomah County Library",
+        "operator:type": "public",
+        "operator:wikidata": "Q6935177",
+        "operator:wikipedia": "en:Multnomah County Library",
+        "phone": "+1 503-988-5123",
+        "toilets": "yes",
+        "toilets:access": "yes",
+        "toilets:wheelchair": "designated",
+        "type": "multipolygon",
+        "website": "https://multcolib.org/library-location/albina",
+        "wheelchair": "designated"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": {
+        "id": 20034616,
+        "removedNodes": [
+          {
+            "type": "node",
+            "id": 13544833491,
+            "role": ""
+          },
+          {
+            "type": "node",
+            "id": 13544927117,
+            "role": ""
+          },
+          {
+            "type": "node",
+            "id": 13544979746,
+            "role": ""
+          }
+        ],
+        "normalizedRoles": []
+      }
+    },
+    {
+      "id": 20085315,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon",
+        "wikidata": "Q137782345"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 20131225,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 1,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "aeroway": "hangar",
+        "building": "hangar",
+        "building:colour": "#5A6A7E",
+        "building:levels": "1",
+        "building:material": "metal",
+        "roof:colour": "#5A6A7E",
+        "roof:shape": "gabled",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 20135089,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.338879514117541e-12,
+      "relationTags": {
+        "building": "school",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 20135089,
+        "way": 1470167758,
+        "wayTileKey": "-602:-97"
+      },
+      "outerTags": {
+        "addr:city": "Huntington Beach",
+        "addr:housenumber": "8800",
+        "addr:postcode": "92646",
+        "addr:street": "Burlcrest Drive",
+        "building": "yes",
+        "height": "4.86"
+      },
+      "heightDecision": "matching-outer-way/1470167758",
+      "normalization": null
+    },
+    {
+      "id": 20201231,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.873045601246212e-12,
+      "relationTags": {
+        "building:levels": "12",
+        "building:part": "yes",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 20201231,
+        "way": 421668108,
+        "wayTileKey": "-609:-90"
+      },
+      "outerTags": {
+        "addr:housenumber": "6080",
+        "addr:street": "Center Drive",
+        "building": "office",
+        "building:levels": "13",
+        "ele": "75.3",
+        "height": "55.6",
+        "lacounty:ain": "4104001079",
+        "lacounty:bld_id": "442880814212",
+        "roof:shape": "flat",
+        "start_date": "2000"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 20201232,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 9.835485053134717e-12,
+      "relationTags": {
+        "building:levels": "12",
+        "building:part": "yes",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 20201232,
+        "way": 421668126,
+        "wayTileKey": "-609:-90"
+      },
+      "outerTags": {
+        "addr:housenumber": "6100",
+        "addr:street": "Center Drive",
+        "building": "office",
+        "building:levels": "12",
+        "ele": "75.0",
+        "height": "55.3",
+        "lacounty:ain": "4104001078",
+        "lacounty:bld_id": "442691814334",
+        "roof:levels": "0",
+        "roof:shape": "flat",
+        "start_date": "2001"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 20368432,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 3,
+      "latestPieces": 3,
+      "geometrySame": true,
+      "relativeAreaDifference": 3.973026167374073e-11,
+      "relationTags": {
+        "building:levels": "1",
+        "building:part": "roof",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 20368432,
+        "way": 431632724,
+        "wayTileKey": "-609:-85"
+      },
+      "outerTags": {
+        "addr:city": "Panorama City",
+        "addr:housenumber": "13651",
+        "addr:postcode": "91402",
+        "addr:state": "CA",
+        "addr:street": "Roscoe Boulevard",
+        "amenity": "fast_food",
+        "brand": "In-N-Out Burger",
+        "brand:wikidata": "Q1205312",
+        "building": "retail",
+        "building:levels": "1",
+        "cuisine": "burger",
+        "delivery": "no",
+        "drive_through": "yes",
+        "ele": "249.1",
+        "height": "3.8",
+        "lacounty:ain": "2637018020",
+        "lacounty:bld_id": "431440903439",
+        "layer": "2",
+        "name": "In-N-Out Burger",
+        "opening_hours": "Mo-Th,Su 10:30-01:00; Fr-Sa 10:30-01:30",
+        "outdoor_seating": "yes",
+        "phone": "+1 800-786-1000",
+        "start_date": "1972-03-10",
+        "takeaway": "yes",
+        "website": "https://locations.in-n-out.com/10"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 20642016,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.3731442279526678e-12,
+      "relationTags": {
+        "building": "yes",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 20642016,
+        "way": 1235090545,
+        "wayTileKey": "-416:-63"
+      },
+      "outerTags": {
+        "building": "school",
+        "building:levels": "2",
+        "source": "microsoft/BuildingFootprints"
+      },
+      "heightDecision": "matching-outer-way/1235090545",
+      "normalization": null
+    },
+    {
+      "id": 20772458,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 1,
+      "geometrySame": true,
+      "relativeAreaDifference": 0,
+      "relationTags": {
+        "addr:city": "Beaver",
+        "addr:postcode": "84713",
+        "addr:state": "UT",
+        "building": "apartments",
+        "building:levels": "2",
+        "check_date": "2026-05-28",
+        "name": "North Pine Apartments",
+        "roof:shape": "flat",
+        "type": "multipolygon",
+        "wheelchair": "limited"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 21062192,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 8.453933062448749e-11,
+      "relationTags": {
+        "building:levels": "1",
+        "building:part": "roof",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 21062192,
+        "way": 471101299,
+        "wayTileKey": "-603:-86"
+      },
+      "outerTags": {
+        "building": "house",
+        "ele": "160.3",
+        "height": "3.9",
+        "heritage": "4",
+        "heritage:operator": "chisl",
+        "historic": "house",
+        "lacounty:ain": "5776035903",
+        "lacounty:bld_id": "545596873553",
+        "layer": "1",
+        "name": "Reid-Baldwin Adobe",
+        "old_name": "Hugo Reid Adobe",
+        "ref:US-CA:chisl": "368",
+        "start_date": "1840",
+        "tourism": "attraction",
+        "website": "https://arboretum.org/explore-2/historic-structures/",
+        "wikidata": "Q85767659"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 21085763,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 1,
+      "latestPieces": 3,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.35969705686572395,
+      "relationTags": {
+        "addr:city": "El Cajon",
+        "addr:country": "US",
+        "addr:housenumber": "131",
+        "addr:postcode": "92020",
+        "addr:street": "Rea Avenue",
+        "building": "yes;shed",
+        "historic": "building",
+        "name": "Olaf Wieghorst Museum & Western Heritage Center",
+        "opening_hours": "Fr 11:00-15:00; Sa 12:00-16:00",
+        "source": "SanGIS Addresses Public Domain (http://www.sangis.org/);https://wieghorstmuseum.org/",
+        "tourism": "museum",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 21116196,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 3,
+      "geometrySame": false,
+      "relativeAreaDifference": 0.048203048604704916,
+      "relationTags": {
+        "addr:city": "Gallup",
+        "addr:housenumber": "3030",
+        "addr:postcode": "87301",
+        "addr:state": "NM",
+        "addr:street": "US 66 Hist",
+        "air_conditioning": "yes",
+        "amenity": "fast_food",
+        "building": "yes;shed",
+        "capacity": "20",
+        "cuisine": "donut;sandwich;pastry",
+        "delivery": "no",
+        "diet:vegetarian": "yes",
+        "drive_through": "no",
+        "highchair": "yes",
+        "image": "https://images.familydestinationsguide.com/wp-content/uploads/2025/01/8.-display-case-1.jpg",
+        "internet_access": "yes",
+        "name": "Westend Donut & Deli",
+        "opening_hours": "Mo 15:00-23:00; Tu-Sa 05:00-23:00",
+        "operator": "Mike Lengal",
+        "outdoor_seating": "no",
+        "phone": "+1-505-722-3233",
+        "smoking": "no",
+        "source": "microsoft/BuildingFootprints",
+        "start_date": "1981",
+        "type": "multipolygon",
+        "website": "https://westenddonut.com"
+      },
+      "suppressedOuter": null,
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 21151027,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 2,
+      "latestPieces": 2,
+      "geometrySame": true,
+      "relativeAreaDifference": 6.71629599032243e-11,
+      "relationTags": {
+        "building:levels": "2",
+        "building:part": "roof",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 21151027,
+        "way": 430544580,
+        "wayTileKey": "-611:-84"
+      },
+      "outerTags": {
+        "building": "commercial",
+        "ele": "272.0",
+        "height": "8.7",
+        "lacounty:ain": "2764011030",
+        "lacounty:bld_id": "399748910222",
+        "start_date": "1977"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 21217862,
+      "action": "replaced-legacy-relation-with-existing-distinct-ways",
+      "oldPieces": 2,
+      "relationTags": {
+        "alt_name": "Lighthouse Shopping Center",
+        "name": "Lighthouse Center",
+        "shop": "mall",
+        "type": "multipolygon"
+      },
+      "replacement": {
+        "id": 21217862,
+        "waysExpected": 2,
+        "waysFound": 2,
+        "priorUncoveredAreaFraction": 0,
+        "wayIds": [
+          "way/238693062",
+          "way/412835715"
+        ],
+        "wayKeys": [
+          "-637:26",
+          "-637:26"
+        ],
+        "sourceDeltas": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": 21261633,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 4,
+      "latestPieces": 4,
+      "geometrySame": true,
+      "relativeAreaDifference": 2.4881142224933715e-10,
+      "relationTags": {
+        "building:colour": "#353338",
+        "building:levels": "1.1",
+        "building:min_level": "1.1",
+        "building:part": "roof",
+        "roof:colour": "#353338",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 21261633,
+        "way": 1551438287,
+        "wayTileKey": "-502:61"
+      },
+      "outerTags": {
+        "amenity": "shelter",
+        "building": "yes",
+        "shelter_type": "public_transport"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 21261634,
+      "action": "updated-from-latest-relation",
+      "oldPieces": 4,
+      "latestPieces": 4,
+      "geometrySame": true,
+      "relativeAreaDifference": 1.9231524662799076e-10,
+      "relationTags": {
+        "building:colour": "#353338",
+        "building:levels": "1.1",
+        "building:min_level": "1.1",
+        "building:part": "roof",
+        "roof:colour": "#353338",
+        "roof:shape": "flat",
+        "type": "multipolygon"
+      },
+      "suppressedOuter": {
+        "relation": 21261634,
+        "way": 1229701168,
+        "wayTileKey": "-502:61"
+      },
+      "outerTags": {
+        "amenity": "shelter",
+        "building": "yes",
+        "shelter_type": "public_transport"
+      },
+      "heightDecision": "relation-tags",
+      "normalization": null
+    },
+    {
+      "id": 21282722,
+      "action": "retained-prior-geometry",
+      "oldPieces": 1,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 21282722,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/21282722.json",
+        "checkedAt": "2026-12-15T11:31:30.467Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 21282723,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 21282723,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/21282723.json",
+        "checkedAt": "2026-12-15T11:31:30.521Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 21282724,
+      "action": "removed-deleted-relation-with-exact-current-way",
+      "oldPieces": 1,
+      "replacement": {
+        "id": "way/962381555",
+        "key": "-667:-16",
+        "oldCoverage": 1,
+        "symmetricDifference": 0,
+        "height": 6,
+        "heightLower": 3,
+        "heightUpper": 12,
+        "minHeight": 0,
+        "ground": 71
+      },
+      "osmApiCheck": {
+        "id": 21282724,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/21282724.json",
+        "checkedAt": "2026-12-15T11:31:30.556Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 21282725,
+      "action": "retained-prior-geometry",
+      "oldPieces": 2,
+      "reason": "not_found_as_multipolygon",
+      "unrepresentedBoundaries": null,
+      "relationTags": null,
+      "suppressedOuter": null,
+      "osmApiCheck": {
+        "id": 21282725,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/21282725.json",
+        "checkedAt": "2026-12-15T11:31:30.614Z",
+        "http": 410
+      }
+    },
+    {
+      "id": 21364065,
+      "action": "removed-deleted-relation-with-exact-current-way",
+      "oldPieces": 1,
+      "replacement": {
+        "id": "way/1556696637",
+        "key": "-668:-16",
+        "oldCoverage": 1,
+        "symmetricDifference": 0,
+        "height": 6,
+        "heightLower": 3,
+        "heightUpper": 12,
+        "minHeight": 0,
+        "ground": 77
+      },
+      "osmApiCheck": {
+        "id": 21364065,
+        "url": "https://api.openstreetmap.org/api/0.6/relation/21364065.json",
+        "checkedAt": "2026-12-15T11:31:30.649Z",
+        "http": 410
+      }
+    }
+  ],
+  "latestCheck": {
+    "checkedAt": "2026-12-15 11:26 UTC (minute precision)",
+    "method": "Geofabrik latest MD5 matched the downloaded pinned 2026-12-14 extract",
+    "md5": "966ede6e8cbfcc0e4e55eab17e5ce7f4"
+  },
+  "changedTileValidation": {
+    "tiles": 87,
+    "reviewed": 168,
+    "changedRelations": 142,
+    "unrelatedBuildings": "identical",
+    "terrainAndOtherTileData": "identical",
+    "relationPieces": "verified",
+    "verifiedAt": "2026-12-15T11:45:09.539Z"
+  },
+  "githubAssetsValidation": {
+    "checkedAt": "2026-12-15T11:47:04.494Z",
+    "newRelease": "scene-us-west-hybrid-v3-osm-20261214-review-20261215",
+    "newAssets": 77,
+    "referencedPacks": 999,
+    "baselineRelease": "scene-us-west-hybrid-v3-osm-20261214-multipolygon",
+    "method": "GitHub asset size and SHA-256 digest versus verified local manifest and release files"
+  },
+  "limitations": [
+    "OSM deletion is not proof of physical demolition; 18 deleted relations are retained because no exact replacement was established.",
+    "Four other old relations are removed because the source specifically says demolished:building; this is an OSM statement, not site verification.",
+    "33 relations retain 2026-10-27 geometry; seven of those have latest relation tags and heights.",
+    "79 outer ways overlap the 168 reviewed relations and remain suppressed to avoid filling courtyards. Thirteen compatible outer heights/levels are applied; remaining outer tags are recorded but are not asserted as separately rendered building features.",
+    "A 10-relation source boundary audit detected incomplete representation; seven retain their former geometry but receive relation tags, and three remain unchanged."
+  ]
+}
