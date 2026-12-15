@@ -11,12 +11,12 @@ const { terrainGridForKey } = require('../tools/scene-elevation.cjs');
 
 test('US scene manifests identify the verified multipolygon refresh and fit GitHub release limits', () => {
     const expected = { 'us-northeast': [15466, 772, 772], 'us-midwest': [44427, 999, 999],
-        'us-south': [48034, 1044, 27], 'us-west': [42227, 930, 21] };
+        'us-south': [48347, 999, 999], 'us-west': [42227, 930, 21] };
     for (const [region, [tiles, packs, newPacks]] of Object.entries(expected)) {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../data/scene/${region}/manifest.json`)));
         assert.equal(manifest.schema, 3);
-        if (region === 'us-northeast' || region === 'us-midwest') {
-            const fallback = region === 'us-northeast' ? [522,1156,474] : [121,428,20];
+        if (region !== 'us-west') {
+            const fallback = {'us-northeast':[522,1156,474], 'us-midwest':[121,428,20], 'us-south':[204,432,14]}[region];
             assert.equal(manifest.releaseTag, `scene-${region}-hybrid-v3-osm-20261214-multipolygon`);
             assert.equal(manifest.osmExtractTimestamp, '2026-12-14T21:21:21Z');
             assert.match(manifest.osmPbfSha256, /^[a-f0-9]{64}$/);

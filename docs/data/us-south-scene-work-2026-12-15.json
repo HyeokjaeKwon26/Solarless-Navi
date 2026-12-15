@@ -1,0 +1,1702 @@
+{
+  "source": {
+    "url": "https://download.geofabrik.de/north-america/us-south-261214.osm.pbf",
+    "size": 4181145873,
+    "etag": "\"f9373911-662a1cce3d558\"",
+    "chunkBytes": 4194304,
+    "sha256": "ca8bbb7eb3f0665649f438bc4cdcb2612783ac69e11436324d0a903b91157ffa",
+    "md5": "6c703718a73b8f73c65105e3a7741f00",
+    "publisherMd5Verified": true,
+    "ranges": 997,
+    "reused": 93,
+    "completedAt": "2026-12-15T02:58:04.400Z"
+  },
+  "wayComparison": {
+    "region": "us-south",
+    "oldTileCount": 48034,
+    "restoredEmptyTiles": 10,
+    "newTiles": 313,
+    "oldBuildings": 28355324,
+    "currentBuildings": 28546133,
+    "newBuildingIds": 197713,
+    "changedFootprints": 20495,
+    "unchangedFootprints": 28327925,
+    "preservedBuildingGround": 28327925,
+    "newOrChangedGround": 218208,
+    "newTunnelIds": 2555,
+    "currentTunnels": 145217,
+    "missingGround": 0,
+    "recoveredGround": 0,
+    "oldTilesWithTerrainGaps": 0,
+    "newTilesWithTerrainGaps": 0,
+    "previousRelationPiecesRetained": 70614,
+    "missingOldBuildingIds": 6904,
+    "oldTunnels": 142802,
+    "previousRelationsRetained": 30052,
+    "missingOldTunnelIds": 140,
+    "missingHgtFiles": [],
+    "voidHgtFiles": []
+  },
+  "relationOverlay": {
+    "region": "us-south",
+    "candidates": 30186,
+    "appliedRelations": 30183,
+    "pieces": 70739,
+    "removedWays": 1456,
+    "removedPriorRelationPieces": 70182,
+    "changedExistingTiles": 5559,
+    "newTiles": 0,
+    "blockedRelations": 3,
+    "holesSupported": true,
+    "previousRelationsRetained": 204,
+    "previousRelationPiecesRetained": 432,
+    "previousRelationsUpdated": 29848,
+    "missingHgtFiles": [],
+    "voidHgtFiles": []
+  },
+  "unpreparedPriorRelations": [
+    {
+      "id": 914201,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 966793,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 1060768,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 1191064,
+      "pieces": 8,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 1231637,
+      "pieces": 7,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 1232044,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 1338898,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 1343215,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 2225700,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 2557581,
+      "pieces": 4,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 2623102,
+      "pieces": 15,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3408195,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 3408196,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 3414260,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3496969,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 3532321,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3888209,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3888400,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3888924,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3891163,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 3898456,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3898457,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3900997,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901076,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901373,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901374,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901375,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901477,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901728,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901819,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3901909,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3917595,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3933080,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3934355,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3964707,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3964762,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3968147,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 3970766,
+      "pieces": 5,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 4007986,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 4023416,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 4039498,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4039532,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4039533,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4055788,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4095985,
+      "pieces": 5,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 4114483,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4120072,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4163314,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4286467,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4430312,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4509600,
+      "pieces": 1,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 4584623,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4598060,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4668195,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 4843822,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 5161281,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 5161516,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 5192481,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 5404283,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 5413435,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 5549606,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 5946696,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 6170870,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 6543240,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 6543241,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 6625621,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 6668853,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 6682353,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 6877928,
+      "pieces": 19,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 6893632,
+      "pieces": 5,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 7137938,
+      "pieces": 5,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 7154495,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7336894,
+      "pieces": 7,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7573422,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 7653652,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7658493,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7658494,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7658495,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7675269,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7712591,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 7713860,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 7740518,
+      "pieces": 4,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 7779180,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 7791940,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 7888904,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 7891035,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 8330189,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 8382469,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 8383998,
+      "pieces": 4,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 8386481,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 8408405,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 8443906,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 8525262,
+      "pieces": 4,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 8793520,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 8837667,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 8895035,
+      "pieces": 2,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 8903173,
+      "pieces": 4,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 8932863,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 9032648,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 9344394,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 9424426,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 9706667,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 9910224,
+      "pieces": 2,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 9932990,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 10762008,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 10780008,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 10982995,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 11094770,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 11224708,
+      "pieces": 2,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 11312494,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 11312496,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 11312497,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 11687766,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 12342031,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 12364588,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 12454156,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 12702112,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 12711404,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 12711466,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 12751875,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 12773166,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 12855849,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 12929115,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 12934496,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 12996506,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 13008324,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 13258628,
+      "pieces": 14,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 13279276,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 13540219,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 13574558,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 13574559,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 13707394,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 13745297,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 13780282,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 13943223,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 13947187,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 13974271,
+      "pieces": 3,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 14016341,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 14016367,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 14120794,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 14126515,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 14156706,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 14156708,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 14316457,
+      "pieces": 4,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 14459042,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 14499974,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 14536574,
+      "pieces": 2,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 14557822,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 14658070,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 15061367,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 15083026,
+      "pieces": 2,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 15311889,
+      "pieces": 2,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 15550612,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 16288935,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 16675732,
+      "pieces": 4,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 17018384,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 17025355,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 17025356,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 17025357,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 17268992,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 17301375,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 17672383,
+      "pieces": 3,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 17713917,
+      "pieces": 3,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 17869518,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 17872447,
+      "pieces": 1,
+      "status": "no_longer_building_candidate"
+    },
+    {
+      "id": 18170798,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 18216658,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 18216659,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 18216660,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 18216661,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 18216662,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 18269914,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 18419589,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 18452961,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18453891,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18453892,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18453893,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18472493,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18472494,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18472495,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18472497,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18472498,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18582767,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 18582768,
+      "pieces": 1,
+      "status": "assembly_rejected:unsupported_member_or_role"
+    },
+    {
+      "id": 19034513,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 19034514,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 19237346,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 19255977,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 19405169,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 19471740,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 19481771,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 19786999,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 19804190,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 19879901,
+      "pieces": 3,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 20071338,
+      "pieces": 1,
+      "status": "overlay_blocked:tagged_outer_not_found_in_baseline"
+    },
+    {
+      "id": 20131697,
+      "pieces": 3,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 20662770,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 21007056,
+      "pieces": 6,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 21027938,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_legacy_outer_tags"
+    },
+    {
+      "id": 21033021,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 21381958,
+      "pieces": 1,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 21464883,
+      "pieces": 2,
+      "status": "assembly_rejected:conflicting_tagged_outer"
+    },
+    {
+      "id": 21693002,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    },
+    {
+      "id": 21735083,
+      "pieces": 1,
+      "status": "not_found_as_multipolygon"
+    }
+  ],
+  "blockedLatestRelations": [
+    {
+      "id": 19480225,
+      "reason": "outer_shared_with_rejected_relation"
+    },
+    {
+      "id": 20071339,
+      "reason": "outer_shared_with_rejected_relation"
+    },
+    {
+      "id": 20071338,
+      "reason": "tagged_outer_not_found_in_baseline"
+    }
+  ],
+  "suppression": {
+    "candidates": 15,
+    "removed": 14,
+    "sharedBuildingOutlines": 1,
+    "skippedSharedWays": 1,
+    "changedTiles": 12,
+    "suppressed": [
+      {
+        "relation": 1338898,
+        "way": 91278486,
+        "wayTileKey": "66:22"
+      },
+      {
+        "relation": 3408195,
+        "way": 254398248,
+        "wayTileKey": "-271:-54"
+      },
+      {
+        "relation": 3408196,
+        "way": 254398250,
+        "wayTileKey": "-271:-54"
+      },
+      {
+        "relation": 7891035,
+        "way": 552200472,
+        "wayTileKey": "-2:-50"
+      },
+      {
+        "relation": 8330189,
+        "way": 170068028,
+        "wayTileKey": "-11:-171"
+      },
+      {
+        "relation": 9706667,
+        "way": 224922186,
+        "wayTileKey": "66:22"
+      },
+      {
+        "relation": 12934496,
+        "way": 44341889,
+        "wayTileKey": "31:-47"
+      },
+      {
+        "relation": 13258628,
+        "way": 675685689,
+        "wayTileKey": "-98:-77"
+      },
+      {
+        "relation": 13947187,
+        "way": 619847875,
+        "wayTileKey": "-93:-104"
+      },
+      {
+        "relation": 14016341,
+        "way": 502729843,
+        "wayTileKey": "2:-62"
+      },
+      {
+        "relation": 16288935,
+        "way": 64486016,
+        "wayTileKey": "63:23"
+      },
+      {
+        "relation": 19255977,
+        "way": 106965965,
+        "wayTileKey": "10:-275"
+      },
+      {
+        "relation": 19804190,
+        "way": 46483215,
+        "wayTileKey": "-88:-48"
+      },
+      {
+        "relation": 21464883,
+        "way": 913899823,
+        "wayTileKey": "-262:-111"
+      }
+    ]
+  },
+  "validation": {
+    "tiles": 48347,
+    "latestPieces": 70739,
+    "retainedPieces": 432,
+    "retainedRelations": 204,
+    "suppressedDuplicateOuters": 14,
+    "osmPbfSha256": "ca8bbb7eb3f0665649f438bc4cdcb2612783ac69e11436324d0a903b91157ffa",
+    "checkedAt": "2026-12-15T04:46:00.030Z"
+  },
+  "routeComparison": {
+    "candidateSha256": "029be570f39cd910dabc24ff4c7ac8290a26af5668296da8d3ab55d3a080f11b",
+    "codeHashes": {
+      "scene-shadow.js": "9318db6a831bb2c7791345f2389b0639c067a7c86f50b31352135aa5b08c10bc",
+      "shadow-router.js": "ae0f38363d3a1a92a2e314870c0bec63d56add80dd37af170570f4298ba85e11",
+      "solar-physics.js": "f0e0d2313e09e81eb4000f3cf770ad369945ec5615b81e167e3534a4a8bd62a4",
+      "suncalc.js": "d3449e6757d33d2b197890f680b603d21d5c77a22a474488df99c81195f4d263"
+    },
+    "runtimeHashes": {
+      "spa": "a306bd3e83324a46e76ac06c7cd2feba0ddd78ed3dca3311bce5a77012be9a7e",
+      "fflate": "befa44cd80a1da830179db9e57930050a2e460ca3df13f0b05f83f52b1491818",
+      "node": "v26.4.0"
+    },
+    "generatedAt": "2026-12-15T04:53:26.258Z",
+    "cases": 12,
+    "maxAbsDeltaPercentagePoints": 0,
+    "changedSelections": 0,
+    "rows": [
+      {
+        "id": "SO-S",
+        "region": "us-south",
+        "timeCase": "summer-0800",
+        "departureUtc": "2026-06-21T12:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.14449654398302783,
+        "newUncertain": 0.14449654398302783,
+        "oldShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "newShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1230,
+          "totalBuildings": 75651,
+          "precomputedTiles": 5,
+          "requestedTiles": 5,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1232,
+          "totalBuildings": 76079,
+          "precomputedTiles": 5,
+          "requestedTiles": 5,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-S",
+        "region": "us-south",
+        "timeCase": "summer-1300",
+        "departureUtc": "2026-06-21T17:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.005036517984532553,
+        "newUncertain": 0.005036517984532553,
+        "oldShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "newShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1237,
+          "totalBuildings": 84904,
+          "precomputedTiles": 6,
+          "requestedTiles": 6,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1242,
+          "totalBuildings": 85234,
+          "precomputedTiles": 6,
+          "requestedTiles": 6,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-S",
+        "region": "us-south",
+        "timeCase": "summer-1800",
+        "departureUtc": "2026-06-21T22:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.06263172250674531,
+        "newUncertain": 0.06263172250674531,
+        "oldShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "newShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1173,
+          "totalBuildings": 82087,
+          "precomputedTiles": 5,
+          "requestedTiles": 5,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1174,
+          "totalBuildings": 82416,
+          "precomputedTiles": 5,
+          "requestedTiles": 5,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-S",
+        "region": "us-south",
+        "timeCase": "winter-1300",
+        "departureUtc": "2026-12-21T18:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.043115467315401446,
+        "newUncertain": 0.043115467315401446,
+        "oldShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "newShade": "route-10061.00000-818.00000--84.38751-33.74885--84.29607-33.77496--84.3875,33.7489;-84.3810,33.7544;-84.3712,33.7543;-84.3614,33.7552;-84.3528,33.7578;-84.3441,33.7613;-84.3344,33.7624;-84.3250,33.7603;-84.3167,33.7647;-84.3072,33.7667;-84.2992,33.7704;-84.2961,33.7750",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1119,
+          "totalBuildings": 100658,
+          "precomputedTiles": 7,
+          "requestedTiles": 7,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 1121,
+          "totalBuildings": 100993,
+          "precomputedTiles": 7,
+          "requestedTiles": 7,
+          "missingTiles": 0,
+          "coveredSegments": 226,
+          "segmentCount": 226,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-M",
+        "region": "us-south",
+        "timeCase": "summer-0800",
+        "departureUtc": "2026-06-21T13:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.001014386250128799,
+        "newUncertain": 0.001014386250128799,
+        "oldShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "newShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 538,
+          "totalBuildings": 102307,
+          "precomputedTiles": 11,
+          "requestedTiles": 11,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 538,
+          "totalBuildings": 102393,
+          "precomputedTiles": 11,
+          "requestedTiles": 11,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-M",
+        "region": "us-south",
+        "timeCase": "summer-1300",
+        "departureUtc": "2026-06-21T18:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0,
+        "newUncertain": 0,
+        "oldShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "newShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 759,
+          "totalBuildings": 204418,
+          "precomputedTiles": 20,
+          "requestedTiles": 20,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 759,
+          "totalBuildings": 204642,
+          "precomputedTiles": 20,
+          "requestedTiles": 20,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-M",
+        "region": "us-south",
+        "timeCase": "summer-1800",
+        "departureUtc": "2026-06-21T23:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.023759528305820104,
+        "newUncertain": 0.023759528305820104,
+        "oldShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "newShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 568,
+          "totalBuildings": 105241,
+          "precomputedTiles": 12,
+          "requestedTiles": 12,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 567,
+          "totalBuildings": 105321,
+          "precomputedTiles": 12,
+          "requestedTiles": 12,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-M",
+        "region": "us-south",
+        "timeCase": "winter-1300",
+        "departureUtc": "2026-12-21T19:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0,
+        "newUncertain": 0,
+        "oldShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "newShade": "route-51635.30000-2399.80000--96.79675-32.77594--97.33079-32.75550--96.7968,32.7759;-96.8396,32.7663;-96.8885,32.7679;-96.9383,32.7641;-96.9877,32.7588;-97.0378,32.7597;-97.0879,32.7600;-97.1380,32.7600;-97.1881,32.7599;-97.2381,32.7608;-97.2856,32.7499;-97.3308,32.7555",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 818,
+          "totalBuildings": 195783,
+          "precomputedTiles": 19,
+          "requestedTiles": 19,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 818,
+          "totalBuildings": 196010,
+          "precomputedTiles": 19,
+          "requestedTiles": 19,
+          "missingTiles": 0,
+          "coveredSegments": 587,
+          "segmentCount": 587,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-L",
+        "region": "us-south",
+        "timeCase": "summer-0800",
+        "departureUtc": "2026-06-21T12:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0,
+        "newUncertain": 0,
+        "oldShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "newShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 288,
+          "totalBuildings": 190225,
+          "precomputedTiles": 50,
+          "requestedTiles": 51,
+          "missingTiles": 1,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 288,
+          "totalBuildings": 190338,
+          "precomputedTiles": 50,
+          "requestedTiles": 51,
+          "missingTiles": 1,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-L",
+        "region": "us-south",
+        "timeCase": "summer-1300",
+        "departureUtc": "2026-06-21T17:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0,
+        "newUncertain": 0,
+        "oldShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "newShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 350,
+          "totalBuildings": 193748,
+          "precomputedTiles": 48,
+          "requestedTiles": 48,
+          "missingTiles": 0,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 350,
+          "totalBuildings": 193862,
+          "precomputedTiles": 48,
+          "requestedTiles": 48,
+          "missingTiles": 0,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-L",
+        "region": "us-south",
+        "timeCase": "summer-1800",
+        "departureUtc": "2026-06-21T22:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.0033127473291585724,
+        "newUncertain": 0.0033127473291585724,
+        "oldShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "newShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 308,
+          "totalBuildings": 160780,
+          "precomputedTiles": 46,
+          "requestedTiles": 46,
+          "missingTiles": 0,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 308,
+          "totalBuildings": 160834,
+          "precomputedTiles": 46,
+          "requestedTiles": 46,
+          "missingTiles": 0,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        }
+      },
+      {
+        "id": "SO-L",
+        "region": "us-south",
+        "timeCase": "winter-1300",
+        "departureUtc": "2026-12-21T18:00:00.000Z",
+        "oldConfirmed": 0,
+        "newConfirmed": 0,
+        "deltaPercentagePoints": 0,
+        "oldUncertain": 0.0021587366060862073,
+        "newUncertain": 0.0021587366060862073,
+        "oldShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "newShade": "route-134469.90000-5841.10000--84.38751-33.74885--83.63239-32.84071--84.3875,33.7489;-84.3981,33.6470;-84.3305,33.5717;-84.2296,33.5040;-84.1626,33.4122;-84.1164,33.3113;-84.0640,33.2115;-84.0037,33.1166;-83.9236,33.0361;-83.8230,32.9681;-83.7107,32.9196;-83.6324,32.8407",
+        "oldCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 311,
+          "totalBuildings": 159150,
+          "precomputedTiles": 49,
+          "requestedTiles": 49,
+          "missingTiles": 0,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        },
+        "newCoverage": {
+          "buildings": true,
+          "tunnels": true,
+          "terrain": true,
+          "buildingGround": true,
+          "relevantBuildings": 312,
+          "totalBuildings": 159205,
+          "precomputedTiles": 49,
+          "requestedTiles": 49,
+          "missingTiles": 0,
+          "coveredSegments": 799,
+          "segmentCount": 799,
+          "segmentRatio": 1
+        }
+      }
+    ]
+  },
+  "released": true,
+  "releaseTag": "scene-us-south-hybrid-v3-osm-20261214-multipolygon",
+  "releasedAt": "2026-12-15T05:03:17Z",
+  "githubVerification": {
+    "releaseTag": "scene-us-south-hybrid-v3-osm-20261214-multipolygon",
+    "assets": 1000,
+    "verifiedAt": "2026-12-15T05:02:58.564Z",
+    "verification": "GitHub registered size and SHA-256 match local manifest"
+  }
+}
