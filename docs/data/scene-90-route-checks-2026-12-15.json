@@ -1,0 +1,71 @@
+{
+  "generatedAt": "2026-12-15T05:08:38.906Z",
+  "totalCases": 90,
+  "scope": "Stored candidate routes and app model calculations; no field observations",
+  "regions": {
+    "kr": {
+      "file": "docs/data/kr-scene-18-route-checks-2026-12-15.json",
+      "releaseTag": "scene-kr-hybrid-v3-osm-20261213-multipolygon",
+      "manifestSha256": "f46edc428ce41dd79ef9f8de4d4c7494d29a66bb43bd79d203b52853443abc06",
+      "cases": 18,
+      "usedPacks": 10,
+      "errors": 0,
+      "westUsesUnpublishedLocalScene": false,
+      "fastestAnalysisModes": {
+        "scene": 18
+      }
+    },
+    "ne": {
+      "file": "docs/data/us-ne-scene-18-route-checks-2026-12-15.json",
+      "releaseTag": "scene-us-northeast-hybrid-v3-osm-20261214-multipolygon",
+      "manifestSha256": "7035856bf2a69ec4275203910cdbb03d0d7db865b9694905160588223f4583af",
+      "cases": 18,
+      "usedPacks": 24,
+      "errors": 0,
+      "westUsesUnpublishedLocalScene": false,
+      "fastestAnalysisModes": {
+        "scene": 18
+      }
+    },
+    "mw": {
+      "file": "docs/data/us-mw-scene-18-route-checks-2026-12-15.json",
+      "releaseTag": "scene-us-midwest-hybrid-v3-osm-20261214-multipolygon",
+      "manifestSha256": "6867a7d7931ed91a512dafa809361c53ab438952ed4bc1646715e170b925cdc4",
+      "cases": 18,
+      "usedPacks": 35,
+      "errors": 0,
+      "westUsesUnpublishedLocalScene": false,
+      "fastestAnalysisModes": {
+        "hybrid-scene": 2,
+        "scene": 15,
+        "heuristic": 1
+      }
+    },
+    "so": {
+      "file": "docs/data/us-so-scene-18-route-checks-2026-12-15.json",
+      "releaseTag": "scene-us-south-hybrid-v3-osm-20261214-multipolygon",
+      "manifestSha256": "d799b68e2ed5513fe952fa88cba96eaec938c975bc19f1bb7fbfea46c1aab300",
+      "cases": 18,
+      "usedPacks": 26,
+      "errors": 0,
+      "westUsesUnpublishedLocalScene": false,
+      "fastestAnalysisModes": {
+        "scene": 17,
+        "hybrid-scene": 1
+      }
+    },
+    "we": {
+      "file": "docs/data/us-we-scene-18-route-checks-2026-12-15.json",
+      "releaseTag": "scene-us-west-hybrid-v3-osm-20261214-multipolygon",
+      "manifestSha256": "7c9a8aa5d7e125665341d10ee136ce9375e7e9fe6b9386b4447c61fa768739a9",
+      "cases": 18,
+      "usedPacks": 42,
+      "errors": 0,
+      "westUsesUnpublishedLocalScene": true,
+      "fastestAnalysisModes": {
+        "scene": 15,
+        "hybrid-scene": 3
+      }
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # 지도 장면 데이터 현황
 
+**2026-12-15 05:05 UTC 미국 West 로컬 검증·공개 보류.** OSM 2026-12-14 21:21:21 UTC 원본으로 갱신하고 관계 168개는 2026-10-27 형상으로 보존했다. 타일 42,486개와 ZIP 999개는 로컬 검증을 통과했다. GitHub 임시 릴리스 업로드 중 API 한도 초과로 중단되어 현재 앱은 기존 West 릴리스를 사용한다. 한도 초기화 예정은 2026-12-15 05:48:10 UTC다. 한국·미국의 저장된 경로 90개 조건은 오류 없이 실행했으며 West 18건은 공개 전 작업본으로 검사했다. [재개 조건과 제한](US_SCENE_RECHECK_2026-12-15.md).
+
 **2026-12-15 05:03 UTC 미국 South 장면 갱신.** OSM 2026-12-14 21:21:21 UTC 원본을 사용한 [릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-south-hybrid-v3-osm-20261214-multipolygon)를 공개하고 자산 1,000개의 GitHub 등록 크기·SHA-256을 확인했다. 기존 관계 204개는 2026-10-27 형상으로 보존했고 중복 외곽 14개의 새 태그·높이는 미반영이다. 3개 경로·4개 시각의 확정 그늘 비율과 추천 경로는 같았다. [결과와 제한](US_SCENE_RECHECK_2026-12-15.md). West는 갱신 작업 중이다.
 
 **2026-12-15 04:54 UTC 미국 Midwest 장면 갱신.** OSM 2026-12-14 21:21:21 UTC 원본을 사용한 [릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-midwest-hybrid-v3-osm-20261214-multipolygon)를 공개하고 자산 1,000개의 GitHub 등록 크기·SHA-256을 확인했다. 기존 관계 121개는 2026-10-27 형상으로 보존했고 중복 외곽 20개의 새 태그·높이는 미반영이다. 3개 경로·4개 시각 조건에서 확정 그늘 비율은 최대 +0.6624%p 변했고 추천 경로는 같았다. [결과와 제한](US_SCENE_RECHECK_2026-12-15.md). South와 West는 갱신 작업 중이다.
