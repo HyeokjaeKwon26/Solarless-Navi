@@ -45,6 +45,27 @@ test('Brookline and Cambridge require matching names and geography, city-only zo
     assert.ok(global.TorontoZones.length>900);
     for(const [name,x,y,u,v] of global.TorontoZones)assert.equal(H.section((x+u)/2e5,(y+v)/2e5,name),'Toronto');
 });
+test('free drive confirms successive moving fixes on an offline street and rejects crossings, noise and GPS gaps',()=>{
+    const track=H.trackStreet();
+    const fix=(i,h=310,speed=24,accuracy=6)=>track(-71.1354-(i+2)*.000063,42.334234+(i+2)*.0000393,h,speed,accuracy,1000*i);
+    assert.equal(fix(0),null);
+    assert.equal(fix(1),'Tappan Street');
+    assert.equal(fix(2,42),null);
+    assert.equal(fix(3),null);
+    assert.equal(fix(4,310,24,25),null);
+    assert.equal(fix(5),null);
+    assert.equal(fix(6),'Tappan Street');
+    assert.equal(fix(12),null);
+    assert.equal(fix(13,310,0),null);
+    assert.equal(fix(14),null);
+    assert.equal(fix(15),'Tappan Street');
+    assert.equal(fix(16,130),null);
+    assert.equal(track(-71.131,42.39,90,25,6,17000),null);
+    assert.equal(track(-71.128933,42.3322747,110,25,6,18000),null);
+    assert.equal(track(-71.12887,42.33225,110,25,6,19000),null);
+    assert.equal(track(-71.135526,42.3343126,130,25,6,21000),null);
+    assert.equal(track(-71.135463,42.3342733,130,25,6,22000),'Tappan Street');
+});
 test('multiple pages, status, street and geometry checks reject a parallel road and a conflicting projection',async t=>{
     const {api,match,urls}=city(t);
     const item=(id,flag,type='Speed Hump',x=-71.10)=>point({ObjectId:id,Location:'Gilman St',Type:type,Installed_:flag},[x,42.39]);

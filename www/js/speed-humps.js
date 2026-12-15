@@ -119,6 +119,52 @@
     const makeZones=root.HumpZones||(typeof require==='function'?require('./hump-zones'):null);
     const zones=makeZones?.(street,root.TorontoZones);
     const section=(lng,lat,name)=>zones?.section(lng,lat,name)||null;
+    // The nearby-road provider can be offline in free drive. Require successive
+    // moving fixes on the same public centerline, clear of other named streets.
+    const corridorData=root.HumpCorridors||(typeof require==='function'?(require('./hump-corridors'),root.HumpCorridors):null);
+    const corridorGrid=new Map();
+    for(const [id,x,y,u,v] of corridorData?.rows||[]){
+        const key=Math.floor((x+u)/2000)*1000+Math.floor((y+v)/2000);
+        if(!corridorGrid.has(key))corridorGrid.set(key,[]);
+        corridorGrid.get(key).push([id,x,y,(u-x)*.0823,(v-y)*.111195]);
+    }
+    function localStreet(lng,lat,heading,accuracy){
+        if(!corridorData||!(lng> -71.16&&lng< -71.1&&lat>42.32&&lat<42.41&&accuracy>0&&accuracy<=12&&
+            Number.isFinite(heading)&&heading>=0&&heading<360))return null;
+        const ax=(lng+71)*1e6,ay=(lat-42)*1e6,key=Math.floor(ax/1000)*1000+Math.floor(ay/1000);
+        let best=Infinity,other=Infinity,id=null,angle=0;
+        for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+            const list=corridorGrid.get(key+i*1000+j);if(!list)continue;
+            for(const [road,x,y,dx,dy] of list){
+                const d=dx*dx+dy*dy;if(d<.01)continue;
+                const a=(ax-x)*.0823,b=(ay-y)*.111195;
+                const t=Math.min(1,Math.max(0,(a*dx+b*dy)/d));
+                const delta=Math.hypot(a-t*dx,b-t*dy);
+                if(delta<best){
+                    if(road!==id)other=best;
+                    best=delta;id=road;angle=Math.atan2(dx,dy)*180/Math.PI;
+                }else if(road!==id)other=Math.min(other,delta);
+            }
+        }
+        if(id===null||id<0||best>8||other<Math.max(13,best+7)||Math.abs((angle-heading+630)%180-90)>27)return null;
+        const name=corridorData.names[id];
+        return section(lng,lat,name)?name:null;
+    }
+    function trackStreet(){
+        let prev=null;
+        return function(lng,lat,heading,speed,accuracy,at){
+            const name=speed>=6&&Number.isFinite(at)?localStreet(lng,lat,heading,accuracy):null;
+            const last=prev;
+            prev=name?{name,lng,lat,at}:null;
+            if(!name||name!==last?.name||at<=last.at||at-last.at>4000)return null;
+            const dx=(lng-last.lng)*82300,dy=(lat-last.lat)*111195;
+            const length=Math.hypot(dx,dy);
+            if(length<1||length>(at-last.at)*.035+5||
+                Math.abs((Math.atan2(dx,dy)*180/Math.PI-heading+540)%360-180)>45)return null;
+            return name;
+        };
+    }
+
     const extra=root.MunicipalHumps||(typeof require==='function'?require('./municipal-humps'):{});
     for(const [id,source] of Object.entries(extra))if(!source.hold)cities[id]=source;
     // A field observation alone never creates a route feature. Publicly verified
@@ -298,6 +344,6 @@
         return verified?(city?city.concat(verified):verified):city;
     }
     return {types,fromTags,label,speech,group,lead,canSpeak,delay,burden,register,preload,nearby,municipal,street,
-        cities,section,ensureCities,importCity,removeCity,count:id=>local.get(id)?.rows.length||0,get cityCount(){return local.size+(corrections.size?1:0);},
+        cities,section,trackStreet,ensureCities,importCity,removeCity,count:id=>local.get(id)?.rows.length||0,get cityCount(){return local.size+(corrections.size?1:0);},
         get revision(){return revision;},get ready(){return !!(tiles.size||cityBins||corrections.size);}};
 });

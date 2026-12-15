@@ -6327,6 +6327,7 @@ document.addEventListener('DOMContentLoaded', () => {
             name:street?.name, ref:street?.ref, routeKey:selectedRouteObj.id || verifiedRouteRequestKey};
     }
 
+    const fallbackStreet=SpeedHumps.trackStreet();
     let sectionShown=false,sectionRoad=null;
     let roadCue=null,roadPins=[],nearbyControls=[],lastControlAt=0,lastHumpAt=0;
     const spokenControls=new Set(),flatControlMarkers=new Map();
@@ -6343,6 +6344,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showRoadCue(cue,items=[],progress,zone){
         const box=document.getElementById('road-control-hud');
         const visual=AlertSettings.allows('road','visual');
+        if(!items.length&&progress===undefined&&zone===undefined)fallbackStreet();
         roadCue=visual?cue:null;
         if(roadCue?.kind==='bump')roadCue.series=SpeedHumps.group(items,roadCue);
         roadPins=visual?RoadControls.pins(items,progress,roadCue):[];
@@ -6384,9 +6386,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         if(cue)cue.id=cue.kind+':'+cue.lat.toFixed(5)+':'+cue.lon.toFixed(5);
+        const offlineName=isFreeDriveMode?fallbackStreet(lng,lat,heading,speed,lastProcessedNavigationAccuracy,at):null;
         const street=isFreeDriveMode
             ?(sectionRoad&&Math.abs(at-sectionRoad.at)<12000&&Math.hypot((lat-sectionRoad.lat)*111195,(lng-sectionRoad.lng)*111195)<55?
-                sectionRoad.name:null)
+                sectionRoad.name:offlineName)
             :selectedRouteObj?.analyzed?NavigationGuidance.roadAt(selectedRouteObj,snap)?.name:null;
         showRoadCue(cue,items,snap?.progressMeters,SpeedHumps.section(lng,lat,street));
     }

@@ -12,7 +12,7 @@ function init(old){
         const id=key.slice('solarless_humps_v1_'.length);
         if(['Boston','Somerville'].includes(id))return fs.readFileSync(path.join(cache,id+'.json'),'utf8');
     }}};
-    if(!old)for(const name of ['municipal-humps','toronto-zones','hump-zones'])vm.runInNewContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
+    if(!old)for(const name of ['municipal-humps','toronto-zones','hump-corridors','hump-zones'])vm.runInNewContext(fs.readFileSync('js/'+name+'.js','utf8'),ctx);
     for(const name of ['speed-humps','road-controls'])vm.runInNewContext(old?cp.execFileSync('git',['show','app-v1.3.87:js/'+name+'.js'],{encoding:'utf8'}):fs.readFileSync('js/'+name+'.js','utf8'),ctx);
     const H=ctx.SpeedHumps,C=ctx.RoadControls;
     const tile=f=>JSON.parse(z.inflateSync(fs.readFileSync(f)));
@@ -30,8 +30,12 @@ for(const file of archives){
  const arc=zip.unzipSync(fs.readFileSync(file)),read=s=>JSON.parse(zip.strFromU8(arc[s+'.json']));
  if(!read('session').precise)throw Error('This audit requires an opt-in precise export');
  const samples=read('samples'),plans=read('routes'),sum={version:read('session').version,total:samples.length,valid:0,uniqueStreet:0,zones:{},spans:0,insideMeters:0,impulses:samples.filter(s=>s.impulseCandidate).length};
+ const track=both[1].H.trackStreet();
+ sum.offlineMatches=0;sum.confirmedNames=0;sum.conflictingNames=0;
  let last=0;
  for(const s of samples){
+   const local=track(s.lng,s.lat,s.heading,s.speed,s.valid?s.accuracy:Infinity,s.at);
+   if(local)sum.offlineMatches++;
    if(!s.valid||!(s.accuracy>0&&s.accuracy<=15))continue;
    sum.valid++;
    const names=new Set();
@@ -44,6 +48,9 @@ for(const file of archives){
    if(names.size!==1)continue;
    sum.uniqueStreet++;
    const name=[...names][0],zone=both[1].H.section(s.lng,s.lat,name);
+   if(local){
+       if(local===name)sum.confirmedNames++;else sum.conflictingNames++;
+   }
    if(zone){sum.zones[zone]=(sum.zones[zone]||0)+1;if(!last||s.at-last.at>5000)sum.spans++;else sum.insideMeters+=Math.hypot(82300*(s.lng-last.lng),111195*(s.lat-last.lat));last=s;}
  }
  sum.insideMeters=Math.round(sum.insideMeters);

@@ -93,7 +93,9 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: 13114758
+      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
       - name: Validate release identity and monotonic version
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -102,8 +104,19 @@ jobs:
           node tools/check-release-version.mjs
           tag="app-v$(node -p "require('./app-release.json').versionName")"
           if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$tag" ]]; then exit 1; fi
-          if gh release view "$tag" >/dev/null 2>&1; then echo 'Release already exists; refusing to overwrite.'; exit 1; fi
+          # A signed local publication can itself generate the tag push.
+          # Verify the public bytes before skipping publication. Never overwrite them.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            test "$(git rev-parse "$tag^{commit}")" = "$GITHUB_SHA"
+            test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+            apk="SolarLessNavi-${tag#app-v}.apk"
+            work="$(mktemp -d)"
+            gh release download "$tag" -D "$work" -p "$apk" -p update.json -p SHA256SUMS.txt
+            node tools/verify-existing-apk.mjs "$work"
+            echo 'existing=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore pinned release signing key
+        if: steps.release.outputs.existing != 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -117,9 +130,11 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/solarless-release.keystore"
       - run: npm ci
-      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+        if: steps.release.outputs.existing != 'true'
       - run: npx cap sync android
+        if: steps.release.outputs.existing != 'true'
       - name: Build signed release
+        if: steps.release.outputs.existing != 'true'
         env:
           RELEASE_STORE_FILE: ${{ runner.temp }}/solarless-release.keystore
           RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -131,8 +146,10 @@ jobs:
           cd android
           ./gradlew assembleRelease --no-daemon --max-workers=2
       - name: Verify signature and generate update manifest
+        if: steps.release.outputs.existing != 'true'
         run: node tools/generate-update.mjs android/app/build/outputs/apk/release/app-release.apk dist-release
       - name: Publish immutable release assets
+        if: steps.release.outputs.existing != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
