@@ -229,6 +229,10 @@
     // model. Test a glance toward low sun. Never promote the extra component
     // to a confirmed warning, or override opaque shade or a dim forecast.
     function drivingGlare(heading, sun, light, occlusion, options = {}) {
+        // The live route refresher and precision merge can switch between
+        // RoadLight and this fallback. RoadLight accepts a nullable pitch
+        // directly; normalize that form before computing either gaze.
+        if(options==null||typeof options==='number')options={pitchDeg:Number.isFinite(options)?options:0};
         const direct = disabilityGlare(heading, sun, light, occlusion, options).normalizedPotential;
         const delta = ((Number(sun.azimuth) - heading) % 360 + 540) % 360 - 180;
         const sweep = 12 * clamp((20 - sun.altitude) / 10, 0, 1)

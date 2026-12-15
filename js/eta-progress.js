@@ -96,6 +96,87 @@
         }
         return {observe,reset,congested:()=>pressure};
     }
+    // Leg-scoped residuals. Compare the elapsed clock to the *already adjusted*
+    // route clock (which includes the normal signal wait). Never take a clock
+    // difference across a route change or a gap in reliable fixes.
+    function corridor(){
+        let prev,history=[],distance=0,output=0,groupSteps,stepIndex,stepStart,lightIndex,lights;
+        function reset(){
+            prev=null;history=[];distance=output=0;groupSteps=lights=null;
+        }
+        function observe(p){
+            const {at,base,progress,speed,accuracy,meters,route,steps,controls,pace}=p;
+            if(!p.eligible||!route||![at,base,progress,speed,accuracy,meters,pace].every(Number.isFinite)||
+                accuracy<=0||accuracy>25||base<0||meters<0||speed<0){
+                prev=null;output=0;return pace;
+            }
+            if(history.length&&(at-history.at(-1).at>30000||at<history.at(-1).at))reset();
+            const last=prev;
+            if(last&&at>=last.at&&at-last.at<950&&route===last.route)return output;
+            if(!last||last.route!==route||progress<last.progress-5||steps!==groupSteps){
+                stepIndex=stepStart=0;groupSteps=steps;lightIndex=0;
+            }
+            while(steps&&stepIndex<steps.length-1&&stepStart+(steps[stepIndex].distance??steps[stepIndex].meters)<=progress){
+                stepStart+=steps[stepIndex].distance??steps[stepIndex].meters;stepIndex++;
+            }
+            const step=steps?.[stepIndex],road=step?.timingGroup||step?.group||'other';
+            if(lights!==controls){lightIndex=0;lights=controls;}
+            let near=false,upcoming=0;
+            if(lights?.length){
+                while(lightIndex<lights.length&&lights[lightIndex].at<progress-12)lightIndex++;
+                for(let i=lightIndex;i<lights.length&&lights[i].at<=progress+1500;i++){
+                    if(lights[i].kind!=='signal')continue;
+                    if(lights[i].at<=progress+120)near=true;
+                    if(lights[i].at>progress+25)upcoming++;
+                }
+            }
+            prev={at,base,progress,route};
+            const dt=last?(at-last.at)/1000:0,move=last?progress-last.progress:0;
+            const planned=last?last.base-base:0;
+            if(last&&last.route===route&&dt>0&&dt<=4&&move>=-2&&move<=dt*55+8&&planned>=-1&&planned<=15){
+                distance+=Math.max(0,move);
+                history.push({at,road,dt,planned:Math.max(0,planned),distance,wait:near&&speed<5,slow:speed>=5&&speed<20});
+            }
+            while(history.length&&(at-history[0].at>300000||distance-history[0].distance>2300))history.shift();
+            // One light, a parking manoeuvre or one stalled fix cannot propagate
+            // an entire queue down the road. Require separated approaches.
+            let elapsed=0,expected=0,slow=0,wait=0,first=null,lastWait=null,fast=0;
+            let earlier=0,later=0,firstHalf=0,secondHalf=0;
+            for(const h of history){
+                const weight=h.road===road||h.road==='other'||road==='other'?1:.5;
+                elapsed+=h.dt*weight;expected+=h.planned*weight;
+                const loss=(h.dt-h.planned)*weight;
+                if(at-h.at>=120000){earlier+=loss;firstHalf+=h.dt*weight;}
+                else{later+=loss;secondHalf+=h.dt*weight;}
+                if(h.wait){
+                    first??=h.distance;lastWait=h.distance;wait+=h.dt*weight;
+                }
+                if(h.slow)slow+=h.dt*weight;
+                if(at-h.at<=55000)fast+=h.planned-h.dt;
+            }
+            const repeated=wait>=45&&lastWait-first>90;
+            const rolling=slow>=45&&slow+wait>=elapsed*.45;
+            // Average progress across the entire window, including time between
+            // lights. A stop followed by freely moving traffic is not spillback.
+            const travel=distance-(history[0]?.distance??distance);
+            const kph=3.6*travel/Math.max(1,elapsed);
+            const credible=firstHalf>=60&&secondHalf>=60&&earlier>=12&&later>=12&&
+                travel>=150&&expected>=35&&(repeated||rolling);
+            const fade=Math.min(1,Math.max(0,(meters-200)/1000),base/360);
+            const residual=Math.max(0,elapsed-expected-20)/Math.max(90,expected);
+            const spillback=Math.max(0,Math.min(1,(18-kph)/6));
+            const budget=credible?Math.min(210,base*.35,
+                residual*Math.min(base,360)*Math.min(1,elapsed/210)*(rolling?1:Math.min(1,upcoming/3))*
+                spillback*Math.min(1,Math.max(0,(30-fast)/30))):0;
+            // Both models describe the same delay. Never add the estimates.
+            const target=budget>0?Math.max(pace,budget):pace;
+            const value=target>0?target*fade:target;
+            output=meters<=50?0:!last?pace:Math.min(base*.65,Math.max(-base*.22,
+                output+Math.min(3*dt,Math.max(-5*dt,value-output))));
+            return output;
+        }
+        return {observe,reset};
+    }
     function passages(samples,controls){
         const out=[];let start=0,prior=null,waiting=0,queue=0;
         for(const row of samples){
@@ -122,5 +203,5 @@
         }
         return out;
     }
-    return {tracker,passages};
+    return {tracker,passages,corridor};
 });

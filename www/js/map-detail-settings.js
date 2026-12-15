@@ -47,7 +47,8 @@
         key.hidden=!textKey;
         if(root.MapCache.status().offline)parts.push(t('저장 지도 사용 중 · 최신 도로 미확인','Using cached map · roads may have changed'));
         if(next.terrainFailed)parts.push(t('지형 자료 없음 · 평면 지도 유지','Terrain unavailable · flat map retained'));
-        if(next.reduced)parts.push(t('지도 추가 표현 자동 축소','Extra map detail reduced'));
+        if(next.reduced&&!document.body.classList.contains('thermal-reduced')&&!document.body.classList.contains('battery-saver-active'))
+            parts.push(t('지도 추가 표현 자동 축소','Extra map detail reduced'));
         const text=parts[0]||'';if(note.textContent!==text)note.textContent=text;note.hidden=!text;
     }
     root.MapDetailSettings={init,render,refresh,status,get:()=>preferences};

@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isSatelliteViewActive = false;
     let isBatterySaverActive = false;
     let manualBatterySaver = false;
-    let automaticBatterySaver = false;
+    let powerState = null;
     // A manual return to normal wins for this app run, including subsequent
     // device-health polls. A fresh launch can apply automatic protection again.
     let automaticBatterySaverSuppressed = false;
@@ -142,6 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let isPipMode = false;
     const etaLearning = EtaLearning.create(localStorage);
     const recentDelay = EtaProgress.tracker();
+    const corridorDelay = EtaProgress.corridor();
     let liveTimeFactor=1,recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
     let alternativeSplit=null,bubbleTimer;
     function previewAlternative(route,split=null){
@@ -327,6 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let navigationSessionArrived = false;
     let navigationConsecutiveOffRouteCount = 0;
     let offRouteEvidence = {};
+    const arrivalZone=RouteState.arrivalZone();
     let offRouteRecoveryController = null;
     let routingUnavailable = false;
     let lastReliableFixAt = 0;
@@ -561,8 +563,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isLiveNavActive && !navigationSessionArrived) {
             if (navigator.onLine === false) message = RoadPack.graph ? (isKo ? '오프라인 · 저장 지역 안에서 도로 재탐색 가능' : 'Offline · rerouting within saved roads') : isKo ? '오프라인 · 기존 경로 유지, 새 경로 탐색 대기' : 'Offline · keeping existing route; rerouting unavailable';
             else if (routingUnavailable) message = isKo ? '경로 서버 연결 대기 · 기존 경로 유지' : 'Routing service unavailable · keeping existing route';
-            else if (offRouteEvidence.confirmed) message = isKo ? '경로 이탈 · 새 경로 확인 중' : 'Off route · waiting for a verified route';
-            else if (automaticBatterySaver && isBatterySaverActive && !manualBatterySaver) message = isKo ? '기기 상태에 따라 자동 절전 중' : 'Automatic battery saver active';
+            else if (offRouteEvidence.confirmed&&!arrivalZone.holding(Date.now())) message = isKo ? '경로 이탈 · 새 경로 확인 중' : 'Off route · waiting for a verified route';
             if (gpsUnavailable && !isFreeDriveMode && !liveDestinationBackup && !offRouteRecoveryController && !offRouteEvidence.confirmed) {
                 if(routeReference()) retainGuidance();
                 else {
@@ -583,7 +584,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // An online event alone does not prove the routing service recovered.
         if (isLiveNavActive && !navigationSessionArrived && (offRouteEvidence.confirmed || navigationRouteNeedsReliableOrigin) &&
             (navigator.onLine !== false || !!RoadPack.graph) && Date.now() - lastReliableFixAt <= 10000 &&
-            !drivingFixRejected && !pendingRouteRequestKey && Date.now() - lastRerouteTime >= 8000) {
+            !drivingFixRejected && !pendingRouteRequestKey && !arrivalZone.holding(Date.now()) && Date.now() - lastRerouteTime >= 8000) {
             lastRerouteTime = Date.now();
             offRouteEvidence.lastAttempt = lastRerouteTime;
             updateRoute(true, { reason: navigationRouteNeedsReliableOrigin ? 'gps-origin-refinement' : 'connection-recovery' });
@@ -782,6 +783,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function clearActiveNavigationSession() {
+        arrivalZone.reset();
+        corridorDelay.reset();
         JourneyUI.requestState(null);JourneyUI.junction(null,null,false);recentDelay.reset();
         cachedPreview = null; clearCachedPreview();
         try { localStorage.removeItem(ACTIVE_NAVIGATION_SESSION_KEY); } catch (e) {}
@@ -2190,6 +2193,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ? ['',ko?'직전 안내':'Last guidance',turn.name || turn.ref || (ko?'도로 위치 확인 중':'Checking road position')]
             : mode==='pending'
             ? ['fa-arrows-rotate',ko?'경로 재탐색':'Rerouting…',ko?'새 경로 계산 중':'Calculating new route']
+            : mode==='near-end'
+            ? ['fa-location-dot',ko?'목적지 부근':'Near destination',ko?'진입로와 현재 위치 확인 중':'Checking position near the entrance']
             : mode==='offline'
             ? ['fa-plug-circle-xmark',ko?'네트워크 없음':'No network',ko?'연결 시 자동 재탐색':'Will reroute when online']
             : mode==='retry'
@@ -2626,25 +2631,48 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* OLED HEAT & BATTERY SAVER MODE TOGGLE */
-    function applyBatterySaverState() {
-        isBatterySaverActive = manualBatterySaver || (automaticBatterySaver && !automaticBatterySaverSuppressed);
+    function powerMessage(ko){
+        const validation=window.FieldJournal?.status?.();
+        const labels={
+            'thermal-high':['발열 보호 · 2D 절전 중','High heat · 2D battery saver'],
+            thermal:validation?.running&&validation.camera
+                ?['발열 완화 · 지도 간소화, 검증 카메라 일시 중지','Cooling · Map simplified, validation camera paused']
+                :['발열 완화 · 지도 효과 축소','Cooling · Map effects reduced'],
+            system:['시스템 절전 · 2D 지도','System battery saver · 2D map'],
+            battery:['배터리 부족 · 2D 절전 중','Low battery · 2D map']
+        };
+        return labels[powerState?.reason]?.[ko?0:1]||(ko?'일반 모드로 복귀':'Normal mode restored');
+    }
+    function applyBatterySaverState(source='health') {
+        const before=powerState;
+        powerState=NavigationGuidance.powerProfile(runtimeHealth,before?.low,manualBatterySaver,automaticBatterySaverSuppressed);
+        isBatterySaverActive=powerState.mode==='saver';
+        window.FieldJournal?.power?.(runtimeHealth,powerState,source,manualBatterySaver,automaticBatterySaverSuppressed);
+        document.body.classList.toggle('thermal-reduced',powerState.mode==='reduced');
         document.body.classList.toggle('battery-saver-active', isBatterySaverActive);
         const button = document.getElementById('btn-toggle-battery-saver');
         if (button) {
             button.classList.toggle('active', isBatterySaverActive);
             button.setAttribute('aria-pressed', String(isBatterySaverActive));
             const ko = I18n.getLanguage().startsWith('ko');
-            button.title = isBatterySaverActive
+            button.title = powerState.critical ? powerMessage(ko) : isBatterySaverActive
                 ? (ko ? '절전 중 · 눌러 일반 모드로 전환' : 'Battery saver active · Switch to normal mode')
                 : (ko ? '일반 모드 · 눌러 절전 모드로 전환' : 'Normal mode · Switch to battery saver');
         }
+        if(before&&(before.mode!==powerState.mode||before.critical!==powerState.critical)&&
+            isLiveNavActive&&!isPipMode&&source==='health'&&powerState.reason!=='manual')
+            showApiNotice(powerMessage(I18n.getLanguage().startsWith('ko')));
         syncDrivingView();
     }
     function toggleBatterySaverMode() {
+        if(powerState?.critical){
+            window.FieldJournal?.trace('add','power-override-blocked',{reason:'thermal-high'});
+            showApiNotice(powerMessage(I18n.getLanguage().startsWith('ko')));return;
+        }
         manualBatterySaver = !isBatterySaverActive;
         automaticBatterySaverSuppressed = !manualBatterySaver;
         try { localStorage.setItem('solarless_battery_saver', String(manualBatterySaver)); } catch (e) {}
-        applyBatterySaverState();
+        applyBatterySaverState('button');
     }
     async function refreshRuntimeHealth(force = false) {
         if (runtimeHealthDisposed) return;
@@ -2668,7 +2696,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 DriveArchive.record('performance-sample',{...health,...drivingView?.metrics(),version:BuildInfo.versionName,
                     visible:!document.hidden,pip:isPipMode,live:isLiveNavActive,saver:isBatterySaverActive,map3d:!!drivingView?.active()});
             }
-            automaticBatterySaver = NavigationGuidance.shouldConserve(runtimeHealth, automaticBatterySaver);
             applyBatterySaverState();
         } catch (e) { /* Older bridge versions do not expose device health. */ }
         finally {
@@ -4759,10 +4786,13 @@ document.addEventListener('DOMContentLoaded', () => {
             estimate.range=estimate.remainingRange(snap?.progressMeters||0,Number(remainingSec));
             if(!estimate.range)estimate.applied=false;
         }
-        const delay=recentDelay.observe(selectedRouteObj?.analyzed?.coordinates,Date.now(),Number(remainingSec)*estimate.factor,remainingMeters,
-            isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&Date.now()-snap.timestamp<=10000&&!estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0),roadCue?.distance<55,{
-                progress:snap?.progressMeters,accuracy:lastProcessedNavigationAccuracy,speed:lastNavigationSpeedKmh,
-                controls:selectedRouteObj&&isLiveNavActive&&!isFreeDriveMode?RoadControls.onRoute(selectedRouteObj):null});
+        const at=Date.now(),route=selectedRouteObj?.analyzed?.coordinates,base=Number(remainingSec)*estimate.factor;
+        const eligible=isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&snap?.isSnapped&&at-snap.timestamp<=10000&&
+            !estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0);
+        const context={progress:snap?.progressMeters,accuracy:lastProcessedNavigationAccuracy,speed:lastNavigationSpeedKmh,
+            controls:selectedRouteObj&&isLiveNavActive&&!isFreeDriveMode?RoadControls.onRoute(selectedRouteObj):null};
+        const pace=recentDelay.observe(route,at,base,remainingMeters,eligible,roadCue?.distance<55,context);
+        const delay=corridorDelay.observe({...context,route,at,base,meters:remainingMeters,pace,eligible,steps:selectedRouteObj?.routeSteps});
         recentDelaySeconds=delay;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
@@ -4778,7 +4808,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const itinerary=remainingItinerary&&JSON.stringify(TripTools.get())===remainingItinerary.plan?remainingItinerary:null;
         const extra=itinerary?.extra||0;
         if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
-        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay);
+        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible);
         if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
         if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
         const tripMeters=remainingMeters+(itinerary?.meters||0);
@@ -4981,6 +5011,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const routeStartedAt = Date.now();
         const rerouteRecordId = `${routeStartedAt}-${requestGeneration}`;
         let rerouteRecorded = false;
+        let cancelRerouteVoice;
+        if(isMidDrive&&rerouteReason==='off-route'&&!arrivalZone.near(routeStartedAt)){
+            cancelRerouteVoice=RouteState.deferRerouteVoice(requestController.signal,()=>{
+                if(offRouteRecoveryController!==requestController||!isLiveNavActive||isFreeDriveMode||
+                    navigationSessionArrived||liveDestinationBackup||!offRouteEvidence.confirmed)return;
+                TTSVoice.speak(I18n.getLanguage().startsWith('ko')?'새 경로를 찾고 있습니다.':'Rerouting.',true,null,2);
+                FieldJournal.trace('add','reroute-voice',{request:rerouteRecordId});
+            });
+        }
         if (isMidDrive) {
             FieldJournal.trace('add','reroute-start',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
             DriveArchive.record('reroute-start', {id:rerouteRecordId,reason:rerouteReason});
@@ -5123,6 +5162,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             // verified OSRM result. This is the point where it
                             // is safe to remove the old remaining polyline.
                             liveRerouteCommitted = true;
+                            cancelRerouteVoice?.();
+                            if(recovering)arrivalZone.ready(Date.now());
                             if(offRouteRecoveryController===requestController)offRouteRecoveryController=null;
                             startRouteEta(selectedRouteObj);
                             FieldJournal.trace('add','reroute-ready',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt,path:FieldJournal.trace('path',selectedRouteObj),recovery:routeData.recovery?.reason});
@@ -5130,6 +5171,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             JourneyUI.requestState('ready',routeData.recovery?.reason);
                             rerouteRecorded = true;
                             if (rerouteReason === 'destination-change') {
+                                arrivalZone.reset();
+                                corridorDelay.reset();
                                 const leavingFreeDrive = isFreeDriveMode;
                                 if (!leavingFreeDrive) DriveArchive.record('trip-redirect', {id:navigationSessionStartedAt});
                                 if (liveDestinationWatchdog !== null) {
@@ -5240,6 +5283,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.DebugLogger) window.DebugLogger.log('route-enrichment-failure', { message: String(e && e.message || e), keptPreviousRoute: hadPreviousRoute });
             return;
         } finally {
+            cancelRerouteVoice?.();
             routeOptions.legSignal?.removeEventListener('abort',cancelLeg);
             if(offRouteRecoveryController===requestController) {
                 offRouteRecoveryController=null;
@@ -6681,6 +6725,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function beginTripTiming(navStartTime) {
+        arrivalZone.reset();
+        corridorDelay.reset();
         FieldJournal.begin(isFreeDriveMode?null:selectedRouteObj,isFreeDriveMode?'free':currentMode);
         if(!isFreeDriveMode&&flatRouteFrame)traceFlatMap();
         if(!isFreeDriveMode)FieldJournal.trace('candidates',routeData,currentMode,routeBudget,selectedRouteObj,'departure',validationQuote);
@@ -7189,6 +7235,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const remaining = navigationSnap && Number.isFinite(navigationSnap.remainingMeters)
                     ? navigationSnap.remainingMeters : (routeCoords && navigationSnap
                         ? ShadowRouter.calculateRemainingRouteDistance(lat, lng, routeCoords, navigationSnap.segmentIndex) : Infinity);
+                arrivalZone.observe(Date.now(),distToDest,remaining,incomingAccuracy,rawSpeedKmh,navigationSnap?.isSnapped);
                 if (navigationSnap && navigationSnap.isSnapped && RouteState.canConfirmArrival(distToDest, remaining, incomingAccuracy, rawSpeedKmh)) {
                     updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, { snapToRoute: false, sampleTimestampMs: timestamp });
                     handleDestinationArrival(navigationSessionStartedAt, navigationSessionStartDistanceMeters);
@@ -7224,8 +7271,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     uncertain: holding,
                     // A verified route can still have optional analysis in flight.
                     // Only an uncommitted replacement must block a new recovery.
-                    online: navigator.onLine !== false || !!RoadPack.graph, pending: !!pendingRouteRequestKey
+                    online: navigator.onLine !== false || !!RoadPack.graph, pending: !!pendingRouteRequestKey||arrivalZone.holding(now)
                 });
+                if(arrivalZone.near(now))FieldJournal.trace('change','arrival-zone',{
+                    holding:arrivalZone.holding(now)&&!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 FieldJournal.trace('change','route-match',{confirmed:!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 if (offRouteEvidence.confirmed) navigationRouteProgress.reference=null;
                 if (offRouteEvidence.shouldReroute) {
@@ -7233,15 +7282,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     navigationConsecutiveOffRouteCount = 0;
                     TTSVoice.pauseGuidance();
                     JourneyUI.junction(null,null,false);
-                    TTSVoice.speak(I18n.getLanguage().startsWith('ko')
-                        ? '경로를 벗어났습니다. 새 경로를 찾는 중입니다.'
-                        : 'Off route. Finding a new route.', true, null, 3);
                     updateRoute(true, { reason: 'off-route' });
                 }
                 if (offRouteEvidence.confirmed) {
                     if(!offRouteEvidence.shouldReroute)TTSVoice.pauseGuidance();
                     updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, { snapToRoute: false, sampleTimestampMs: timestamp });
-                    if(!pendingRouteRequestKey) showGuidanceHold(navigator.onLine===false?'offline':'retry');
+                    if(!pendingRouteRequestKey) showGuidanceHold(navigator.onLine===false?'offline':arrivalZone.holding(now)?'near-end':'retry');
                     return true;
                 }
             }
@@ -7263,7 +7309,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if(FieldJournal.running())FieldJournal.shown(timestamp,liveGlareAssessment);
             const nextManeuver = findNextManeuver(lat, lng);
             updateTurnBannerText(nextManeuver, glareRisk);
-            TTSVoice.announceTurnManeuver(nextManeuver, nextManeuver?.distanceFromCar, lastNavigationSpeedKmh);
+            TTSVoice.announceTurnManeuver(nextManeuver, nextManeuver?.distanceFromCar, lastNavigationSpeedKmh,
+                false,arrivalZone.near(Date.now()));
             announceControl(nextManeuver,rawSpeedKmh,glareRisk);
             if(glareRisk>0.45)TTSVoice.announceProactiveGlareWarning(currentHeading,glareRisk);else TTSVoice.observeGlareRecovery(glareRisk);
             // Do not let the generic "continue straight" hazard message

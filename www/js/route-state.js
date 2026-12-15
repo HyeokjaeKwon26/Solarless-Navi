@@ -556,6 +556,38 @@
             confirmed, shouldReroute };
     }
 
+    // A fast pass by the road endpoint is not a confirmed arrival. Allow the
+    // first recovery immediately. Only debounce subsequent uncertain requests.
+    function arrivalZone(){
+        let until=0,recovered=false,waitingSince=null,holdUntil=0;
+        function reset(){until=holdUntil=0;waitingSince=null;recovered=false;}
+        function observe(now,distance,remaining,accuracy,speed,snapped){
+            if(now>=until||distance>250)reset();
+            if(snapped&&accuracy>0&&accuracy<=12&&distance<=25&&remaining<=55&&speed>=20){
+                until=now+120000;
+            }
+            if(!recovered||now>=until||!(accuracy>0)||accuracy<=15&&speed>=7){
+                waitingSince=null;holdUntil=0;return false;
+            }
+            waitingSince??=now;
+            holdUntil=Math.min(until,waitingSince+12000);
+            return now<holdUntil;
+        }
+        function ready(now){if(now<until){recovered=true;waitingSince=null;holdUntil=0;}}
+        return {reset,observe,ready,holding:now=>now<holdUntil,near:now=>now<until};
+    }
+    const rerouteVoiceDelayMs=1000;
+    function deferRerouteVoice(signal,notify){
+        let pending=true;
+        function cancel(){pending=false;clearTimeout(timer);signal.removeEventListener('abort',cancel);}
+        const timer=setTimeout(()=>{
+            if(!pending||signal.aborted)return;
+            cancel();notify();
+        },rerouteVoiceDelayMs);
+        signal.addEventListener('abort',cancel,{once:true});
+        if(signal.aborted)cancel();
+        return cancel;
+    }
     function canConfirmArrival(distanceMeters, remainingMeters, accuracy, speedKmh) {
         // Passing the destination on a nearby/parallel road must not finish a trip.
         return [distanceMeters, remainingMeters, accuracy, speedKmh].every(Number.isFinite) &&
@@ -584,6 +616,7 @@
 
     return {
         evaluateOffRoute,
+        arrivalZone, deferRerouteVoice, rerouteVoiceDelayMs,
         canConfirmArrival,
         maneuverLaneGuidance, observeFork,
         createRouteRequestKey,

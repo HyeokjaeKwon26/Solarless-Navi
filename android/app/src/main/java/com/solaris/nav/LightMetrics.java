@@ -33,6 +33,6 @@ final class LightMetrics {
     }
 
     static boolean allowCamera(int capacity, boolean charging, boolean powerSave, int thermal) {
-        return !powerSave && thermal < 3 && (charging || capacity < 0 || capacity > 15);
+        return !powerSave && thermal < 2 && (charging || capacity < 0 || capacity > 15);
     }
 }

@@ -17,6 +17,20 @@
     function trace(method,...args){
         try{return active?.trace?.[method](...args);}catch{if(active)active.traceErrors=(active.traceErrors||0)+1;}
     }
+    // Only a small allow-list of power data, never the whole device-health response.
+    let powerSnapshot;
+    function power(h,profile,source,manual,suppressed){
+        const before=powerSnapshot;
+        powerSnapshot={mode:profile.mode,trigger:profile.trigger,reason:profile.reason,manual,suppressed,
+            percent:E.n(h?.batteryPercent,1),charging:h?.charging??null,plugged:h?.externalPowerConnected??null,
+            thermal:E.n(h?.thermalStatus,0),temperatureC:E.n(h?.batteryTemperatureC,1),system:h?.powerSaveMode??null};
+        if(!active)return;
+        const changed=!before||['mode','reason','trigger','thermal','charging','plugged','system'].some(k=>before[k]!==powerSnapshot[k]);
+        if(changed||source==='button'||Date.now()-active.powerAt>=60000){
+            trace('add','power',{...powerSnapshot,source,previous:before?.mode??null});
+            active.powerAt=Date.now();
+        }
+    }
     function observe(s){
         if(!s.trace)return;
         const el=document.getElementById('mobile-turn-banner');
@@ -137,18 +151,24 @@
             s.last=route;trace('select',route,mode,s.index);return;
         }
         s.last=route;
-        s.index=-1;s.cells=null;
-        if(!route||s.plans.length>=64){trace('select',route,mode,-1);return;}
-        const plan=E.plan(route,Date.now(),mode,s.remaining);
+        s.index=-1;s.cells=null;s.forecast=null;
+        if(!route){trace('select',route,mode,-1);return;}
+        const plan=E.plan(route,Date.now(),mode,maxPlans);
         if(!plan){trace('select',route,mode,-1);return;}
+        // The live snapshot has its own lifetime. An exhausted archive budget
+        // must never disable new point comparisons, even after the 64th change.
         s.cells=E.freezeCells(route.analyzed.segments,plan.segments.length);
-        s.remaining-=plan.segments.length;
-        s.index=s.plans.push(plan)-1;
+        s.forecast=plan.segments;
+        const saved=E.storePlan(s.plans,plan,s.remaining);
+        s.remaining-=saved.cost;
+        s.index=saved.index;
+        if(saved.index<0||saved.partial)trace('add','plan-limit',{plan:saved.index,remaining:s.remaining});
         trace('select',route,mode,s.index);
-        s.changed=true;
+        if(s.index>=0)s.changed=true;
     }
     async function read(){
-        try{return await plugin()?.read({active:true,impulses:!document.body.classList.contains('battery-saver-active'),camera:camera&&!document.body.classList.contains('battery-saver-active')});}catch{return null;}
+        try{return await plugin()?.read({active:true,impulses:!document.body.classList.contains('battery-saver-active'),
+            camera:camera&&!document.body.classList.contains('battery-saver-active')&&powerSnapshot?.mode!=='reduced'});}catch{return null;}
     }
     function begin(route,mode){
         if(!enabled)return;
@@ -157,6 +177,8 @@
             const id=Date.now();
             const s=active={id,trace:root.GuidanceTrace?.create(),chunk:0,plans:[],remaining:maxPlans,index:-1,buffer:[],count:0,
                 requestedCamera:camera,vehicle:root.DriverProfile.get(),changed:true,marks:[]};
+            s.powerAt=id;
+            if(powerSnapshot)trace('add','power',{...powerSnapshot,source:'start',previous:null});
             setRoute(route,mode);
             observe(s);
             checkpoint(s);
@@ -251,10 +273,11 @@
                 visual:!!root.AlertSettings?.allows('glare','visual'),voiceEnabled:!!root.AlertSettings?.allows('glare','voice')};
         }
     }
-    function etaUpdate(route,base,hud,delta){
+    function etaUpdate(route,base,hud,delta,pace,meters,eligible){
         const s=active,r=s?.previous;
         if(r?.valid&&s.last===route&&r.route===s.index&&Number.isFinite(hud)&&Date.now()-r.at<=4000)
-            r.eta={baseSec:Math.round(base),hudSec:Math.round(hud),paceSec:Math.round(delta)};
+            r.eta={baseSec:Math.round(base),hudSec:Math.round(hud),paceSec:Math.round(delta),
+                localPaceSec:E.n(pace,1),remainingM:E.n(meters,1),paceEligible:!!eligible};
     }
     function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy}){
         const s=active;
@@ -264,7 +287,7 @@
             setRoute(route,mode);
             const valid=!blocked&&(!route||!!snap?.isSnapped)&&Number.isFinite(accuracy)&&accuracy>0&&accuracy<=35&&Math.abs(Date.now()-at)<4000;
             const index=valid&&route?E.lookup(route.analyzed?.segments,snap.segmentIndex):null;
-            const planned=s.plans[s.index]?.segments[index]||null;
+            const planned=s.forecast?.[index]||null;
             const row={id:s.id,seq:s.count++,at,resumed:s.resumed||undefined,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
                 accuracy:E.n(accuracy,1),heading:E.n(heading,1),valid,reason:blocked?'held':snap?.reason||null,
                 screen:s.trace?.sample(),route:s.index,segment:index,geometryIndex:valid&&route?snap.segmentIndex:null,
@@ -286,12 +309,15 @@
                                 groundSource:'world-context',gradeQuality:'diagnostic'});
                         }catch{/* optional coverage only */}
                     }
-                    if(route && s.cells?.[index] && row.live){
-                        row.matched=E.matchPoint(s.cells[index],snap.t,row.live,root);
-                    }
-                    if(route)row.street=String(root.NavigationGuidance.roadAt(route,snap)?.name||'').slice(0,100);
                 }
             }catch{row.reason='prediction-unavailable';}
+            if(valid&&route){
+                try{
+                    if(s.cells?.[index]&&row.live)row.matched=E.matchPoint(s.cells[index],snap.t,row.live,root);
+                    if(!row.matched)row.comparisonGap=!planned?'missing-plan':!row.live?'missing-live':'missing-input';
+                }catch{row.comparisonGap='comparison-failed';}
+                try{row.street=String(root.NavigationGuidance.roadAt(route,snap)?.name||'').slice(0,100);}catch{}
+            }
             s.resumed=false;
             s.buffer.push(row);
             const previous=s.previous;
@@ -373,7 +399,7 @@
     document.addEventListener('visibilitychange',pause);
     root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
-    root.FieldJournal={trace,select(route,mode){try{setRoute(route,mode);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
+    root.FieldJournal={trace,power,select(route,mode){try{setRoute(route,mode);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         label:async(row,value,method)=>{

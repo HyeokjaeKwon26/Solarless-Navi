@@ -125,12 +125,14 @@ test('session restore rejects future, expired, coerced and out-of-range coordina
 test('automatic saver uses thermal state and battery hysteresis without treating missing data as zero', () => {
     assert.equal(guidance.shouldConserve({}), false);
     assert.equal(guidance.shouldConserve({ batteryPercent: null }), false);
-    assert.equal(guidance.shouldConserve({ thermalStatus: 2 }), true);
+    assert.equal(guidance.shouldConserve({ thermalStatus: 2 }), false);
+    assert.equal(guidance.powerProfile({thermalStatus:2}).mode,'reduced');
     assert.equal(guidance.shouldConserve({ powerSaveMode: true }), true);
     assert.equal(guidance.shouldConserve({ batteryPercent: 14, charging: false }), true);
     assert.equal(guidance.shouldConserve({ batteryPercent: 14, charging: true }), false);
     assert.equal(guidance.shouldConserve({ batteryPercent: 14, charging: false, externalPowerConnected: true }), false);
-    assert.equal(guidance.shouldConserve({ batteryPercent: 14, externalPowerConnected: true, thermalStatus: 2 }), true);
+    assert.equal(guidance.shouldConserve({ batteryPercent: 14, externalPowerConnected: true, thermalStatus: 2 }), false);
+    assert.equal(guidance.shouldConserve({ batteryPercent: 14, externalPowerConnected: true, thermalStatus: 3 }), true);
     assert.equal(guidance.shouldConserve({ batteryPercent: 18 }, true), true);
     assert.equal(guidance.shouldConserve({ batteryPercent: 18 }, false), false);
     assert.equal(guidance.shouldConserve({ batteryPercent: 21 }, true), false);

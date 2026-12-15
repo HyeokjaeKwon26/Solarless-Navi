@@ -2164,6 +2164,39 @@ async function batteryFixture(page, health) {
     return state;
 }
 
+test('charging heat tiers preserve the map at moderate heat and record cause and recovery in validation',async({page})=>{
+    const state=await batteryFixture(page,{thermalStatus:1,batteryPercent:82,externalPowerConnected:true,charging:true,powerSaveMode:false});
+    await page.evaluate(async()=>{
+        window.cameraReads=[];
+        window.Capacitor.Plugins.FieldValidation={enableRear:async()=>({granted:true}),
+            read:async o=>{cameraReads.push(o.camera);return {cameraState:o.camera?'active':'off'};},stop:async()=>{}};
+        FieldJournal.setEnabled(true);await FieldJournal.setCamera(true);
+    });
+    await page.locator('#btn-start-free-drive').click();
+    await expect.poll(()=>page.evaluate(()=>FieldJournal.running())).toBe(true);
+    const button=page.locator('#btn-toggle-battery-saver');
+    const emit=async thermalStatus=>page.evaluate(thermalStatus=>healthTest.emit({thermalStatus}),thermalStatus);
+    await emit(2);
+    await expect(page.locator('body')).toHaveClass(/thermal-reduced/);
+    await expect(button).toHaveAttribute('aria-pressed','false');
+    await page.evaluate(()=>FieldJournal.sample({at:Date.now()+1100,lat:42,lng:-71,accuracy:4,heading:90,speed:24}));
+    await expect.poll(()=>page.evaluate(()=>cameraReads.at(-1))).toBe(false);
+    await emit(3);
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await emit(1);
+    await expect(button).toHaveAttribute('aria-pressed','false');
+    const log=await page.evaluate(async()=>{
+        const id=FieldJournal.status().started;
+        FieldJournal.finish('stopped');
+        return (await FieldJournal.load(id)).trip.guidance.events.filter(e=>e.kind==='power');
+    });
+    expect(log.some(e=>e.reason==='thermal'&&e.mode==='reduced'&&e.plugged&&e.percent===82)).toBeTruthy();
+    expect(log.some(e=>e.reason==='thermal-high'&&e.mode==='saver')).toBeTruthy();
+    expect(log.at(-1).mode).toBe('normal');
+    expect(state.errors).toEqual([]);
+});
 test('automatic saver can be turned off and later health checks respect normal mode', async ({ page }) => {
     const state = await batteryFixture(page, { batteryPercent: 10, charging: false, powerSaveMode: true, thermalStatus: 2 });
     await expect(page.locator('body')).toHaveClass(/battery-saver-active/);
@@ -4740,6 +4773,44 @@ test('field validation stays dormant by default, tolerates denied camera and pau
     expect(await page.evaluate(()=>[senseCalls,FieldJournal.status().count])).toEqual([1,0]);
     await page.evaluate(()=>{FieldJournal.setEnabled(false);});
     expect(await page.evaluate(()=>FieldJournal.running())).toBe(false);
+    expect(state.errors).toEqual([]);
+});
+test('field validation keeps a fresh forecast after the history limit and does not repurpose old samples',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.goto('./');
+    const outcome=await page.evaluate(async()=>{
+        FieldJournal.setEnabled(true);
+        const start=Date.now(), path=[[-71,42],[-71.001,42]];
+        const make=(index,sec)=>{
+            const line=path.map(([x,y])=>[x,y+index/1000]);
+            const a=ShadowRouter.analyzeRouteSegments(line,new Date(start),sec);
+            const base={...a.segments[0],roadPitch:null,lightSpan:null};
+            a.segments=Array.from({length:501},(_,i)=>({...base,geometryIndex:i}));
+            return {durationSec:sec,analyzed:a};
+        };
+        const first=make(0,30);
+        FieldJournal.begin(first,'glare');
+        const id=FieldJournal.status().started;
+        const sample=(route,n)=>FieldJournal.sample({at:start+n*1000,lat:42,lng:-71,accuracy:5,speed:15,heading:270,
+            route,snap:{isSnapped:true,segmentIndex:0,t:.5,progressMeters:5,distMeters:1},mode:'glare'});
+        sample(first,0);
+        sample(make(0,60),1);
+        for(let i=1;i<=25;i++)FieldJournal.select(make(i,30),'glare');
+        sample(make(26,60),2);
+        for(let i=27;i<=65;i++)FieldJournal.select(make(i,30),'glare');
+        sample(make(66,40),3);
+        FieldJournal.finish('stopped');
+        const {rows,trip}=await FieldJournal.load(id);
+        return {matched:rows.map(x=>!!x.matched),snapshots:trip.routes.length,
+            cost:trip.routes.reduce((a,p)=>a+p.segments.length,0),ref:trip.routes[1].geometryFrom,
+            times:rows.map(x=>x.planned?.passAt),last:rows.at(-1).route};
+    });
+    expect(outcome.matched).toEqual([true,true,true,true]);
+    expect(outcome.cost).toBe(12000);
+    expect(outcome.snapshots).toBe(64);
+    expect(outcome.ref).toBe(0);
+    expect(outcome.times[0]).not.toBe(outcome.times[1]);
+    expect(outcome.last).toBe(-1);
     expect(state.errors).toEqual([]);
 });
 async function seedFieldTrial(page) {

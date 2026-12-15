@@ -29,6 +29,8 @@ public class LightMetricsTest {
         assertTrue(LightMetrics.allowCamera(15,true,false,0));
         assertFalse(LightMetrics.allowCamera(70,true,true,0));
         assertFalse(LightMetrics.allowCamera(70,true,false,3));
+        assertFalse(LightMetrics.allowCamera(82,true,false,2));
+        assertTrue(LightMetrics.allowCamera(82,true,false,1));
         assertTrue(LightMetrics.allowCamera(70,false,false,0));
     }
 }

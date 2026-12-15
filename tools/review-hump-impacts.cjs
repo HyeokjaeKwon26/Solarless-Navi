@@ -1,11 +1,13 @@
 // Offline review only. No network, no automatic edits to public maps.
 const fs=require('node:fs'),zip=require('fflate');
+const {impulsePassages}=require('../js/field-evidence');
 const validFix=p=>p?.valid&&!p.resumed&&p.accuracy>0&&p.accuracy<=12&&Number.isFinite(p.at)&&
     Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<90&&Math.abs(p.lng)<180;
 const gap=(a,b)=>111195*Math.hypot(a.lat-b.lat,(a.lng-b.lng)*Math.cos(a.lat*Math.PI/180));
 function events({session,samples}){
     if(session.type!=='solarless-validation'||!session.precise||!Number.isSafeInteger(session.started))return [];
-    const seen=new Set(),out=[];
+    const seen=new Set(),pass=new Map(),strongest=new Map();
+    for(const group of impulsePassages(samples))for(const index of group.indices)pass.set(index,group);
     for(const [i,s] of samples.entries()){
         const h=s.impulseCandidate;
         if(!validFix(s)||!h||seen.has(h.at)||!Number.isFinite(h.at)||Math.abs(s.at-h.at)>1500||
@@ -17,10 +19,12 @@ function events({session,samples}){
         const t=(h.at-a.at)/(b.at-a.at);
         const heading=Number.isFinite(s.heading)&&s.heading>=0&&s.heading<360?s.heading:
             Math.atan2((b.lng-a.lng)*Math.cos(a.lat*Math.PI/180),b.lat-a.lat)*180/Math.PI;
-        out.push({drive:session.started,lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t,heading,area:s.humpArea});
+        const group=pass.get(i);
+        if(!strongest.has(group)||strongest.get(group).peak<h.peakMS2)
+            strongest.set(group,{peak:h.peakMS2,hit:{drive:session.started,lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t,heading,area:s.humpArea}});
         seen.add(h.at);
     }
-    return out;
+    return [...strongest.values()].map(entry=>entry.hit);
 }
 function review(drives){
     const groups=[],used=new Set();
@@ -57,6 +61,7 @@ if(require.main===module){
     const drives=args.map(read),{candidates,repeated}=review(drives);
     console.log({drives:drives.length,precise:drives.filter(d=>d.session.precise).length,
         impulses:drives.reduce((n,d)=>n+d.samples.filter(s=>s.impulseCandidate).length,0),
+        passages:drives.reduce((n,d)=>n+impulsePassages(d.samples).length,0),
         candidates,repeated:repeated.length,knownAreas:repeated.filter(p=>p.area).length});
     if(out)fs.writeFileSync(out,JSON.stringify(repeated,null,2),{flag:'wx',mode:0o600});
 }

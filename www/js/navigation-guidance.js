@@ -276,12 +276,19 @@
             Number.isFinite(saved.end.lat) && Number.isFinite(saved.end.lng) && Math.abs(saved.end.lat) <= 90 && Math.abs(saved.end.lng) <= 180 &&
             Number.isFinite(saved.savedAt) && now >= saved.savedAt && now - saved.savedAt <= ttl);
     }
-    function shouldConserve(health, previous = false) {
-        if (!health) return false;
-        return health.powerSaveMode === true || Number(health.thermalStatus) >= 2 ||
-            (Number.isFinite(health.batteryPercent) && health.batteryPercent >= 0 && !health.charging &&
-                health.externalPowerConnected !== true && health.batteryPercent <= (previous ? 20 : 15));
+    // Keep the battery hysteresis separate from thermal and OS power changes.
+    function powerProfile(health, previousLow=false, manual=false, suppressed=false) {
+        const h=health||{}, thermal=Number(h.thermalStatus)||0;
+        const low=Number.isFinite(h.batteryPercent)&&h.batteryPercent>=0&&!h.charging&&
+            !h.externalPowerConnected&&h.batteryPercent<=(previousLow?20:15);
+        const critical=thermal>=3;
+        const trigger=critical?'thermal-high':h.powerSaveMode?'system':low?'battery':thermal>=2?'thermal':'normal';
+        const full=critical||manual||(!suppressed&&(low||h.powerSaveMode===true));
+        const mode=full?'saver':thermal>=2?'reduced':'normal';
+        return {mode,low,critical,trigger,reason:critical?trigger:manual?'manual':
+            mode==='reduced'?'thermal':full?trigger:suppressed?'override':'normal'};
     }
+    function shouldConserve(health,previous=false){return powerProfile(health,previous).mode==='saver';}
     // Only road-name fields are expanded: St. Louis and Dr. King must remain names.
     function spokenRoad(value) {
         const suffixes = { st: 'Street', rd: 'Road', av: 'Avenue', ave: 'Avenue', blvd: 'Boulevard', dr: 'Drive', ln: 'Lane', ct: 'Court', pkwy: 'Parkway', hwy: 'Highway' };
@@ -375,5 +382,5 @@
         }
         return text;
     }
-    return { SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, clockwise, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
+    return { SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, clockwise, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, powerProfile, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
 });

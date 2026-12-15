@@ -47,6 +47,13 @@ function decode(data){
             throw Error('Invalid live mark');
     }
     if(!session.precise&&routes.some(p=>'coordinates' in p))throw Error('Unexpected geometry');
+    for(const [i,plan] of routes.entries()){
+        const ref=plan.geometryFrom;
+        if(ref===undefined)continue;
+        if(!Number.isInteger(ref)||ref<0||ref>=i||routes[ref].geometryFrom!==undefined||'coordinates' in plan)
+            throw Error('Invalid geometry reference');
+        if(session.precise)plan.coordinates=routes[ref].coordinates;
+    }
     if(session.guidance){
         const {version,events}=session.guidance;
         if(version!==1||!Array.isArray(events)||events.length>10000||
@@ -92,8 +99,9 @@ function analyze(trip){
         if(previous && previous.route===r.route&&r.at-previous.at<=4000&&
             [0,1].includes(b?.occlusion)&&[0,1].includes(previous.live?.occlusion)&&b.occlusion!==previous.live.occlusion)
             changes.push({row:r,direction:b.occlusion?'darker':'brighter'});
-        if(['darker','brighter'].includes(r.signal))events.push(r);
-        if(r.signal==='bright-center'&&b?.occlusion===1)notes.push('bright-center-in-predicted-shade');
+        const night=Number.isFinite(b?.sunAltitude)&&b.sunAltitude<=0;
+        if(!night&&['darker','brighter'].includes(r.signal))events.push(r);
+        if(!night&&r.signal==='bright-center'&&b?.occlusion===1)notes.push('bright-center-in-predicted-shade');
         if(notes.length)candidates.push({seq:r.seq,at:r.at,route:r.route,segment:r.segment,notes,
             predicted:a?.risk,atPassage:b?.risk,observed:r.glare??null,
             timingSec:Number.isFinite(a?.passAt)?Math.round((r.at-a.passAt)/1000):null});

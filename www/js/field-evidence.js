@@ -45,6 +45,25 @@
             coordinates:(a.coordinates||[]).slice(0,count?points:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
             truncated:a.segments.length>count||(a.coordinates?.length||0)>points};
     }
+    // For successive analyses of the same geometry, retain distinct clocks,
+    // controls and point-level forecasts. Never borrow another revision's risk.
+    function storePlan(plans,p,remaining){
+        if(plans.length>=64)return {index:-1,cost:0,partial:true};
+        const {coordinates,segments,...meta}=p;
+        const same=!p.truncated&&coordinates.length>1?plans.findIndex(q=>!q.truncated&&
+            q.coordinates?.length===coordinates.length&&coordinates.every(([x,y],i)=>
+                q.coordinates[i][0]===x&&q.coordinates[i][1]===y)):-1;
+        if(same>=0){
+            const revision={...meta,geometryFrom:same,sampledForecast:true,segments:[]};
+            return {index:plans.push(revision)-1,cost:0,partial:false};
+        }
+        const cost=Math.min(remaining,segments.length);
+        const partial=cost<segments.length||p.truncated;
+        const item=cost===segments.length?p:{...meta,segments:segments.slice(0,cost),
+            coordinates:coordinates.slice(0,cost?Math.min(cost+1024,(segments[cost-1]?.geometryIndex??cost-1)+2):0),
+            sampledForecast:true,truncated:true};
+        return {index:plans.push(item)-1,cost,partial};
+    }
     // The route card uses an edge midpoint. Keep this separate from the point-specific
     // reconstruction. The snapshot lives only for the active plan, never in the exported ZIP.
     function freezeCells(segments,count){
@@ -70,7 +89,8 @@
         const sun=api.SunCalc.getPosition(new Date(passAt),cell.p1[0],cell.p1[1],cell.atmosphere);
         const now={altitude:live.sunAltitude,azimuth:live.sunAzimuth};
         const glare=cell.lightSpan ? api.RoadLight.glare : api.SolarPhysics.drivingGlare;
-        const score=(position,dni,shade,pitch)=>glare(cell.heading,position,{dni},shade,pitch);
+        const score=(position,dni,shade,pitch)=>glare(cell.heading,position,{dni},shade,
+            cell.lightSpan?pitch:{pitchDeg:pitch??0});
         const shade=n(part.occlusionRatio),pitch=n(part.roadPitch);
         const projected=score(sun,cell.dni,shade,pitch);
         const clock=score(now,cell.dni,shade,pitch);
@@ -110,7 +130,10 @@
         if(!row.valid)return 'unknown';
         const {image,light,imageFresh,lightFresh}=row.sensor;
         const earlier=previous?.sensor;
-        if(lightFresh && earlier?.lightFresh && previous.valid && !row.resumed && row.route===previous.route && row.at-previous.at<=4000 &&
+        const night=r=>Number.isFinite(r?.live?.sunAltitude)&&r.live.sunAltitude<=0;
+        if(night(row))return imageFresh&&image.centerBright>=.08&&image.brightFraction<.92
+            ?'night-bright-center':lightFresh||imageFresh?'night-observed':'unknown';
+        if(lightFresh && earlier?.lightFresh && previous.valid && !night(previous) && !row.resumed && row.route===previous.route && row.at-previous.at<=4000 &&
            row.at>previous.at && light.at>earlier.light.at && light.at-earlier.light.at<=4000 && Number.isFinite(light.lux) && light.lux>=0 &&
            Number.isFinite(earlier.light.lux) && earlier.light.lux>=0 && Math.max(light.lux,earlier.light.lux)>=200){
             const ratio=(light.lux+1)/(earlier.light.lux+1);
@@ -142,6 +165,27 @@
         if(progress!==null)for(const h of controls||[])if(h.kind==='bump'&&Number.isFinite(h.at))gap=Math.min(gap,Math.abs(h.at-progress));
         return {at:pulse.at,peakMS2:n(pulse.peak,2),mappedWithin20m:progress==null?null:gap<=20};
     }
+    // Link only a short burst, anchored at its first peak so adjacent humps
+    // cannot merge through a chain of intermediate measurements.
+    function impulsePassages(rows){
+        const groups=[];
+        for(const [index,row] of rows.entries()){
+            const h=row.impulseCandidate;
+            if(!h||!Number.isFinite(h.at))continue;
+            const last=groups.at(-1),dt=last?(h.at-last.at)/1000:Infinity;
+            const gap=last&&Number.isFinite(row.progress)&&Number.isFinite(last.start)?
+                Math.abs(row.progress-last.start):Infinity;
+            const merge=last&&!row.resumed&&row.route===last.route&&h.mappedWithin20m===last.mapped&&
+                dt>=0&&dt<=2.5&&gap<=Math.min(16,5+dt*row.speed/3.6)&&
+                (!Number.isFinite(row.heading)||!Number.isFinite(last.heading)||Math.abs((row.heading-last.heading+540)%360-180)<35);
+            if(merge){
+                last.indices.push(index);
+                last.peak=Math.max(last.peak,h.peakMS2);
+            }else groups.push({at:h.at,route:row.route,start:row.progress,heading:row.heading,mapped:h.mappedWithin20m,
+                peak:h.peakMS2,indices:[index]});
+        }
+        return groups;
+    }
     function summary(rows){
         const count=fn=>rows.filter(fn).length;
         const eligible=rows.filter(r=>r.valid&&Number.isFinite(r.planned?.risk)&&Number.isFinite(r.planned.passAt)&&Number.isFinite(r.live?.risk));
@@ -152,6 +196,8 @@
             if(r.sensor.imageFresh)freshImages.add(r.sensor.image.at);
         }
         return {samples:rows.length,impulses:count(r=>r.impulseCandidate),valid:count(r=>r.valid),paired:eligible.length,
+            impulsePassages:impulsePassages(rows).length,matched:count(r=>r.valid&&!!r.matched),
+            nightBrightCenter:count(r=>r.signal==='night-bright-center'),
             luxReadings:freshLux.size,cameraFrames:freshImages.size,
             brightCenter:count(r=>r.signal==='bright-center'),darker:count(r=>r.signal==='darker'),
             brighter:count(r=>r.signal==='brighter'),labels:count(r=>typeof r.glare==='boolean'),
@@ -188,6 +234,9 @@
             if(precise)Object.assign(data,{lat,lng});
             return data;
         });
+        for(const [i,pass] of impulsePassages(samples).entries()){
+            for(const j of pass.indices)samples[j].impulsePass=i;
+        }
         const routes=trip.routes.map(({coordinates,...meta},i)=>{
             if(meta.controls?.length&&eta)meta.passages=eta.passages(samples.filter(s=>s.route===i),meta.controls);
             return precise?{...meta,coordinates}:meta;
@@ -201,5 +250,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,plan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,summary,archive};
+    return {type,schema,n,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,archive};
 });

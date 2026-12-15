@@ -26,9 +26,11 @@ window.TTSVoice = (function () {
     let turnUpdateBarrier=Promise.resolve();
     const spokenDistance = meters => window.NavigationUnits.distance(meters, { speech: true, language: currentLang });
     let newRouteNotice=false,uncertainSince=null,uncertainSpoken=false;
+    let lastEntrancePreview=null;
 
     function resetGuidance() {
         newRouteNotice=false;uncertainSince=null;uncertainSpoken=false;
+        lastEntrancePreview=null;
         guidancePaused = false;
         currentTurnKey="";activeSpeechTurnKey="";
         glareEpisodes?.reset();nearTurnUntil=0;
@@ -388,7 +390,7 @@ window.TTSVoice = (function () {
     }
 
     // Announce each maneuver phase once; speed changes cannot replay an older phase.
-    function announceTurnManeuver(maneuver, distanceMeters, speedKmh = 0, repeat = false) {
+    function announceTurnManeuver(maneuver, distanceMeters, speedKmh = 0, repeat = false, nearEndpoint=false) {
         uncertainSince=null;uncertainSpoken=false;
         const nextKey=maneuver&&maneuver.type!=='arrive'&&Number.isFinite(distanceMeters)&&distanceMeters>=-8 ? `${maneuver.sequence ?? ''}|${maneuver.location}|${maneuver.type}|${maneuver.modifier}` : '';
         if(nextKey!==currentTurnKey){
@@ -409,11 +411,19 @@ window.TTSVoice = (function () {
         const milestone=stage*2+(stage===2&&pass?1:0);
         const previousMilestone=spokenStages.get(key)||0;
         if (!repeat && previousMilestone >= milestone) return;
+        // An uncertain entrance may produce a second plan for the identical
+        // U-turn. Only suppress its repeat preview, never prepare/execute.
+        const entrancePreview=nearEndpoint&&stage===1&&(maneuver.modifier==='uturn'||maneuver.type==='uturn')&&
+            Array.isArray(maneuver.location)?maneuver.location.join(','):null;
+        if(!repeat&&entrancePreview&&lastEntrancePreview?.point===entrancePreview&&now-lastEntrancePreview.at<60000){
+            newRouteNotice=false;return;
+        }
         // A newly reached close turn can supersede the prior turn's cooldown.
         if (!repeat && stage !== 3 && now - lastTurnAnnounceTime < 2500) return;
         spokenStages.set(key, Math.max(milestone,previousMilestone));
         if (spokenStages.size > 128) spokenStages.delete(spokenStages.keys().next().value);
         lastTurnAnnounceTime = now;
+        if(entrancePreview)lastEntrancePreview={point:entrancePreview,at:now};
         const isKo = currentLang.startsWith('ko');
         const guidance=window.NavigationGuidance;
         const plan=guidance.voiceCue(maneuver,currentLang,getManeuverText,maneuver.cue);

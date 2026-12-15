@@ -35,6 +35,17 @@ public class PipPlugin extends Plugin {
     private static boolean autoEnter = true;
     private BroadcastReceiver locationReceiver;
     private BroadcastReceiver runtimeHealthReceiver;
+    private Runnable removeThermalListener;
+
+    @androidx.annotation.RequiresApi(29)
+    private void observeThermalState() {
+        PowerManager manager=(PowerManager)getContext().getSystemService(Context.POWER_SERVICE);
+        if(manager==null)return;
+        PowerManager.OnThermalStatusChangedListener listener=status ->
+                notifyListeners("runtimeHealthChanged", new JSObject());
+        manager.addThermalStatusListener(listener);
+        removeThermalListener=()->manager.removeThermalStatusListener(listener);
+    }
 
     public static void dispatchSpeechResume() {
         if (instance != null) instance.notifyListeners("speechResume", new JSObject());
@@ -207,6 +218,10 @@ public class PipPlugin extends Plugin {
     @Override
     public void load() {
         instance = this;
+        if(Build.VERSION.SDK_INT>=29){
+            // Some OEMs expose only the polled value. Keep health polling in that case.
+            try{observeThermalState();}catch(RuntimeException ignored){}
+        }
         runtimeHealthReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 notifyListeners("runtimeHealthChanged", new JSObject());
@@ -256,6 +271,10 @@ public class PipPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        if(removeThermalListener!=null){
+            try{removeThermalListener.run();}catch(RuntimeException ignored){}
+            removeThermalListener=null;
+        }
         if(validationOwner!=null){validationOwner.setValidationListener(null);validationOwner=null;}
         if (runtimeHealthReceiver != null) {
             try { getContext().unregisterReceiver(runtimeHealthReceiver); } catch (Exception ignored) { }
