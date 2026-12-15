@@ -1847,5 +1847,14 @@
       }
     ]
   },
-  "released": false
+  "released": true,
+  "releaseTag": "scene-us-west-hybrid-v3-osm-20261214-multipolygon",
+  "releasedAt": "2026-12-15T11:20:05Z",
+  "githubVerification": {
+    "releaseTag": "scene-us-west-hybrid-v3-osm-20261214-multipolygon",
+    "assets": 1000,
+    "verifiedAt": "2026-12-15T11:19:57.368Z",
+    "verification": "GitHub registered size and SHA-256 match local manifest"
+  },
+  "latestSourceRecheckedAt": "2026-12-15T11:15:23Z"
 }

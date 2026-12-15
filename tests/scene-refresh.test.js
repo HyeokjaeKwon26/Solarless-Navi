@@ -11,12 +11,12 @@ const { terrainGridForKey } = require('../tools/scene-elevation.cjs');
 
 test('US scene manifests identify the verified multipolygon refresh and fit GitHub release limits', () => {
     const expected = { 'us-northeast': [15466, 772, 772], 'us-midwest': [44427, 999, 999],
-        'us-south': [48347, 999, 999], 'us-west': [42227, 930, 21] };
+        'us-south': [48347, 999, 999], 'us-west': [42486, 999, 999] };
     for (const [region, [tiles, packs, newPacks]] of Object.entries(expected)) {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../data/scene/${region}/manifest.json`)));
         assert.equal(manifest.schema, 3);
-        if (region !== 'us-west') {
-            const fallback = {'us-northeast':[522,1156,474], 'us-midwest':[121,428,20], 'us-south':[204,432,14]}[region];
+        {
+            const fallback = {'us-northeast':[522,1156,474], 'us-midwest':[121,428,20], 'us-south':[204,432,14], 'us-west':[168,379,79]}[region];
             assert.equal(manifest.releaseTag, `scene-${region}-hybrid-v3-osm-20261214-multipolygon`);
             assert.equal(manifest.osmExtractTimestamp, '2026-12-14T21:21:21Z');
             assert.match(manifest.osmPbfSha256, /^[a-f0-9]{64}$/);
@@ -28,22 +28,8 @@ test('US scene manifests identify the verified multipolygon refresh and fit GitH
             assert.equal(manifest.sourceMetadata.relationFallback.pieces, fallback[1]);
             assert.equal(manifest.sourceMetadata.relationFallback.suppressedDuplicateOuterWays, fallback[2]);
             assert.equal(manifest.uncertaintyModel.terrain.confidenceLevel, null);
-            continue;
         }
-        const ringsUpdate = region === 'us-midwest';
-        assert.equal(manifest.releaseTag, `scene-${region}-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028${ringsUpdate ? '-rings-20261028' : ''}`);
-        assert.equal(manifest.osmExtractTimestamp, '2026-10-27T21:23:59Z');
-        assert.match(manifest.osmPbfSha256, /^[a-f0-9]{64}$/);
-        assert.equal(manifest.stats.tileCount, tiles);
-        assert.equal(manifest.stats.packCount, packs);
-        assert.equal(manifest.packaging.newlyPublishedPacks, newPacks);
-        assert.equal(manifest.stats.releaseAssetCount, newPacks + 1);
         assert.ok(manifest.stats.releaseAssetCount <= 1000);
-        assert.ok(manifest.sourceMetadata.multipolygon.recheck);
-        assert.ok(manifest.sourceMetadata.multipolygon.followup);
-        if (ringsUpdate) assert.ok(manifest.sourceMetadata.multipolygon.remainingRings);
-        assert.equal(manifest.packaging.baselineReleaseTags.length, ringsUpdate ? 4 : 3);
-        assert.equal(manifest.uncertaintyModel.terrain.confidenceLevel, null);
     }
 });
 

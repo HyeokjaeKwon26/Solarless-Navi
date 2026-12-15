@@ -24,6 +24,8 @@ Northeast [릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/
 
 West 파일을 GitHub 임시 릴리스에 올리던 중 2026-12-15 05:05 UTC에 사용자별 API 요청 한도 초과로 HTTP 403이 발생했다. 360개까지 업로드 성공 메시지를 받았고 실패한 다음 묶음의 일부 성공 여부는 확인하지 못했다. GitHub가 안내한 초기화 시각은 **2026-12-15 05:48:10 UTC**다. West 공개 릴리스와 앱 manifest는 기존 2026-10-27 자료를 유지한다. 임시 릴리스와 검증된 로컬 파일은 보존했으며, 재개할 때 기존 자산의 크기·해시를 먼저 대조하고 남은 자산을 올린 뒤 전체 GitHub 해시, 앱 판독 및 manifest 연결을 확인해야 한다. 재개용 로컬 파일은 `dist-release/upload-scene-draft.ps1`과 `dist-release/scene-refresh-20261214-west/release-latest`다. 자동 재시도는 실행 중이 아니다.
 
+**West 공개 완료, 11:20 UTC.** API 한도가 초기화된 후 11:15 UTC에 Geofabrik 최신 체크섬이 기존 2026-12-14 원본과 여전히 일치함을 확인했다. 임시 릴리스에 이미 올라온 369개 자산의 크기·SHA-256을 검증하고 나머지를 업로드했으며, GitHub에 등록된 자산 1,000개 전체의 크기·SHA-256을 대조했다. [West 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-west-hybrid-v3-osm-20261214-multipolygon)는 2026-12-15 11:20:05 UTC에 공개했다. 기존 2026-10-27 릴리스도 보존한다. 관계 168개의 구형 형상과 중복 외곽 79개의 최신 태그·높이 미반영 제한은 유지한다.
+
 한국과 미국 네 권역의 저장된 후보를 각 18개 조건으로 실행해 총 90개 조건에서 처리 오류는 없었다. West 18건은 공개 전 로컬 작업본을 사용했다. 가장 빠른 경로의 분석 모드는 scene 83건, hybrid-scene 6건, heuristic 1건이었다. [조건별 실행과 사용 파일](data/scene-90-route-checks-2026-12-15.json). 이는 현장 주행이 아니고 모든 조건에서 장면 데이터가 완전히 적용됐다는 뜻도 아니다.
 
 2026-12-15 03:09 UTC까지 네 권역의 기존 ZIP 3,679개 전체를 manifest의 크기·SHA-256과 대조하고 기존 관계를 색인했다. Northeast 기존 관계 19,216개 중 18,694개, South 기존 관계 30,052개 중 29,849개를 새 원본에서 형상 조립했다. 나머지는 태그 충돌, 구성 방식 차이, 새 multipolygon 목록에서 미발견 등의 이유로 자동 조립되지 않았다. 미발견은 삭제 확정이 아니다. 기존 관계별 분류는 작업 캐시의 `audit-latest/baseline-relation-comparison.json`에 남겼으며, 실제 타일 적용 및 겹침·경로·배포 검증은 그 시점에 완료되지 않았다. 기존 지도는 그대로다.
