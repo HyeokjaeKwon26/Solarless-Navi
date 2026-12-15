@@ -163,6 +163,33 @@ test('overlay replaces only a verified duplicate outer way without changing the 
         const again = JSON.parse(fs.readFileSync(path.join(recheck, 'changed-tiles', '0_0.json')));
         assert.deepEqual(again.buildings.map(b => b.id), ['relation/7/piece/0', 'relation/8/piece/0']);
         assert.equal(fs.readFileSync(path.join(audit, 'changed-tiles', '0_0.json'), 'utf8'), JSON.stringify(updated));
+
+        const { DatabaseSync } = require('node:sqlite');
+        const db = new DatabaseSync(path.join(root, 'fallback.sqlite'));
+        db.exec('CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT); CREATE TABLE relation_pieces(id TEXT PRIMARY KEY, relation_id INTEGER, tile_key TEXT, payload TEXT)');
+        db.prepare('INSERT INTO meta VALUES (?,?)').run('relationFallbackMode', 'true');
+        db.prepare('INSERT INTO meta VALUES (?,?)').run('indexComplete', 'yes');
+        db.prepare('INSERT INTO meta VALUES (?,?)').run('releaseHash', 'original-hash');
+        db.prepare('INSERT INTO relation_pieces VALUES (?,?,?,?)').run('relation/7/piece/0', 7, '0:0', JSON.stringify(updated.buildings[0]));
+        db.close();
+        const freshBase = path.join(root, 'fresh-base'), freshAudit = path.join(root, 'fresh-audit');
+        fs.mkdirSync(freshBase); fs.mkdirSync(freshAudit);
+        fs.writeFileSync(path.join(freshBase, '0_0.json'), JSON.stringify(updated));
+        const freshManifest = path.join(root, 'fresh-manifest.json');
+        fs.writeFileSync(freshManifest, JSON.stringify({grid:tile.grid, tiles:{'0:0':{file:'0_0.json'}}}));
+        for (const name of ['building-relations.jsonl','assembly-rejected.jsonl','triangulation-rejected.jsonl']) fs.writeFileSync(path.join(freshAudit, name), '');
+        const replacement = {...row, tags:{building:'yes', height:'12'}, removeWays:[]};
+        fs.writeFileSync(path.join(freshAudit, 'scene-relations.jsonl'), JSON.stringify(replacement) + '\n');
+        const refreshed = spawnSync(process.execPath, [script, 'us-northeast', root], {cwd:root, encoding:'utf8', env:{...process.env,
+            SCENE_BASELINE_LOOSE_DIR:freshBase, SCENE_RELATION_AUDIT_DIR:freshAudit, SCENE_RELATION_BASELINE_MANIFEST:freshManifest,
+            SCENE_RELATION_FALLBACK_DB:path.join(root,'fallback.sqlite'), SCENE_RELATION_FALLBACK_BASE_HASH:'original-hash', SCENE_HGT_DIR:hgt}});
+        assert.equal(refreshed.status, 0, refreshed.stderr);
+        const replaced = JSON.parse(fs.readFileSync(path.join(freshAudit,'changed-tiles','0_0.json')));
+        assert.equal(replaced.buildings.length, 1);
+        assert.equal(replaced.buildings[0].height, 12);
+        const auditStats = JSON.parse(fs.readFileSync(path.join(freshAudit,'overlay-audit.json')));
+        assert.equal(auditStats.removedPriorRelationPieces, 1);
+        assert.equal(auditStats.previousRelationPiecesRetained, 0);
     } finally {
         assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir()) + path.sep));
         fs.rmSync(root, { recursive: true, force: true });

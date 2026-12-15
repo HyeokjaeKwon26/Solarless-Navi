@@ -52,7 +52,10 @@ function openIndex(file) {
     db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-262144;');
     db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);' +
         'CREATE TABLE IF NOT EXISTS buildings (id INTEGER PRIMARY KEY, hash TEXT NOT NULL, ground REAL, seen INTEGER NOT NULL DEFAULT 0);' +
-        'CREATE TABLE IF NOT EXISTS tunnels (id INTEGER PRIMARY KEY, seen INTEGER NOT NULL DEFAULT 0);');
+        'CREATE TABLE IF NOT EXISTS tunnels (id INTEGER PRIMARY KEY, seen INTEGER NOT NULL DEFAULT 0);' +
+        'CREATE TABLE IF NOT EXISTS relation_pieces (id TEXT PRIMARY KEY, relation_id INTEGER NOT NULL, tile_key TEXT NOT NULL, payload TEXT NOT NULL);' +
+        'CREATE INDEX IF NOT EXISTS relation_pieces_by_tile ON relation_pieces(tile_key);' +
+        'CREATE INDEX IF NOT EXISTS relation_pieces_by_relation ON relation_pieces(relation_id);');
     return db;
 }
 
@@ -91,19 +94,29 @@ function indexRelease(region, oldDir, dbFile) {
     const db = openIndex(dbFile);
     const stored = db.prepare('SELECT value FROM meta WHERE key = ?').get('releaseHash');
     if (stored && stored.value !== manifest.manifestHash) throw new Error('Index belongs to a different release');
+    const relationFallback = process.env.SCENE_PRESERVE_RELATION_FALLBACK === 'true';
+    const oldMode = db.prepare('SELECT value FROM meta WHERE key = ?').get('relationFallbackMode')?.value;
+    if (oldMode != null && oldMode !== String(relationFallback)) throw new Error('Index belongs to a different relation fallback mode');
     if (db.prepare('SELECT value FROM meta WHERE key = ?').get('indexComplete')) {
         console.log('Existing completed release index reused'); db.close(); return;
     }
     db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').run('releaseHash', manifest.manifestHash);
+    db.prepare('INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)').run('relationFallbackMode', String(relationFallback));
     const building = db.prepare('INSERT OR IGNORE INTO buildings(id,hash,ground) VALUES (?,?,?)');
     const tunnel = db.prepare('INSERT OR IGNORE INTO tunnels(id) VALUES (?)');
-    let addedBuildings = 0, addedTunnels = 0;
+    const insertRelation = db.prepare('INSERT INTO relation_pieces(id,relation_id,tile_key,payload) VALUES (?,?,?,?)');
+    let addedBuildings = 0, addedTunnels = 0, relationPieces = 0;
     db.exec('BEGIN');
     try {
         eachOldTile(manifest, oldDir, tile => {
             for (const b of tile.buildings || []) {
                 if (String(b.id || '').startsWith('relation/')) {
-                    throw new Error('Baseline contains multipolygon relation pieces; use a relation-aware refresh to avoid silently dropping them');
+                    if (!relationFallback) throw new Error('Baseline contains multipolygon relation pieces; use a relation-aware refresh to avoid silently dropping them');
+                    const match = /^relation\/(\d+)\/piece\/\d+$/.exec(String(b.id));
+                    if (!match || !Number.isSafeInteger(Number(match[1]))) throw new Error(`Invalid relation piece ID ${b.id}`);
+                    insertRelation.run(b.id, Number(match[1]), tile.key, JSON.stringify(b));
+                    relationPieces++;
+                    continue;
                 }
                 const result = building.run(objectId(b.id), footprintHash(b.polygon), b.ground == null ? null : Number(b.ground));
                 addedBuildings += Number(result.changes);
@@ -114,7 +127,7 @@ function indexRelease(region, oldDir, dbFile) {
         db.exec('COMMIT');
     } catch (error) { db.exec('ROLLBACK'); throw error; }
     db.close();
-    console.log(JSON.stringify({ indexedBuildings: addedBuildings, indexedTunnels: addedTunnels }));
+    console.log(JSON.stringify({ indexedBuildings: addedBuildings, indexedTunnels: addedTunnels, relationPieces }));
 }
 
 function mergeRelease(region, oldDir, newDir, dbFile) {
@@ -124,9 +137,13 @@ function mergeRelease(region, oldDir, newDir, dbFile) {
     if (manifest.terrainDeferred && !process.env.SCENE_HGT_DIR) throw new Error('SCENE_HGT_DIR is required for deferred terrain');
     const elevation = manifest.terrainDeferred ? new SceneElevationStore(process.env.SCENE_HGT_DIR) : null;
     const db = openIndex(dbFile);
+    const relationFallback = process.env.SCENE_PRESERVE_RELATION_FALLBACK === 'true';
     if (!db.prepare('SELECT value FROM meta WHERE key = ?').get('indexComplete') ||
         db.prepare('SELECT value FROM meta WHERE key = ?').get('releaseHash')?.value !== oldManifest.manifestHash) {
         throw new Error('Missing or mismatched completed release index');
+    }
+    if (db.prepare('SELECT value FROM meta WHERE key = ?').get('relationFallbackMode')?.value !== String(relationFallback)) {
+        throw new Error('Index belongs to a different relation fallback mode');
     }
     const entries = new Map(manifest.tiles.map(e => [e.key, e]));
     const sample = JSON.parse(fs.readFileSync(path.join(newDir, manifest.tiles[0].path)));
@@ -151,11 +168,13 @@ function mergeRelease(region, oldDir, newDir, dbFile) {
     const getBuilding = db.prepare('SELECT hash,ground FROM buildings WHERE id=?');
     const markBuilding = db.prepare('UPDATE buildings SET seen=1 WHERE id=?');
     const markTunnel = db.prepare('UPDATE tunnels SET seen=1 WHERE id=?');
+    const relationsInTile = db.prepare('SELECT payload FROM relation_pieces WHERE tile_key=? ORDER BY id');
     const result = { region, oldTileCount: preservedTerrain, restoredEmptyTiles,
         newTiles: entries.size - preservedTerrain, oldBuildings: 0, currentBuildings: 0,
         newBuildingIds: 0, changedFootprints: 0, unchangedFootprints: 0,
         preservedBuildingGround: 0, newOrChangedGround: 0, newTunnelIds: 0, currentTunnels: 0,
-        missingGround: 0, recoveredGround: 0, oldTilesWithTerrainGaps: 0, newTilesWithTerrainGaps: 0 };
+        missingGround: 0, recoveredGround: 0, oldTilesWithTerrainGaps: 0, newTilesWithTerrainGaps: 0,
+        previousRelationPiecesRetained: 0 };
     db.exec('BEGIN');
     try {
         let processed = 0;
@@ -188,6 +207,12 @@ function mergeRelease(region, oldDir, newDir, dbFile) {
                 result.currentTunnels++;
                 if (!Number(markTunnel.run(objectId(t.id)).changes)) result.newTunnelIds++;
             }
+            if (relationFallback) for (const row of relationsInTile.all(entry.key)) {
+                const prior = JSON.parse(row.payload);
+                if (tile.buildings.some(b => b.id === prior.id)) throw new Error(`Duplicate carried relation ${prior.id}`);
+                tile.buildings.push({...prior, relationFallbackExtractTimestamp: oldManifest.osmExtractTimestamp});
+                result.previousRelationPiecesRetained++;
+            }
             if (tile.terrain.length < 2601) {
                 if (oldManifest.tiles[entry.key]) result.oldTilesWithTerrainGaps++;
                 else result.newTilesWithTerrainGaps++;
@@ -206,6 +231,8 @@ function mergeRelease(region, oldDir, newDir, dbFile) {
         result.oldBuildings = db.prepare('SELECT count(*) AS n FROM buildings').get().n;
         result.missingOldBuildingIds = db.prepare('SELECT count(*) AS n FROM buildings WHERE seen=0').get().n;
         result.oldTunnels = db.prepare('SELECT count(*) AS n FROM tunnels').get().n;
+        result.previousRelationsRetained = db.prepare('SELECT count(DISTINCT relation_id) AS n FROM relation_pieces').get().n;
+        if (result.previousRelationPiecesRetained !== db.prepare('SELECT count(*) AS n FROM relation_pieces').get().n) throw new Error('Relation fallback coverage mismatch');
         result.missingOldTunnelIds = db.prepare('SELECT count(*) AS n FROM tunnels WHERE seen=0').get().n;
         result.missingHgtFiles = elevation ? [...elevation.missingFiles].sort() : [];
         result.voidHgtFiles = elevation ? [...elevation.voidFiles].sort() : [];
@@ -223,6 +250,10 @@ function mergeRelease(region, oldDir, newDir, dbFile) {
     manifest.source = `Geofabrik ${manifest.region} OSM + preserved SRTM grids + Mapzen Terrain Tiles Skadi`;
     manifest.sourceMetadata.terrain = { dataset: manifest.demDataset, datasetVersion: manifest.demDatasetVersion,
         originalReleaseTag: oldManifest.releaseTag, newTerrainSource: 'https://registry.opendata.aws/terrain-tiles/', ...result };
+    if (relationFallback) manifest.sourceMetadata.relationFallback = { sourceReleaseTag: oldManifest.releaseTag,
+        osmExtractTimestamp: oldManifest.osmExtractTimestamp, relations: result.previousRelationsRetained,
+        pieces: result.previousRelationPiecesRetained,
+        note: 'Prior relation geometry retained pending comparison with the newer extract; not newly verified or current.' };
     manifest.uncertaintyModel.terrain.confidenceLevel = null;
     manifest.uncertaintyModel.terrain.note = 'The 10 m screening envelope is a sensitivity assumption; 90% confidence is not established for mixed-source Skadi elevations.';
     fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2));

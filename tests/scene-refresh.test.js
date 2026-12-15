@@ -10,12 +10,26 @@ const { zipSync, strToU8 } = require('fflate');
 const { terrainGridForKey } = require('../tools/scene-elevation.cjs');
 
 test('US scene manifests identify the verified multipolygon refresh and fit GitHub release limits', () => {
-    const expected = { 'us-northeast': [15445, 770, 1], 'us-midwest': [44083, 935, 3],
+    const expected = { 'us-northeast': [15466, 772, 772], 'us-midwest': [44083, 935, 3],
         'us-south': [48034, 1044, 27], 'us-west': [42227, 930, 21] };
     for (const [region, [tiles, packs, newPacks]] of Object.entries(expected)) {
         const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../data/scene/${region}/manifest.json`)));
         assert.equal(manifest.schema, 3);
-        const ringsUpdate = region === 'us-northeast' || region === 'us-midwest';
+        if (region === 'us-northeast') {
+            assert.equal(manifest.releaseTag, 'scene-us-northeast-hybrid-v3-osm-20261214-multipolygon');
+            assert.equal(manifest.osmExtractTimestamp, '2026-12-14T21:21:21Z');
+            assert.match(manifest.osmPbfSha256, /^[a-f0-9]{64}$/);
+            assert.equal(manifest.stats.tileCount, tiles);
+            assert.equal(manifest.stats.packCount, packs);
+            assert.equal(manifest.stats.releaseAssetCount, newPacks + 1);
+            assert.equal(manifest.sourceMetadata.relationFallback.osmExtractTimestamp, '2026-10-27T21:23:59Z');
+            assert.equal(manifest.sourceMetadata.relationFallback.relations, 522);
+            assert.equal(manifest.sourceMetadata.relationFallback.pieces, 1156);
+            assert.equal(manifest.sourceMetadata.relationFallback.suppressedDuplicateOuterWays, 474);
+            assert.equal(manifest.uncertaintyModel.terrain.confidenceLevel, null);
+            continue;
+        }
+        const ringsUpdate = region === 'us-midwest';
         assert.equal(manifest.releaseTag, `scene-${region}-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028${ringsUpdate ? '-rings-20261028' : ''}`);
         assert.equal(manifest.osmExtractTimestamp, '2026-10-27T21:23:59Z');
         assert.match(manifest.osmPbfSha256, /^[a-f0-9]{64}$/);
@@ -203,6 +217,46 @@ test('refresh matches buildings across tiles and retains old terrain without ret
     } finally {
         assert.ok(path.resolve(temp).startsWith(path.resolve(os.tmpdir()) + path.sep));
         fs.rmSync(temp, { recursive: true, force: true });
+    }
+});
+
+test('relation fallback preserves prior pieces with their original OSM timestamp', () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'scene-rel-fallback-'));
+    const oldDir = path.join(temp, 'old'), freshDir = path.join(temp, 'fresh');
+    const manifestDir = path.join(temp, 'data', 'scene', 'test');
+    for (const dir of [oldDir, freshDir, manifestDir]) fs.mkdirSync(dir, { recursive: true });
+    const script = path.resolve(__dirname, '../tools/merge-scene-refresh.cjs');
+    const polygon = [[40,-74],[40,-73],[41,-73],[40,-74]];
+    const prior = { id: 'relation/123/piece/0', polygon, ground: 42, height: 8 };
+    const tile = {key: '0:0', buildings: [prior], tunnels: [], terrain: [[40,-74,42]],
+        grid: {latOrigin: 38, lngOrigin: -81, cosLat: 0.73}, source: {}, sceneCoverage: {}, uncertaintyModel: {}};
+    const zip = Buffer.from(zipSync({'0_0.json': strToU8(JSON.stringify(tile))}));
+    fs.writeFileSync(path.join(oldDir, 'pack.zip'), zip);
+    fs.writeFileSync(path.join(manifestDir, 'manifest.json'), JSON.stringify({manifestHash: 'baseline', releaseTag: 'old-test',
+        osmExtractTimestamp: '2026-10-27T21:23:59Z', stats: {tileCount: 1}, tiles: {'0:0': {file:'0_0.json'}},
+        packs: {a: {path:'pack.zip', bytes:zip.length, sha256:crypto.createHash('sha256').update(zip).digest('hex'), tiles:1}}}));
+    fs.writeFileSync(path.join(freshDir, '0_0.json'), JSON.stringify({...tile, buildings: []}));
+    fs.writeFileSync(path.join(freshDir, 'manifest.json'), JSON.stringify({terrainDeferred: false,
+        osmExtractTimestamp: '2026-12-14T21:21:21Z', osmPbfSha256:'source', tiles:[{key:'0:0',path:'0_0.json'}],
+        sourceMetadata:{}, uncertaintyModel:{terrain:{}}}));
+    try {
+        const rejected = spawnSync(process.execPath, [script, 'index', 'test', oldDir, freshDir, path.join(temp,'reject.sqlite')], {cwd:temp, encoding:'utf8'});
+        assert.notEqual(rejected.status, 0); assert.match(rejected.stderr, /multipolygon relation pieces/);
+        const env = {...process.env, SCENE_PRESERVE_RELATION_FALLBACK:'true'};
+        const db = path.join(temp, 'index.sqlite');
+        for (const mode of ['index','merge']) {
+            const result = spawnSync(process.execPath, [script, mode, 'test', oldDir, freshDir, db], {cwd:temp, env, encoding:'utf8'});
+            assert.equal(result.status, 0, result.stderr);
+        }
+        const final = JSON.parse(fs.readFileSync(path.join(freshDir, '0_0.json')));
+        assert.equal(final.buildings[0].id, prior.id);
+        assert.equal(final.buildings[0].relationFallbackExtractTimestamp, '2026-10-27T21:23:59Z');
+        const manifest = JSON.parse(fs.readFileSync(path.join(freshDir, 'manifest.json')));
+        assert.equal(manifest.sourceMetadata.relationFallback.pieces, 1);
+        assert.equal(manifest.sourceMetadata.relationFallback.relations, 1);
+    } finally {
+        assert.ok(path.resolve(temp).startsWith(path.resolve(os.tmpdir()) + path.sep));
+        fs.rmSync(temp, {recursive:true, force:true});
     }
 });
 

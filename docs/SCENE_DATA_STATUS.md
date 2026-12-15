@@ -1,5 +1,7 @@
 # 지도 장면 데이터 현황
 
+**2026-12-15 03:55 UTC 미국 Northeast 장면 갱신.** OSM 2026-12-14 21:21:21 UTC 원본을 반영한 [릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-northeast-hybrid-v3-osm-20261214-multipolygon)를 공개하고 자산 773개의 GitHub 등록 크기·SHA-256을 대조했다. 기존 관계 522개는 2026-10-27 형상으로 보존했으며 중복 외곽 474개의 새 태그·높이는 미반영이다. 북동부 3개 경로와 4개 시각 조건에서 확정 그늘 비율과 추천 경로는 같았다. [검증과 제한](US_SCENE_RECHECK_2026-12-15.md). 미국 나머지 세 권역은 2026-10-27 배포본에서 갱신 작업 중이다.
+
 **2026-12-15 01:31 UTC · GitHub 도로·지형 판독 검사.** [매사추세츠 도로](MA_ROADS_FINE.md) 196개와 [미국 경로 주변 지형](US_FINE_TERRAIN.md) 96개를 GitHub에서 새로 내려받았다. 두 manifest와 바이너리 292개의 크기·SHA-256을 확인하고 앱 판독기로 검사했다. 매사추세츠 도로 OSM 추출은 2026-12-13 21:20:59 UTC, 자료 공개는 12월 14일 04:32:49 UTC다. 미국 경로 주변 지형 공개는 12월 14일 04:30:45 UTC다. 미국 북동부 장면의 OSM 추출 시각은 2026-10-27 21:23:59 UTC로 유지했다. 이번 점검은 배포된 판독용 자료가 대상이다. 장면 ZIP, 원본 DEM과 교량 상판을 다시 구축하거나 갱신하지 않았다.
 
 **2026-12-13 미국 동부 · 1.3.79 교차로와 도로 고도.** 기존 한국 OSM 2026-10-26 21:24:46 UTC, 미국 4권역 OSM 2026-10-27 21:23:59 UTC 장면과 참조 자산은 유지했다. [표지·신호 188개 파일](ROAD_CONTROLS.md)은 별도 추출물이다. 매사추세츠·조지아·한국 PBF 기준은 2026-12-13 21:20:59 UTC, 8개 도시 PBF는 2026-12-12 00:00:00 UTC다. GitHub 공개는 2026-12-14 UTC 기준 [미국 경로 1 m 원본](US_FINE_TERRAIN.md) 04:30:45, [표지](ROAD_CONTROLS.md) 04:31:42, [매사추세츠 확장](MA_ROADS_FINE.md) 04:32:49다. 세 릴리스 484개 자산의 크기·SHA-256을 확인했다. 표지는 방향·도로 연결이 확인되는 지점 위주며 신호 현시와 완전한 국가별 표지 목록은 없다. 고도는 개발자 검증용이며 미국 전역과 새 교량 상판은 포함하지 않는다. [재생 시험과 제한](GUIDANCE_1.3.79.md).
@@ -12,7 +14,7 @@
 
 **2026-12-08 · 1.3.54 브루클라인 시범 격자.** 2021년 USGS 3DEP 자료 중 Beacon Street 일대를 앱에 별도로 반영했다. [범위와 검증 기록](PRECISION_1.3.54.md)에 원본·격자 해시와 미반영 범위를 남겼다. 미국 동북부의 기존 manifest 및 도로 검증에 쓴 ZIP 4개의 해시를 확인했다. OSM 추출은 2026-10-27 21:23:59 UTC, 동북부 자료 공개는 2026-10-28 05:56:27 UTC다. 이어 한국과 미국 네 권역 기존 manifest에 따라 추가 검증에 사용한 ZIP 총 136개(422,292,432바이트)의 SHA-256을 대조했다. 한국의 OSM 추출은 2026-10-26 21:24:46 UTC다. 권역별 공개 시각은 아래 표와 같다. 새 OSM 추출본과 미사용 ZIP은 검사하지 않았고 기존 배포 자산과 부분 반영 내역은 유지했다.
 
-다음 OSM 갱신 때 사용할 기준표다. 아래 현황은 **2026-10-28 05:58 UTC**에 저장소 manifest와 공개 릴리스를 확인해 작성했다. 이 확인은 현재 시점의 최신 OSM을 다시 내려받아 비교한 것은 아니다.
+다음 OSM 갱신 때 사용할 기준표다. 최초 기준은 **2026-10-28 05:58 UTC**에 작성했고, 한국과 미국 Northeast 행은 2026-12-15 공개본으로 갱신했다. 이 표의 시각은 원본 추출 또는 릴리스 공개 시각이며 새 원본을 확인한 시각과 구분한다.
 
 **추가 호환성 확인: 2026-10-29 02:35 UTC (미국 동부 10월 28일 22:35).** 앱 1.3.19 조감도 변경과 기존 자료의 호환성을 확인했다. 한국·미국 네 권역의 공개 manifest가 로컬과 일치하고 모두 schema 3이며, 모든 tile→pack 참조가 존재했다. 한국 ZIP 160개의 HTTP 상태·크기와 미국 권역별 참조 릴리스마다 ZIP 1개씩(총 18개)의 HTTP 상태·크기를 확인했다. 보스턴 인근 타일 `160:96`의 ZIP은 실제 다운로드 후 크기·SHA-256이 일치했고, 배포용 worker로 선택 타일을 읽어 건물 19,403개·지형 표본 2,601개를 확인했다. 관련 검사 56건 통과. [상세 검증 범위](data/scene-app-compatibility-1.3.19-2026-10-29.json).
 
@@ -22,8 +24,8 @@
 
 | 권역 | 현재 지도에 사용한 OSM 추출 기준 시각 (UTC) | 현재 릴리스 공개 시각 (UTC) | 현재 릴리스와 manifest |
 |:--|:--|:--|:--|
-| 대한민국 | 2026-10-26 21:24:46 | 2026-10-28 00:43:29 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-kr-hybrid-v3-osm-20261026-r2) · [manifest](../data/scene/kr/manifest.json) |
-| 미국 Northeast | 2026-10-27 21:23:59 | 2026-10-28 05:56:27 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-northeast-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028-rings-20261028) · [manifest](../data/scene/us-northeast/manifest.json) |
+| 대한민국 | 2026-12-13 21:20:59 | 2026-12-15 02:13:17 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-kr-hybrid-v3-osm-20261213-multipolygon) · [manifest](../data/scene/kr/manifest.json) |
+| 미국 Northeast | 2026-12-14 21:21:21; 기존 관계 522개는 2026-10-27 | 2026-12-15 03:55:28 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-northeast-hybrid-v3-osm-20261214-multipolygon) · [manifest](../data/scene/us-northeast/manifest.json) |
 | 미국 Midwest | 2026-10-27 21:23:59 | 2026-10-28 05:56:52 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-midwest-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028-rings-20261028) · [manifest](../data/scene/us-midwest/manifest.json) |
 | 미국 South | 2026-10-27 21:23:59 | 2026-10-28 05:49:07 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-south-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028) · [manifest](../data/scene/us-south/manifest.json) |
 | 미국 West | 2026-10-27 21:23:59 | 2026-10-28 05:48:32 | [Release](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/scene-us-west-hybrid-v3-osm-20261027-multipolygon-recheck-20261028-followup-20261028) · [manifest](../data/scene/us-west/manifest.json) |

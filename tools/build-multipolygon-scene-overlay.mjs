@@ -23,7 +23,7 @@ const recheckChangedDir = path.join(workspace, `multipolygon-recheck-${region}`,
 const followupChangedDir = path.join(workspace, `multipolygon-followup-${region}`, 'changed-tiles');
 const output = path.join(auditDir, 'changed-tiles');
 fs.mkdirSync(output, { recursive: true });
-const manifest = JSON.parse(fs.readFileSync(path.join('data', 'scene', region, 'manifest.json')));
+const manifest = JSON.parse(fs.readFileSync(process.env.SCENE_RELATION_BASELINE_MANIFEST || path.join('data', 'scene', region, 'manifest.json')));
 if (manifest.sourceMetadata?.multipolygon && !incremental) throw new Error('The baseline already contains multipolygon geometry; rebuild against a verified way-only baseline');
 if (incremental && !manifest.sourceMetadata?.multipolygon) throw new Error('Incremental overlay requires an existing multipolygon baseline');
 function baselineTile(file) {
@@ -44,6 +44,18 @@ for (const name of ['assembly-rejected.jsonl', 'triangulation-rejected.jsonl']) 
 }
 const rejectedOuter = new Set();
 await readRows(path.join(auditDir, 'scene-relations.jsonl'), row => { rows.push(row); });
+let fallbackDatabase = null, fallbackTotals = null;
+if (process.env.SCENE_RELATION_FALLBACK_DB) {
+    const { DatabaseSync } = require('node:sqlite');
+    fallbackDatabase = new DatabaseSync(path.resolve(process.env.SCENE_RELATION_FALLBACK_DB), { readOnly: true });
+    if (fallbackDatabase.prepare('SELECT value FROM meta WHERE key=?').get('relationFallbackMode')?.value !== 'true' ||
+        !fallbackDatabase.prepare('SELECT value FROM meta WHERE key=?').get('indexComplete')) throw new Error('Incomplete relation fallback index');
+    const expectedHash = process.env.SCENE_RELATION_FALLBACK_BASE_HASH;
+    if (!expectedHash || fallbackDatabase.prepare('SELECT value FROM meta WHERE key=?').get('releaseHash')?.value !== expectedHash) throw new Error('Relation fallback index does not match the original release');
+    fallbackTotals = fallbackDatabase.prepare('SELECT count(*) AS pieces, count(DISTINCT relation_id) AS relations FROM relation_pieces').get();
+    const lookup = fallbackDatabase.prepare('SELECT id, tile_key FROM relation_pieces WHERE relation_id=? ORDER BY id');
+    for (const row of rows) row.removeWays = [...row.removeWays, ...lookup.all(row.id).map(x => ({id: x.id, key: x.tile_key}))];
+}
 if (incremental) {
     const recoverable = new Set(rows.map(row => row.id));
     for (const name of ['assembly-rejected.jsonl', 'triangulation-rejected.jsonl', 'overlay-blocked.jsonl']) {
@@ -62,7 +74,7 @@ const block = (id, reason) => { if (!blocked.has(id)) blocked.set(id, reason); }
 const removalsByTile = new Map(), points = new Map();
 for (const row of rows) {
     for (const removal of row.removeWays) {
-        if (rejectedOuter.has(Number(removal.id.slice(4)))) block(row.id, 'outer_shared_with_rejected_relation');
+        if (removal.id.startsWith('way/') && rejectedOuter.has(Number(removal.id.slice(4)))) block(row.id, 'outer_shared_with_rejected_relation');
         if (!removalsByTile.has(removal.key)) removalsByTile.set(removal.key, []);
         removalsByTile.get(removal.key).push({ id: removal.id, relation: row.id });
     }
@@ -100,7 +112,7 @@ for (const [key, value] of tileChanges) if (!manifest.tiles[key]) {
 }
 tileChanges.clear();
 const stats = { region, candidates: rows.length, appliedRelations: 0, pieces: 0, removedWays: 0,
-    changedExistingTiles: 0, newTiles: 0, blockedRelations: 0, holesSupported: true };
+    removedPriorRelationPieces: 0, changedExistingTiles: 0, newTiles: 0, blockedRelations: 0, holesSupported: true };
 for (const row of rows) {
     if (blocked.has(row.id)) continue;
     const model = parseHeightModel(row.tags);
@@ -138,9 +150,11 @@ for (const [key, changes] of tileChanges) {
             source: { ...template.source }, sceneCoverage: { ...template.sceneCoverage } };
         stats.newTiles++;
     }
-    const prior = tile.buildings.length;
+    for (const building of tile.buildings) if (changes.removals.has(building.id)) {
+        if (String(building.id).startsWith('relation/')) stats.removedPriorRelationPieces++;
+        else stats.removedWays++;
+    }
     tile.buildings = tile.buildings.filter(building => !changes.removals.has(building.id));
-    stats.removedWays += prior - tile.buildings.length;
     const existingIds = new Set(tile.buildings.map(building => building.id));
     for (const building of changes.additions) {
         if (existingIds.has(building.id)) throw new Error(`Relation piece already exists: ${building.id}`);
@@ -153,6 +167,17 @@ for (const [key, changes] of tileChanges) {
     if ((stats.changedExistingTiles + stats.newTiles) % 1000 === 0) console.log(`updated ${stats.changedExistingTiles + stats.newTiles} tiles`);
 }
 stats.blockedRelations = blocked.size;
+if (fallbackDatabase) {
+    const lookup = fallbackDatabase.prepare('SELECT count(*) AS pieces FROM relation_pieces WHERE relation_id=?');
+    const updatedRows = rows.filter(row => !blocked.has(row.id) && lookup.get(row.id).pieces > 0);
+    const expectedRemoved = updatedRows.reduce((sum, row) => sum + lookup.get(row.id).pieces, 0);
+    if (stats.removedPriorRelationPieces !== expectedRemoved) throw new Error('Not all superseded prior relation pieces were removed');
+    const updated = updatedRows.length;
+    stats.previousRelationsRetained = fallbackTotals.relations - updated;
+    stats.previousRelationPiecesRetained = fallbackTotals.pieces - stats.removedPriorRelationPieces;
+    stats.previousRelationsUpdated = updated;
+    fallbackDatabase.close();
+}
 stats.missingHgtFiles = [...elevation.missingFiles].sort();
 stats.voidHgtFiles = [...elevation.voidFiles].sort();
 fs.writeFileSync(path.join(auditDir, 'overlay-blocked.jsonl'), [...blocked].map(([id, reason]) => JSON.stringify({ id, reason })).join('\n') + '\n');

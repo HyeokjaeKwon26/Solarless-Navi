@@ -36,6 +36,16 @@ for (const id of regionIds) {
         : path.join(root, 'data', 'scene', id, 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath));
     manifests[id] = manifestPath; directories[manifest.releaseTag] = directory; tags[id] = manifest.releaseTag;
+    // Current releases can reuse packs from several older release tags. A
+    // verified baseline cache stores those assets under their original tag.
+    if (!multipolygonComparison && version === 'old') {
+        for (const pack of Object.values(manifest.packs || {})) {
+            const parts = String(pack.path || '').split('/');
+            if (parts.length === 2 && /^scene-us-[a-z0-9-]+$/.test(parts[0]) && /^[a-zA-Z0-9._-]+$/.test(parts[1])) {
+                directories[parts[0]] = path.join(directory, parts[0]);
+            }
+        }
+    }
     if (recheckComparison) {
         const originalDir = path.join(workspace, `build-${id}`, 'release');
         const original = JSON.parse(fs.readFileSync(path.join(originalDir, 'manifest.json')));
