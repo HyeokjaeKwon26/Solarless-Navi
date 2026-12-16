@@ -1956,7 +1956,7 @@ window.ShadowRouter = (function () {
             if(!base.length)return candidates;
             const safe=base.filter(r=>grade(r).allowed);
             const best=safe.slice().sort((a,b)=>projectedTime(a)-projectedTime(b))[0];
-            const difficult=!best||grade(best).risk>=15||grade(best).repeat;
+            const difficult=!best||grade(best).risk>=25||grade(best).repeat;
             let all=candidates.slice();
             if(difficult&&!base.some(r=>r.offline)&&!options.signal?.aborted&&
                (typeof navigator==='undefined'||navigator.onLine!==false)&&

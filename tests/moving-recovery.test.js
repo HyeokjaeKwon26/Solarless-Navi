@@ -18,8 +18,10 @@ test('late first turn is evaluated again at commit using only the measured fix',
     state.observe(fix(40,4000));
     assert.equal(q.check(road(75),5100).reason,'short-lead');
     assert.equal(q.check(road(110),5100).allowed,true);
-    assert.equal(q.check(road(110),9050).reason,'await-fix');
-    state.observe(fix(20,1000));assert.equal(q.check(road(110),9050).allowed,false);
+    assert.equal(M.assess(road(110),q.origin,fix(40,4000),9050).reason,'await-fix');
+    assert.equal(q.check(road(110),9050).positionOnly,true);
+    assert.equal(q.probe(road(110),9050),null);
+    state.observe(fix(20,1000));assert.equal(q.check(road(75),9050).allowed,false);
     state.observe(fix(50,8500,{accuracy:55}));assert.equal(q.check(road(100),9600).reason,'await-fix');
 });
 test('corner projection distinguishes a stop before a turn from passing it',()=>{

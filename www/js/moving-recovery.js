@@ -82,7 +82,11 @@
         const bound=Math.max(60,moved+35,Math.min(300,seconds*(v+origin.speed/3.6)*.65+35));
         const pos=prefix(line,ll(fix),bound);
         const projected=pos.along+v*Math.min(1.2,Math.max(0,(now-fix.at)/1000));
-        const need=v<1.5?0:clip(v*(turn?.hard?6:4.5)+Math.min(8,fix.accuracy),12,130);
+        // Ordinary turns need a minimum lead, with a longer margin for
+        // reversals, ramps and high speeds. Score marginal but usable
+        // alternatives locally instead of delaying them with another fetch.
+        const complex=turn?.hard||/ramp|fork|roundabout|rotary/.test(turn?.type)||fix.speed>=50;
+        const need=v<1.5?0:clip(v*(turn?.hard?6:complex?4.5:3.5)+Math.min(8,fix.accuracy),12,130);
         let left=turn?turn.meters-projected:null;
         const point=turn?at(line,turn.meters):null;
         const exit=point?bearing(point,at(line,turn.meters+23)):null;
@@ -126,7 +130,15 @@
         function request(now){
             const origin=last;
             if(!valid(origin)||now<origin.at-300||now-origin.at>3500||origin.speed<7||!finite(origin.heading))return null;
-            const check=(r,time)=>assess(r,origin,last,time,misses);
+            function check(r,time){
+                const decision=assess(r,origin,last,time,misses);
+                if(decision.reason!=='await-fix'||!valid(last)||time-last.at<=4000)return decision;
+                // A gap alone cannot invalidate a usable road. Keep the
+                // geometry for reacquisition only. presentRouteAtLastFix(true)
+                // withholds directions until two new fixes confirm the match.
+                const atFix=assess(r,origin,last,last.at,misses);
+                return atFix.allowed?{...atFix,reason:'position-hold',positionOnly:true}:decision;
+            }
             const ready=time=>{latency=.6*latency+.4*clip((time-now)/1000,.2,4);};
             function probe(raw,time){
                 if(time-probeAt<12000||!last||time-last.at>2500||last.speed<7||

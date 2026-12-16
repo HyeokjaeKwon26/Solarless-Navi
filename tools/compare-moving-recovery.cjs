@@ -59,12 +59,12 @@ function run(trips,prev=baseline()){
                 if(part.length)windows.push({start:t,...summary(part)});
             }
             return {arrival:a.confirmed,seconds:a.elapsed,start91:b.initialRepriced,windows,
-                start92:a.repriceAvailable?round(a.initialRepriced+now.allowance(a.initialRepriced,a.public.cycleSec)):null,
+                startNew:a.repriceAvailable?round(a.initialRepriced+now.allowance(a.initialRepriced,a.public.cycleSec)):null,
                 errors:summary(rows),slices:trip.session.version==='1.3.89'?summary(rows.filter(x=>x.t>=1449&&x.t<1509)):null};
         });
         scored.push({version:trip.session.version,legs,recovery:reroutes(trip)});
     }
-    return {scored,arrivals:summary(all)};
+    return {baselineVersion:'1.3.91',version:require('../app-release.json').versionName,scored,arrivals:summary(all)};
 }
 function summary(rows){
     return {before:metrics(rows.map(r=>r.old)),after:metrics(rows.map(r=>r.fresh)),
