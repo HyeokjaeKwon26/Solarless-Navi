@@ -762,6 +762,50 @@ test('saved weekday trips personalize the actual route cards, comparison and HUD
     expect(state.errors).toEqual([]);
 });
 
+test('moving recovery only commits verified forward geometry and holds on a failed probe',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    let via=0,fail=false;
+    await page.route('**/route/v1/driving/**',async route=>{
+        const url=new URL(route.request().url());
+        const wp=decodeURIComponent(url.pathname.split('/').at(-1)).split(';').map(p=>p.split(',').map(Number));
+        if(wp.length===3){
+            via++;
+            expect(wp[0]).toEqual([-71,42]);
+            expect(wp[1][1]).toBeGreaterThan(42.0003);
+            expect(url.searchParams.get('continue_straight')).toBe('true');
+            if(fail)return route.fulfill({status:503,json:{code:'NoRoute'}});
+        }
+        const [from]=wp,to=wp.at(-1);
+        const middle=wp.length===3?wp[1]:[-71,42.0001];
+        const step=(type,a,b,distance)=>({name:'A',mode:'driving',distance,duration:distance/10,
+            geometry:{type:'LineString',coordinates:[a,b]},intersections:[],
+            maneuver:{type,location:a,modifier:type==='turn'?'right':undefined,bearing_before:0,bearing_after:0}});
+        const legs=wp.length===3?
+            [{distance:60,duration:6,steps:[step('depart',from,middle,60),step('arrive',middle,middle,0)]},
+             {distance:440,duration:44,steps:[step('depart',middle,to,440),step('arrive',to,to,0)]}]:
+            [{distance:500,duration:50,steps:[step('depart',from,middle,11),step('turn',middle,to,489),step('arrive',to,to,0)]}];
+        return route.fulfill({json:{code:'Ok',waypoints:wp.map(location=>({location,distance:0})),
+            routes:[{duration:50,distance:500,legs,geometry:{type:'LineString',coordinates:[from,middle,to]}}]}});
+    });
+    const run=()=>page.evaluate(async()=>{
+        const context=MovingRecovery.create(),seen=[],shown=[];
+        context.observe({lat:42,lng:-71,accuracy:4,heading:0,speed:36,at:Date.now()});
+        const options={startHeading:0,moving:context.request(Date.now()),reuseOsrmCache:false,viaRequestBudget:0,
+            onMoving:e=>seen.push(e.reason||e.phase),onProgress:p=>shown.push(p.routes.fastest.raw.recoveryProbe)};
+        try{
+            await ShadowRouter.fetchAndAnalyzeRoutes({lat:42,lng:-71},{lat:42.0045,lng:-71},new Date(),false,options);
+        }catch(e){if(!e.movingHold)throw e;return {seen,shown,held:true};}
+        return {seen,shown,held:false};
+    });
+    const first=await run();
+    expect(first.seen).toContain('short-lead');
+    expect(first.shown[0]).toBe('forward');expect(first.shown.every(v=>v==='forward')).toBeTruthy();
+    fail=true;const second=await run();
+    expect(second.held).toBe(true);expect(second.shown).toEqual([]);
+    expect(via).toBe(2);expect(state.errors).toEqual([]);
+});
+
 test('starting guidance discards a delayed place quote from planning',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await page.route('https://overpass.private.coffee/api/interpreter',route=>route.fulfill({json:{elements:[{type:'node',id:991,lat:42.364,lon:-71.068,tags:{amenity:'fuel',name:'Late stop'}}]}}));

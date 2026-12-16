@@ -1762,6 +1762,10 @@ window.ShadowRouter = (function () {
                 }
             }
         }
+        if(window.MovingRecovery&&routeSteps&&!rawRoute.offline){
+            const hints=window.MovingRecovery.forks({routeSteps,maneuvers});
+            if(hints.length){maneuvers.push(...hints);maneuvers.sort((a,b)=>a.cumulativeDistance-b.cumulativeDistance);}
+        }
         if (rawRoute.traffic?.coverage > 0 && rawRoute.traffic.steps?.length) routeSteps = rawRoute.traffic.steps;
         const timing=precomputed||(window.RoadTiming||window.RoadControls)?.plan(rawRoute.geometry.coordinates,routeSteps,baseDuration,dateObj,
             !rawRoute.offline && !(rawRoute.traffic?.coverage>0));
@@ -1941,6 +1945,56 @@ window.ShadowRouter = (function () {
             if (options.signal?.aborted) throw createAbortError();
             return candidates.map(raw => ({ ...raw, traffic: PublicTraffic.evaluate(raw, feeds) }));
         };
+        // Re-evaluate at receipt and once more after analysis. One optional
+        // connected probe can replace an already missed first turn.
+        async function movingCandidates(candidates){
+            const ctx=options.moving;
+            if(!ctx)return candidates;
+            const permitted=r=>!r.traffic?.blocked&&tollAllowed(r);
+            const grade=r=>ctx.check(r,Date.now());
+            const base=candidates.filter(permitted);
+            if(!base.length)return candidates;
+            const safe=base.filter(r=>grade(r).allowed);
+            const best=safe.slice().sort((a,b)=>projectedTime(a)-projectedTime(b))[0];
+            const difficult=!best||grade(best).risk>=15||grade(best).repeat;
+            let all=candidates.slice();
+            if(difficult&&!base.some(r=>r.offline)&&!options.signal?.aborted&&
+               (typeof navigator==='undefined'||navigator.onLine!==false)&&
+               (!best||!window.document?.body?.classList.contains('battery-saver-active'))){
+                const probe=ctx.probe(best||base[0],Date.now());
+                if(probe){
+                    const coords=[probe.start,probe.hint,[end.lng,end.lat]].map(p=>p.map(n=>n.toFixed(6)).join(',')).join(';');
+                    const url='https://router.project-osrm.org/route/v1/driving/'+coords+
+                        '?overview=full&geometries=geojson&continue_straight=true&steps=true&bearings='+
+                        Math.round(probe.heading)+',55;;'+(isTollFreeOnly?'&exclude=toll':'');
+                    let added=0;
+                    try{
+                        const res=await fetchJsonWithTimeout(url,{signal:options.signal,timeoutMs:best?700:2200});
+                        const wp=res?.waypoints;
+                        if(wp?.length===3&&Number.isFinite(wp[1].distance)&&wp[1].distance<=18&&
+                           wp[0]?.location&&window.MovingRecovery.dist(probe.start,wp[0].location)<=25){
+                            const extra=(res.routes||[]).filter(r=>r.geometry?.coordinates?.length>1&&
+                                r.legs?.length===2&&r.legs[0].distance<=probe.radius+165&&
+                                r.distance<=Math.max(1.45*base[0].distance,base[0].distance+500));
+                            for(const r of extra){assignRoadDestination(r,wp,end.source==='user-pin');r.recoveryProbe=probe.type;}
+                            if(extra.length){all.push(...await checkTraffic(extra));added=extra.length;}
+                        }
+                    }catch(e){if(options.signal?.aborted)throw createAbortError();}
+                    options.onMoving?.({phase:'probe',kindOfProbe:probe.type,radiusM:probe.radius,added});
+                }
+            }
+            if(options.signal?.aborted)throw createAbortError();
+            const kept=[],rejected=[];
+            for(const r of all){
+                if(!permitted(r)){kept.push(r);continue;}
+                const score=grade(r);
+                options.onMoving?.({phase:'response',...score,probe:r.recoveryProbe||null},r);
+                if(score.allowed)kept.push(r);else rejected.push({raw:r,reason:score.reason});
+            }
+            if(rejected.length)options.onExcluded?.(rejected);
+            if(!kept.some(permitted))throw Object.assign(new Error('Wait for a forward route'),{movingHold:true});
+            return kept;
+        }
         let rawCandidates = Array.isArray(options.candidates) && options.candidates.length
             ? options.candidates.filter(route => route && route.geometry && Array.isArray(route.geometry.coordinates))
             : (options.reuseOsrmCache === true ? getCachedOsrmRoutes(routeCacheKey) : null);
@@ -1984,7 +2038,7 @@ window.ShadowRouter = (function () {
                 window.DebugLogger.log('osrm-direct-success', { elapsedMs: Date.now() - directStartedAt, routeCount: rawCandidates.length, http: 'ok' });
             }
             if (rawCandidates.length && typeof options.onProgress === 'function') {
-                rawCandidates = await checkTraffic(rawCandidates);
+                rawCandidates = await movingCandidates(await checkTraffic(rawCandidates));
                 await emitInitial(rawCandidates);
             }
 
@@ -2116,10 +2170,11 @@ window.ShadowRouter = (function () {
             rawCandidates=checked;
         }else rawCandidates = await checkTraffic(rawCandidates);
         if (!progressEmitted && rawCandidates && rawCandidates.length && typeof options.onProgress === 'function') {
+            rawCandidates = await movingCandidates(rawCandidates);
             await emitInitial(rawCandidates);
         }
 
-        if (!rawCandidates.some(route => route.offline)) cacheOsrmRoutes(routeCacheKey, rawCandidates);
+        if (!options.moving && !rawCandidates.some(route => route.offline)) cacheOsrmRoutes(routeCacheKey, rawCandidates);
         const considered=rawCandidates.slice();
         const closedCount = rawCandidates.filter(r => r.traffic?.blocked).length;
         rawCandidates = rawCandidates.filter(r => !r.traffic?.blocked);

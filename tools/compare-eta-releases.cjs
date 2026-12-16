@@ -43,7 +43,7 @@ function remaining(steps,progress){
     }
     return total;
 }
-function predictor(api){
+function predictor(api,pressure){
     const pace=api.tracker(),queue=api.corridor();
     return (r,step,p,base,meters)=>{
         const context={speed:p.speed,accuracy:p.accuracy,progress:p.progress,controls:r.controls};
@@ -51,11 +51,12 @@ function predictor(api){
         const eligible=p.eta.paceEligible??true;
         const a=pace.observe(r,p.at,base,meters,eligible,near,context);
         const b=queue.observe({...context,at:p.at,route:r,base,meters,pace:a,eligible,steps:step});
-        return Math.max(30,base+b);
+        const c=pressure?.observe({...context,at:p.at,route:r,base,eligible,steps:step,delay:b})||0;
+        return Math.max(30,base+b+c);
     };
 }
 const summary=rows=>Object.fromEntries(['before','dynamic','combined'].map(k=>[k,metrics(rows.map(p=>p[k]))]));
-function inspect({session:s,rows,routes},reference=baseline90()){
+function inspect({session:s,rows,routes},reference=baseline90(),options={}){
     const events=s.guidance?.events||[],shapes=geometries(routes,events);
     const times=[s.started,...events.filter(e=>e.kind==='reroute-start'&&e.reason==='destination-change').map(e=>e.at)];
     const adjusted=routes.map((r,i)=>{
@@ -84,7 +85,7 @@ function inspect({session:s,rows,routes},reference=baseline90()){
             initialRepriced:repriced?round(r.initialSec+repriced.extra):null,public:repriced?.breakdown,
             rows:[]};
         if(!end)return result;
-        const old=predictor(reference),dynamic=predictor(fresh),combined=predictor(fresh);
+        const old=predictor(reference),dynamic=predictor(fresh),combined=predictor(options.api||fresh,options.pressure?.());
         let due=start;
         for(const p of rows){
             if(!p.valid||p.at<start||p.at>end||!p.eta||p.route<0||p.eta.laterLegSec>0)continue;

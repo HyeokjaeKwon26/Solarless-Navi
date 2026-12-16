@@ -235,5 +235,79 @@
         if(spread<60)return null;
         return {low:Math.max(60,Math.round(seconds-spread)),high:Math.round(seconds+spread)};
     }
-    return {tracker,passages,corridor,scenario};
+    // Keep a statistical allowance separate from the routing clock: observed
+    // delays must not be learned twice or added on top of a personal estimate.
+    const clip92=(x,a,b)=>Math.min(b,Math.max(a,x));
+    const cycles=new WeakMap();
+    function remainingCycles(steps,progress=0){
+        if(!Array.isArray(steps)||!Number.isFinite(progress))return 0;
+        if(!cycles.has(steps)){
+            const list=[];let offset=0;
+            for(const s of steps){
+                for(const h of s.priorWaits||[]){
+                    if(Number.isFinite(h.at)&&h.seconds>0&&Number.isFinite(h.seconds))list.push([offset+h.at,h.seconds]);
+                }
+                offset+=Number(s.distance??s.meters)||0;
+            }
+            cycles.set(steps,list);
+        }
+        return cycles.get(steps).reduce((n,[m,sec])=>n+(progress<m?sec:0),0);
+    }
+    function allowance(base,cycle){
+        if(!Number.isFinite(base)||!Number.isFinite(cycle)||cycle<5)return 0;
+        return Math.min(90,cycle,base*.15)*clip92((base-360)/300,0,1);
+    }
+    function signalPressure(){
+        let last,history=[],stops=[],dist=0,flow=0,extra=0,blocked=false;
+        function reset(){last=null;history=[];stops=[];dist=flow=extra=0;blocked=false;}
+        function observe(p){
+            if(!p.eligible||!Number.isFinite(p.at)||!Number.isFinite(p.base)||!Number.isFinite(p.progress)||
+                !Number.isFinite(p.speed)||!(p.accuracy>0&&p.accuracy<=25)||!p.route){
+                reset();return 0;
+            }
+            if(last&&(p.at-last.at>15000||p.at<last.at))reset();
+            const dt=last?(p.at-last.at)/1000:0,advance=last?p.progress-last.progress:0;
+            if(last&&dt<.8&&p.route===last.route)return amount(p);
+            if(last&&p.route===last.route&&dt>0&&dt<=4&&advance>=-5&&advance<=dt*40+25&&
+               p.accuracy<=20&&last.accuracy<=20){
+                dist+=Math.max(0,advance);
+                history.push({at:p.at,dt,used:clip92(last.base-p.base,-3,65),m:Math.max(0,advance)});
+                if(p.speed<4&&last.speed<4){
+                    let g=stops.at(-1);
+                    if(!g||dist>g.dist+55||p.at-g.at>50000){
+                        g={at:p.at,dt:0,dist};stops.push(g);
+                    }
+                    g.dt+=dt;g.at=p.at;
+                }
+                flow=p.speed>=24&&advance>=dt*4?flow+dt:0;
+            }else flow=0;
+            last=p;
+            while(history.length&&p.at-history[0].at>480000)history.shift();
+            while(stops.length&&p.at-stops[0].at>480000)stops.shift();
+            blocked=stops.some(g=>g.dt>=60&&p.at-g.at<75000);
+            const clusters=stops.filter(g=>g.dt>=15);
+            let target=0;
+            if(!blocked&&clusters.length>=2&&p.base>360){
+                let elapsed=0,used=0,m=0;
+                for(const h of history){elapsed+=h.dt;used+=h.used;m+=h.m;}
+                if(elapsed>=90&&used>=25&&m>=250){
+                    const signals=(p.controls||[]).filter(h=>h.kind==='signal'&&h.at>p.progress).length;
+                    const loss=Math.max(0,(elapsed-used)/used);
+                    const fade=clip92((p.base-360)/300,0,1)*clip92((120-(p.at-clusters.at(-1).at)/1000)/90,0,1)*
+                        clip92((40-flow)/30,0,1);
+                    target=fade*Math.min(120,signals*8,loss*.5*Math.min(360,p.base),p.base*.22);
+                }
+            }
+            if(blocked||p.base<300)extra=0;
+            extra+=clip92(target-extra,-10*dt,2*dt);
+            return amount(p);
+        }
+        function amount(p){
+            if(blocked||p.delay<0||!Number.isFinite(p.delay))return 0;
+            const cycle=remainingCycles(p.steps,p.progress);
+            return Math.max(0,Math.max(allowance(p.base,cycle),extra*clip92(cycle/20,0,1))-p.delay);
+        }
+        return {observe,reset,state:()=>({signalBlocked:blocked,signalClusters:stops.filter(g=>g.dt>=15).length})};
+    }
+    return {tracker,passages,corridor,scenario,remainingCycles,allowance,signalPressure};
 });

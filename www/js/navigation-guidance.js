@@ -34,16 +34,24 @@
         let previous = 0;
         const source = (route.maneuvers || []).filter(m => Array.isArray(m.location));
         const turns = source.length ? stepGeometry(route)?.turns : null;
-        const exactSteps = turns?.length === source.length && source.every((m, i) =>
+        // In-step fork hints have no provider step of their own. Keep the
+        // exact step index for all other turns, including repeated crossings.
+        const provider = source.filter(m => !m.verifiedBranch);
+        const exactSteps = turns?.length === provider.length && provider.every((m, i) =>
             m.type === turns[i].type && samePoint(m.location, coordinates[turns[i].start]));
+        let stepIndex = 0;
         const maneuvers = source.map((m, sequence) => {
-            if (exactSteps) return { ...m, sequence, progressMeters: cumulative[turns[sequence].start] };
+            if (exactSteps && !m.verifiedBranch) {
+                previous = cumulative[turns[stepIndex++].start];
+                return { ...m, sequence, progressMeters: previous };
+            }
             // Cumulative provider distance disambiguates repeat visits to the same
             // junction; geometry determines the actual distance used for guidance.
             const expected = route.distanceMeters > 0 && Number.isFinite(m.cumulativeDistance)
                 ? total * m.cumulativeDistance / route.distanceMeters : previous;
             let best = null;
-            for (let i = firstSegment(cumulative, previous - 1); i < coordinates.length - 1; i++) {
+            const stop = exactSteps && turns[stepIndex] ? turns[stepIndex].start : coordinates.length - 1;
+            for (let i = firstSegment(cumulative, previous - 1); i < stop; i++) {
                 const p = project(m.location, coordinates[i], coordinates[i + 1]);
                 const progress = cumulative[i] + p.t * (cumulative[i + 1] - cumulative[i]);
                 if (progress + 1 < previous) continue;

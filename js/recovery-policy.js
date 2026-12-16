@@ -12,9 +12,11 @@
         }
         return {earlyUturns,turns};
     }
-    function choose(data,mode,budgetMinutes,glareMetrics,preferenceAllows=()=>true){
+    function choose(data,mode,budgetMinutes,glareMetrics,preferenceAllows=()=>true,assess){
         const original=data?.routes?.[mode]||data?.routes?.fastest;
-        if(!original||!profile(original).earlyUturns)return {route:original,reason:'preferred'};
+        const rating=r=>assess?.(r)||{allowed:true,risk:0};
+        const elevated=original&&rating(original).risk>=6;
+        if(!original||(!profile(original).earlyUturns&&!elevated))return {route:original,reason:'preferred'};
         // Respect the selected sun preference: only improve its complexity when
         // sun metrics are comparable and no worse. No new public API requests.
         const baseline=data.routes.fastest||original;
@@ -26,7 +28,7 @@
             const candidate=glareMetrics(r.analyzed);
             return ['burden','strongSeconds','longestSeconds'].every(k=>Number.isFinite(candidate[k])&&Number.isFinite(originalGlare[k])&&candidate[k]<=originalGlare[k]);
         };
-        const allowed=(data.routes.all||[]).filter(r=>r&&preferenceAllows(r)&&r.analyzed?.coordinates?.length>1&&!r.traffic?.blocked&&
+        const allowed=(data.routes.all||[]).filter(r=>r&&r!==original&&rating(r).allowed&&preferenceAllows(r)&&r.analyzed?.coordinates?.length>1&&!r.traffic?.blocked&&
             Number.isFinite(r.durationSec)&&r.durationSec>0&&r.durationSec<=original.durationSec+cap&&r.durationSec<=baseline.durationSec+Math.max(0,Number(budgetMinutes)||0)*60&&
             !profile(r).earlyUturns&&(['fastest','simple'].includes(mode)||['heuristic','scene','hybrid-scene'].includes(r.analysisMode)&&r.analysisMode===original.analysisMode&&
                 !!r.weatherMode&&r.weatherMode!=='unknown'&&r.weatherMode===original.weatherMode&&
@@ -34,6 +36,12 @@
                 Number.isFinite(original.analyzed?.[mode==='shade'?'sunlitTimeSeconds':'avgGlareRisk'])&&
                 r.analyzed[mode==='shade'?'sunlitTimeSeconds':'avgGlareRisk']<=original.analyzed[mode==='shade'?'sunlitTimeSeconds':'avgGlareRisk']&&
                 glareNotWorse(r)));
+        if(elevated&&!profile(original).earlyUturns){
+            const score=r=>r.durationSec+rating(r).risk;
+            const winner=allowed.filter(r=>rating(r).risk<rating(original).risk&&score(r)<score(original))
+                .sort((a,b)=>score(a)-score(b))[0];
+            return {route:winner||original,reason:winner?'lower-complexity':'preferred'};
+        }
         allowed.sort((a,b)=>a.durationSec-b.durationSec||profile(a).turns-profile(b).turns);
         return {route:allowed[0]||original,reason:allowed.length?'forward-recovery':'uturn-required-by-candidates',extraSeconds:allowed.length?allowed[0].durationSec-original.durationSec:0};
     }

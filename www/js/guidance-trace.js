@@ -108,7 +108,8 @@
                 const comparable=!data.comparisonIds||data.comparisonIds.includes(r.id);
                 const q=quote?.(r);
                 return {path:path(r),solarCorridor:!!r.raw?.solarCorridor,timingGlare:trade?.timingGlare,timingShade:trade?.timingShade,urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
-                    personalizedSec:num(q?.seconds),lowSec:num(q?.scenario?.low??q?.low),highSec:num(q?.scenario?.high??q?.high),
+                    signalReserveSec:num(q?.signalSec),complexitySec:root.MovingRecovery?.complexity(r),
+                    recoveryProbe:r.raw?.recoveryProbe,personalizedSec:num(q?.seconds),lowSec:num(q?.scenario?.low??q?.low),highSec:num(q?.scenario?.high??q?.high),
                     scenario:!!q?.scenario,volumeCoverage:num(t.volumeCoverage),pooledCoverage:num(t.pooledCoverage),
                     priorSec:num(t.priorSec),cycleSec:num(t.cycleSec),typicalSec:num(t.typicalSec),
                     demandCoverage:num(t.demandCoverage),typicalCoverage:num(t.typicalCoverage),
@@ -170,6 +171,18 @@
                 glareSavedSec:num(best?.glare),sunSavedSec:num(best?.sun),congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
                 suggested:path(best?.route),baseline:path(baseline),rows});
         }
+        let lastLead=null;
+        function lead(turn,speed,at){
+            const meters=turn.distanceFromCar;
+            if(!Number.isFinite(meters)||!Number.isFinite(at)||!activePath)return;
+            const stage=meters<=1?'at':meters<=75?'close':meters<=300?'near':'ahead';
+            const id=[activePath,turn.cumulativeDistance,turn.location,turn.type,turn.modifier,stage].join('|');
+            if(id===lastLead)return;
+            lastLead=id;
+            add('turn-lead',{path:activePath,display:view?.path,stage,meters:num(meters),
+                speedKmh:num(speed),seconds:speed>=4?num(meters*3.6/speed):null,action:turn.type,
+                direction:turn.modifier,verifiedBranch:!!turn.verifiedBranch},null,at);
+        }
         function voice(v){
             const id=text(v.utteranceId||v.group).slice(0,80);
             add('voice',{id,source:v.source||'web',status:v.status,part:v.part,language:v.lang,
@@ -185,7 +198,7 @@
                 visible?{distance:field('banner-dist'),action:field('banner-desc'),road:field('banner-road'),
                     sign:field('banner-sign'),lanes:field('banner-lanes'),following:field('banner-following')}:null);
         }
-        const api={paths:0,path,bind,render,select,candidates,applied,rejected,offer,resolveOffer,finishOffers,voice,banner,add,change,
+        const api={paths:0,path,bind,render,select,candidates,applied,rejected,offer,resolveOffer,finishOffers,lead,voice,banner,add,change,
             sample:()=>view?{...view,selected:activePath}:null,
             flush(){const batch=pending;pending=[];return batch;},
             stats:()=>({version:1,events:count,dropped:skipped,paths:api.paths})};

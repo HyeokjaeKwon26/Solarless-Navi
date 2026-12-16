@@ -143,6 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const etaLearning = EtaLearning.create(localStorage);
     const recentDelay = EtaProgress.tracker();
     const corridorDelay = EtaProgress.corridor();
+    const signalPressure=EtaProgress.signalPressure();
     let liveTimeFactor=1,recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
     let alternativeSplit=null,bubbleTimer;
     function previewAlternative(route,split=null){
@@ -234,10 +235,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function etaQuote(route, estimate, progress=0) {
         const base=route.durationSec;
         const factor=estimate?.applied ? estimate.remainingFactor?.(progress,base)??estimate.factor : 1;
-        const seconds=Math.round(base*factor);
+        const signalSec=(!estimate?.applied&&!route.offline&&!(route.traffic?.coverage>0))?
+            EtaProgress.allowance(base,EtaProgress.remainingCycles(route.routeSteps,progress)):0;
+        const seconds=Math.round(base*factor+signalSec);
         const range=estimate?.applied ? estimate.remainingRange?.(progress,base)??estimate.range : null;
         const scenario=!estimate?.applied?EtaProgress.scenario(route,seconds):null;
-        return {seconds,scenario,personal:Number.isFinite(factor)&&Math.abs(factor-1)>.0001,
+        return {seconds,scenario,signalSec,personal:Number.isFinite(factor)&&Math.abs(factor-1)>.0001,
             low:range?Math.min(seconds,Math.round(base*range.lowFactor)):seconds,
             high:range?Math.max(seconds,Math.round(base*range.highFactor)):seconds};
     }
@@ -329,6 +332,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let navigationSessionArrived = false;
     let navigationConsecutiveOffRouteCount = 0;
     let offRouteEvidence = {};
+    const movingRecovery=MovingRecovery.create();
+    let lastMatchedProgress=null,departureChecked=false;
     const arrivalZone=RouteState.arrivalZone();
     let offRouteRecoveryController = null;
     let routingUnavailable = false;
@@ -833,6 +838,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.TTSVoice) TTSVoice.resetGuidance();
         if (route) DriveArchive.record('route', { id: route.id, coordinates: route.analyzed?.coordinates, maneuvers: route.maneuvers, distanceMeters: route.distanceMeters });
         offRouteEvidence = { lastAttempt: lastRerouteTime || undefined };
+        lastMatchedProgress=null;
         navigationRouteProgress = {
             routeId: getRouteGeometryIdentity(route), coordinates: route?.analyzed?.coordinates, value: 0,
             segmentIndex: 0, t: 0, snap: null
@@ -2250,6 +2256,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const matched=navigationRouteProgress.result;
         if(!presentationOnly && isLiveNavActive && !isFreeDriveMode && matched?.isSnapped && !signalUncertain() &&
             !liveDestinationBackup && !offRouteRecoveryController && !offRouteEvidence.confirmed) {
+            if(nextManeuver)FieldJournal.trace('lead',nextManeuver,lastNavigationSpeedKmh,matched.timestamp);
             navigationRouteProgress.reference={turn:nextManeuver,at:matched.timestamp,
                 point:[matched.lng,matched.lat],index:matched.segmentIndex};
         }
@@ -4767,7 +4774,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return arrival.toLocaleString(I18n.getLanguage(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     }
 
-    let routeClockSeconds=null;
+    let routeClockSeconds=null,displayedLegSeconds=null;
     function updateRemainingSummary(remainingSec, remainingMeters) {
         // Forecast refreshes and display-unit changes cannot turn an old ETA into a live one.
         if(isLiveNavActive && !isFreeDriveMode && document.getElementById('route-summary-box').dataset.totals &&
@@ -4793,7 +4800,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const context={progress:snap?.progressMeters,accuracy:lastProcessedNavigationAccuracy,speed:lastNavigationSpeedKmh,
             controls:selectedRouteObj&&isLiveNavActive&&!isFreeDriveMode?RoadControls.onRoute(selectedRouteObj):null};
         const pace=recentDelay.observe(route,at,base,remainingMeters,eligible,roadCue?.distance<55,context);
-        const delay=corridorDelay.observe({...context,route,at,base,meters:remainingMeters,pace,eligible,steps:selectedRouteObj?.routeSteps});
+        const data={...context,route,at:snap?.timestamp||at,base,meters:remainingMeters,pace,eligible,steps:selectedRouteObj?.routeSteps};
+        const original=corridorDelay.observe({...data,at});
+        const reserve=signalPressure.observe({...data,eligible:eligible&&!selectedRouteObj?.offline,delay:original});
+        const delay=original+reserve;
         recentDelaySeconds=delay;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
@@ -4811,7 +4821,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const itinerary=remainingItinerary&&JSON.stringify(TripTools.get())===remainingItinerary.plan?remainingItinerary:null;
         const extra=itinerary?.extra||0;
         if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
-        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible,corridorDelay.state(),extra);
+        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible,
+            {...corridorDelay.state(),...signalPressure.state(),reserve},extra);
+        displayedLegSeconds=seconds;
         if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
         if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
         const tripMeters=remainingMeters+(itinerary?.meters||0);
@@ -4898,6 +4910,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const rerouteReason = String(routeOptions.reason || (isMidDrive ? 'off-route' : 'planning'));
         const recovering=isMidDrive && ['off-route','connection-recovery'].includes(rerouteReason);
+        const moving=recovering?movingRecovery.request(Date.now()):null;
         const recoverySelection=data=>{
             if(routeOptions.acceptedId){
                 const chosen=data.routes.all.find(r=>r.id===routeOptions.acceptedId);
@@ -4907,7 +4920,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const preferred=data.routes[currentMode]||data.routes.fastest;
             if(!recovering)return preferred;
             const choice=RecoveryPolicy.choose(data,currentMode,routeBudget,ShadowRouter.glareMetrics,
-                route=>currentMode!=='simple'||JourneyUpgrades.comfort(data.routes.fastest,route,routeBudget).eligible);data.recovery=choice;
+                route=>currentMode!=='simple'||JourneyUpgrades.comfort(data.routes.fastest,route,routeBudget).eligible,
+                moving?r=>moving.check(r,Date.now()):null);data.recovery=choice;
             return choice.route||preferred;
         };
         const destinationBackup = isMidDrive && rerouteReason === 'destination-change' ? liveDestinationBackup : null;
@@ -5011,7 +5025,7 @@ document.addEventListener('DOMContentLoaded', () => {
             routeOptions.legSignal?.addEventListener('abort',cancelLeg,{once:true});
         }
 
-        const routeStartedAt = Date.now();
+        const routeStartedAt = Date.now(),priorEta=displayedLegSeconds;
         const rerouteRecordId = `${routeStartedAt}-${requestGeneration}`;
         let rerouteRecorded = false;
         let cancelRerouteVoice;
@@ -5052,7 +5066,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     startHeading: isMidDrive && (hasValidGpsHeading || !!lastStableMovingGps) &&
                         Number.isFinite(Number(currentHeading)) ? currentHeading : null,
                     candidates: routeOptions.nativeCandidates || (routeOptions.moreAlternatives ? null : reusableCandidates),
-                    reuseOsrmCache: !routeOptions.moreAlternatives,
+                    moving,
+                    onMoving:(e,raw)=>FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,...e,
+                        path:raw?FieldJournal.trace('path',raw):null}),
+                    reuseOsrmCache: !recovering&&!routeOptions.moreAlternatives,
                     viaRequestBudget: recovering ? 0 : routeOptions.moreAlternatives ? 4 : 2,
                     allowCorridor: !!routeOptions.moreAlternatives&&!recovering&&!isPipMode&&!isLiveNavActive&&!isBatterySaverActive,
                     reuseSceneCache: true,
@@ -5085,7 +5102,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     onProgress: async progress => {
                         if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
                         const progressRequestKey = requestKey;
-                        routeData = rankJourney(progress);
+                        // Enrichment can finish after another junction. Keep the
+                        // committed path, but don't switch onto a missed turn.
+                        const ranked=rankJourney(progress);
+                        let enrichedSelection=recoverySelection(ranked);
+                        if(moving&&isLiveNavActive&&enrichedSelection&&
+                            (!liveRerouteCommitted||getRouteGeometryIdentity(enrichedSelection)!==navigationSessionRouteId)){
+                            const score=moving.check(enrichedSelection,Date.now());
+                            FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,phase:'commit',
+                                path:FieldJournal.trace('path',enrichedSelection),...score});
+                            if(!score.allowed||drivingFixRejected){
+                                if(liveRerouteCommitted)return;
+                                const fallback=ranked.routes.all.filter(r=>!r.traffic?.blocked&&moving.check(r,Date.now()).allowed)
+                                    .sort((a,b)=>a.durationSec-b.durationSec)[0];
+                                if(!fallback||drivingFixRejected)throw Object.assign(new Error('Stale recovery'),{movingHold:true});
+                                enrichedSelection=fallback;
+                                ranked.recovery={route:fallback,reason:'forward-recovery'};
+                            }
+                        }
+                        routeData = ranked;
                         routingUnavailable = false;
                         routeData.calculatedAt = Date.now();
                         routeData.requestKey = progressRequestKey;
@@ -5095,7 +5130,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         verifiedRouteRequestKey = progressRequestKey;
                         verifiedRouteOriginProvisional = requestOriginProvisional;
                         updateRouteOptionButtons(routeData);
-                        const enrichedSelection = recoverySelection(routeData);
                         FieldJournal.trace('candidates',routeData,currentMode,routeBudget,enrichedSelection,rerouteRecordId,validationQuote,!!routeOptions.acceptedId);
                         const roleKey = currentMode === 'shade' ? 'shade' : (currentMode === 'glareFree' ? 'glareFree' : 'fastest');
                         const roleMeta = routeData.roleAnalysis && routeData.roleAnalysis[roleKey];
@@ -5166,7 +5200,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             // is safe to remove the old remaining polyline.
                             liveRerouteCommitted = true;
                             cancelRerouteVoice?.();
-                            if(recovering)arrivalZone.ready(Date.now());
+                            if(recovering)FieldJournal.trace('add','recovery-clock',{request:rerouteRecordId,
+                                beforeSec:priorEta,afterSec:validationQuote(selectedRouteObj).seconds,
+                                elapsedMs:Date.now()-routeStartedAt});
+                            if(recovering){arrivalZone.ready(Date.now());moving?.ready(Date.now());departureChecked=true;}
                             if(offRouteRecoveryController===requestController)offRouteRecoveryController=null;
                             startRouteEta(selectedRouteObj);
                             FieldJournal.trace('add','reroute-ready',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt,path:FieldJournal.trace('path',selectedRouteObj),recovery:routeData.recovery?.reason});
@@ -5174,6 +5211,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             JourneyUI.requestState('ready',routeData.recovery?.reason);
                             rerouteRecorded = true;
                             if (rerouteReason === 'destination-change') {
+                                movingRecovery.reset();signalPressure.reset();departureChecked=true;
                                 arrivalZone.reset();
                                 corridorDelay.reset();
                                 const leavingFreeDrive = isFreeDriveMode;
@@ -5256,6 +5294,19 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.DebugLogger) window.DebugLogger.log('route-enrichment-complete', { elapsedMs: Date.now() - routeStartedAt, routeCount: routeData.routes && routeData.routes.all ? routeData.routes.all.length : 0 });
         } catch (e) {
             if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
+            if(e?.movingHold&&recovering&&!liveRerouteCommitted){
+                pendingRouteRequestKey=null;activeRouteRequestKey=null;routeRefinementPending=false;
+                rerouteRecorded=true;
+                FieldJournal.trace('add','reroute-deferred',{request:rerouteRecordId,elapsedMs:Date.now()-routeStartedAt});
+                // Re-anchor once to the latest measured point. No parallel
+                // request, synthetic straight connector, or unbounded loop.
+                if(!routeOptions.reanchored&&isLiveNavActive&&!isFreeDriveMode&&!drivingFixRejected&&
+                    lastGpsTimestamp>requestStart.timestamp&&Date.now()-lastGpsTimestamp<3000&&offRouteEvidence.confirmed){
+                    return updateRoute(true,{reason:'connection-recovery',reanchored:true});
+                }
+                showGuidanceHold('retry');
+                return;
+            }
             if (isMidDrive && !rerouteRecorded) {
                 FieldJournal.trace('add','reroute-failed',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
                 DriveArchive.record('reroute-failed', {id:rerouteRecordId}); rerouteRecorded = true; JourneyUI.requestState('failed');
@@ -5345,9 +5396,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const glr = routeData.routes.glareFree;
         const shd = routeData.routes.shade;
 
-        const fstMin = Math.max(1, Math.round(fst.durationSec * etaEstimate(fst).factor / 60));
-        const glrMin = Math.max(1, Math.round(glr.durationSec * etaEstimate(glr).factor / 60));
-        const shdMin = Math.max(1, Math.round(shd.durationSec * etaEstimate(shd).factor / 60));
+        const fstMin = Math.max(1, Math.round(etaQuote(fst,etaEstimate(fst)).seconds / 60));
+        const glrMin = Math.max(1, Math.round(etaQuote(glr,etaEstimate(glr)).seconds / 60));
+        const shdMin = Math.max(1, Math.round(etaQuote(shd,etaEstimate(shd)).seconds / 60));
 
         function formatRouteDetourText(routeMin, routeMeters, fstMin, fstMeters) {
             const diffMin = routeMin - fstMin;
@@ -6731,6 +6782,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function beginTripTiming(navStartTime) {
+        movingRecovery.reset();signalPressure.reset();displayedLegSeconds=routeClockSeconds=null;departureChecked=false;lastMatchedProgress=null;
         arrivalZone.reset();
         corridorDelay.reset();
         FieldJournal.begin(isFreeDriveMode?null:selectedRouteObj,isFreeDriveMode?'free':currentMode);
@@ -6739,7 +6791,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const navStartDistanceMeters = selectedRouteObj ? (selectedRouteObj.distanceMeters || 0) : 0;
         navigationSessionStartedAt = navStartTime;
         startRouteEta(selectedRouteObj);
-        if (!isFreeDriveMode) DriveArchive.record('trip-start', {id:navStartTime,predictedDurationSec:selectedRouteObj?.durationSec*(tripEta?.factor||1),baseDurationSec:selectedRouteObj?.durationSec,
+        if (!isFreeDriveMode) DriveArchive.record('trip-start', {id:navStartTime,predictedDurationSec:selectedRouteObj?etaQuote(selectedRouteObj,tripEta).seconds:null,baseDurationSec:selectedRouteObj?.durationSec,
             solar:JourneyPolicy.solarTradeoff(routeData?.routes?.fastest, selectedRouteObj)});
         navigationSessionStartDistanceMeters = navStartDistanceMeters;
     }
@@ -7159,6 +7211,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             currentHeading = heading;
+            movingRecovery.observe({at:timestamp,lat,lng,accuracy:incomingAccuracy,speed:rawSpeedKmh,
+                heading:hasHwHeading||hasValidGpsHeading?heading:null});
             lastGpsPosition = { lat, lng };
             lastGpsTimestamp = timestamp;
             lastProcessedNavigationTimestamp = timestamp;
@@ -7270,9 +7324,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     matched:!!navigationSnap?.isSnapped,uncertain:holding,heading:hasHwHeading?Number(coords.heading):null,
                     followsRouteCourse:navigationSnap?.followsRouteCourse
                 });
+                if(navigationSnap?.isSnapped&&Number.isFinite(navigationSnap.progressMeters)){
+                    lastMatchedProgress=navigationSnap.progressMeters;
+                    if(lastMatchedProgress>100)departureChecked=true;
+                }
+                const departureConflict=!departureChecked&&!holding&&now-navigationSessionStartedAt<90000&&
+                    movingRecovery.departureConflict(activeNavigationCoords,now);
+                if(departureConflict)departureChecked=true;
                 offRouteEvidence = RouteState.evaluateOffRoute(offRouteEvidence, {
                     timestamp: now, distanceMeters: offRouteDist, accuracy: incomingAccuracy, lat, lng, speedKmh:rawSpeedKmh,
-                    forkConfirmed:navigationRouteProgress.fork?.confirmed,
+                    forkConfirmed:departureConflict||navigationRouteProgress.fork?.confirmed,
                     oppositeDirection: navigationSnap && navigationSnap.reason === 'opposite-direction',
                     uncertain: holding,
                     // A verified route can still have optional analysis in flight.
@@ -7284,6 +7345,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 FieldJournal.trace('change','route-match',{confirmed:!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 if (offRouteEvidence.confirmed) navigationRouteProgress.reference=null;
                 if (offRouteEvidence.shouldReroute) {
+                    const cause=departureConflict?'departure-direction':navigationRouteProgress.fork?.confirmed?'fork':
+                        navigationSnap?.reason==='opposite-direction'?'opposite':'distance';
+                    movingRecovery.missed(selectedRouteObj,lastMatchedProgress,now);
+                    FieldJournal.trace('add','divergence',{cause,offsetM:Math.round(offRouteDist),accuracyM:incomingAccuracy,
+                        speedKmh:rawSpeedKmh,progressM:lastMatchedProgress,fixAgeMs:now-timestamp,
+                        path:FieldJournal.trace('path',selectedRouteObj),previousEtaSec:displayedLegSeconds});
                     lastRerouteTime = now;
                     navigationConsecutiveOffRouteCount = 0;
                     TTSVoice.pauseGuidance();
