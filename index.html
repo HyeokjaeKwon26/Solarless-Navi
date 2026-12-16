@@ -112,11 +112,20 @@
                     <div class="search-input-group dest-row">
                         <label class="input-label dest-label" id="dest-label-text"><i class="fa-solid fa-location-dot"></i> 목적지 (필수)</label>
                         <div class="input-wrapper">
-                            <input type="text" id="destination-input" placeholder="장소명, 주소, 또는 건물 검색..." autocomplete="off" aria-label="목적지 검색">
+                            <input type="text" id="destination-input" placeholder="장소 또는 주소" autocomplete="off" aria-label="목적지 검색">
                             <button type="button" id="destination-input-search" class="gps-auto-btn address-search-btn" aria-label="주소 검색 / Search address"><i class="fa-solid fa-magnifying-glass"></i></button>
                         </div>
                         <div class="search-results-dropdown" id="destination-results"></div>
-                        <div class="voice-search-row"><button type="button" class="nav-btn secondary" id="btn-voice-destination">음성 검색</button><select id="voice-search-language" aria-label="Voice input language"><option value="en-US">English</option><option value="ko-KR">한국어</option></select></div>
+                        <div class="voice-search-row">
+                            <button type="button" class="nav-btn secondary" id="btn-voice-destination">
+                                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                    <rect x="8" y="2" width="8" height="12" rx="4"/>
+                                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                                <span id="voice-destination-label">음성으로 목적지 검색</span>
+                            </button>
+                            <select id="voice-search-language" aria-label="Voice input language"><option value="en-US">English</option><option value="ko-KR">한국어</option></select>
+                        </div>
                         <small id="voice-search-status" role="status"></small>
                     </div>
 

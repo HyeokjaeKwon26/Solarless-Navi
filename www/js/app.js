@@ -1850,7 +1850,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-drive-replay').textContent = ko ? '주행 재생·눈부심 평가' : 'Drive replay & glare review';
         document.getElementById('btn-scene-status').textContent = ko ? '정밀 자료 상태·복구' : 'Scene data & repair';
         document.getElementById('btn-arrival-preview').textContent = ko ? '도착 구간 미리보기' : 'Preview arrival approach';
-        document.getElementById('btn-voice-destination').textContent=ko?'음성으로 목적지 검색':'Search by voice';
+        document.getElementById('voice-destination-label').textContent=ko?'음성으로 목적지 검색':'Search by voice';
+        document.getElementById('voice-search-language').setAttribute('aria-label',ko?'음성 입력 언어':'Voice input language');
         document.getElementById('voice-search-status').textContent=ko?'시스템 음성 입력 · 제공자에 따라 인터넷 필요':'System voice input · may require internet';
         document.getElementById('trip-tools-title').textContent=ko?'경유 및 경로 주변':'Stops and places along route';
         document.getElementById('btn-add-stop').textContent=ko?'주행 전 경유지 추가':'Add a stop before driving';

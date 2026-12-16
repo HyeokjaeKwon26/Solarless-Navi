@@ -127,6 +127,7 @@ body.live-driving:not(.pip-mode) #field-actions {
 }
 /* Destination first. Keep the voice language switch and origin/GPS controls available. */
 #home-solar {display:none}
+#btn-voice-destination svg {display:none}
 @media (max-width:900px) and (min-height:571px) and (orientation:portrait) {
     #start-search-modal:not(.editing-address) {flex-direction:column;align-items:center;justify-content:flex-end;gap:32px}
     #start-search-modal:not(.editing-address) #home-solar:not([hidden]) {
@@ -148,8 +149,9 @@ body.live-driving:not(.pip-mode) #field-actions {
         border:0;background:var(--mint);border-radius:32px;height:60px;
     }
     #start-search-modal:not(.editing-address) .dest-row #destination-input {
-        height:60px;padding:0 58px 0 50px;font-size:17px;font-weight:650;background:transparent;border:0;color:var(--ink);
+        height:60px;min-width:0;padding:0 66px 0 50px;font-size:17px;font-weight:650;background:transparent;border:0;color:var(--ink);
     }
+    #start-search-modal:not(.editing-address) .dest-row #destination-input:not(:focus) {text-overflow:ellipsis}
     #start-search-modal:not(.editing-address) .dest-row #destination-input-search {
         left:4px;right:auto;top:8px;transform:none;height:44px;width:44px;
         background:none!important;color:var(--ink)!important;border:0!important;font-size:19px;
@@ -157,17 +159,19 @@ body.live-driving:not(.pip-mode) #field-actions {
     #start-search-modal:not(.editing-address) .dest-row .voice-search-row {display:block;margin:0;height:0}
     #start-search-modal:not(.editing-address) .dest-row #btn-voice-destination {
         position:absolute;top:6px;right:7px;padding:0;width:48px;height:48px;min-width:44px;z-index:2;
-        border:0!important;border-radius:50%;font-size:0;background:var(--action)!important;color:white!important;
+        display:grid;place-items:center;gap:0;border:0!important;border-radius:50%;background:var(--action)!important;color:white!important;
     }
-    #start-search-modal:not(.editing-address) #btn-voice-destination::before {
-        font:900 19px/1 "Font Awesome 6 Free";content:"\f130";
+    #start-search-modal:not(.editing-address) #btn-voice-destination svg {display:block;pointer-events:none}
+    /* Retain the translated accessible name outside the icon's layout. */
+    #start-search-modal:not(.editing-address) #voice-destination-label {
+        position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
     }
     #start-search-modal:not(.editing-address) .dest-row #voice-search-language {
         position:absolute;top:62px;right:0;width:82px;height:44px;font-size:13px;z-index:2;
         border:none;background-color:transparent;color:var(--secondary);
     }
     #start-search-modal:not(.editing-address) .dest-row #voice-search-status {
-        padding-right:80px;font-size:11px;line-height:1.4;min-height:36px;display:flex;align-items:center;
+        padding-right:92px;font-size:11px;line-height:1.4;min-height:36px;display:flex;align-items:center;
     }
     #start-search-modal:not(.editing-address) .origin-row {order:-2}
     #start-search-modal:not(.editing-address) .origin-wrapper {border:0;background:transparent}

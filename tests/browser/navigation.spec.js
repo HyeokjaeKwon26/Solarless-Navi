@@ -942,6 +942,43 @@ test('optional area deleted during download cannot return after completion or re
     expect(state.errors).toEqual([]);
 });
 
+test('destination microphone is centered with a full touch target and localized name at phone widths',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    const mic=page.locator('#btn-voice-destination');
+    for(const language of ['en','ko']){
+        if(language==='ko')await page.locator('#btn-toggle-lang').click();
+        const label=language==='ko'?'음성으로 목적지 검색':'Search by voice';
+        await expect(mic).toHaveAccessibleName(label);
+        for(const width of [320,360,384,412]){
+            await page.setViewportSize({width,height:800});
+            await expect(mic.locator('svg')).toBeVisible();
+            const metrics=await mic.evaluate(async button=>{
+                await document.fonts.ready;
+                const field=document.querySelector('#destination-input'),style=getComputedStyle(field);
+                const area=field.getBoundingClientRect(),box=button.getBoundingClientRect(),icon=button.querySelector('svg').getBoundingClientRect();
+                const cw=area.width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+                const ctx=document.createElement('canvas').getContext('2d');
+                ctx.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+                return {dx:Math.abs(box.x+box.width/2-icon.x-icon.width/2),dy:Math.abs(box.y+box.height/2-icon.y-icon.height/2),
+                    target:Math.min(box.height,box.width),gap:box.left-(area.right-parseFloat(style.paddingRight)),
+                    fits:ctx.measureText(field.placeholder).width<=cw,hit:document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===button};
+            });
+            expect(metrics.dx).toBeLessThanOrEqual(0.5);
+            expect(metrics.dy).toBeLessThanOrEqual(0.5);
+            expect(metrics.target).toBeGreaterThanOrEqual(48);
+            expect(metrics.gap).toBeGreaterThanOrEqual(8);
+            expect(metrics.fits&&metrics.hit).toBe(true);
+        }
+        await page.setViewportSize({width:800,height:360});
+        await expect(mic.locator('svg')).toBeHidden();
+        await expect(mic.locator('span')).toBeVisible();
+        await expect(mic).toHaveAccessibleName(label);
+        await page.setViewportSize({width:384,height:800});
+    }
+    expect(state.errors).toEqual([]);
+});
+
 test('system voice destination requires address selection and remembers recognition language',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});
     await page.addInitScript(()=>{window.voiceCalls=[];window.voiceResult={text:'Alpha'};window.Capacitor={Plugins:{VoiceInput:{recognize:async options=>{window.voiceCalls.push(options);return window.voiceResult;}}}};});

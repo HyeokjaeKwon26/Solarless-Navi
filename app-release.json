@@ -1,7 +1,7 @@
 {
   "packageName": "com.solaris.nav",
-  "versionName": "1.3.96",
-  "versionCode": 100,
+  "versionName": "1.3.97",
+  "versionCode": 101,
   "minSdk": 22,
   "certificateSha256": "59ea18b8ee971936d9e9780a57c4d4594b0c3b9ddbbc6318d1ba6559111f6977"
 }
