@@ -456,6 +456,27 @@ async function installClosureFixture(page){
     await waitForClosureGuidance(page);
 }
 
+test('glare weighting is adjustable, localized and survives reload without widening the panel', async({page})=>{
+    await fixtures(page,{brokenMap:true});
+    await page.setViewportSize({width:320,height:740});
+    await page.goto('./');await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.locator('#mobile-toggle-panel').click();
+    const slider=page.locator('#glare-weight');
+    await expect(slider).toBeVisible();
+    await expect(slider).toHaveValue('75');
+    await slider.focus();await slider.press('ArrowRight');
+    await expect(page.locator('#glare-weight-value')).toHaveText('76');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await slider.scrollIntoViewIfNeeded();
+    expect(await slider.evaluate(el=>el.getBoundingClientRect().right<=innerWidth)).toBeTruthy();
+    await expect(page.locator('#glare-weight-note')).toContainText('detour');
+    await page.screenshot({path:test.info().outputPath('glare-setting96.png')});
+    await page.reload();
+    await expect(slider).toHaveValue('76');
+    expect(await page.evaluate(()=>GlareContext.weight)).toBe(76);
+});
+
 test('route preference and detour budget persist and remain usable on a narrow screen',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');
     await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#mobile-toggle-panel').click();

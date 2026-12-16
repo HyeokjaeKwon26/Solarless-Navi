@@ -1589,11 +1589,12 @@ window.ShadowRouter = (function () {
             sunlitTimeReductionPct: 0
         };
         const scored = alternatives.map(route => ({ route, tradeoff: calculateRouteTradeoff(fastest, route) }));
-        const glareFree = scored.filter(item => isMeaningfulGlareAlternative(item.tradeoff))
+        const eligibleGlare = scored.filter(item => isMeaningfulGlareAlternative(item.tradeoff))
             .sort((a,b) => (b.tradeoff.glareBurdenSaved+b.tradeoff.continuousGlareSecondsSaved) -
                 (a.tradeoff.glareBurdenSaved+a.tradeoff.continuousGlareSecondsSaved) + bumpBurden(a.route)-bumpBurden(b.route) ||
                 a.tradeoff.extraDurationSec - b.tradeoff.extraDurationSec)
             .map(item => item.route);
+        const glareFree = window.GlareContext?.rank(fastest,eligibleGlare) ?? eligibleGlare;
         const shade = scored.filter(item => isMeaningfulShadeAlternative(item.tradeoff))
             .map(item => item.route).sort(compareShadeRoutes);
         const allowed = route => routeDurationForSelection(route) <= routeDurationForSelection(fastest) + maxExtraSeconds + .001;
@@ -2094,7 +2095,7 @@ window.ShadowRouter = (function () {
                         return {glare:calculateSegmentGlare(e.heading,sun,light,shade),direct:Math.min(1,light.dni/600)*(1-shade)};
                     };
                     paths.push(...window.SunPaths.probes(graph,fastestRaw,score,{heading:startHeading,tollFree:isTollFreeOnly,
-                        interval:target,mode,extra:options.detourLimit?.(projectedTime(fastestRaw))}));
+                        interval:target,mode,weight:window.GlareContext?.weight,extra:options.detourLimit?.(projectedTime(fastestRaw))}));
                 }
             }
             const connected = !canExplore || liveProbe || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{

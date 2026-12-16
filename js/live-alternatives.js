@@ -107,6 +107,10 @@
         if(s.mode==='glareFree'&&safer)reason='glare';
         else if(s.mode==='glareFree'&&shorterStretch)reason='continuous';
         else if(s.mode==='shade'&&cooler)reason='sun';
+        if(s.mode==='glareFree'&&reason&&reason!=='time'&&Number.isFinite(s.glareWeight)){
+            const w=s.glareWeight;
+            if(w===0||(a.burden-b.burden+continuous)*w<=Math.max(0,-saved)*(100-w))reason=faster?'time':null;
+        }
         if(!reason)return reject('insufficient-gain');
         const benefit=reason==='continuous'?continuous:reason==='sun'?sun:glare;
         return {route:r,reason,saved,glare,sun,continuous,personal:!!times?.personal,

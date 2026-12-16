@@ -1,3 +1,14 @@
+#glare-weight-row { margin-block: 12px; }
+#glare-weight-row label { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+#glare-weight-value { font-weight:700; font-variant-numeric:tabular-nums; }
+#glare-weight { display:block; width:100%; min-height:44px; margin:0; background:transparent; accent-color:#0e9883; }
+#glare-weight::-webkit-slider-runnable-track { height:6px; border-radius:6px; background:#768ba6; }
+#glare-weight::-webkit-slider-thumb { margin-top:-8px; width:22px; height:22px; background:#0e9883; border:2px solid white; box-shadow:0 1px 4px #0004; }
+#glare-weight:focus-visible { outline:2px solid #0e9883; outline-offset:2px; }
+#glare-weight-row label { font-size:15px; font-weight:650; }
+#glare-weight-note { font-size:14px; }
+#glare-weight-note,.rest-glare-tip { display:block; line-height:1.45; overflow-wrap:anywhere; }
+.rest-glare-tip { border-inline-start:3px solid #0e9883; padding-inline-start:10px; }
 /* ==========================================================================
    SOLARIS NAV - Bright High-Contrast Automotive Navigation Design System
    ========================================================================== */

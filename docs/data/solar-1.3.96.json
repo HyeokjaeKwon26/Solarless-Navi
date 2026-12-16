@@ -1,0 +1,299 @@
+{
+  "field": {
+    "files": 10,
+    "excludedEmpty": 1,
+    "samples": 11031,
+    "markedWindows": 4,
+    "noGlareDrives": 9,
+    "noGlareSamples": 10221,
+    "aboveThreshold": [
+      3,
+      2251,
+      2,
+      2
+    ],
+    "windowHits": [
+      2,
+      4,
+      2,
+      2
+    ],
+    "labelsLinked": 4,
+    "skipped": 465
+  },
+  "agg": {
+    "cases": 90,
+    "paths": 202,
+    "withChoice": 31,
+    "changed": 0,
+    "weightChanges": 14,
+    "qSeedChanges": 0
+  },
+  "totals": {
+    "fastest": {
+      "seconds": 248769,
+      "strong": 25526.4,
+      "longest": 10690.4,
+      "changedFromFastest": 0,
+      "facing": 11695.3
+    },
+    "astar": {
+      "seconds": 251993,
+      "strong": 25761.6,
+      "longest": 9824.9,
+      "changedFromFastest": 18,
+      "facing": 11756.4
+    },
+    "proposal22": {
+      "seconds": 251037,
+      "strong": 24537.4,
+      "longest": 9872.2,
+      "changedFromFastest": 13,
+      "facing": 11530.7
+    },
+    "q24": {
+      "seconds": 251592,
+      "strong": 25289,
+      "longest": 9415.2,
+      "changedFromFastest": 12,
+      "facing": 11825
+    },
+    "app95": {
+      "seconds": 249901,
+      "strong": 24189.5,
+      "longest": 9282.5,
+      "changedFromFastest": 7,
+      "facing": 11303.2
+    },
+    "app96": {
+      "seconds": 249901,
+      "strong": 24189.5,
+      "longest": 9282.5,
+      "changedFromFastest": 7,
+      "facing": 11303.2
+    }
+  },
+  "regional": {
+    "NE": {
+      "fastest": {
+        "seconds": 45313,
+        "strong": 6683.7,
+        "longest": 2929.4,
+        "changedFromFastest": 0,
+        "facing": 3796.5
+      },
+      "astar": {
+        "seconds": 46276,
+        "strong": 6600.2,
+        "longest": 2868.7,
+        "changedFromFastest": 6,
+        "facing": 3736
+      },
+      "proposal22": {
+        "seconds": 46019,
+        "strong": 6503.9,
+        "longest": 2545.8,
+        "changedFromFastest": 5,
+        "facing": 3508.8
+      },
+      "q24": {
+        "seconds": 46102,
+        "strong": 6535.3,
+        "longest": 2680.3,
+        "changedFromFastest": 4,
+        "facing": 3598.6
+      },
+      "app95": {
+        "seconds": 45766,
+        "strong": 6184.2,
+        "longest": 2456.3,
+        "changedFromFastest": 4,
+        "facing": 3508.8
+      },
+      "app96": {
+        "seconds": 45766,
+        "strong": 6184.2,
+        "longest": 2456.3,
+        "changedFromFastest": 4,
+        "facing": 3508.8
+      }
+    },
+    "MW": {
+      "fastest": {
+        "seconds": 70790,
+        "strong": 5654,
+        "longest": 2417.6,
+        "changedFromFastest": 0,
+        "facing": 1534.1
+      },
+      "astar": {
+        "seconds": 72998,
+        "strong": 6026.5,
+        "longest": 1640.5,
+        "changedFromFastest": 6,
+        "facing": 1616.6
+      },
+      "proposal22": {
+        "seconds": 71527,
+        "strong": 5371.4,
+        "longest": 2154.7,
+        "changedFromFastest": 2,
+        "facing": 1429.7
+      },
+      "q24": {
+        "seconds": 71890,
+        "strong": 5639.2,
+        "longest": 1889.1,
+        "changedFromFastest": 3,
+        "facing": 1479.7
+      },
+      "app95": {
+        "seconds": 71161,
+        "strong": 5371.4,
+        "longest": 2154.7,
+        "changedFromFastest": 1,
+        "facing": 1429.7
+      },
+      "app96": {
+        "seconds": 71161,
+        "strong": 5371.4,
+        "longest": 2154.7,
+        "changedFromFastest": 1,
+        "facing": 1429.7
+      }
+    },
+    "SO": {
+      "fastest": {
+        "seconds": 59041,
+        "strong": 8248.7,
+        "longest": 3006.5,
+        "changedFromFastest": 0,
+        "facing": 3976.3
+      },
+      "astar": {
+        "seconds": 59041,
+        "strong": 8248.7,
+        "longest": 3006.5,
+        "changedFromFastest": 0,
+        "facing": 3976.3
+      },
+      "proposal22": {
+        "seconds": 59843,
+        "strong": 7782.2,
+        "longest": 2862.5,
+        "changedFromFastest": 3,
+        "facing": 4164.7
+      },
+      "q24": {
+        "seconds": 59687,
+        "strong": 8167.9,
+        "longest": 2508.9,
+        "changedFromFastest": 2,
+        "facing": 4319.2
+      },
+      "app95": {
+        "seconds": 59347,
+        "strong": 7754,
+        "longest": 2362.3,
+        "changedFromFastest": 1,
+        "facing": 3976.3
+      },
+      "app96": {
+        "seconds": 59347,
+        "strong": 7754,
+        "longest": 2362.3,
+        "changedFromFastest": 1,
+        "facing": 3976.3
+      }
+    },
+    "WE": {
+      "fastest": {
+        "seconds": 65074,
+        "strong": 4601.1,
+        "longest": 2116,
+        "changedFromFastest": 0,
+        "facing": 2288
+      },
+      "astar": {
+        "seconds": 65074,
+        "strong": 4601.1,
+        "longest": 2116,
+        "changedFromFastest": 0,
+        "facing": 2288
+      },
+      "proposal22": {
+        "seconds": 65074,
+        "strong": 4601.1,
+        "longest": 2116,
+        "changedFromFastest": 0,
+        "facing": 2288
+      },
+      "q24": {
+        "seconds": 65074,
+        "strong": 4601.1,
+        "longest": 2116,
+        "changedFromFastest": 0,
+        "facing": 2288
+      },
+      "app95": {
+        "seconds": 65074,
+        "strong": 4601.1,
+        "longest": 2116,
+        "changedFromFastest": 0,
+        "facing": 2288
+      },
+      "app96": {
+        "seconds": 65074,
+        "strong": 4601.1,
+        "longest": 2116,
+        "changedFromFastest": 0,
+        "facing": 2288
+      }
+    },
+    "KR": {
+      "fastest": {
+        "seconds": 8551,
+        "strong": 339,
+        "longest": 220.9,
+        "changedFromFastest": 0,
+        "facing": 100.4
+      },
+      "astar": {
+        "seconds": 8604,
+        "strong": 285.1,
+        "longest": 193.3,
+        "changedFromFastest": 6,
+        "facing": 139.5
+      },
+      "proposal22": {
+        "seconds": 8574,
+        "strong": 278.9,
+        "longest": 193.3,
+        "changedFromFastest": 3,
+        "facing": 139.5
+      },
+      "q24": {
+        "seconds": 8839,
+        "strong": 345.4,
+        "longest": 220.9,
+        "changedFromFastest": 3,
+        "facing": 139.5
+      },
+      "app95": {
+        "seconds": 8553,
+        "strong": 278.9,
+        "longest": 193.3,
+        "changedFromFastest": 1,
+        "facing": 100.4
+      },
+      "app96": {
+        "seconds": 8553,
+        "strong": 278.9,
+        "longest": 193.3,
+        "changedFromFastest": 1,
+        "facing": 100.4
+      }
+    }
+  },
+  "deltas": []
+}

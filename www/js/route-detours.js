@@ -63,7 +63,7 @@
         try{allowed=options.inspect?await options.inspect([base,...routes.map(v=>v.r)]):[base,...routes.map(v=>v.r)].map(()=>true);}catch{return rows;}
         if(!current())return [];
         if(!Array.isArray(allowed)||!allowed[0])return rows;
-        routes.forEach(({row,r},i)=>{if(allowed[i+1])row.detour=quote(base,r);else row.blocked=true;});
+        routes.forEach(({row,r},i)=>{if(allowed[i+1])row.detour={...quote(base,r),...(r.legs[0]?.duration>0?{arriveSec:r.legs[0].duration}:{})};else row.blocked=true;});
         return rows.sort((a,b)=>(a.detour?.extraSeconds??Infinity)-(b.detour?.extraSeconds??Infinity)||(a.detour?.uturns??Infinity)-(b.detour?.uturns??Infinity));
     }
     return {url,validate,quote,rank,request,routingFetch,createRoutingFetch};

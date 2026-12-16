@@ -676,6 +676,11 @@
                                 <label id="route-budget-label" for="route-budget">최단시간 대비 허용 우회</label>
                                 <select id="route-budget"><option value="auto" selected>자동</option><option value="quick">시간 우선</option><option value="solar">햇빛 회피</option><option value="pct10">10%</option><option value="pct15">15%</option><option value="pct20">20%</option><option value="0">0 min</option><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option></select>
                                 <small id="route-budget-note"></small>
+                                <div id="glare-weight-row">
+                                    <label for="glare-weight"><span id="glare-weight-label">역광 회피 강도</span> <output id="glare-weight-value" for="glare-weight">75</output></label>
+                                    <input type="range" id="glare-weight" min="0" max="100" step="1" value="75" aria-describedby="glare-weight-note">
+                                    <small id="glare-weight-note">0은 최단시간, 100은 우회 한도 내 역광 최소화</small>
+                                </div>
                                 <small id="route-preference-status" role="status"></small>
                             </section>
                             <section class="settings-section" aria-labelledby="trip-tools-title">
@@ -688,6 +693,7 @@
                                 <button type="button" id="btn-trip-preview" class="nav-btn secondary">전체 여정 미리보기</button>
                                 <button type="button" id="btn-route-fuel" class="nav-btn secondary">경로 주변 주유소</button>
                                 <button type="button" id="btn-route-parking" class="nav-btn secondary">경로 주변 주차장</button>
+                                <small id="rest-glare-hint"></small>
                                 <div id="route-place-results" role="status"></div>
                             </section>
                             <div class="option-row settings-option">
@@ -1010,6 +1016,8 @@
     <script src="js/world-terrain.js"></script>
     <script src="js/road-light.js"></script>
     <script src="js/glare-motion.js"></script>
+    <script src="js/glare-history.js"></script>
+    <script src="js/glare-context.js"></script>
     <script src="js/debug-logger.js"></script>
     <script src="js/app-version.js"></script>
     <script src="js/app-updater.js"></script>

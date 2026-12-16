@@ -711,6 +711,10 @@
                 if (!mask && timeline.uncertainSeconds > 0) total += '\n' + t('이 중 자료 제한 ', 'Limited data for ') + duration(timeline.uncertainSeconds);
                 const turns=!mask&&root.ShadowRouter.glareMetrics(route.analyzed).turnCount;
                 if(turns)total+='\n'+t('회전 중 정면 햇빛 가능 '+turns+'곳','Possible glare on turns · '+turns);
+                if(!mask&&root.GlareContext){
+                    const context=root.GlareContext.describe(root.GlareContext.inspect(route.analyzed),t(true,false));
+                    if(context)total+='\n'+context;
+                }
                 el('glare-total').textContent = total;
                 longest.hidden = !timeline.longest;
                 if (timeline.longest) longest.textContent = t('최장 구간 ','Longest stretch ') + duration(timeline.longest.seconds);

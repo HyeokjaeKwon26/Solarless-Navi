@@ -11,19 +11,44 @@
     const keys=['time','glare','direct','longest','difficulty','run'];
     const covers=(a,b)=>keys.every(k=>a[k]<=b[k]+1e-6);
     const dominates=(a,b)=>covers(a,b)&&!covers(b,a);
-    const strength=(l,mode)=>l.time+.8*l.difficulty+(mode==='shade'?l.direct*1.7:l.glare*2+l.longest*.7);
+    // Reverse travel-time bounds omit turn costs and restrictions. They can
+    // eliminate unreachable cul-de-sacs, never authorize a maneuver.
+    function lowerBounds(graph,ends,ok,limit){
+        if(!graph.edges?.length||graph.edges.length>16000)return null;
+        const incoming=new Map(),times=new Map(),heap=new Heap();
+        for(const e of graph.edges)if(ok(e)){
+            if(!incoming.has(e.to))incoming.set(e.to,[]);
+            incoming.get(e.to).push(e);
+        }
+        function add(node,cost){
+            if(!(cost<=limit)||cost>=(times.get(node)??Infinity))return;
+            times.set(node,cost);heap.push({node,cost});
+        }
+        for(const p of ends)if(ok(p.edge))add(p.edge.from,p.edge.seconds*p.t);
+        while(heap.items.length){
+            const {node,cost}=heap.pop();
+            if(cost!==times.get(node))continue;
+            for(const e of incoming.get(node)||[])add(e.from,cost+e.seconds);
+        }
+        return times;
+    }
+    const strength=(l,mode,w)=>l.time+.8*l.difficulty+(mode==='shade'?l.direct*1.7:(l.glare*2+l.longest*.7)*w/75);
     function search(graph,start,end,score,opt={}){
         const {heading,tollFree,mode='glareFree',maxSeconds=Infinity}=opt;
         let starts,ends;
         try{starts=graph.snap(start,heading,tollFree);ends=graph.snap(end,undefined,tollFree);}catch{return [];}
         const finish=new Map(ends.map(p=>[p.edge.id,p.t])),deck=new Heap(),labels=new Map(),results=[];
         const ok=e=>!e.service&&!(tollFree&&e.toll)&&inside(e.a,graph.pack.bounds)&&inside(e.b,graph.pack.bounds);
+        const reverse=lowerBounds(graph,ends,ok,maxSeconds);
+        const weight=Number.isFinite(opt.weight)?Math.min(100,Math.max(0,opt.weight)):75;
+        const order=(a,b)=>strength(a,mode,weight)-strength(b,mode,weight);
         function visit(prev,e,a,b,goal){
             if(!ok(e)||b<a)return;
             const angle=prev?Math.abs((e.heading-prev.edge.heading+540)%360-180):0;
             const turn=angle>40,travel=(b-a)*e.seconds,elapsed=prev?.time||0;
             const time=elapsed+travel+(turn?3:0);
-            if(time>maxSeconds)return;
+            const remaining=goal?0:reverse?reverse.get(e.to):distance(e.b,end)/31;
+            if(remaining===undefined||time>maxSeconds||reverse&&time+remaining>maxSeconds+1e-6)return;
             const light=travel>0&&!e.tunnel?score(e,elapsed+travel/2,mix(e.a,e.b,(a+b)/2)):{};
             const risk=bounds(light.glare),run=risk>.45?(prev?.run||0)+travel:0;
             const l={prev,edge:e,a,b,time,run,longest:Math.max(prev?.longest||0,run),
@@ -36,12 +61,17 @@
             if(bucket.length>6){
                 // Keep the quickest arrival even when the solar objective is expensive.
                 const quickest=bucket.reduce((a,b)=>a.time<b.time?a:b);
-                bucket.sort((a,b)=>strength(a,mode)-strength(b,mode));
-                bucket.splice(bucket.at(-1)===quickest?-2:-1,1);
+                // Keep a low-exposure extreme as well as the fastest label.
+                const exposure=x=>mode==='shade'?x.direct:x.glare+x.longest;
+                const least=bucket.reduce((a,b)=>exposure(a)<=exposure(b)?a:b);
+                bucket.sort(order);
+                let drop=bucket.length-1;
+                while(bucket[drop]===quickest||bucket[drop]===least)drop--;
+                bucket.splice(drop,1);
             }
             if(goal||!bucket.includes(l))return;
             labels.set(e.id,bucket);
-            l.cost=strength(l,mode)+distance(e.b,end)/31;
+            l.cost=strength(l,mode,weight)+remaining;
             deck.push(l);
         }
         function step(prev,e,t){
@@ -59,7 +89,7 @@
                 if(!ancestor)step(p,e,0);
             }
         }
-        return results.sort((a,b)=>strength(a,mode)-strength(b,mode)).map(label=>{
+        return results.sort(order).map(label=>{
             const points=[];let it=label;
             while(it){points.push(mix(it.edge.a,it.edge.b,it.b));if(!it.prev)points.push(mix(it.edge.a,it.edge.b,it.a));it=it.prev;}
             const {time,glare,direct,longest,difficulty}=label;
@@ -101,15 +131,23 @@
         const {dist,d,hot}=section(coords,opt.interval);
         const b=graph.pack.bounds;
         let i=dist.findIndex(v=>v>=hot);
-        if(i<0||!inside(coords[i],b))return [];
+        if(i<0||!inside(coords[i],b)||opt.mode==='glareFree'&&opt.weight===0)return [];
         let j=i;
         while(i>0&&hot-dist[i-1]<1500&&inside(coords[i-1],b))i--;
         while(j+1<coords.length&&dist[j+1]-hot<1500&&inside(coords[j+1],b))j++;
         if(dist[j]-dist[i]<180||j-i>650)return [];
-        const span=coords.slice(i,j+1),seconds=(raw.duration||d/10)/d,offset=seconds*dist[i];
-        const labels=search(graph,coords[i],coords[j],(e,t,p)=>score(e,t+offset,p),
-            {...opt,heading:i>0?roads.bearing(coords[i],coords[i+1]):opt.heading,
-                maxSeconds:Math.max((dist[j]-dist[i])/6,seconds*(dist[j]-dist[i]))+Math.min(300,opt.extra??300)});
+        const span=coords.slice(i,j+1),seconds=(raw.duration||d/10)/d;
+        // If a boundary point is ambiguous or not mapped, try a shorter
+        // span on both sides of the same exposure. Keep the same via budget.
+        let labels=[];
+        for(let attempt=0;attempt<2;attempt++){
+            const a=i+attempt,b=j-attempt;
+            if(a>=b||dist[b]-dist[a]<180||dist[a]>=hot||dist[b]<=hot)break;
+            labels=search(graph,coords[a],coords[b],(e,t,p)=>score(e,t+seconds*dist[a],p),
+                {...opt,heading:a>0?roads.bearing(coords[a],coords[a+1]):opt.heading,
+                    maxSeconds:Math.max((dist[b]-dist[a])/6,seconds*(dist[b]-dist[a]))+Math.min(300,opt.extra??300)});
+            if(labels.length)break;
+        }
         const out=[];
         for(const l of labels){
             const path=l.points;

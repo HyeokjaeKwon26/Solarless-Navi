@@ -107,6 +107,11 @@ window.JourneyControls={create(api){
         $('route-preference-label').textContent=text('우선순위','Priority');
         $('route-budget-label').textContent=text('최단시간 대비 허용 우회','Maximum extra driving time');
         for(const [i,label] of (ko()?['최단시간','편한 경로','역광 회피','그늘 우선']:['Fastest','Easier driving','Avoid glare','Prefer shade']).entries())$('route-preference').options[i].textContent=label;
+        $('glare-weight-row').hidden=s.mode!=='glareFree';
+        $('glare-weight-label').textContent=text('역광 회피 강도','Glare avoidance');
+        $('glare-weight-note').textContent=text('0은 최단시간, 100은 허용한 우회 시간 안에서 역광 회피 우선','0 favors fastest. 100 prioritizes less glare within your detour limit.');
+        if(document.activeElement!==$('glare-weight'))$('glare-weight').value=GlareContext.weight;
+        $('glare-weight-value').textContent=$('glare-weight').value;
         $('route-preference').value=s.mode;$('route-budget').value=String(s.policy??s.budget);
         for(const o of $('route-budget').options)o.textContent=DetourPolicy.label(o.value,ko());
         window.NaviUI?.preferences();
@@ -157,10 +162,14 @@ window.JourneyControls={create(api){
     }
     function invalidate(){alternatives.clear();tripGeneration++;tripController?.abort();proposalController?.abort();proposalController=null;proposal=null;$('closure-offer').classList.add('hidden');
         if(!$('trip-preview-modal').classList.contains('hidden')){tripLayers?.clearLayers();$('trip-preview-legs').replaceChildren();$('trip-preview-status').textContent=text('경로가 변경되었습니다. 닫은 뒤 다시 조회하세요.','The route changed. Close this preview and request it again.');}}
-    async function preferenceChanged(){
+    $('glare-weight').addEventListener('input',()=>{$('glare-weight-value').textContent=$('glare-weight').value;});
+    $('glare-weight').addEventListener('change',preferenceChanged);
+    async function preferenceChanged(event){
         const s=api.state(),mode=$('route-preference').value,budget=DetourPolicy.parse($('route-budget').value);
+        const weight=event?.target?.id==='glare-weight'?Number($('glare-weight').value):GlareContext.weight;
+        $('glare-weight').value=GlareContext.weight;
         if(s.live&&!confirm(text('선호도를 바꾸고 현재 위치에서 다시 탐색할까요?','Change preference and reroute from your current position?'))){render();return;}
-        try{await api.preference(mode,budget);invalidate();render();}catch{api.notice(text('경로 설정을 저장하지 못했습니다.','Could not save route preferences.'));render();}
+        try{await api.preference(mode,budget,weight);$('glare-weight').value=GlareContext.weight;invalidate();render();}catch{api.notice(text('경로 설정을 저장하지 못했습니다.','Could not save route preferences.'));render();}
     }
     $('route-preference').addEventListener('change',preferenceChanged);$('route-budget').addEventListener('change',preferenceChanged);
     function identity(){return JSON.stringify([api.driving().session,api.state().live,api.state().free,matchingPlan()]);}

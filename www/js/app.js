@@ -1859,6 +1859,9 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-route-fuel').textContent=ko?'경로 주변 주유소':'Fuel along route';
         renderEtaSettings();
         document.getElementById('btn-route-parking').textContent=ko?'경로 주변 주차장':'Parking along route';
+        document.getElementById('rest-glare-hint').textContent=ko?
+            '출발 전 주차장·주유소를 검색하면 휴식으로 역광을 줄일 수 있는 곳을 함께 표시합니다.':
+            'Before departure, fuel and parking results flag stops where a break could reduce glare.';
         renderTripPlan();
         journeyControls?.render();
         document.getElementById('btn-compare-routes').textContent=ko?'대안 경로 비교':'Compare alternatives';
@@ -3369,6 +3372,10 @@ document.addEventListener('DOMContentLoaded', () => {
             liveGlareAssessment = {...RoutePresentation.assessment(segment), side:segment.peripheralGlare, edge:segment.shadeBoundary};
         }
         renderGlareStatus(liveGlareAssessment.risk, liveGlareAssessment.uncertain, true);
+        if(edges&&fix?.accuracy<=25&&fix.speed>1&&GlareContext.exitAhead(edges,snap.segmentIndex,snap.t)){
+            document.getElementById('hazard-advice-text').textContent=I18n.getLanguage().startsWith('ko')?
+                '곧 그늘을 벗어나면 강한 역광이 예상됩니다.':'Strong glare possible just beyond the shade.';
+        }
         if(DriverProfile.get().on)document.getElementById('hazard-advice-text').textContent+=' · '+(I18n.getLanguage().startsWith('ko')?'개인 설정 추정':'Personal estimate');
         return liveGlareAssessment.warningRisk;
     }
@@ -6422,6 +6429,18 @@ document.addEventListener('DOMContentLoaded', () => {
         container.textContent=ko?`앞쪽 최대 ${range}의 표본 구간 · 계산된 곳은 직접 경로 대비 추가 시간 순 · 기본 속도 추정, 정차 시간 제외 · 영업/차량 입구 미확인`:`Sampled sections up to ${range} ahead · quoted places sorted by added driving time vs direct route · base speeds, stop time excluded · opening/entrances unverified`;
         if(liveSearchFailed)container.textContent+=ko?' · 온라인 검색 실패, 저장 자료만 사용':' · Online search failed; saved data only';
         if(!items.length){container.textContent+=' · '+(ko?'사용 가능한 결과 없음':'No available results');return;}
+        if((kind==='fuel'||kind==='parking')&&!isLiveNavActive&&route.analyzed?.segments?.length){
+            const advice=GlareContext.rest(route.analyzed,items,progress,Number(route.analyzed.startTimestamp));
+            if(advice){
+                const note=document.createElement('p'),saved=Math.floor(advice.saved/60);
+                note.className='rest-glare-tip';
+                note.textContent=ko?'휴식 후보 · '+advice.place.shortTitle+'에서 '+advice.wait+'분 쉬면 이후 강한 역광이 약 '+saved+'분 줄 수 있습니다. '+
+                    (advice.forecast?'예보 반영':'맑은 하늘 가정')+' · 원래 경로 기준, 건물 그늘 제외. 주차 가능 여부를 확인하세요.':
+                    'Break option · Waiting '+advice.wait+' min at '+advice.place.shortTitle+' may cut later glare by about '+saved+' min. '+
+                    (advice.forecast?'Forecast':'Clear sky assumed')+' · Original route, excluding building shade. Check parking availability.';
+                container.appendChild(note);
+            }
+        }
         for(const item of items){const button=document.createElement('button');button.type='button';button.className='nav-btn secondary';
             button.textContent=`${item.shortTitle} · ${ko?'경로 앞쪽':'Ahead'} ${NavigationUnits.distance(item.aheadMeters,{long:true})} · ${ko?'경로와 거리':'Distance from route'} ${NavigationUnits.distance(item.corridorMeters)}`;
             button.textContent+=item.detour?` · +${Math.ceil(item.detour.extraSeconds/60)} ${ko?'분':'min'} · +${NavigationUnits.distance(item.detour.extraMeters)} · ${ko?'유턴':'U-turns'} ${item.detour.uturns}`:(item.blocked?(ko?' · 확인된 통제 경로':' · Verified closure on quoted route'):(ko?' · 우회 시간 미확인':' · Detour not verified'));
@@ -7701,7 +7720,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     journeyControls = JourneyControls.create({
         state: () => ({ route: selectedRouteObj, data: routeData, start: currentStart, end: currentEnd, name: destinationName,
-            mode: currentMode, policy:budgetSetting, budget: routeBudget, toll: isTollFreeOnly, live: isLiveNavActive, free: isFreeDriveMode,
+            mode: currentMode, glareWeight:GlareContext.weight, policy:budgetSetting, budget: routeBudget, toll: isTollFreeOnly, live: isLiveNavActive, free: isFreeDriveMode,
             completedStop: isFreeDriveMode && !liveDestinationBackup ? completedStop : null,
             realtime: isRealTimeMode, ready: isCurrentRouteReady(), busy: !!pendingRouteRequestKey || !!routeAbortController || navigationTransitionPending || !!liveDestinationBackup,
             fixAt: lastGpsTimestamp || gpsLastFixAt, accuracy: currentStart?.accuracy, speed: lastNavigationSpeedKmh,
@@ -7742,8 +7761,10 @@ document.addEventListener('DOMContentLoaded', () => {
             solarProbe:['glareFree','shade'].includes(s.mode)&&['weather','sun-ahead','glare','delayed','periodic'].includes(s.trigger),
             viaTimeoutMs:3000,directTimeoutMs:6500,
             preferredRouteRole:s.mode,detourLimit:t=>Math.min(limitFor(t),s.budget*60),startHeading:s.heading}),
-        preference: async (mode, budget) => {
+        preference: async (mode, budget, weight=GlareContext.weight) => {
             if (!JourneyUpgrades.modes.includes(mode)) return;
+            localStorage.setItem('solarless_glare_weight',String(weight));
+            GlareContext.setWeight(weight);
             localStorage.setItem('solarless_route_budget', String(budget));
             localStorage.setItem(SAVED_ROUTE_MODE_KEY, mode);
             currentMode=mode;

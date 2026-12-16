@@ -182,7 +182,8 @@
                 total: numericArray(hourly.cloud_cover),
                 low: numericArray(hourly.cloud_cover_low),
                 mid: numericArray(hourly.cloud_cover_mid),
-                high: numericArray(hourly.cloud_cover_high)
+                high: numericArray(hourly.cloud_cover_high),
+                rain: numericArray(hourly.rain)
             }
         };
     }
@@ -228,6 +229,8 @@
         if (![dni, directRadiation, diffuseRadiation, shortwaveRadiation].every(finite)) return null;
         return {
             dni, directRadiation, diffuseRadiation, shortwaveRadiation,
+            // Hourly precipitation covers the preceding interval, not a point sample.
+            rainMm: cloud.rain?.[cloud.times.findIndex(t=>t>=targetMs&&t-targetMs<3600000)] ?? null,
             cloudCover: interpolate(cloud.times, cloud.total, targetMs),
             cloudCoverLow: interpolate(cloud.times, cloud.low, targetMs),
             cloudCoverMid: interpolate(cloud.times, cloud.mid, targetMs),
@@ -266,7 +269,7 @@
         const latitude = samples.map(sample => Number(sample.lat).toFixed(4)).join(',');
         const longitude = samples.map(sample => Number(sample.lng).toFixed(4)).join(',');
         const radiation = 'direct_normal_irradiance,direct_radiation,diffuse_radiation,shortwave_radiation';
-        const cloud = 'cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high';
+        const cloud = 'cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,rain';
         return `${API_URL}?latitude=${latitude}&longitude=${longitude}` +
             `&minutely_15=${radiation}&hourly=${cloud}&timezone=GMT&forecast_days=${forecastDays}`;
     }
