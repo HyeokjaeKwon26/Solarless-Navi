@@ -180,7 +180,7 @@
             }
             const residual = anchor ? Math.abs(Math.max(0, progress - anchor.progressMeters) - moved) : 0;
             const score = p.distance + difference * 0.15 + (continuous ? Math.max(0, previous.progressMeters - progress) * 0.5 : 0) + Math.min(12, residual * 0.2);
-            candidates.push({ ...p, score, progressMeters: progress, segmentIndex: i });
+            candidates.push({ ...p, score, progressMeters: progress, segmentIndex: i, difference:headingKnown?difference:null });
         }
         candidates.sort((a, b) => a.score - b.score);
         const best = candidates[0];
@@ -194,11 +194,30 @@
         const raw = { lat: fix.lat, lng: fix.lng, heading: fix.heading || 0, isSnapped: false,
             distMeters: nearest, segmentIndex: -1, t: 0, remainingMeters: Infinity, followsRouteCourse,
             reason: ambiguous ? 'ambiguous' : motionConflict ? 'motion-conflict' : oppositeNearby ? 'opposite-direction' : 'unmatched', timestamp: fix.timestamp };
-        if (!accepted) return raw;
+        const evidence=fix.diagnostics?{reason:accepted?'matched':raw.reason,
+            candidates:candidates.slice(0,3).map(c=>({index:c.segmentIndex,offsetM:Math.round(c.distance),
+                score:Math.round(c.score),angle:c.difference===null?null:Math.round(c.difference),progressM:Math.round(c.progressMeters)}))}:undefined;
+        // Crossing the distance cutoff by a couple of metres is not proof
+        // of a road change while stationary. Bound this to the original fix,
+        // not the last jitter sample, so a slow drift cannot drag the anchor.
+        const stoppedAt=previous?.history?.at(-1)?.point;
+        if(!accepted&&continuous&&speed<1.25&&previous.isSnapped&&stoppedAt&&accuracy<=10&&
+            best&&best.distance<=21&&raw.reason==='unmatched'&&distance(point,stoppedAt)<=3&&
+            Math.abs(previous.progressMeters-best.progressMeters)<=6){
+            return {...previous,timestamp:fix.timestamp,distMeters:best.distance,stationary:true,evidence};
+        }
+        if (!accepted) return evidence?{...raw,evidence}:raw;
+        // A GPS wobble at a red light should not rewind a maneuver or pick
+        // the other side of a loop. Do not relax the distance or ambiguity gate.
+        if(continuous&&speed<1.25&&previous.isSnapped&&previous.progressMeters>best.progressMeters&&
+            previous.progressMeters-best.progressMeters<=Math.max(8,accuracy)&&
+            distance(point,[previous.lng,previous.lat])<=Math.max(8,accuracy)){
+            return {...previous,timestamp:fix.timestamp,distMeters:best.distance,history,stationary:true,evidence};
+        }
         return { lat: best.point[1], lng: best.point[0], heading: data.headings[best.segmentIndex],
             isSnapped: true, distMeters: best.distance, segmentIndex: best.segmentIndex, t: best.t, followsRouteCourse,
             progressMeters: best.progressMeters, remainingMeters: data.total - best.progressMeters,
-            timestamp: fix.timestamp, reason: 'matched',
+            timestamp: fix.timestamp, reason: 'matched', evidence, skipTo:previous?.skipTo,
             history: [...history, {point, timestamp: fix.timestamp, progressMeters: best.progressMeters, accuracy, travelled}].slice(-32) };
     }
     // A delayed WebView copy is not independent evidence. A stationary, newer
@@ -221,6 +240,11 @@
         const elapsed = pending ? fix.timestamp - pending.timestamp : 0;
         const allowance = Math.max(45, Math.max(0, fix.speedKmh || 0) / 3.6 * elapsed / 1000 * 1.8 + Math.max(3, fix.accuracy || 10) * 2);
         if (pending && elapsed >= CONFIRM_MS && elapsed <= 5000 && candidate.progressMeters >= pending.progressMeters - 20 && candidate.progressMeters <= pending.progressMeters + allowance) {
+            if(fix.speedKmh>=8 && previous.snap && candidate.progressMeters>previous.snap.progressMeters+12){
+                // The normal -8 m tolerance must not replay a missed instruction
+                // when a moving vehicle has just been confirmed on a later leg.
+                candidate.skipTo=candidate.progressMeters+0.1;
+            }
             return { result: candidate, pending: null, recovering: false };
         }
         return { recovering: true, pending: pending && elapsed < CONFIRM_MS ? pending : candidate,
@@ -232,14 +256,16 @@
         let index = 0, high = maneuvers.length;
         while (index < high) {
             const mid = Math.floor((index + high) / 2);
-            if (turnThresholds[mid] < snap.progressMeters - 8) index = mid + 1;
+            if (turnThresholds[mid] < Math.max(snap.progressMeters - 8,snap.skipTo??-Infinity)) index = mid + 1;
             else high = mid;
         }
         if (index === maneuvers.length) return null;
         const m = maneuvers[index], following = maneuvers[index + 1];
         const distanceFromCar = Math.max(0, m.progressMeters - snap.progressMeters);
         if (distanceFromCar > 2500) return null;
-        return { ...m, distanceFromCar, following: following && following.type !== 'arrive'
+        return { ...m, distanceFromCar,
+            priorGap:index>0&&maneuvers[index-1].type!=='depart'?m.progressMeters-maneuvers[index-1].progressMeters:null,
+            following: following && following.type !== 'arrive'
             ? { ...following, distanceAfter: Math.max(0, following.progressMeters - m.progressMeters) } : null };
     }
     function thresholds(speedKmh, maneuver = {}) {
@@ -374,13 +400,27 @@
                 lane=pick(`${k} ${count===2?'두 개 ':''}차로를 이용하세요.`,count===2?`Use the ${edge} two lanes.`:`Use the ${edge} lane.`);
             }else if(count===1)lane=pick(`왼쪽에서 ${valid[0]}번째 차로를 이용하세요.`,`Use lane ${valid[0]} from the left.`);
         }
-        return {basic,prepare:prepare||basic,pass,passGap:evidence.passGap,lane};
+        let short;
+        if(side&&!m.exits&&!evidence.rampSide){
+            if(m.type==='fork'||m.type==='off ramp')short=pick(side+' 길로 가세요', 'Keep '+side);
+            else if(['turn','end of road'].includes(m.type)&&['right','left'].includes(m.modifier))
+                short=pick(verb+'하세요','Turn '+side);
+        }
+        return {basic,prepare:prepare||basic,pass,passGap:evidence.passGap,lane,short,priorGap:m.priorGap};
     }
     function voiceMessage(plan,following,phase,meters,speed,ko,distanceText,ordinal=false){
         const sentence=phase===3?plan.basic:plan.prepare;
         const lower=s=>s[0].toLowerCase()+s.slice(1);
         if(phase<3&&ordinal&&plan.pass&&meters>plan.passGap+6&&meters<plan.passGap+45)return plan.pass;
         if(phase===1)return ko?`${distanceText(meters)} 앞에서 ${sentence}`:`In ${distanceText(meters)}, ${lower(sentence)}`;
+        // Only shorten execution for a tight chain. Preserve exit numbers,
+        // special instructions, lane details and full street names in advance.
+        const tight=d=>d>0&&d<=Math.min(90,speed/3.6*5);
+        if(phase===3&&plan.short){
+            if(following?.short&&tight(following.distanceAfter))
+                return ko?plan.short+'. 이어서 '+following.short+'.':plan.short+', then '+lower(following.short)+'.';
+            if((!following||following.distanceAfter>180)&&tight(plan.priorGap))return plan.short+'.';
+        }
         let text=sentence;
         if(phase===2 && meters>70 && plan.lane)text+=' '+plan.lane;
         else if(following && following.distanceAfter<=180 && following.distanceAfter>0){

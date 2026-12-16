@@ -144,6 +144,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const recentDelay = EtaProgress.tracker();
     const corridorDelay = EtaProgress.corridor();
     const signalPressure=EtaProgress.signalPressure();
+    const temporaryStop=DriveContinuity.create();
+    function localStopPlace(fix){
+        const saved=DriveContinuity.place(window.RoadPack?.catalog,fix);
+        if(saved)return saved;
+        try{
+            const map=Object.values(roadLayerSet?.primary||{}).find(layer=>layer?._glMap)?._glMap;
+            if(map?.getSource('openmaptiles'))return DriveContinuity.place(
+                map.querySourceFeatures('openmaptiles',{sourceLayer:'poi'}),fix);
+        }catch{ /* A style swap can discard a tile between the two calls. */ }
+        return null;
+    }
     let liveTimeFactor=1,recentDelaySeconds=0,alternativeLine=null,alternativePoints=null;
     let alternativeSplit=null,bubbleTimer;
     function previewAlternative(route,split=null){
@@ -516,7 +527,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ref=routeReference();
         return drivingFixRejected || !lastReliableFixAt || navigationRouteNeedsReliableOrigin ||
             Date.now()-lastReliableFixAt>(ref?NavigationGuidance.SIGNAL_GAP_MS:NavigationGuidance.EXPIRED_FIX_MS) ||
-            !!(ref&&!navigationRouteProgress.result?.isSnapped);
+            !!(ref&&!navigationRouteProgress.result?.isSnapped&&!temporaryStop.status().held);
     }
 
     function holdingPosition(snap) {
@@ -570,7 +581,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (navigator.onLine === false) message = RoadPack.graph ? (isKo ? '오프라인 · 저장 지역 안에서 도로 재탐색 가능' : 'Offline · rerouting within saved roads') : isKo ? '오프라인 · 기존 경로 유지, 새 경로 탐색 대기' : 'Offline · keeping existing route; rerouting unavailable';
             else if (routingUnavailable) message = isKo ? '경로 서버 연결 대기 · 기존 경로 유지' : 'Routing service unavailable · keeping existing route';
             else if (offRouteEvidence.confirmed&&!arrivalZone.holding(Date.now())) message = isKo ? '경로 이탈 · 새 경로 확인 중' : 'Off route · waiting for a verified route';
-            if (gpsUnavailable && !isFreeDriveMode && !liveDestinationBackup && !offRouteRecoveryController && !offRouteEvidence.confirmed) {
+            if (gpsUnavailable && !temporaryStop.status().held && !isFreeDriveMode && !liveDestinationBackup && !offRouteRecoveryController && !offRouteEvidence.confirmed) {
                 if(routeReference()) retainGuidance();
                 else {
                     TTSVoice.pauseGuidance();
@@ -831,6 +842,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function resetNavigationRouteProgress(route = null) {
+        temporaryStop.reset();
         showRoadCue(null);sectionRoad=null;nearbyControls=[];spokenControls.clear();lastControlAt=0;lastHumpAt=0;recentDelay.reset();recentDelaySeconds=0;liveTimeFactor=1;
         const banner=document.getElementById('mobile-turn-banner');
         if (banner) delete banner.dataset.hold;
@@ -860,6 +872,7 @@ document.addEventListener('DOMContentLoaded', () => {
             Date.now()-lastGpsTimestamp>NavigationGuidance.SIGNAL_GAP_MS)) {
             return {lat,lng,timestamp:fix.timestamp,isSnapped:false,reason:'reacquiring',remainingMeters:Infinity};
         }
+        fix.diagnostics=FieldJournal.running();
         let candidate = NavigationGuidance.match(route, fix, previous.snap);
         const nearby = NearbyRoads.assess(window.RoadPack?.graph, fix, candidate, previous.nearby);
         if (candidate.isSnapped && nearby.hold) {
@@ -867,10 +880,42 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const confirmed = NavigationGuidance.confirmMatch(candidate, fix, previous);
         candidate = confirmed.result;
-        if(isLiveNavActive&&!isFreeDriveMode){if(isRealTimeMode)etaLearning.sample(route,{...candidate,accuracy:fix.accuracy,speedKmh:fix.speedKmh});else etaLearning.cancel();}
         // Keep raw route distance independent of continuity/heading rejection.
         candidate.rawDistanceMeters = candidate.isSnapped ? candidate.distMeters :
             ShadowRouter.distanceToRoute(lat, lng, route.analyzed.coordinates);
+        if(isLiveNavActive&&!isFreeDriveMode&&!liveDestinationBackup&&!navigationRouteNeedsReliableOrigin&&!offRouteRecoveryController){
+            const end=getActiveRoadDestination();
+            const stop=temporaryStop.observe(fix,candidate,{
+                controls:fix.speedKmh<=4.5?RoadControls.onRoute(route):null,progress:previous.snap?.progressMeters,
+                service:nearby.service,queue:recentDelay.congested(),lookup:localStopPlace,
+                nearEnd:end&&ShadowRouter.calculateDistanceMeters(lat,lng,end.lat,end.lng)<75
+            });
+            if(stop.enter||stop.exit){
+                offRouteEvidence={};previous.fork=null;previous.reference=null;
+                recentDelay.reset();corridorDelay.reset();signalPressure.reset();recentDelaySeconds=0;
+                etaLearning.cancel();movingRecovery.reset();departureChecked=true;
+                if(stop.enter){
+                    TTSVoice.pauseGuidance(true);holdRoadRules();holdLiveGlare();
+                    showGuidanceHold('stop');
+                }
+                FieldJournal.trace('add','temporary-stop',{held:stop.held,source:stop.reason,
+                    dwellSec:Math.round((fix.timestamp-stop.since)/1000)});
+            }
+            if(stop.held){
+                candidate={lat,lng,heading,timestamp:fix.timestamp,isSnapped:false,reason:'temporary-stop',
+                    rawDistanceMeters:candidate.rawDistanceMeters,evidence:candidate.evidence,remainingMeters:Infinity};
+                confirmed.pending=null;confirmed.recovering=true;
+            }else if(isRealTimeMode)etaLearning.sample(route,{...candidate,accuracy:fix.accuracy,speedKmh:fix.speedKmh});
+            else etaLearning.cancel();
+            if(fix.diagnostics){
+                const label=candidate.reason+'|'+nearby.status+'|'+(candidate.stationary?'anchor':'');
+                if(label!==previous.contextKey||candidate.skipTo!==previous.snap?.skipTo||
+                   (!candidate.isSnapped&&!stop.held&&fix.timestamp-previous.contextAt>=15000)){
+                    FieldJournal.trace('add','match-context',DriveContinuity.context(candidate,nearby,stop));
+                    previous.contextKey=label;previous.contextAt=fix.timestamp;
+                }
+            }
+        }
         navigationRouteProgress = { ...previous, nearby, fixKey: key, result: candidate, pending: confirmed.pending, recovering: confirmed.recovering };
         if (candidate.isSnapped) Object.assign(navigationRouteProgress, {
             value: candidate.segmentIndex + candidate.t, segmentIndex: candidate.segmentIndex,
@@ -2137,8 +2182,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* TURN BANNER WITH MANEUVER + ESTIMATED GLARE POSSIBILITY OVERLAY */
     function retainGuidance() {
+        if(temporaryStop.status().held){showGuidanceHold('stop');return;}
         const ref=routeReference();
         if(!ref) {
+            if(temporaryStop.status().resuming&&!drivingFixRejected&&Date.now()-lastGpsTimestamp<4000){
+                showGuidanceHold('position');return;
+            }
             TTSVoice.uncertainPosition();
             showGuidanceHold('position');
             return;
@@ -2184,7 +2233,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const acquiring=mode==='position' && !!navigationRouteProgress.pending && !drivingFixRejected &&
             Date.now()-navigationRouteProgress.pending.timestamp<=NavigationGuidance.SIGNAL_GAP_MS;
-        holdTripTotals(mode==='reference');
+        holdTripTotals(mode==='reference'||mode==='stop');
         banner.toggleAttribute('data-reacquiring',acquiring);
         lastTurnPresentation={maneuver:null,glare:0};
         document.body.classList.remove('near-turn');
@@ -2196,7 +2245,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const item=document.getElementById(id);
             if (item) item.hidden=true;
         }
-        const [icon,headline,detail]=mode==='reference'
+        const [icon,headline,detail]=mode==='stop'
+            ? ['fa-pause',ko?'일시 정차 중':'Temporary stop',ko?'출발하면 안내를 계속합니다':'Guidance resumes when you move']
+            : mode==='reference'
             ? ['',ko?'직전 안내':'Last guidance',turn.name || turn.ref || (ko?'도로 위치 확인 중':'Checking road position')]
             : mode==='pending'
             ? ['fa-arrows-rotate',ko?'경로 재탐색':'Rerouting…',ko?'새 경로 계산 중':'Calculating new route']
@@ -2235,6 +2286,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateTurnBannerText(nextManeuver, glareRisk, presentationOnly = false) {
         syncGpsControl();
+        if(temporaryStop.status().held&&!liveDestinationBackup){showGuidanceHold('stop');return;}
         if (isLiveNavActive && !isFreeDriveMode && navigationRouteNeedsReliableOrigin) {
             lastTurnPresentation = { maneuver: null, glare: 0 };
             renderProvisionalGuidanceBanner();
@@ -3254,11 +3306,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // A verified reroute may arrive between GPS callbacks. Reuse only the last
     // accepted real fix to refresh guidance and road rules on the new geometry.
     function syncNativeRoute() {
-        NativeNavigation.sync(selectedRouteObj,{destination:currentEnd&&[currentEnd.lng,currentEnd.lat],
+        NativeNavigation.sync(selectedRouteObj,{stopped:temporaryStop.status().held,destination:currentEnd&&[currentEnd.lng,currentEnd.lat],
             avoidTolls:isTollFreeOnly,mode:currentMode,budget:routeBudget,analysisAt:routeData?.calculatedAt,candidates:routeData?.routes?.all});
     }
 
     function presentRouteAtLastFix(resuming=false) {
+        if(temporaryStop.status().held&&!liveDestinationBackup){showGuidanceHold('stop');return;}
         if (!lastGpsPosition || !lastReliableFixAt || lastReliableFixAt !== lastGpsTimestamp ||
             Date.now()-lastReliableFixAt > (resuming?NavigationGuidance.SIGNAL_GAP_MS:NavigationGuidance.EXPIRED_FIX_MS) ||
             drivingFixRejected || navigationRouteNeedsReliableOrigin) {
@@ -4801,7 +4854,7 @@ document.addEventListener('DOMContentLoaded', () => {
             controls:selectedRouteObj&&isLiveNavActive&&!isFreeDriveMode?RoadControls.onRoute(selectedRouteObj):null};
         const pace=recentDelay.observe(route,at,base,remainingMeters,eligible,roadCue?.distance<55,context);
         const data={...context,route,at:snap?.timestamp||at,base,meters:remainingMeters,pace,eligible,steps:selectedRouteObj?.routeSteps};
-        const original=corridorDelay.observe({...data,at});
+        const original=EtaProgress.paceAdjustment({...data,delay:corridorDelay.observe({...data,at})});
         const reserve=signalPressure.observe({...data,eligible:eligible&&!selectedRouteObj?.offline,delay:original});
         const delay=original+reserve;
         recentDelaySeconds=delay;
@@ -5063,8 +5116,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     // During a live reroute OSRM should start in the vehicle's
                     // current travel direction. It may still return a U-turn
                     // when that is the only connected option.
-                    startHeading: isMidDrive && (hasValidGpsHeading || !!lastStableMovingGps) &&
-                        Number.isFinite(Number(currentHeading)) ? currentHeading : null,
+                    startHeading: isMidDrive && rerouteReason==='gps-origin-refinement'
+                        ? DriveContinuity.departure(navigationSessionRouteGeometry,{...lastGpsPosition,heading:currentHeading,
+                            speedKmh:lastNavigationSpeedKmh,accuracy:lastProcessedNavigationAccuracy})
+                        : isMidDrive && (hasValidGpsHeading || !!lastStableMovingGps) &&
+                            Number.isFinite(Number(currentHeading)) ? currentHeading : null,
                     candidates: routeOptions.nativeCandidates || (routeOptions.moreAlternatives ? null : reusableCandidates),
                     moving,
                     onMoving:(e,raw)=>FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,...e,
@@ -6903,6 +6959,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             updateDrawerPrimaryActionButton();
             disableKeepAwake();
+            temporaryStop.reset();
             navigationSessionArrived = true;
             if (!options.preserveTrip) clearActiveNavigationSession();
             else { JourneyUI.junction(null,null,false); recentDelay.reset(); }
@@ -7225,7 +7282,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const navigationSnap = !navigationRouteNeedsReliableOrigin && activeNavigationCoords && activeNavigationCoords.length > 1
                 ? snapNavigationPosition(lat, lng, heading, selectedRouteObj)
                 : null;
-            approachControls(lat,lng,heading,rawSpeedKmh,navigationSnap,timestamp);
+            if(!temporaryStop.status().held)approachControls(lat,lng,heading,rawSpeedKmh,navigationSnap,timestamp);
             updateGpsSpeedometer(normalized,navigationSnap,rawSpeedKmh);
             if (!isFreeDriveMode && !navigationSnap?.isSnapped) holdLiveGlare();
             const markerOptions = navigationSnap
@@ -7287,6 +7344,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (selectedRouteObj && !isFreeDriveMode) syncNativeRoute();
             if (Date.now() - lastSessionCheckpointAt >= 30000) saveActiveNavigationSession();
+            if(temporaryStop.status().held){
+                syncGpsControl();
+                if(document.getElementById('mobile-turn-banner').dataset.hold!=='stop')showGuidanceHold('stop');
+                updateVehicleMarkerPosition(lat,lng,heading,rawSpeedKmh,markerOptions);
+                return true;
+            }
             const roadDestination = getActiveRoadDestination();
             if (roadDestination) {
                 const distToDest = ShadowRouter.calculateDistanceMeters(lat, lng, roadDestination.lat, roadDestination.lng);

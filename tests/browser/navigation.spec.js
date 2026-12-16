@@ -287,6 +287,36 @@ test('typed speed humps remain on the visible route before reaching the alert di
     expect(state.errors).toEqual([]);
 });
 
+test('temporary stop keeps navigation active without a destination change and resumes on verified movement',async({page})=>{
+    const state=await fixtures(page,{holdWatchFix:true,initialSpeed:0});
+    await captureJourneyControls(page);
+    await page.goto('./');
+    await selectDestination(page,'Alpha');
+    await page.locator('#btn-map-start-nav').click();
+    await establishMapFix(page);
+    const requests=state.routes.length;
+    const outcome=await page.evaluate(()=>{
+        const clock=Date.now;
+        let now=clock();
+        Date.now=()=>now;
+        const emit=(north,east,speed)=>{
+            now+=2000;
+            testGps.emit({latitude:42.36+north/111195,longitude:-71.07+east/82200,accuracy:4,speed,heading:20});
+        };
+        emit(10,4,5);emit(20,8,5);emit(29,14,4);
+        for(let i=0;i<20;i++)emit(32,29+i%2,0);
+        const banner=document.getElementById('mobile-turn-banner');
+        const held=banner.dataset.hold,live=journeyTestApi.state().live;
+        emit(37,25,3);emit(42,22,4);emit(51,19,5);emit(60,22,5);emit(69,25,5);
+        const resumed=journeyTestApi.state().snapped;
+        Date.now=clock;
+        return {held,live,resumed,after:banner.dataset.hold||''};
+    });
+    expect(outcome).toEqual({held:'stop',live:true,resumed:true,after:''});
+    expect(state.routes.length).toBe(requests);
+    expect(state.errors).toEqual([]);
+});
+
 test('directional road cue includes distant signals and STOP without distance badges, clears on GPS loss',async({page})=>{
     const state=await fixtures(page,{holdWatchFix:true});
     await captureJourneyControls(page);

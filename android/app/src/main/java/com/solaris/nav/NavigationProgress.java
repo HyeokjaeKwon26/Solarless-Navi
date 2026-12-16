@@ -6,6 +6,8 @@ final class NavigationProgress {
     private final double[][] points;
     private final double[] meters;
     private double last = -1;
+    double skipTo = -1;
+    double position(){ return last; }
     private long lastAt;
     private boolean uncertain;
     private double pending = -1;
@@ -143,6 +145,9 @@ final class NavigationProgress {
                 pending = progress; pendingAt = at; return Double.NaN;
             }
         }
+        if(uncertain && last>=0 && speed*3.6>=8 && progress>last+12)skipTo=progress+0.1;
+        if(continuous && speed<1.25 && progress<last && last-progress<=Math.max(8,accuracy) &&
+            bestDistance<=Math.max(8,accuracy))progress=last;
         uncertain = false; pending = -1; matchedOffset=bestDistance;
         last = progress; lastAt = at;
         history.add(new double[]{lon,lat,at,progress,accuracy,travelled});

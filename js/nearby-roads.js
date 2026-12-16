@@ -12,7 +12,7 @@
             const prior=continuity?previous.candidates||[]:[];
             const connected=prior.some(p=>p.edge===c.edge.id||p.to===c.edge.from&&graph.edges[p.edge]&&graph.permitted(graph.edges[p.edge],c.edge));
             const diff=Number.isFinite(heading)?Math.abs((heading-c.edge.heading+540)%360-180):0;
-            return {...c,score:c.distance+diff*.12+(prior.length&&!connected?18:0),connected};
+            return {...c,difference:Number.isFinite(heading)?diff:null,score:c.distance+diff*.12+(prior.length&&!connected?18:0),connected};
         }).sort((a,b)=>a.score-b.score).slice(0,6);
         if(!list.length)return fallback;
         const best=list[0],other=list.find(c=>c.edge.way!==best.edge.way&&roads.distance(c.point,best.point)>5);
@@ -29,10 +29,14 @@
         const parallel=routePoint&&lateral&&roads.distance(best.point,routePoint)>Math.max(6,fix.accuracy*.7)&&
             best.distance+Math.max(5,fix.accuracy*.5)<snap.distMeters;
         const conflict=!!(snap.isSnapped&&(parallel||separated&&best.distance+Math.max(6,fix.accuracy*.5)<snap.distMeters));
-        const hold=ambiguous||conflict;
-        return {status:ambiguous?'ambiguous':conflict?'conflict':'supported',hold,at:fix.timestamp,packSavedAt:graph.pack.savedAt,
+        const service=!!(best.edge.service&&best.distance<=5&&margin>=4&&fix.accuracy<=12);
+        const driveway=service&&separated&&snap.distMeters>=10;
+        // A matched through road should not win against a distinct access
+        // road merely because the driver is crawling without a bearing.
+        const hold=!!(ambiguous||conflict||driveway);
+        return {status:ambiguous?'ambiguous':driveway?'access':conflict?'conflict':'supported',hold,service,at:fix.timestamp,packSavedAt:graph.pack.savedAt,
             streak,way:best.edge.way,point:best.point,connected:best.connected,
-            candidates:list.map(c=>({edge:c.edge.id,to:c.edge.to,score:c.score}))};
+            candidates:list.map(c=>({edge:c.edge.id,to:c.edge.to,score:c.score,kind:c.edge.highway,distance:c.distance,difference:c.difference,connected:c.connected}))};
     }
     function nativeSnapshot(graph){
         if(!graph)return null;

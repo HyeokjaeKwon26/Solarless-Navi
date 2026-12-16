@@ -11,7 +11,7 @@
         const language = root.TTSVoice.getLanguage();
         const unitSystem = root.NavigationUnits.system();
         const muted = root.TTSVoice.isMuted();
-        const presentation = JSON.stringify([language, unitSystem, muted, options.destination, options.avoidTolls, options.mode, options.budget, options.analysisAt, root.RoadPack?.graph?.pack?.savedAt || 0]);
+        const presentation = JSON.stringify([language, unitSystem, muted, !!options.stopped, options.destination, options.avoidTolls, options.mode, options.budget, options.analysisAt, root.RoadPack?.graph?.pack?.savedAt || 0]);
         if ((identity === route && identityPresentation === presentation) || (pending === route && pendingPresentation === presentation)) return;
         const token = ++generation;
         pending = route; pendingPresentation = presentation;
@@ -26,14 +26,17 @@
             const next=model.maneuvers[index+1];
             let following=null;
             if(next&&next.type!=='arrive'){
-                const text=make(next).basic;
-                following={distanceAfter:Math.max(0,next.progressMeters-m.progressMeters),text:expanded(text,next),segments:parts(text,next)};
+                const {basic:text,short}=make(next);
+                following={short,distanceAfter:Math.max(0,next.progressMeters-m.progressMeters),text:expanded(text,next),segments:parts(text,next)};
             }
-            return {type:m.type,progressMeters:m.progressMeters,text:expanded(plan.basic,m),segments:parts(plan.basic,m),
+            return {type:m.type,short:plan.short,
+                priorGap:index&&model.maneuvers[index-1].type!=='depart'?m.progressMeters-model.maneuvers[index-1].progressMeters:null,
+                progressMeters:m.progressMeters,text:expanded(plan.basic,m),segments:parts(plan.basic,m),
                 prepare:expanded(plan.prepare,m),pass:expanded(plan.pass,m),passGap:plan.passGap,lane:plan.lane,following,
                 complex:root.NavigationGuidance.complexTurn({...m,following}),branch:root.JunctionPreview?.choice(model,m)};
         });
-        plugin().setGuidanceRoute({ route: { revision: nextRevision(), coordinates: model.coordinates, turns, language, unitSystem, muted,
+        plugin().setGuidanceRoute({ route: { revision: nextRevision(), coordinates: model.coordinates, turns, language, unitSystem, muted, stopped:!!options.stopped,
+            controls:(root.RoadControls?.onRoute(route)||[]).filter(c=>['stop','signal','all','yield'].includes(c.kind)).slice(0,2000).map(c=>c.at),
             destination: options.destination || model.coordinates.at(-1), avoidTolls: options.avoidTolls === true,
             preference: root.RecoveryPreference?.snapshot(options.candidates||[route],options.mode,options.budget,Date.now(),options.analysisAt) || null,
             nearbyRoads: root.NearbyRoads?.nativeSnapshot(root.RoadPack?.graph) || null } })

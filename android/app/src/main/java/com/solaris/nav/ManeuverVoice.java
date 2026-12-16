@@ -21,6 +21,16 @@ final class ManeuverVoice {
         }
         if(phase==2&&distance>70&&turn.has("lane"))return sentence+" "+turn.optString("lane");
         JSONObject next=turn.optJSONObject("following");
+        if(phase==3&&turn.has("short")){
+            double threshold=Math.min(90,speed*5);
+            String brief=turn.optString("short");
+            if(next!=null&&next.has("short")&&next.optDouble("distanceAfter")>0&&next.optDouble("distanceAfter")<=threshold){
+                String after=next.optString("short");
+                return ko?brief+". 이어서 "+after+".":brief+", then "+lower(after)+".";
+            }
+            if((next==null||next.optDouble("distanceAfter")>180)&&turn.optDouble("priorGap")>0&&turn.optDouble("priorGap")<=threshold)
+                return brief+".";
+        }
         if(next==null)return sentence;
         double gap=next.optDouble("distanceAfter");
         if(!(gap>0&&gap<=180))return sentence;

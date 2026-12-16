@@ -257,6 +257,17 @@
         if(!Number.isFinite(base)||!Number.isFinite(cycle)||cycle<5)return 0;
         return Math.min(90,cycle,base*.15)*clip92((base-360)/300,0,1);
     }
+    function ahead(p){
+        return (p.controls||[]).filter(c=>c.kind==='signal'&&c.at>p.progress).length;
+    }
+    // Fast segments do not imply green lights downstream. Preserve more of
+    // the measured gain when the remaining road has few interruptions.
+    function paceAdjustment(p){
+        if(!p.eligible||!(p.delay<0)||!Number.isFinite(p.progress))return p.delay;
+        const signals=ahead(p);
+        const cap=signals>=3?Math.min(10,p.base*.025):signals?Math.min(18,p.base*.05):Math.min(60,p.base*.12);
+        return Math.max(-cap,p.delay);
+    }
     function signalPressure(){
         let last,history=[],stops=[],dist=0,flow=0,extra=0,blocked=false;
         function reset(){last=null;history=[];stops=[];dist=flow=extra=0;blocked=false;}
@@ -265,7 +276,7 @@
                 !Number.isFinite(p.speed)||!(p.accuracy>0&&p.accuracy<=25)||!p.route){
                 reset();return 0;
             }
-            if(last&&(p.at-last.at>15000||p.at<last.at))reset();
+            if(last&&(p.at-last.at>15000||p.at<last.at||p.route!==last.route))reset();
             const dt=last?(p.at-last.at)/1000:0,advance=last?p.progress-last.progress:0;
             if(last&&dt<.8&&p.route===last.route)return amount(p);
             if(last&&p.route===last.route&&dt>0&&dt<=4&&advance>=-5&&advance<=dt*40+25&&
@@ -275,7 +286,8 @@
                 if(p.speed<4&&last.speed<4){
                     let g=stops.at(-1);
                     if(!g||dist>g.dist+55||p.at-g.at>50000){
-                        g={at:p.at,dt:0,dist};stops.push(g);
+                        const light=(p.controls||[]).find(c=>c.kind==='signal'&&c.at>=p.progress-12&&c.at<=p.progress+110);
+                        g={at:p.at,dt:0,dist,light};stops.push(g);
                     }
                     g.dt+=dt;g.at=p.at;
                 }
@@ -291,23 +303,47 @@
                 let elapsed=0,used=0,m=0;
                 for(const h of history){elapsed+=h.dt;used+=h.used;m+=h.m;}
                 if(elapsed>=90&&used>=25&&m>=250){
-                    const signals=(p.controls||[]).filter(h=>h.kind==='signal'&&h.at>p.progress).length;
+                    const signals=ahead(p);
                     const loss=Math.max(0,(elapsed-used)/used);
                     const fade=clip92((p.base-360)/300,0,1)*clip92((120-(p.at-clusters.at(-1).at)/1000)/90,0,1)*
                         clip92((40-flow)/30,0,1);
                     target=fade*Math.min(120,signals*8,loss*.5*Math.min(360,p.base),p.base*.22);
                 }
             }
-            if(blocked||p.base<300)extra=0;
+            // Fast road segments can cancel out real queues in the total clock.
+            // Count each mapped junction once and deduct its normal wait.
+            if(!blocked&&p.base>150){
+                const seen=new Map();
+                for(const g of stops)if(g.light&&g.dt>=8&&g.dt<60)seen.set(g.light.at,g);
+                if(seen.size>=2){
+                    let remaining=0,lastAt=-Infinity,loss=0;
+                    for(const g of seen.values()){
+                        lastAt=Math.max(lastAt,g.at);
+                        loss+=Math.max(0,g.dt-(g.light.seconds||15));
+                    }
+                    for(const c of p.controls||[])if(c.kind==='signal'&&c.at>p.progress+25&&!seen.has(c.at))remaining++;
+                    const weight=clip92((p.base-150)/180,0,1)*clip92((180-(p.at-lastAt)/1000)/90,0,1)*
+                        clip92((45-flow)/30,0,1);
+                    // Shrink next-junction loss with two zero-loss observations.
+                    const residual=loss/(seen.size+2);
+                    target=Math.max(target,weight*Math.min(60,p.base*.15,remaining*Math.min(8,residual)));
+                }
+            }
+            if(blocked||p.base<=150)extra=0;
             extra+=clip92(target-extra,-10*dt,2*dt);
             return amount(p);
         }
         function amount(p){
-            if(blocked||p.delay<0||!Number.isFinite(p.delay))return 0;
+            if(blocked||!Number.isFinite(p.delay))return 0;
             const cycle=remainingCycles(p.steps,p.progress);
-            return Math.max(0,Math.max(allowance(p.base,cycle),extra*clip92(cycle/20,0,1))-p.delay);
+            // Repeated queues plus mapped signals are independent evidence
+            // when priorWaits is absent. Use the larger reserve, never their sum.
+            const measured=extra>0?Math.min(extra,ahead(p)*8):0;
+            const prior=p.delay>=0?allowance(p.base,cycle):0;
+            const target=Math.max(prior,measured);
+            return target>0?Math.max(0,target-p.delay):0;
         }
         return {observe,reset,state:()=>({signalBlocked:blocked,signalClusters:stops.filter(g=>g.dt>=15).length})};
     }
-    return {tracker,passages,corridor,scenario,remainingCycles,allowance,signalPressure};
+    return {tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure};
 });

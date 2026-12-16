@@ -29,6 +29,7 @@ final class NativeGuidance {
     private Location latest;
     private long lastRecoveryCheck, arrivalSince;
     private boolean arrived;
+    private TemporaryStop stop=new TemporaryStop(false);
     private final java.util.concurrent.ExecutorService io = Executors.newSingleThreadExecutor();
     static synchronized NativeGuidance get(Context context) {
         if (instance == null) instance = new NativeGuidance(context.getApplicationContext());
@@ -93,6 +94,7 @@ final class NativeGuidance {
                 candidateProgress.setNearbyRoads(values, nearby.optLong("expiresAt"), successors);
             }
         }
+        stop=new TemporaryStop(snapshot.optBoolean("stopped",false));
         progress=candidateProgress; this.coordinates=points; this.snapshot=snapshot; recovery.reset(); arrived=false; arrivalSince=0;
         turns = candidateTurns; phases = new int[turns.length()];fork.reset();resumedRoute=false;uncertainSince=0;uncertainSpoken=false;
         lastLocationAt = 0; uncertain = false;
@@ -180,6 +182,19 @@ final class NativeGuidance {
         boolean observeRecovery=!matched&&now-lastRecoveryCheck>=1000;
         if(observeRecovery)lastRecoveryCheck=now;
         double offset=matched?progress.matchedOffset:observeRecovery?BackgroundRecovery.distanceToPath(location.getLongitude(),location.getLatitude(),coordinates):Double.NaN;
+        double[] endpoint=coordinates[coordinates.length-1];
+        boolean controlled=false;
+        JSONArray signals=snapshot.optJSONArray("controls");
+        if(signals!=null&&speed<=1.25)for(int i=0;i<Math.min(2000,signals.length());i++){
+            double delta=signals.optDouble(i)-progress.position();
+            if(delta>=-18&&delta<=60){controlled=true;break;}
+        }
+        if(stop.observe(location.getTime(),location.getLongitude(),location.getLatitude(),accuracy,speed*3.6,
+                offset,matched,controlled,NavigationProgress.distance(location.getLongitude(),location.getLatitude(),endpoint[0],endpoint[1])<75)){
+            if(!uncertain)NavigationSpeech.get(context).stop();
+            recovery.reset();fork.reset();uncertain=true;uncertainSince=now;uncertainSpoken=true;arrivalSince=0;
+            return;
+        }
         boolean wrongFork=(matched||observeRecovery)&&(upcoming!=null||fork.active())&&fork.observe(upcoming,location.getLongitude(),location.getLatitude(),
             accuracy,speed,offset,location.getTime(),progress.positionAmbiguous()||now-location.getTime()>10000||location.getTime()>now+2000,
             location.hasBearing()?location.getBearing():Double.NaN,progress.followsRouteCourse);
@@ -220,7 +235,7 @@ final class NativeGuidance {
             JSONObject turn = turns.optJSONObject(i);
             if (turn == null || "arrive".equals(turn.optString("type")) || "depart".equals(turn.optString("type"))) continue;
             double distance = turn.optDouble("progressMeters", -1000) - at;
-            if (distance < -8) continue;
+            if (distance < -8 || turn.optDouble("progressMeters")<progress.skipTo) continue;
             String speechKey=revision+":"+i;
             NavigationSpeech.get(context).updateTurn(speechKey,true);
             int phase = NavigationProgress.phase(distance, speed, turn.optBoolean("complex", false));

@@ -591,7 +591,9 @@
     function canConfirmArrival(distanceMeters, remainingMeters, accuracy, speedKmh) {
         // Passing the destination on a nearby/parallel road must not finish a trip.
         return [distanceMeters, remainingMeters, accuracy, speedKmh].every(Number.isFinite) &&
-            accuracy > 0 && accuracy <= 25 && distanceMeters <= 35 && remainingMeters <= 65 && speedKmh < 20;
+            accuracy > 0 && accuracy <= 25 && distanceMeters >= 0 && remainingMeters >= 0 &&
+            distanceMeters <= 35 && remainingMeters <= 65 && speedKmh >= 0 && speedKmh < 20 &&
+            (speedKmh < 15 || (distanceMeters <= 10 && remainingMeters <= 15 && accuracy <= 12));
     }
 
     function maneuverLaneGuidance(step) {
