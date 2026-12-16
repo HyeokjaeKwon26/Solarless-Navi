@@ -588,7 +588,27 @@
         if(signal.aborted)cancel();
         return cancel;
     }
-    function canConfirmArrival(distanceMeters, remainingMeters, accuracy, speedKmh) {
+    // Leaving a through road at an unannounced side street. Require three
+    // independent fixes and a growing lateral separation, not just a bad heading.
+    function observeDeparture(prev,f){
+        const angle=(a,b)=>Math.abs((a-b+540)%360-180);
+        const {at,lat,lng,speed,heading,roadHeading,offset,accuracy}=f;
+        if(f.hold||f.aligned||![at,lat,lng,speed,heading,roadHeading,offset,accuracy].every(Number.isFinite)||
+           accuracy<=0||accuracy>10||speed<12||offset<Math.max(8,accuracy*1.4)||offset>45||
+           angle(heading,roadHeading)<38||angle(heading,roadHeading)>135)return null;
+        const dt=prev?(at-prev.at)/1000:0;
+        const travel=prev?111195*Math.hypot(lat-prev.lat,(lng-prev.lng)*Math.cos(lat*Math.PI/180)):0;
+        const continuous=prev&&dt>=.45&&dt<=2.5&&travel>=dt*2&&travel<=dt*speed/2+accuracy&&
+            offset-prev.offset>=dt*2&&offset-prev.offset<=travel+2&&angle(heading,prev.heading)<24&&
+            angle(roadHeading,prev.roadHeading)<25;
+        const count=continuous?prev.count+1:1,start=continuous?prev.start:at;
+        const moved=continuous?prev.moved+travel:0,first=continuous?prev.first:offset;
+        return {at,lat,lng,heading,roadHeading,offset,start,count,first,moved,
+            confirmed:count>=3&&at-start>=1900&&moved>=10&&offset-first>=9&&offset>=Math.max(24,accuracy*3)};
+    }
+    function canConfirmArrival(distanceMeters, remainingMeters, accuracy, speedKmh, pending=[]) {
+        if(pending.some(m=>m.distanceFromCar>0&&!['arrive','depart','new name','notification'].includes(m.type)&&
+           !(m.type==='continue'&&(!m.modifier||m.modifier==='straight'))))return false;
         // Passing the destination on a nearby/parallel road must not finish a trip.
         return [distanceMeters, remainingMeters, accuracy, speedKmh].every(Number.isFinite) &&
             accuracy > 0 && accuracy <= 25 && distanceMeters >= 0 && remainingMeters >= 0 &&
@@ -619,7 +639,7 @@
     return {
         evaluateOffRoute,
         arrivalZone, deferRerouteVoice, rerouteVoiceDelayMs,
-        canConfirmArrival,
+        canConfirmArrival, observeDeparture,
         maneuverLaneGuidance, observeFork,
         createRouteRequestKey,
         isRouteRequestKeyCurrent,

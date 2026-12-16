@@ -279,6 +279,7 @@
             r.eta={baseSec:Math.round(base),hudSec:Math.round(hud),paceSec:Math.round(delta),
                 localPaceSec:E.n(pace,1),remainingM:E.n(meters,1),paceEligible:!!eligible,
                 approachLimited:!!policy?.limited,recovering:!!policy?.clearing,laterLegSec:E.n(extra,1),
+                components:root.EtaProgress?.contributions?.(base,hud,delta,pace,extra,policy),
                 signalReserveSec:E.n(policy?.reserve,1),signalBlocked:!!policy?.signalBlocked,signalClusters:policy?.signalClusters};
     }
     function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy}){

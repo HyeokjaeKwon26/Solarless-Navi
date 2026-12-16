@@ -148,7 +148,7 @@
         const travelled = history.length ? history[history.length - 1].travelled + distance(point, history[history.length - 1].point) : 0;
         const allowance = Math.max(45, speed * Math.max(0, elapsed) * 1.8 + accuracy * 2);
         const candidates = [];
-        let nearest = Infinity;
+        let nearest = Infinity,roadHeading=null;
         let oppositeDistance = Infinity, forwardDistance = Infinity;
         let followsRouteCourse = false;
         const courseRadius = Math.min(30, accuracy*2 + 3);
@@ -157,7 +157,7 @@
         const endMeters = continuous ? previous.progressMeters+allowance : Infinity;
         for (let i = start; i < data.coordinates.length-1 && data.cumulative[i]<=endMeters; i++) {
             const p = project(point, data.coordinates[i], data.coordinates[i + 1]);
-            nearest = Math.min(nearest, p.distance);
+            if (p.distance < nearest) {nearest=p.distance;roadHeading=data.headings[i];}
             if (p.distance > 40) continue;
             const progress = data.cumulative[i] + p.t * (data.cumulative[i + 1] - data.cumulative[i]);
             const headingKnown = fix.heading !== null && fix.heading !== undefined && Number.isFinite(fix.heading) && speed >= 2.2;
@@ -192,7 +192,7 @@
         const oppositeNearby=Number.isFinite(oppositeDistance) &&
             forwardDistance>Math.max(oppositeDistance+accuracy,courseRadius);
         const raw = { lat: fix.lat, lng: fix.lng, heading: fix.heading || 0, isSnapped: false,
-            distMeters: nearest, segmentIndex: -1, t: 0, remainingMeters: Infinity, followsRouteCourse,
+            distMeters: nearest, roadHeading, segmentIndex: -1, t: 0, remainingMeters: Infinity, followsRouteCourse,
             reason: ambiguous ? 'ambiguous' : motionConflict ? 'motion-conflict' : oppositeNearby ? 'opposite-direction' : 'unmatched', timestamp: fix.timestamp };
         const evidence=fix.diagnostics?{reason:accepted?'matched':raw.reason,
             candidates:candidates.slice(0,3).map(c=>({index:c.segmentIndex,offsetM:Math.round(c.distance),
@@ -215,7 +215,7 @@
             return {...previous,timestamp:fix.timestamp,distMeters:best.distance,history,stationary:true,evidence};
         }
         return { lat: best.point[1], lng: best.point[0], heading: data.headings[best.segmentIndex],
-            isSnapped: true, distMeters: best.distance, segmentIndex: best.segmentIndex, t: best.t, followsRouteCourse,
+            isSnapped: true, roadHeading, distMeters: best.distance, segmentIndex: best.segmentIndex, t: best.t, followsRouteCourse,
             progressMeters: best.progressMeters, remainingMeters: data.total - best.progressMeters,
             timestamp: fix.timestamp, reason: 'matched', evidence, skipTo:previous?.skipTo,
             history: [...history, {point, timestamp: fix.timestamp, progressMeters: best.progressMeters, accuracy, travelled}].slice(-32) };
@@ -408,7 +408,14 @@
         }
         return {basic,prepare:prepare||basic,pass,passGap:evidence.passGap,lane,short,priorGap:m.priorGap};
     }
-    function voiceMessage(plan,following,phase,meters,speed,ko,distanceText,ordinal=false){
+    // Budget the current action before a second instruction can interrupt it.
+    // Rate is supplied only for live speech, never change the written transcript.
+    function speechSeconds(text,rate=1){
+        const syllables=(text.match(/[가-힣]/g)||[]).length;
+        const words=(text.match(/[a-z]+|\d+/gi)||[]).length;
+        return .35+(syllables/4.6+words/2.55+(syllables&&words ? .25 : 0))/clamp(rate||1,.5,1.5);
+    }
+    function voiceMessage(plan,following,phase,meters,speed,ko,distanceText,ordinal=false,rate){
         const sentence=phase===3?plan.basic:plan.prepare;
         const lower=s=>s[0].toLowerCase()+s.slice(1);
         if(phase<3&&ordinal&&plan.pass&&meters>plan.passGap+6&&meters<plan.passGap+45)return plan.pass;
@@ -417,7 +424,7 @@
         // special instructions, lane details and full street names in advance.
         const tight=d=>d>0&&d<=Math.min(90,speed/3.6*5);
         if(phase===3&&plan.short){
-            if(following?.short&&tight(following.distanceAfter))
+            if(following?.short&&tight(following.distanceAfter)&&!Number.isFinite(rate))
                 return ko?plan.short+'. 이어서 '+following.short+'.':plan.short+', then '+lower(following.short)+'.';
             if((!following||following.distanceAfter>180)&&tight(plan.priorGap))return plan.short+'.';
         }
@@ -428,7 +435,19 @@
             text+=ko?' 이어서 '+(soon?'바로 ':distanceText(following.distanceAfter)+' 더 가서 ')+following.basic:
                 ' Then '+(soon?'immediately ':'in '+distanceText(following.distanceAfter)+', ')+lower(following.basic);
         }
+        if(plan.short&&Number.isFinite(rate)&&phase>=2&&!(phase===2&&meters>70&&plan.lane)&&speed>=8&&following?.distanceAfter>0&&following.distanceAfter<=180){
+            const window=Math.max(2,meters*3.6/speed-.45);
+            if(speechSeconds(text,rate)>window){
+                if(plan.short&&following.short&&following.distanceAfter<=speed/3.6*8){
+                    const pair=ko?plan.short+'. 이어서 '+following.short+'.':plan.short+', then '+lower(following.short)+'.';
+                    if(speechSeconds(pair,rate)<=window+following.distanceAfter*1.8/speed)return pair;
+                }
+                // Specialized exits and ordinal cues deliberately have no short form.
+                if(phase===3&&plan.short&&speechSeconds(sentence,rate)>window)return plan.short+'.';
+                return sentence;
+            }
+        }
         return text;
     }
-    return { SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, clockwise, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, powerProfile, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
+    return { speechSeconds, SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, clockwise, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, powerProfile, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
 });

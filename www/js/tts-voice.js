@@ -429,7 +429,7 @@ window.TTSVoice = (function () {
         const plan=guidance.voiceCue(maneuver,currentLang,getManeuverText,maneuver.cue);
         const next=maneuver.following;
         const following=next&&{...guidance.voiceCue(next,currentLang,getManeuverText),distanceAfter:next.distanceAfter};
-        let message=guidance.voiceMessage(plan,following,stage,distanceMeters,speedKmh,isKo,spokenDistance,maneuver.ordinalReliable);
+        let message=guidance.voiceMessage(plan,following,stage,distanceMeters,speedKmh,isKo,spokenDistance,maneuver.ordinalReliable,window.VoiceSettings?.get()?.rate||1);
         if(newRouteNotice){message=(isKo?'새 경로입니다. ':'New route. ')+message;newRouteNotice=false;}
         speak(message,true,null,2,[maneuver.name,maneuver.ref,maneuver.destinations,next?.name,next?.ref],{turnKey:key});
     }

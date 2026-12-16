@@ -23,6 +23,7 @@ final class NativeGuidance {
     private JSONObject snapshot;
     private final BackgroundRecovery recovery = new BackgroundRecovery();
     private final ForkPass fork = new ForkPass();
+    private final SideBranch branch=new SideBranch();
     private boolean resumedRoute, uncertainSpoken;
     private long uncertainSince;
     private final java.util.concurrent.ExecutorService routing = Executors.newSingleThreadExecutor();
@@ -96,7 +97,7 @@ final class NativeGuidance {
         }
         stop=new TemporaryStop(snapshot.optBoolean("stopped",false));
         progress=candidateProgress; this.coordinates=points; this.snapshot=snapshot; recovery.reset(); arrived=false; arrivalSince=0;
-        turns = candidateTurns; phases = new int[turns.length()];fork.reset();resumedRoute=false;uncertainSince=0;uncertainSpoken=false;
+        turns = candidateTurns; phases = new int[turns.length()];fork.reset();branch.reset();resumedRoute=false;uncertainSince=0;uncertainSpoken=false;
         lastLocationAt = 0; uncertain = false;
         language = snapshot.optString("language", "en-US");
         unitSystem = "imperial".equals(snapshot.optString("unitSystem")) ? "imperial" : "metric";
@@ -114,7 +115,7 @@ final class NativeGuidance {
             catch (IOException e) { if (out != null) file.failWrite(out); }
         });
     }
-    synchronized void setBackground(boolean value) { if (background && !value) { NavigationSpeech.get(context).stop(); recovery.reset();fork.reset(); } background = value; }
+    synchronized void setBackground(boolean value) { if (background && !value) { NavigationSpeech.get(context).stop(); recovery.reset();fork.reset();branch.reset(); } background = value; }
     synchronized JSONObject recoveryState() throws JSONException {
         JSONObject result=new JSONObject().put("revision",revision).put("arrived",arrived);
         if(snapshot!=null&&snapshot.has("rawRoute"))result.put("route",snapshot.getJSONObject("rawRoute")).put("destination",snapshot.optJSONArray("destination"))
@@ -173,11 +174,13 @@ final class NativeGuidance {
         boolean matched=NavigationProgress.finite(at);
         double accuracy=location.hasAccuracy()?location.getAccuracy()*1.62:Double.NaN;
         JSONObject upcoming=null;
+        boolean nearTurn=false;
         if(matched){
             int lo=0,hi=turns.length();
             while(lo<hi){int mid=(lo+hi)>>>1;if(turns.optJSONObject(mid).optDouble("progressMeters")<at-8)lo=mid+1;else hi=mid;}
             JSONObject turn=turns.optJSONObject(lo);
-            if(turn!=null&&turn.optDouble("progressMeters")-at<=65)upcoming=turn.optJSONObject("branch");
+            nearTurn=turn!=null&&turn.optDouble("progressMeters")-at<=65;
+            if(nearTurn)upcoming=turn.optJSONObject("branch");
         }
         boolean observeRecovery=!matched&&now-lastRecoveryCheck>=1000;
         if(observeRecovery)lastRecoveryCheck=now;
@@ -192,12 +195,15 @@ final class NativeGuidance {
         if(stop.observe(location.getTime(),location.getLongitude(),location.getLatitude(),accuracy,speed*3.6,
                 offset,matched,controlled,NavigationProgress.distance(location.getLongitude(),location.getLatitude(),endpoint[0],endpoint[1])<75)){
             if(!uncertain)NavigationSpeech.get(context).stop();
-            recovery.reset();fork.reset();uncertain=true;uncertainSince=now;uncertainSpoken=true;arrivalSince=0;
+            recovery.reset();fork.reset();branch.reset();uncertain=true;uncertainSince=now;uncertainSpoken=true;arrivalSince=0;
             return;
         }
         boolean wrongFork=(matched||observeRecovery)&&(upcoming!=null||fork.active())&&fork.observe(upcoming,location.getLongitude(),location.getLatitude(),
             accuracy,speed,offset,location.getTime(),progress.positionAmbiguous()||now-location.getTime()>10000||location.getTime()>now+2000,
             location.hasBearing()?location.getBearing():Double.NaN,progress.followsRouteCourse);
+        if(matched||observeRecovery)wrongFork|=branch.observe(location.getTime(),location.getLongitude(),location.getLatitude(),
+            accuracy,speed*3.6,offset,location.hasBearing()?location.getBearing():Double.NaN,progress.nearestHeading,
+            nearTurn||progress.followsRouteCourse||progress.positionAmbiguous()||now-location.getTime()>4000||location.getTime()>now+2000);
         if(wrongFork||(!matched&&recovery.pending())||(matched&&recovery.pending()&&offset>accuracy)){
             if(wrongFork&&recovery.mayRequest(now))requestRecovery(location,now);
             return;
@@ -225,6 +231,7 @@ final class NativeGuidance {
         double[] end=coordinates[coordinates.length-1];
         boolean nearEnd=endTurn!=null&&"arrive".equals(endTurn.optString("type"))&&endTurn.optDouble("progressMeters",Double.MAX_VALUE)-at<30&&
             NavigationProgress.distance(location.getLongitude(),location.getLatitude(),end[0],end[1])<25&&speed<2;
+        if(nearEnd&&SideBranch.pendingTurn(turns,at))nearEnd=false;
         if(nearEnd) { if(arrivalSince==0)arrivalSince=now; if(now-arrivalSince>=10000) {
             arrived=true;NavigationSpeech.get(context).stop();
             if(!muted)NavigationSpeech.get(context).speak(language.startsWith("ko")?"목적지 부근입니다. 안전한 곳에서 도착 위치를 확인하세요.":"Near your destination. Check the arrival point when safe.",language,true);
@@ -243,7 +250,7 @@ final class NativeGuidance {
             boolean pass=ManeuverVoice.passWindow(turn,distance,location.hasBearing()&&accuracy<=10&&speed*3.6>=8);
             int milestone=phase*2+(phase==2&&pass?1:0);
             if (milestone<=phases[i] || (phase!=3 && now-lastVoice<2500))return;
-            String text=ManeuverVoice.message(turn,phase,distance,speed,unitSystem,language,pass);
+            String text=ManeuverVoice.timed(turn,phase,distance,speed,unitSystem,language,pass,NavigationSpeech.get(context).speechRate());
             if(resumedRoute)text=(language.startsWith("ko")?"새 경로입니다. ":"New route. ")+text;
             if (NavigationSpeech.get(context).speakTurn(text,language,true,null,speechKey)) {
                 phases[i]=milestone;lastVoice=now;resumedRoute=false;

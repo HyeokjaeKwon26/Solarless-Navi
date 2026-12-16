@@ -8,13 +8,22 @@
     const KEY='solarless_eta_approaches_v1',TTL=90*86400000;
     const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
     let storage,enabled=false,clock=Date.now,history=[],trip=null,seen=new Set(),state=null;
+    const SALT=KEY+'_salt';
+    let salt='';
+    function localId(id){
+        // Device-scoped pseudonym, not encryption. Never export this key.
+        let n=0x811c9dc5;
+        for(const c of salt+'|'+id)n=Math.imul(n^c.charCodeAt(0),16777619);
+        return 'v2.'+(n>>>0).toString(36);
+    }
+    const day=t=>new Date(t).setHours(0,0,0,0);
     function key(h,date){
         if(![h.lat,h.lon,h.bearing].every(Number.isFinite))return null;
         const value=[h.lat.toFixed(5),h.lon.toFixed(5),Math.round(h.bearing/45)%8,h.kind,
             date.getDay()%6===0?'we':'wd',Math.floor(date.getHours()/2)].join('|');
         let hash=2166136261;
         for(const c of value)hash=Math.imul(hash^c.charCodeAt(0),16777619);
-        return (hash>>>0).toString(36);
+        return localId((hash>>>0).toString(36));
     }
     const valid=r=>r&&typeof r.id==='string'&&r.at<=clock()&&r.at>clock()-TTL&&Number.isFinite(r.sec)&&r.sec>=0&&r.sec<=120;
     function configure(store,on,now=Date.now){
@@ -22,20 +31,40 @@
         if(!enabled)return;
         try{
             const rows=JSON.parse(storage.getItem(KEY)||'[]');
-            history=rows.filter(valid).slice(-600);
-            if(rows.length!==history.length)storage.setItem(KEY,JSON.stringify(history));
+            salt=storage.getItem(SALT)||'';
+            if(!salt&&rows.length)ensureSalt();
+            history=rows.filter(valid).slice(-600).map(r=>({id:r.id.startsWith('v2.')?r.id:localId(r.id),
+                at:day(r.at),sec:r.sec}));
+            if(rows.length!==history.length||rows.some(r=>!r.id.startsWith('v2.')||r.at!==day(r.at)))
+                storage.setItem(KEY,JSON.stringify(history));
         }catch{}
     }
-    function clear(){history=[];state=null;seen.clear();storage?.removeItem(KEY);}
+    function ensureSalt(){
+        if(salt)return;
+        const values=new Uint32Array(3);
+        globalThis.crypto.getRandomValues(values);
+        const value=values.join('.');
+        storage.setItem(SALT,value);
+        salt=value;
+    }
+    function clear(){history=[];state=null;seen.clear();salt='';storage?.removeItem(KEY);storage?.removeItem(SALT);}
     function observed(h,date){
         if(!enabled)return;
         const id=key(h,date);
         if(!id)return;
         const matches=history.filter(r=>r.id===id&&valid(r)).slice(-16);
-        if(new Set(matches.map(r=>new Date(r.at).toDateString())).size<4)return;
-        // Include green crossings. Cap exceptional queues and shrink toward the profile.
-        const mean=matches.reduce((s,r)=>s+Math.min(r.sec,60),0)/matches.length;
-        return {mean,n:matches.length};
+        const days=new Map();
+        for(const r of matches){
+            const bucket=days.get(r.at)||[];
+            bucket.push(r.sec);days.set(r.at,bucket);
+        }
+        if(days.size<4)return;
+        // Equal weight per day including green crossings. A single exceptional
+        // delay cannot increase the tail without another day of queue evidence.
+        const waits=Array.from(days.values(),a=>a.reduce((s,v)=>s+v,0)/a.length).sort((a,b)=>a-b);
+        const ceiling=Math.min(100,Math.max(30,waits.at(-2)+15));
+        const mean=waits.reduce((s,v)=>s+Math.min(v,ceiling),0)/days.size;
+        return {mean,n:days.size,recurrent:waits.filter(v=>v>=40).length>=days.size/2};
     }
     function road(step,hits){
         const tag=step.highway||step.tags?.highway||step.class;
@@ -275,7 +304,7 @@
                 const pass=new Date(+date+1000*(elapsed+seconds*clip((h.at-start)/meters,0,1)+delay));
                 const prior=/^(signal|all|stop)$/.test(h.kind)&&observed(h,pass);
                 if(prior){
-                    const blend=prior.n/(prior.n+6);
+                    const blend=prior.n/(prior.n+(prior.recurrent?4:6));
                     estimate+=(Math.max(0,prior.mean-2)-estimate)*blend;
                     increment*=1-blend;
                     h.samples=prior.n;out.learnedStops++;
@@ -286,7 +315,7 @@
                     if(motorway)estimate=0;
                     out.humpSec+=estimate;
                 }
-                h.seconds=clip(estimate,0,h.kind==='signal'?45:12);
+                h.seconds=clip(estimate,0,h.kind==='signal'?(prior?.recurrent?75:45):12);
                 queue+=Math.min(increment,h.seconds);delay+=h.seconds;
             }
             const controlled=hits.some(h=>['stop','all','signal'].includes(h.kind)&&cursor-h.at<45);
@@ -329,16 +358,24 @@
         if(prev&&t===prev.t)return;
         if(!prev||prev.controls!==controls||t-prev.t>4000||t<=prev.t||p<prev.p-6||p-prev.p>65){
             let i=0;while(i<controls.length&&controls[i].at<p+12)i++;
-            state={controls,i,p,t,v,wait:0};return;
+            state={controls,i,p,t,v,wait:0,origin:p};return;
         }
         const h=controls[prev.i];
         if(!h)return;
-        if(prev.p>=h.at-42&&prev.p<=h.at+4&&prev.v<=3&&v<=5)prev.wait+=(t-prev.t)/1000;
+        const dt=(t-prev.t)/1000;
+        if(prev.p>=h.at-42&&prev.p<=h.at+4&&prev.v<=3&&v<=5)prev.wait+=dt;
+        else if(h.kind==='signal'&&prev.p>=h.at-180&&prev.p<=h.at+4&&prev.p-prev.origin>=15&&
+                prev.v<15&&v<15&&fix.accuracy<=12){
+            prev.wait+=dt*clip(1-Math.max(0,p-prev.p)*3.6/(dt*15),0,1);
+        }
         if(p>=h.at+6){
+            if(/^(signal|all|stop)$/.test(h.kind)){
+                try{ensureSalt();}catch{state=null;return;}
+            }
             const id=key(h,new Date(t));
             if(id&&!seen.has(id)&&prev.wait<=120&&/^(signal|all|stop)$/.test(h.kind)){
                 seen.add(id);
-                history=[...history.filter(valid),{id,at:t,sec:prev.wait}].slice(-600);
+                history=[...history.filter(valid),{id,at:day(t),sec:Math.round(prev.wait)}].slice(-600);
                 try{storage.setItem(KEY,JSON.stringify(history));}catch{}
             }
             prev.wait=0;

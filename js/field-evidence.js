@@ -39,9 +39,10 @@
             timing:route.timeBreakdown?route.routeSteps?.slice(0,600).map(step=>({
                 group:step.timingGroup||'other',meters:n(step.distance,1),sec:n(step.duration,2),
                 roadSec:n(step.roadDelta,2),controlSec:n(step.controlDelta,2),turnSec:n(step.turnDelta,2),
+                ...(step.priorWaits?.length?{priorWaits:step.priorWaits.slice(0,100).map(w=>({at:n(w.at,1),seconds:n(w.seconds,2)}))}:{}),
                 ...(step.priorDelta||step.typicalDelta?{priorSec:n(step.priorDelta,2),typicalSec:n(step.typicalDelta,2)}:{})
             })):undefined,
-            timeBreakdown:route.timeBreakdown,controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,type:h.type,source:h.source,seconds:n(h.seconds,1)})),
+            timeBreakdown:route.timeBreakdown,controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,type:h.type,source:h.source,seconds:n(h.seconds,1),samples:h.samples||undefined})),
             segments:a.segments.slice(0,count).map(s=>prediction(s,false)),
             coordinates:(a.coordinates||[]).slice(0,count?points:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
             truncated:a.segments.length>count||(a.coordinates?.length||0)>points};
@@ -90,12 +91,12 @@
         const sun=api.SunCalc.getPosition(new Date(passAt),cell.p1[0],cell.p1[1],cell.atmosphere);
         const now={altitude:live.sunAltitude,azimuth:live.sunAzimuth};
         const glare=cell.lightSpan ? api.RoadLight.glare : api.SolarPhysics.drivingGlare;
-        const score=(position,dni,shade,pitch)=>glare(cell.heading,position,{dni},shade,
+        const score=(position,dni,shade,pitch,model=cell.weather)=>glare(cell.heading,position,{dni,model},shade,
             cell.lightSpan?pitch:{pitchDeg:pitch??0});
         const shade=n(part.occlusionRatio),pitch=n(part.roadPitch);
         const projected=score(sun,cell.dni,shade,pitch);
         const clock=score(now,cell.dni,shade,pitch);
-        const withLight=Number.isFinite(live.dni)?score(now,live.dni,shade,pitch):null;
+        const withLight=Number.isFinite(live.dni)?score(now,live.dni,shade,pitch,live.weather):null;
         const known=shade!==null&&!part.shadeBoundary&&cell.weather==='OPEN_METEO_FORECAST';
         return {passAt,subcell:!!cell.lightSpan,occlusion:shade,shadeAt:time(part.occlusionAt),
             pitch,source:part.shadeSource||null,risk:n(projected.glareRisk),sunAltitude:n(sun.altitude),

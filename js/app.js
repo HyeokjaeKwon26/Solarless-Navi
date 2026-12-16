@@ -143,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const etaLearning = EtaLearning.create(localStorage);
     const recentDelay = EtaProgress.tracker();
     const corridorDelay = EtaProgress.corridor();
-    const signalPressure=EtaProgress.signalPressure();
+    const signalPressure=EtaProgress.signalPressure(),junctionTraffic=EtaProgress.congestion();
     const temporaryStop=DriveContinuity.create();
     function localStopPlace(fix){
         const saved=DriveContinuity.place(window.RoadPack?.catalog,fix);
@@ -247,7 +247,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const base=route.durationSec;
         const factor=estimate?.applied ? estimate.remainingFactor?.(progress,base)??estimate.factor : 1;
         const signalSec=(!estimate?.applied&&!route.offline&&!(route.traffic?.coverage>0))?
-            EtaProgress.allowance(base,EtaProgress.remainingCycles(route.routeSteps,progress)):0;
+            Math.max(EtaProgress.allowance(base,EtaProgress.remainingCycles(route.routeSteps,progress)),
+                progress===0?EtaProgress.junctionReserve({base,meters:route.distanceMeters,controls:route.controls}):0):0;
         const seconds=Math.round(base*factor+signalSec);
         const range=estimate?.applied ? estimate.remainingRange?.(progress,base)??estimate.range : null;
         const scenario=!estimate?.applied?EtaProgress.scenario(route,seconds):null;
@@ -892,7 +893,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             if(stop.enter||stop.exit){
                 offRouteEvidence={};previous.fork=null;previous.reference=null;
-                recentDelay.reset();corridorDelay.reset();signalPressure.reset();recentDelaySeconds=0;
+                recentDelay.reset();corridorDelay.reset();signalPressure.reset();junctionTraffic.reset();recentDelaySeconds=0;
                 etaLearning.cancel();movingRecovery.reset();departureChecked=true;
                 if(stop.enter){
                     TTSVoice.pauseGuidance(true);holdRoadRules();holdLiveGlare();
@@ -4854,9 +4855,11 @@ document.addEventListener('DOMContentLoaded', () => {
             controls:selectedRouteObj&&isLiveNavActive&&!isFreeDriveMode?RoadControls.onRoute(selectedRouteObj):null};
         const pace=recentDelay.observe(route,at,base,remainingMeters,eligible,roadCue?.distance<55,context);
         const data={...context,route,at:snap?.timestamp||at,base,meters:remainingMeters,pace,eligible,steps:selectedRouteObj?.routeSteps};
-        const original=EtaProgress.paceAdjustment({...data,delay:corridorDelay.observe({...data,at})});
-        const reserve=signalPressure.observe({...data,eligible:eligible&&!selectedRouteObj?.offline,delay:original});
-        const delay=original+reserve;
+        const corridor=corridorDelay.observe({...data,at});
+        const original=EtaProgress.paceAdjustment({...data,delay:corridor});
+        const evidence={...data,eligible:eligible&&!selectedRouteObj?.offline,delay:original};
+        const reserve=signalPressure.observe(evidence);
+        const delay=junctionTraffic.observe({...evidence,reserve});
         recentDelaySeconds=delay;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
@@ -4875,7 +4878,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const extra=itinerary?.extra||0;
         if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible,
-            {...corridorDelay.state(),...signalPressure.state(),reserve},extra);
+            {...corridorDelay.state(),...signalPressure.state(),reserve,traffic:junctionTraffic.state(),
+                corridor,original,personal:base-remainingSec},extra);
         displayedLegSeconds=seconds;
         if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
         if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
@@ -5267,7 +5271,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             JourneyUI.requestState('ready',routeData.recovery?.reason);
                             rerouteRecorded = true;
                             if (rerouteReason === 'destination-change') {
-                                movingRecovery.reset();signalPressure.reset();departureChecked=true;
+                                movingRecovery.reset();signalPressure.reset();junctionTraffic.reset();departureChecked=true;
                                 arrivalZone.reset();
                                 corridorDelay.reset();
                                 const leavingFreeDrive = isFreeDriveMode;
@@ -6838,7 +6842,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function beginTripTiming(navStartTime) {
-        movingRecovery.reset();signalPressure.reset();displayedLegSeconds=routeClockSeconds=null;departureChecked=false;lastMatchedProgress=null;
+        movingRecovery.reset();signalPressure.reset();junctionTraffic.reset();displayedLegSeconds=routeClockSeconds=null;departureChecked=false;lastMatchedProgress=null;
         arrivalZone.reset();
         corridorDelay.reset();
         FieldJournal.begin(isFreeDriveMode?null:selectedRouteObj,isFreeDriveMode?'free':currentMode);
@@ -7359,7 +7363,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? navigationSnap.remainingMeters : (routeCoords && navigationSnap
                         ? ShadowRouter.calculateRemainingRouteDistance(lat, lng, routeCoords, navigationSnap.segmentIndex) : Infinity);
                 arrivalZone.observe(Date.now(),distToDest,remaining,incomingAccuracy,rawSpeedKmh,navigationSnap?.isSnapped);
-                if (navigationSnap && navigationSnap.isSnapped && RouteState.canConfirmArrival(distToDest, remaining, incomingAccuracy, rawSpeedKmh)) {
+                if (navigationSnap && navigationSnap.isSnapped && RouteState.canConfirmArrival(distToDest, remaining, incomingAccuracy, rawSpeedKmh,
+                    remaining<=65&&selectedRouteObj?NavigationGuidance.model(selectedRouteObj).maneuvers
+                        .filter(m=>m.progressMeters>navigationSnap.progressMeters)
+                        .map(m=>({...m,distanceFromCar:m.progressMeters-navigationSnap.progressMeters})):[])) {
                     updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, { snapToRoute: false, sampleTimestampMs: timestamp });
                     handleDestinationArrival(navigationSessionStartedAt, navigationSessionStartDistanceMeters);
                     return true;
@@ -7391,12 +7398,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     lastMatchedProgress=navigationSnap.progressMeters;
                     if(lastMatchedProgress>100)departureChecked=true;
                 }
+                const branch=navigationRouteProgress.branch=RouteState.observeDeparture(navigationRouteProgress.branch,{
+                    at:timestamp,lat,lng,speed:rawSpeedKmh,accuracy:incomingAccuracy,offset:offRouteDist,
+                    heading:hasHwHeading?Number(coords.heading):null,roadHeading:navigationSnap?.roadHeading,
+                    aligned:navigationSnap?.followsRouteCourse,hold:holding||upcoming?.distanceFromCar<=65||
+                        now-timestamp>4000||temporaryStop.status().held});
                 const departureConflict=!departureChecked&&!holding&&now-navigationSessionStartedAt<90000&&
                     movingRecovery.departureConflict(activeNavigationCoords,now);
                 if(departureConflict)departureChecked=true;
                 offRouteEvidence = RouteState.evaluateOffRoute(offRouteEvidence, {
                     timestamp: now, distanceMeters: offRouteDist, accuracy: incomingAccuracy, lat, lng, speedKmh:rawSpeedKmh,
-                    forkConfirmed:departureConflict||navigationRouteProgress.fork?.confirmed,
+                    forkConfirmed:departureConflict||branch?.confirmed||navigationRouteProgress.fork?.confirmed,
                     oppositeDirection: navigationSnap && navigationSnap.reason === 'opposite-direction',
                     uncertain: holding,
                     // A verified route can still have optional analysis in flight.
@@ -7408,7 +7420,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 FieldJournal.trace('change','route-match',{confirmed:!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 if (offRouteEvidence.confirmed) navigationRouteProgress.reference=null;
                 if (offRouteEvidence.shouldReroute) {
-                    const cause=departureConflict?'departure-direction':navigationRouteProgress.fork?.confirmed?'fork':
+                    const cause=departureConflict?'departure-direction':branch?.confirmed?'side-branch':navigationRouteProgress.fork?.confirmed?'fork':
                         navigationSnap?.reason==='opposite-direction'?'opposite':'distance';
                     movingRecovery.missed(selectedRouteObj,lastMatchedProgress,now);
                     FieldJournal.trace('add','divergence',{cause,offsetM:Math.round(offRouteDist),accuracyM:incomingAccuracy,
@@ -7700,7 +7712,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const traffic=selectedRouteObj?.remainingForecast?.traffic||selectedRouteObj?.traffic;
             return {session:navigationSessionStartedAt,progress:snap?.progressMeters,meters:snap?.remainingMeters,
                 turn:NavigationGuidance.next(selectedRouteObj,snap)?.distanceFromCar??Infinity,
-                delay:recentDelaySeconds,congested:recentDelay.congested(),glare:lastTurnPresentation.glare,incident:!!traffic?.warnings?.length,
+                delay:recentDelaySeconds,congested:recentDelay.congested()||junctionTraffic.state().queueCost>0,
+                congestion:junctionTraffic.state(),glare:lastTurnPresentation.glare,incident:!!traffic?.warnings?.length,
                 remainingSec:routeClockSeconds,sky:RouteWatch.weather((selectedRouteObj?.remainingForecast||selectedRouteObj)?.analyzed),
                 reduced:RouteWatch.constrained(runtimeHealth)===1,
                 constrained:isPipMode||isBatterySaverActive||RouteWatch.constrained(runtimeHealth)>=2||drivingFixRejected||
@@ -7717,9 +7730,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if(!isRealTimeMode||r.offline||r.traffic?.coverage>0)return etaQuote(r,null);
             if(!current)return etaQuote(r,etaLearning.enabled?etaLearning.estimate(r):null);
             const q=etaQuote(r,etaEstimate(s.route),s.progress);
-            if(q.personal||!recentDelaySeconds)return q;
+            if(q.personal||!Number.isFinite(s.delay))return q;
             // A recent queue alone must not make a detour look faster. Keep the lower bound conservative.
-            const seconds=Math.max(30,Math.round(q.seconds+recentDelaySeconds));
+            const seconds=Math.max(30,Math.round(q.seconds-q.signalSec+s.delay));
             return {...q,seconds,low:Math.min(q.low,seconds),high:Math.max(q.high,seconds)};
         },
         compare: (s,remaining,signal) => ShadowRouter.fetchAndAnalyzeRoutes(s.start,s.end,new Date(),s.toll,{

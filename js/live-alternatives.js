@@ -198,7 +198,7 @@
                     if(!quotes.has(r)){
                         let q=api.quote?.(r,base,r===baseline)||{seconds:r.durationSec};
                         if(r!==baseline&&s.congested&&s.delay>0&&!q.personal&&!(r.traffic?.coverage>0)){
-                            const common=Math.round(s.delay*commonApproach(baseline,r));
+                            const common=sharedDelay(s,baseline,r,q.signalSec);
                             q={...q,seconds:q.seconds+common,high:(q.high??q.seconds)+common,sharedDelay:common};
                         }
                         quotes.set(r,q);
@@ -256,5 +256,20 @@
         }
         return {tick,clear,accept,listen,listening,respond,endListening:token=>{if(token===voice)voice=null;}};
     }
-    return {create,eligible,rank,glareAhead,commonApproach};
+    // A detour can diverge immediately yet rejoin the very same inbound queue.
+    // Keep this observation separate from the usual wait already in each route.
+    function sharedDelay(s,baseline,candidate,prior=0){
+        const {approach,queueCost=0,prior:included=0}=s.congestion||{};
+        const available=Math.max(0,s.delay-included);
+        const local=Math.min(available,queueCost);
+        const overlap=commonApproach(baseline,candidate);
+        const located=h=>h&&[h.lat,h.lon,h.bearing].every(Number.isFinite);
+        const same=local>0&&located(approach)&&candidate.controls?.some(h=>
+            h.kind==='signal'&&h.at>=0&&h.at<=900&&located(h)&&
+            Math.abs((h.bearing-approach.bearing+540)%360-180)<35&&
+            Math.hypot(h.lat-approach.lat,(h.lon-approach.lon)*Math.cos(h.lat*Math.PI/180))*111195<25);
+        const common=(available-local)*overlap+local*(same?1:overlap);
+        return Math.round(Math.max(0,common-Math.max(0,prior-included)));
+    }
+    return {create,eligible,rank,glareAhead,commonApproach,sharedDelay};
 });

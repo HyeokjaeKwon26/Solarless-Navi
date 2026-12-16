@@ -29,7 +29,7 @@
                 const {basic:text,short}=make(next);
                 following={short,distanceAfter:Math.max(0,next.progressMeters-m.progressMeters),text:expanded(text,next),segments:parts(text,next)};
             }
-            return {type:m.type,short:plan.short,
+            return {type:m.type,modifier:m.modifier,short:plan.short,
                 priorGap:index&&model.maneuvers[index-1].type!=='depart'?m.progressMeters-model.maneuvers[index-1].progressMeters:null,
                 progressMeters:m.progressMeters,text:expanded(plan.basic,m),segments:parts(plan.basic,m),
                 prepare:expanded(plan.prepare,m),pass:expanded(plan.pass,m),passGap:plan.passGap,lane:plan.lane,following,

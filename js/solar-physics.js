@@ -228,12 +228,20 @@
     // Policy sensitivity band, separate from the straight-ahead photometric
     // model. Test a glance toward low sun. Never promote the extra component
     // to a confirmed warning, or override opaque shade or a dim forecast.
+    // Thin forecast beams are especially uncertain under broken cloud.
+    // This affects the driving score only, never physical irradiance or exposure.
+    function beamConfidence(light){
+        if(light?.model!=='OPEN_METEO_FORECAST'||!Number.isFinite(light.dni))return 1;
+        const t=clamp((light.dni-20)/130,0,1);
+        return .30+.70*t*t*(3-2*t);
+    }
+
     function drivingGlare(heading, sun, light, occlusion, options = {}) {
         // The live route refresher and precision merge can switch between
         // RoadLight and this fallback. RoadLight accepts a nullable pitch
         // directly; normalize that form before computing either gaze.
         if(options==null||typeof options==='number')options={pitchDeg:Number.isFinite(options)?options:0};
-        const direct = disabilityGlare(heading, sun, light, occlusion, options).normalizedPotential;
+        const direct = disabilityGlare(heading, sun, light, occlusion, options).normalizedPotential*beamConfidence(light);
         const delta = ((Number(sun.azimuth) - heading) % 360 + 540) % 360 - 180;
         const sweep = 12 * clamp((20 - sun.altitude) / 10, 0, 1)
             * clamp((light?.dni - 150) / 200, 0, 1);
@@ -265,7 +273,7 @@
         birdClearSky,
         sunViewAngleDegrees,
         disabilityGlare,
-        drivingGlare,
+        drivingGlare, beamConfidence,
         normalizedDirectExposure,
         extraterrestrialDni
     };

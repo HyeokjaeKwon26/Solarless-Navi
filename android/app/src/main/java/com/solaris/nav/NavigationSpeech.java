@@ -105,6 +105,10 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
             }); }
         });
     }
+    synchronized float speechRate(){
+        try{return new SpeechPreferences(new JSONObject(preferences.getString("settings","{}"))).rate;}
+        catch(JSONException ex){return 1f;}
+    }
     private SpeechPreferences settings() {
         SpeechPreferences saved;
         try { saved = new SpeechPreferences(new JSONObject(preferences.getString("settings", "{}"))); }

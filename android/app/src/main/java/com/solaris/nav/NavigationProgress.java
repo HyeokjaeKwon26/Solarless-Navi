@@ -88,8 +88,10 @@ final class NavigationProgress {
     boolean positionAmbiguous(){return uncertain;}
     double matchedOffset;
     boolean followsRouteCourse;
+    double nearestHeading;
     double match(double lon, double lat, double accuracy, double heading, double speed, long at, long now) {
-        followsRouteCourse=false;
+        followsRouteCourse=false;nearestHeading=Double.NaN;
+        double nearest=Double.POSITIVE_INFINITY;
         if (now-at > (last>=0?SIGNAL_GAP_MS:EXPIRED_FIX_MS) || at-now>2000 || at<=lastAt || (pending>=0 && at<=pendingAt)) return Double.NaN;
         if (!finite(lon) || !finite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || !finite(speed) || speed < 0 || !finite(accuracy) || accuracy <= 0 || accuracy > 35) {
             if(last>=0)uncertain=true;
@@ -116,6 +118,7 @@ final class NavigationProgress {
             double p = meters[i] + t * (meters[i + 1] - meters[i]);
             if (continuous && (p < last - 20 || p > last + allowance)) continue;
             double bearing = (Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360;
+            if(d<nearest){nearest=d;nearestHeading=bearing;}
             double diff = finite(heading) && speed >= 2.2 ? Math.abs((heading - bearing + 540) % 360 - 180) : 0;
             if(finite(heading)&&speed>=2.2&&diff<6&&d<=Math.min(30,accuracy*2+3)&&t<1)followsRouteCourse=true;
             if (diff > 110) continue;
