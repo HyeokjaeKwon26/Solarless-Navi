@@ -273,11 +273,12 @@
                 visual:!!root.AlertSettings?.allows('glare','visual'),voiceEnabled:!!root.AlertSettings?.allows('glare','voice')};
         }
     }
-    function etaUpdate(route,base,hud,delta,pace,meters,eligible){
+    function etaUpdate(route,base,hud,delta,pace,meters,eligible,policy,extra=0){
         const s=active,r=s?.previous;
         if(r?.valid&&s.last===route&&r.route===s.index&&Number.isFinite(hud)&&Date.now()-r.at<=4000)
             r.eta={baseSec:Math.round(base),hudSec:Math.round(hud),paceSec:Math.round(delta),
-                localPaceSec:E.n(pace,1),remainingM:E.n(meters,1),paceEligible:!!eligible};
+                localPaceSec:E.n(pace,1),remainingM:E.n(meters,1),paceEligible:!!eligible,
+                approachLimited:!!policy?.limited,recovering:!!policy?.clearing,laterLegSec:E.n(extra,1)};
     }
     function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy}){
         const s=active;

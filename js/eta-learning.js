@@ -7,7 +7,8 @@
     function routeKey(route){
         const coords=route?.analyzed?.coordinates;
         if(!Array.isArray(coords)||coords.length<2||!Number.isFinite(route.durationSec)||route.durationSec<=0)return null;
-        const prefix=route.timeBreakdown&&(route.timeBreakdown.roadSec||route.timeBreakdown.controlSec||route.timeBreakdown.turnSec)?'road-v3:':route.controlSeconds>0?'control-v1:':'';
+        const prefix=route.timeBreakdown?.priorSec||route.timeBreakdown?.typicalSec?'road-v4:':
+            route.timeBreakdown&&(route.timeBreakdown.roadSec||route.timeBreakdown.controlSec||route.timeBreakdown.turnSec)?'road-v3:':route.controlSeconds>0?'control-v1:':'';
         if(keys.has(coords))return prefix+keys.get(coords);
         let a=2166136261,b=5381;
         for(const p of coords){

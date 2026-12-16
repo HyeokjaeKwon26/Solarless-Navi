@@ -626,6 +626,18 @@
             }
             const ease = root.JourneyUpgrades.complexity(route);
             const details = [];
+            const clock=route.timeBreakdown;
+            if(selectedEta.scenario){
+                const span=Math.round(selectedEta.scenario.low/60)+'–'+Math.round(selectedEta.scenario.high/60);
+                details.push(t('예상 범위 '+span+'분 · 실시간 교통 미반영','Est. range '+span+' min · No live traffic'));
+            }
+            if(clock?.priorSec>=1){
+                const added=duration(Math.round(clock.priorSec));
+                details.push(clock.volumeCoverage>0?
+                    t('교통량·교차로 보정 '+added+' 포함','Includes '+added+' for road demand and junctions'):
+                    t('도로·교차로 보정 '+added+' 포함','Includes '+added+' for roads and junctions'));
+            }
+            if(clock?.typicalCoverage>0)details.push(t('시간대별 통행 자료','Historical travel times')+' (MassDOT / NYC DOT)');
             const test=root.ShadowRouter?.sensitivity?.(route);
             if(test){
                 const evidence=test.overcast?t('예보상 직사광 약함','Weak direct sun forecast'):test.weather?t('기상 예보 반영','Forecast available'):t('기상 자료 제한','Limited weather data');
@@ -758,6 +770,13 @@
                 const name=document.createElement('span'),time=document.createElement('strong'),distance=document.createElement('span'),risk=document.createElement('span');
                 name.className='route-name';name.textContent=label;
                 time.textContent=minutes;
+                if(eta?.scenario){
+                    const range=document.createElement('small');
+                    range.className='route-eta-span';
+                    range.textContent=t('예상 범위 ','Est. range ')+Math.round(eta.scenario.low/60)+'–'+
+                        Math.round(eta.scenario.high/60)+t('분',' min');
+                    time.append(range);
+                }
                 distance.textContent=' '+root.NavigationUnits.distance(group.route.distanceMeters,{long:true});
                 const metrics=root.RoutePresentation.glareTimeline(group.route.analyzed.segments||[]);
                 risk.className='route-glare';

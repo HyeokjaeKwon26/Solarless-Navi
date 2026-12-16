@@ -1890,13 +1890,19 @@ window.ShadowRouter = (function () {
         }));
         // Use the street and junction costs before pruning, not only after a
         // potentially better candidate has been discarded by raw profile time.
-        let costCache=new WeakMap(),costRevision=window.RoadControls?.revision;
+        const revision=()=>[window.RoadControls?.revision,window.TypicalTraffic?.revision].join('/');
+        let costCache=new WeakMap(),costRevision=revision();
+        const canWarmHistory=()=>window.TypicalTraffic&&options.viaRequestBudget!==0&&
+            !Number.isFinite(options.startHeading)&&!options.comparisonRoute&&!options.signal?.aborted&&
+            !window.document?.body?.classList.contains('battery-saver-active');
+        const warmHistory=line=>canWarmHistory()
+            ? Promise.resolve().then(()=>window.TypicalTraffic.warm(line,dateObj)).catch(()=>{}) : null;
         function projectedTime(raw){
             if(raw.offline||raw.traffic?.coverage>0||!window.RoadTiming||!raw.legs?.length)
                 return raw.traffic?.duration||raw.duration;
             // A static cell can finish loading between preview and final scoring.
-            if(costRevision!==window.RoadControls?.revision){
-                costRevision=window.RoadControls?.revision;
+            if(costRevision!==revision()){
+                costRevision=revision();
                 costCache=new WeakMap();
             }
             if(!costCache.has(raw)){
@@ -1919,9 +1925,13 @@ window.ShadowRouter = (function () {
         };
         async function checkTraffic(candidates){
             // Load static cells in parallel with traffic. Never delay an urgent reroute.
-            const loading=window.RoadControls?.preload(candidates.map(r=>r.geometry.coordinates),options.signal);
+            const lines=candidates.map(r=>r.geometry.coordinates);
+            const loading=window.RoadControls?.preload(lines,options.signal);
+            const history=!candidates.some(r=>r.offline)&&canWarmHistory()?warmHistory(lines.flat()):null;
             const checked=await checkFeeds(candidates);
-            if(loading&&!Number.isFinite(options.startHeading))await Promise.race([loading,new Promise(r=>setTimeout(r,350))]);
+            // Share the existing preview budget. A timeout leaves the profile usable.
+            if((loading||history)&&!Number.isFinite(options.startHeading))
+                await Promise.race([Promise.all([loading,history]),new Promise(r=>setTimeout(r,350))]);
             return checked;
         }
         const checkFeeds = async candidates => {
@@ -1956,6 +1966,7 @@ window.ShadowRouter = (function () {
             try {
                 if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
                 if (!options.signal?.aborted) window.PublicTraffic?.warm?.([[start.lng, start.lat], [end.lng, end.lat]]);
+                warmHistory([[start.lng,start.lat],[end.lng,end.lat]]);
                 directResponse = await fetchJsonWithTimeout(directUrl, { signal: options.signal, timeoutMs: options.directTimeoutMs || 10000 });
             } catch (error) {
                 if (options.signal?.aborted || !window.RoadPack) throw error;
@@ -2000,8 +2011,12 @@ window.ShadowRouter = (function () {
             const exploreJunctions = canExplore && interval;
             const junctions = exploreJunctions && (!liveProbe||solarProbe) ? (hotspots.length?hotspots:[interval]).flatMap(w=>
                 (window.SolarExploration?.junctions?.(fastestRaw,w)||[]).slice(0,1)) : [];
+            // Sorting a single candidate never calls its comparator. Price it
+            // explicitly so high-delay approaches also get a bypass search.
+            if(canExplore)projectedTime(fastestRaw);
+            const focus=costCache.get(fastestRaw);
             const streets=canExplore?(window.SolarExploration?.urban?.(fastestRaw,
-                costCache.get(fastestRaw)?.controls||window.RoadControls?.match?.(fastestRaw.geometry.coordinates)||[],liveProbe)||[]):[];
+                focus?.controls||window.RoadControls?.match?.(fastestRaw.geometry.coordinates)||[],liveProbe,focus?.steps)||[]):[];
             const paths=[];
             if(canExplore&&!liveProbe&&window.SunPaths&&window.RoadPack&&(solarMode||options.allowCorridor)){
                 const profile=cachedWeather([fastestRaw]),memo=new Map();

@@ -220,7 +220,7 @@ window.NaviUI = (() => {
         value.textContent=estimate?.duration||t('자료 없음','Unavailable');
         reason.textContent=[estimate?.why,estimate?.uncertain,t('마지막 안내 경로의 예측값입니다. 실제 눈부심은 측정하지 않았습니다.','Last route estimate. Actual glare was not measured.')].filter(Boolean).join(' · ');
     }
-    function preview(route,data,mode,budget){
+    function preview(route,data,mode,budget,quote){
         const show=!!(route && data?.routes?.fastest);
         document.body.classList.toggle('route-ready',show);
         choices.replaceChildren();
@@ -232,10 +232,15 @@ window.NaviUI = (() => {
             const b=make('button','quick-'+key,choices);
             b.type='button';
             b.setAttribute('aria-pressed',String(mode===key && DriveExperience.same(item,route)));
-            b.textContent=labels[key]+' · '+Math.max(1,Math.round(item.durationSec/60))+t('분',' min');
+            const q=quote?.(item);
+            b.textContent=labels[key]+' · '+Math.max(1,Math.round((q?.seconds??item.durationSec)/60))+t('분',' min');
             const metric=document.createElement('small');
             metric.textContent=key!=='fastest'&&DriveExperience.same(item,data.routes.fastest)
                 ?t('최단과 동일','Same as fastest'):NavigationUnits.distance(item.distanceMeters,{long:true});
+            if(q?.scenario&&!(key!=='fastest'&&DriveExperience.same(item,data.routes.fastest))){
+                const span=Math.round(q.scenario.low/60)+'–'+Math.round(q.scenario.high/60);
+                metric.textContent+=' · '+span+t('분',' min');
+            }
             b.append(metric);
             b.onclick=()=>{
                 const select=$('route-preference');

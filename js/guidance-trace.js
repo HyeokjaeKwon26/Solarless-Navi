@@ -108,7 +108,10 @@
                 const comparable=!data.comparisonIds||data.comparisonIds.includes(r.id);
                 const q=quote?.(r);
                 return {path:path(r),solarCorridor:!!r.raw?.solarCorridor,timingGlare:trade?.timingGlare,timingShade:trade?.timingShade,urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
-                    personalizedSec:num(q?.seconds),lowSec:num(q?.low),highSec:num(q?.high),
+                    personalizedSec:num(q?.seconds),lowSec:num(q?.scenario?.low??q?.low),highSec:num(q?.scenario?.high??q?.high),
+                    scenario:!!q?.scenario,volumeCoverage:num(t.volumeCoverage),pooledCoverage:num(t.pooledCoverage),
+                    priorSec:num(t.priorSec),cycleSec:num(t.cycleSec),typicalSec:num(t.typicalSec),
+                    demandCoverage:num(t.demandCoverage),typicalCoverage:num(t.typicalCoverage),
                     roadSec:num(t.roadSec),turnSec:num(t.turnSec),queueSec:num(t.queueSec),signals:t.signals,localSec:num(t.localSec),arterialSec:num(t.arterialSec),controlSec:num(r.controlSeconds),learnedStops:t.learnedStops||0,
                     traffic:num(r.traffic?.coverage),weather:r.analyzed?.weatherMode,weatherAt:r.analyzed?.weatherRetrievedAt,
                     earlyUturns:root.RecoveryPolicy?.profile(r)?.earlyUturns,

@@ -1,0 +1,25 @@
+# Typical travel times in SolarLess Navi 1.3.91
+
+Checked on 2026-12-15 in US Eastern time. The app can use dated, directional, weekday/hour travel times while planning. Historical observations describe an earlier period. Neither source supplies a guarantee of current traffic, signal phase or a specific arrival time.
+
+## Sources and observed availability
+
+- **Massachusetts Department of Transportation.** [Roadway travel time dashboard](https://www.mass.gov/info-details/roadway-travel-time-dashboard), [ArcGIS item and terms](https://www.arcgis.com/home/item.html?id=fa0aff44b2d3414ca1ced571bb022eb7), [table metadata](https://services1.arcgis.com/ceiitspzDAHrdGO1/arcgis/rest/services/MassDOT_Corridors_and_API_Service_Update/FeatureServer/2?f=json). The public site describes 30-day rolling averages. The public `API_OUTPUT2` table had `editingInfo.dataLastEditDate = 1736322655747` (2025-01-08 07:50:55 UTC) at this check. **No historical MassDOT times were applied.** The separate geometry layer listed 140 corridors. The app checks table edits first and does not fetch corridor shapes or times when the timestamp is missing, in the future or older than 31 days. Edit freshness is necessary but does not prove the age of each measurement. An updated feed must also pass the weekday, hour, direction, road reference, distance and speed consistency checks. The app reads the public service directly. No MassDOT travel-time data is redistributed with the APK.
+- **City of New York Department of Transportation.** [DOT Traffic Speeds](https://data.cityofnewyork.us/Transportation/DOT-Traffic-Speeds/i4gi-tjb9), [sensor metadata and use conditions](https://www.nyc.gov/html/dot/downloads/pdf/metadata-trafficspeeds.pdf), [NYC Open Data terms](https://opendata.cityofnewyork.us/overview/#termsofuse). For a clock hour in America/New_York, the application requests aggregate travel times for that weekday and hour in the previous four weeks. Travel times use the same seconds convention as the existing NYC adapter. Each link requires identical geometry on three or more dates, at least five observations per qualifying date and a largest-to-smallest daily mean ratio no greater than 2.5. Days are weighted equally by taking the median of their hourly means. The status field is an artifact per DOT metadata and is unused.
+
+The live network check used a public Tuesday 17:00 Eastern query for 2026-12-15, with no user coordinates. The NYC query returned 1,186 daily aggregates (624,187 decoded bytes, gzip over the wire). Using one supplied geometry per unique link as a positive control, 31 of 88 link IDs passed all checks. None of those 31 matched their reversed shape in the same test. This is an input-quality and orientation test. It does not measure the fraction of roads or real trips covered. The MassDOT request returned only metadata (12,409 decoded bytes). Repeating the warm-up in the same hour made no additional network requests. The Massachusetts road inventory and high-volume roadway datasets used by RoadDemand are separate from this time service.
+
+## Matching, cost and privacy
+
+1. The public requests are state or city level. No route, address, coordinate, device ID or individual driving history appears in the URL or body. The service can observe the requesting IP address, requested region and hour. Requests omit credentials and referrer. There is no API token. The device skips warm-up outside the two bounding regions, when offline, when the platform reports Data Saver, or when the page is hidden.
+2. A route must trace the full link in order. The matcher checks endpoint distance, route span, intermediate positions every 55 metres or less, monotonic progress and average lateral offset. Occupied spans cannot be counted twice. Partial traversals, links with incomplete geometry, ambiguous alignments and unmatched step references can be omitted. Time coverage must reach 60% of an individual step and the estimated step midpoint must remain in the requested hour. No elapsed time is inferred for unseen portions.
+3. RoadTiming only adds a bounded delay over its existing timing for the covered distance. This avoids stacking signal waits, personal intersection history, the road demand model and typical travel times. The routing layer prioritizes accepted live data. In a coverage gap, the ordinary timing model remains available.
+4. Only a bounded in-memory cache is used. Day/hour profiles live up to four hours, metadata six hours and MassDOT geometry one day. Empty or failed responses are retried no sooner than five minutes for the same key. In-flight requests are shared and payload size and request duration are limited. The signed package contains code only for this feature.
+
+Offline regression command:
+
+```sh
+node --test tests/typical-traffic.test.js
+```
+
+The tests cover malformed and stale tables, direction, privacy, cache expiry, clock changes, API units, positive synthetic road matches and interaction with route timing. Real travel-time performance requires independent trips on covered roads and comparison with the base model at the same date, hour and route.

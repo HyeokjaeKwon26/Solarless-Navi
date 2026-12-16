@@ -18,7 +18,10 @@
             const first=locate(coords[0],cursor),last=first<0?-1:locate(coords.at(-1),first+1);if(first<0||last<0)continue;cursor=last;
             const start=model.cumulative[first],end=model.cumulative[last];if(end-start<100||end-start>5000)continue;
             // Every coordinate and its direction participates; a parallel road cannot borrow this history.
-            let a=2166136261,b=5381;const identity=(adjusted>step.duration?(route.timeBreakdown?'road-v3|':'control-v1|'):'')+(step.name||'')+'|'+(step.ref||'')+'|'+coords.map(p=>p.slice(0,2).map(n=>n.toFixed(5)).join(',')).join(';');
+            const priced=route.routeSteps?.[index-1];
+            const prefix=priced?.priorDelta||priced?.typicalDelta?'road-v4|':
+                adjusted>step.duration?(route.timeBreakdown?'road-v3|':'control-v1|'):'';
+            let a=2166136261,b=5381;const identity=prefix+(step.name||'')+'|'+(step.ref||'')+'|'+coords.map(p=>p.slice(0,2).map(n=>n.toFixed(5)).join(',')).join(';');
             for(const c of identity){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}
             out.push({key:`${coords.length}:${a>>>0}:${b>>>0}`,start,end,base});
         }

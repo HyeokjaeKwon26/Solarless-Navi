@@ -4,7 +4,20 @@ const fs=require('node:fs');
 const {decode}=require('./analyze-validation.cjs');
 const {review}=require('./review-hump-impacts.cjs');
 const E=require('../js/field-evidence');
-const ETA=require('../js/eta-progress');
+// Freeze the reference algorithm even when this checkout contains newer code.
+let reference;
+function baseline90(){
+    if(!reference){
+        const source=require('node:child_process').execFileSync('git',['show','app-v1.3.90:js/eta-progress.js'],
+            {cwd:__dirname,encoding:'utf8'});
+        if(require('node:crypto').createHash('sha256').update(source).digest('hex')!==
+           '3cd2c1413ce5e620bae19209b03e8f5c2ce785845feeea01cbad7f098879486f')throw Error('Unexpected 1.3.90 reference');
+        const ctx={module:{exports:{}}};
+        require('node:vm').runInNewContext(source,ctx);
+        reference=ctx.module.exports;
+    }
+    return reference;
+}
 const R=require('../js/route-state');
 const api={SolarPhysics:require('../js/solar-physics'),SunCalc:require('../js/suncalc')};
 const distance=(a,b)=>111195*Math.hypot(a[1]-b[1],(a[0]-b[0])*Math.cos(a[1]*Math.PI/180));
@@ -40,7 +53,7 @@ function replayLeg(data,shapes,start,end,arrival,plan){
         end=closest;
     }
     // 1.3.89's unchanged pace tracker, then the new layer with the same inputs.
-    const pace=ETA.tracker(),residual=ETA.corridor();
+    const pace=baseline90().tracker(),residual=baseline90().corridor();
     const old=[],next=[],hud=[];
     let due=start;
     for(const p of rows){
@@ -112,4 +125,4 @@ if(require.main===module){
     const trips=process.argv.slice(2).map(f=>decode(fs.readFileSync(f))).sort((a,b)=>a.session.started-b.session.started);
     console.log(JSON.stringify(summarize(trips),null,2));
 }
-module.exports={inspect,summarize};
+module.exports={inspect,summarize,baseline90,metrics,geometries,distance};

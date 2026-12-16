@@ -4021,6 +4021,34 @@ test('departure window calculates offline, switches time and restores the origin
     expect(state.errors).toEqual([]);
 });
 
+test('public ETA scenarios stay legible on a small phone and do not claim live traffic',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.setViewportSize({width:320,height:740});
+    await page.goto('./');
+    await page.evaluate(()=>{
+        const plan=RoadTiming.plan;
+        RoadTiming.plan=(...args)=>{
+            const result=plan(...args);
+            result.breakdown={...result.breakdown,signals:6,volumeCoverage:.6,priorSec:42,uncertaintySec:130};
+            return result;
+        };
+    });
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await expect(page.locator('#quick-fastest small')).toContainText('–');
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#btn-compare-routes').click();
+    await expect(page.locator('#compare-cards .route-eta-span').first()).toContainText('Est. range');
+    await expect(page.locator('#compare-details')).toContainText('No live traffic');
+    for(const size of [{width:320,height:740},{width:740,height:320}]){
+        await page.setViewportSize(size);
+        await expect.poll(()=>page.locator('.map-review-card').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+        await page.screenshot({path:test.info().outputPath('eta-public-'+size.width+'.png')});
+    }
+    await page.keyboard.press('Escape');
+    expect(state.errors).toEqual([]);
+});
+
 test('refinement visual comparison groups identical geometry and closes without changing selection',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#mobile-toggle-panel').click();
     await page.locator('#btn-compare-routes').click();await expect(page.locator('#route-compare-modal')).toBeVisible();await expect(page.locator('#route-compare-summary')).toContainText('Time vs baseline');

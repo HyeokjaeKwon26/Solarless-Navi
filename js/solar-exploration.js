@@ -97,11 +97,19 @@
 
     // Independent of sunshine: look for doglegs or groups of signals.
     // The routing service must confirm the entire street-to-street connection.
-    function urban(raw,controls=[],live=false){
+    function urban(raw,controls=[],live=false,timedSteps=[]){
         const index=indexRoute(raw);
         if(!index||index.total<500||raw.offline||raw.traffic?.blocked)return [];
         const {total}=index;
         const stops=controls.filter(h=>['signal','stop','all'].includes(h.kind)&&h.at>50&&h.at<total-40);
+        let cursor=0;
+        const pressure=[];
+        for(const step of timedSteps||[]){
+            const start=cursor;cursor+=Number(step.distance)||0;
+            const extra=(step.priorDelta||0)+(step.typicalDelta||0)-(step.cycleDelta||0);
+            if(extra>0&&cursor>start)pressure.push({start,end:cursor,extra});
+            for(const h of step.priorWaits||[])pressure.push({at:start+h.at,extra:h.seconds});
+        }
         const windows=[];
         for(let from=live?280:60;from<total-220;from+=Math.max(220,total/360)){
             const end=Math.min(total-45,from+640),span=end-from;
@@ -111,8 +119,13 @@
                 if(h.at>end)break;
                 if(h.at>=from)weight+=h.kind==='signal'?1:.45;
             }
-            if(weight<1.5&&saved<80&&!(live&&weight>=1))continue;
-            windows.push({start:from/total,end:end/total,score:(weight*75+Math.round(saved))/(live?1+from/1200:1)});
+            let lost=0;
+            for(const p of pressure){
+                if(p.at!=null){if(p.at>=from&&p.at<end)lost+=p.extra;}
+                else lost+=p.extra*Math.max(0,Math.min(end,p.end)-Math.max(from,p.start))/(p.end-p.start);
+            }
+            if(weight<1.5&&saved<80&&!(live&&weight>=1)&&lost<15)continue;
+            windows.push({start:from/total,end:end/total,score:(weight*75+Math.round(saved)+Math.min(240,lost*5))/(live?1+from/1200:1)});
         }
         const options=[];
         for(const w of windows.sort((a,b)=>b.score-a.score).slice(0,4)){

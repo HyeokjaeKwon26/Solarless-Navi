@@ -101,14 +101,17 @@
     // difference across a route change or a gap in reliable fixes.
     function corridor(){
         let prev,history=[],distance=0,output=0,groupSteps,stepIndex,stepStart,lightIndex,lights;
+        let limited=false,clearing=false,freeSeconds=0,changeAt=null,changeDistance=0;
+        const state=()=>({limited,clearing});
         function reset(){
-            prev=null;history=[];distance=output=0;groupSteps=lights=null;
+            prev=null;history=[];distance=output=freeSeconds=0;groupSteps=lights=null;
+            limited=clearing=false;changeAt=null;changeDistance=0;
         }
         function observe(p){
             const {at,base,progress,speed,accuracy,meters,route,steps,controls,pace}=p;
             if(!p.eligible||!route||![at,base,progress,speed,accuracy,meters,pace].every(Number.isFinite)||
                 accuracy<=0||accuracy>25||base<0||meters<0||speed<0){
-                prev=null;output=0;return pace;
+                reset();return pace;
             }
             if(history.length&&(at-history.at(-1).at>30000||at<history.at(-1).at))reset();
             const last=prev;
@@ -133,15 +136,24 @@
             prev={at,base,progress,route};
             const dt=last?(at-last.at)/1000:0,move=last?progress-last.progress:0;
             const planned=last?last.base-base:0;
+            if(last&&route!==last.route){changeAt=at;changeDistance=distance;}
             if(last&&last.route===route&&dt>0&&dt<=4&&move>=-2&&move<=dt*55+8&&planned>=-1&&planned<=15){
                 distance+=Math.max(0,move);
                 history.push({at,road,dt,planned:Math.max(0,planned),distance,wait:near&&speed<5,slow:speed>=5&&speed<20});
+            }
+            const flowing=last&&dt>0&&dt<=4&&route===last.route&&move>=dt*3&&move<=dt*55+8&&speed>=20;
+            freeSeconds=flowing?freeSeconds+dt:0;
+            // After a reroute, don't let old stop-and-go samples regenerate a
+            // premium after sustained progress beyond the original approach.
+            if(changeAt!=null&&freeSeconds>=6&&distance-changeDistance>=60&&!near&&!upcoming){
+                history=history.filter(h=>h.at>=changeAt);
+                changeAt=null;
             }
             while(history.length&&(at-history[0].at>300000||distance-history[0].distance>2300))history.shift();
             // One light, a parking manoeuvre or one stalled fix cannot propagate
             // an entire queue down the road. Require separated approaches.
             let elapsed=0,expected=0,slow=0,wait=0,first=null,lastWait=null,fast=0;
-            let earlier=0,later=0,firstHalf=0,secondHalf=0;
+            let earlier=0,later=0,firstHalf=0,secondHalf=0,pointWait=0;
             for(const h of history){
                 const weight=h.road===road||h.road==='other'||road==='other'?1:.5;
                 elapsed+=h.dt*weight;expected+=h.planned*weight;
@@ -150,6 +162,8 @@
                 else{later+=loss;secondHalf+=h.dt*weight;}
                 if(h.wait){
                     first??=h.distance;lastWait=h.distance;wait+=h.dt*weight;
+                    // A queue creeping a few metres at one approach is still one wait.
+                    if(at-h.at<=120000&&distance-h.distance<=45)pointWait+=h.dt;
                 }
                 if(h.slow)slow+=h.dt*weight;
                 if(at-h.at<=55000)fast+=h.planned-h.dt;
@@ -169,13 +183,20 @@
                 residual*Math.min(base,360)*Math.min(1,elapsed/210)*(rolling?1:Math.min(1,upcoming/3))*
                 spillback*Math.min(1,Math.max(0,(30-fast)/30))):0;
             // Both models describe the same delay. Never add the estimates.
-            const target=budget>0?Math.max(pace,budget):pace;
+            limited=pointWait>=60;
+            // Limit only the additional corridor premium. Keep the original
+            // approach estimate and the normal lower bound for a stopped car.
+            const premium=limited?Math.min(budget,Math.max(0,output)):budget;
+            const target=premium>0?Math.max(pace,premium):pace;
             const value=target>0?target*fade:target;
+            // A speed spike alone cannot trigger a faster release.
+            clearing=freeSeconds>=6&&budget===0&&output>Math.max(pace,0)&&
+                (upcoming===0||fast>=10);
             output=meters<=50?0:!last?pace:Math.min(base*.65,Math.max(-base*.22,
-                output+Math.min(3*dt,Math.max(-5*dt,value-output))));
+                output+Math.min(3*dt,Math.max((clearing?-15:-5)*Math.min(dt,4),value-output))));
             return output;
         }
-        return {observe,reset};
+        return {observe,reset,state};
     }
     function passages(samples,controls){
         const out=[];let start=0,prior=null,waiting=0,queue=0;
@@ -203,5 +224,16 @@
         }
         return out;
     }
-    return {tracker,passages,corridor};
+    // A scenario envelope, not calibrated percentiles. Keep it separate from
+    // personal history and from the limits used to accept a route offer.
+    function scenario(route,seconds,base=seconds){
+        const b=route?.timeBreakdown;
+        if(!b||route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||
+           ![seconds,base,route.durationSec,b.uncertaintySec].every(Number.isFinite)||
+           seconds<240||base<=0||route.durationSec<=0||!(b.signals>=2||b.priorSec>0||b.typicalCoverage>0))return null;
+        const spread=Math.min(seconds*.30,b.uncertaintySec*Math.min(1,base/route.durationSec));
+        if(spread<60)return null;
+        return {low:Math.max(60,Math.round(seconds-spread)),high:Math.round(seconds+spread)};
+    }
+    return {tracker,passages,corridor,scenario};
 });

@@ -49,9 +49,11 @@
     // These are bounded priors, not observations of local signals or live traffic.
     // Use a smooth time-of-passage weight, including the shoulders of a peak.
     function demand(date){
-        const hour=date.getHours()+date.getMinutes()/60;
+        return peakWeight(date.getHours()+date.getMinutes()/60,date.getDay()%6===0);
+    }
+    function peakWeight(hour,weekend){
         const band=(center,width)=>clip(1-Math.abs(hour-center)/width,0,1);
-        return date.getDay()%6===0?.35*band(14,5):
+        return weekend?.35*band(14,5):
             Math.max(band(8.25,2.25),.5*band(14.75,2),band(17.25,3),.25*band(12,2));
     }
     function turnCost(next,controlled,activity){
@@ -66,6 +68,149 @@
         const crossing=across?(multi?5:3):0;
         const approach=m.type==='roundabout'||m.type==='rotary'?2:/sharp/.test(m.modifier)?1.5:0;
         return (crossing+approach)*(1+activity*.65)*(controlled?.6:1);
+    }
+    // AADT is two-way daily demand. A relative position within a road class is
+    // evidence of exposure to congestion, not a measurement of travel speed.
+    function exposure(d){
+        if(!d||!Number.isFinite(d.coverage)||d.coverage<.5||d.coverage>1||
+            ![3,4,5,6].includes(d.roadClass)||!Number.isFinite(d.lanes)||d.lanes<1||d.lanes>16)return;
+        const group=root.RoadDemand?.groups?.[d.roadClass];
+        const pooled=group?.n>=15&&group.p50>0&&group.p75>=group.p50&&group.p75<=60000;
+        const direct=Number.isFinite(d.aadt)&&d.aadt>=100&&d.aadt<=300000;
+        if(!direct&&!pooled)return;
+        const count=direct?d.aadt/d.lanes:group.p50;
+        if(count<100||count>60000)return;
+        // Design-hour K, when published, is weighted more than relative
+        // standing alone. Neither represents current directional flow.
+        const fraction=direct&&Number.isFinite(d.kFactor)&&d.kFactor>=.04&&d.kFactor<=.2?d.kFactor:null;
+        const reference=fraction?clip((count*fraction-320)/480,0,1):clip((count-3500)/5000,0,1);
+        const relative=pooled?clip(.5+.25*(count-group.p50)/Math.max(group.p50*.22,group.p75-group.p50),0,1):reference;
+        const volume=direct?clip(Number.isFinite(d.volumeCoverage)?d.volumeCoverage:d.coverage,0,d.coverage):0;
+        return {load:clip(.7*reference+.3*relative,0,1),
+            weight:direct?volume:d.coverage*.33,pooled:!direct,volume};
+    }
+    // Elsewhere use explicit lane evidence only. A constrained movement at
+    // a multi-arm intersection is a weak prior, never a claimed traffic count.
+    function constrained(step,next,c){
+        const pinch=i=>i?.bearings?.length>=4&&Array.isArray(i.lanes)&&i.lanes.length>=3&&
+            i.lanes.filter(l=>l?.valid===true).length===1&&i.lanes.some(l=>l?.valid===false)&&
+            i.location&&Math.hypot((i.location[0]-c.lon)*Math.cos(c.lat*Math.PI/180),
+                i.location[1]-c.lat)*111195<45;
+        return step.intersections?.some(pinch)||pinch(next?.intersections?.[0]);
+    }
+    function describe(source,line,steps,date){
+        try{const result=source?.describe?.(line,steps,date);return Array.isArray(result)?result:[];}
+        catch{return [];} // Optional cells cannot prevent routing.
+    }
+    let easternClock;
+    function activityAt(at,eastern){
+        if(!eastern)return demand(new Date(at));
+        // MassDOT data is interpreted in the road's timezone, including DST.
+        easternClock??=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hourCycle:'h23',
+            weekday:'short',hour:'2-digit',minute:'2-digit'});
+        const p=Object.fromEntries(easternClock.formatToParts(at).map(x=>[x.type,x.value]));
+        return peakWeight(+p.hour+(+p.minute)/60,['Sat','Sun'].includes(p.weekday));
+    }
+    function addPrior(line,steps,controls,date,out){
+        Object.assign(out,{priorSec:0,cycleSec:0,typicalSec:0,demandCoverage:0,typicalCoverage:0,
+            pooledCoverage:0,volumeCoverage:0,uncertaintySec:0});
+        if(!Number.isFinite(+date))return 0;
+        const demandRows=describe(root.RoadDemand,line,steps,date);
+        const hours=describe(root.TypicalTraffic,line,steps,date);
+        let length=0,elapsed=0,index=0,previous=-Infinity,variance=0;
+        for(let j=0;j<steps.length;j++){
+            const step=steps[j],meters=Number(step.distance),seconds=Number(step.duration);
+            if(!(meters>0&&seconds>0))continue;
+            const start=length;length+=meters;
+            const h=hours[j],d=demandRows[j],ex=exposure(d);
+            const activity=activityAt(+date+1000*(elapsed+seconds/2),!!ex);
+            const signals=[];
+            let learned=false;
+            while(index<controls.length&&controls[index].at<=length){
+                const c=controls[index++];
+                if(c.samples>0)learned=true;
+                if(c.kind!=='signal'||!(c.seconds>0)||c.at-previous<48)continue;
+                signals.push({c,spacing:clip((c.at-previous)/180,.25,1)});
+                previous=c.at;
+            }
+            const typical=h&&Number.isFinite(h.coverage)&&h.coverage>=.6&&h.coverage<=1&&
+                Number.isFinite(h.seconds)&&h.seconds>0&&h.seconds<=seconds*h.coverage*4;
+            const tag=step.highway||step.tags?.highway||step.class||'';
+            const local=step.timingGroup==='local'||/motorway|trunk|_link|service|living_street/.test(tag)||
+                step.intersections?.some(i=>i.classes?.some(c=>['motorway','ferry','tunnel'].includes(c)));
+            const moving=seconds-(step.controlDelta||0)-(step.turnDelta||0);
+            const speed=3.6*meters/Math.max(1,moving);
+            let typicalDelta=0,rolling=0,cycleDelta=0;
+            const priorWaits=[];
+            // Direct travel times already include waits. Top up the covered
+            // share only and never add a demand prior on the same step.
+            if(typical&&!learned){
+                out.typicalCoverage+=meters*h.coverage;
+                typicalDelta=clip(h.seconds-seconds*h.coverage,0,seconds*h.coverage*.55);
+            }else if(!learned&&!local&&speed<80&&speed>10){
+                if(ex){
+                    out.demandCoverage+=meters*d.coverage;
+                    out.volumeCoverage+=meters*ex.volume;
+                    if(ex.pooled)out.pooledCoverage+=meters*d.coverage;
+                }
+                if((ex||signals.length)&&activity>0&&moving>0){
+                    const weight=ex?.weight??.35;
+                    // Charge running time separately from time at a light.
+                    // A slow profile or an existing road speed cap reduces it.
+                    const limit=d?.limitKmh>=15&&d.limitKmh<=120?d.limitKmh:45;
+                    const brisk=clip((speed/limit-.28)/.5,0,1);
+                    rolling=ex?weight*Math.max(0,moving*.20*activity**2*ex.load*brisk-(step.roadDelta||0)):0;
+                    for(const {c,spacing} of signals){
+                        // Additional cycle loss beyond the original red and
+                        // queue allowance. Saturate and discount close heads.
+                        const bottleneck=constrained(step,steps[j+1],c);
+                        if(!ex&&!bottleneck)continue;
+                        const load=clip((ex?.load??.36)+(bottleneck?.16:0),0,1);
+                        const miss=(activity*load)**2*.30;
+                        const cycle=clip(78+activity*14+(c.seconds>=20?16:0),78,108);
+                        const increment=weight*spacing*clip(cycle*miss-Math.max(0,c.seconds-16)*.5,0,Math.min(24,c.seconds*.85));
+                        if(increment>0){
+                            priorWaits.push({at:clip(c.at-start,0,meters),seconds:increment});
+                            c.seconds+=increment;
+                            cycleDelta+=increment;
+                        }
+                    }
+                }
+            }
+            const priorDelta=rolling+cycleDelta;
+            const change=priorDelta+typicalDelta;
+            if(change){
+                step.priorDelta=priorDelta;step.typicalDelta=typicalDelta;
+                step.cycleDelta=cycleDelta;step.priorWaits=priorWaits;
+                step.roadDelta=(step.roadDelta||0)+rolling+typicalDelta;
+                step.controlDelta=(step.controlDelta||0)+cycleDelta;
+                step.duration=seconds+change;
+                if(cycleDelta)step.waits=[...(step.waits||[]),...priorWaits].sort((a,b)=>a.at-b.at);
+                out.priorSec+=priorDelta;out.typicalSec+=typicalDelta;out.cycleSec+=cycleDelta;
+                out.roadSec+=rolling+typicalDelta;
+                if(step.timingGroup==='arterial')out.arterialSec+=rolling+typicalDelta;
+                out.controlSec+=cycleDelta;out.queueSec+=cycleDelta;
+            }
+            // Scenario spread only; do not call this a measured percentile.
+            variance+=signals.length*(12+activity*12)**2;
+            elapsed+=seconds+change;
+        }
+        if(length>0){
+            out.demandCoverage/=length;out.pooledCoverage/=length;out.typicalCoverage/=length;
+            out.volumeCoverage/=length;
+            const margin=Math.sqrt(variance)+out.priorSec*.5+elapsed*(.12-.06*out.typicalCoverage);
+            out.uncertaintySec=Math.round(Math.min(elapsed*.3,margin));
+        }
+        return out.priorSec+out.typicalSec;
+    }
+    // Replay old ZIP clocks. No device history and no mutation of the source.
+    function reprice(line,timing,controls,date){
+        const steps=(timing||[]).map(s=>({distance:s.meters,duration:s.sec,timingGroup:s.group,
+            roadDelta:s.roadSec||0,controlDelta:s.controlSec||0,turnDelta:s.turnSec||0}));
+        const stops=(controls||[]).map(c=>({...c}));
+        const breakdown={roadSec:0,controlSec:0,turnSec:0,arterialSec:0,queueSec:0};
+        const extra=addPrior(line,steps,stops,date,breakdown);
+        return {steps,controls:stops,breakdown,extra};
     }
     function plan(line,steps,duration,date,allow=true){
         const base=root.RoadControls?.plan(line,steps,duration,date,allow);
@@ -168,7 +313,8 @@
             });
             for(const h of base.controls)if(h.seconds)h.seconds*=scale;
         }
-        return {controls:base.controls,steps:total?timed:steps,extra:total*scale,breakdown:out};
+        const extra=total*scale+addPrior(line,timed,base.controls,date,out);
+        return {controls:base.controls,steps:extra?timed:steps,extra,breakdown:out};
     }
     function start(tripId){
         if(trip!==tripId){trip=tripId;seen.clear();}
@@ -200,5 +346,5 @@
         }
         Object.assign(prev,{p,t,v});
     }
-    return {plan,configure,start,sample,clear,cancel(){state=null;},get count(){return history.length;}};
+    return {plan,reprice,configure,start,sample,clear,cancel(){state=null;},get count(){return history.length;}};
 });

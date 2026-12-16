@@ -107,6 +107,9 @@ test('an urban probe without sunlight requires a legal branch and rejects restri
     const {route,waypoints}=bypass(probe);
     assert.equal(exploration.followsJunction(route,probe,waypoints),true);
     assert.deepEqual(exploration.urban(base,[]),[]);
+    const [demand]=exploration.urban(base,[],false,[{distance:base.distance,priorDelta:60,cycleDelta:0}]);
+    assert.equal(demand?.urban,true);
+    assert.deepEqual(exploration.urban(base,[],false,[{distance:base.distance,priorDelta:4}]),[]);
     for(const [prop,value] of [['access','private'],['service','driveway'],['access','customers']]){
         route.legs[1].steps[0].tags={[prop]:value};
         assert.equal(exploration.followsJunction(route,probe,waypoints),false);

@@ -236,7 +236,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const factor=estimate?.applied ? estimate.remainingFactor?.(progress,base)??estimate.factor : 1;
         const seconds=Math.round(base*factor);
         const range=estimate?.applied ? estimate.remainingRange?.(progress,base)??estimate.range : null;
-        return {seconds,personal:Number.isFinite(factor)&&Math.abs(factor-1)>.0001,
+        const scenario=!estimate?.applied?EtaProgress.scenario(route,seconds):null;
+        return {seconds,scenario,personal:Number.isFinite(factor)&&Math.abs(factor-1)>.0001,
             low:range?Math.min(seconds,Math.round(base*range.lowFactor)):seconds,
             high:range?Math.max(seconds,Math.round(base*range.highFactor)):seconds};
     }
@@ -4797,7 +4798,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
 
-        JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,delay,!isFreeDriveMode&&!!selectedRouteObj);
+        const band=!estimate.applied&&!estimate.range&&!remainingItinerary?
+            EtaProgress.scenario(selectedRouteObj,seconds,Number(remainingSec)):null;
+        JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,delay,!isFreeDriveMode&&!!selectedRouteObj,band);
         const badge=document.getElementById('eta-learning-badge');
         badge.hidden=!estimate.applied;
         badge.textContent=estimate.basis==='weekdays'?(isKo?'평일 같은 시간대 기록 반영':'Based on weekday history'):estimate.segmentCount?(isKo?`공유 구간 ${estimate.segmentCount}개 · 기록 ${estimate.count}회`:`${estimate.segmentCount} shared sections · ${estimate.count} trips`):(isKo?`내 기록 ${estimate.count}회 보정`:`Adjusted · ${estimate.count} trips`);
@@ -4808,7 +4811,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const itinerary=remainingItinerary&&JSON.stringify(TripTools.get())===remainingItinerary.plan?remainingItinerary:null;
         const extra=itinerary?.extra||0;
         if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
-        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible);
+        if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible,corridorDelay.state(),extra);
         if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
         if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
         const tripMeters=remainingMeters+(itinerary?.meters||0);
@@ -5448,7 +5451,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('eta-shade').innerText = `⏱️ ${shdMin}${isKo ? '분' : ' min'} (${NavigationUnits.distance(shd.distanceMeters, { long: true })})`;
         for(const [id,route] of [['eta-fastest',fst],['eta-glare',glr],['eta-shade',shd]]){
             const prediction=etaEstimate(route);
+            const span=etaQuote(route,prediction).scenario;
             if(prediction.applied)document.getElementById(id).innerText+=isKo?' · 내 기록 보정':' · Personal estimate';
+            else if(span)document.getElementById(id).innerText+=' · '+(isKo?'예상 범위 ':'Est. range ')+
+                Math.round(span.low/60)+'–'+Math.round(span.high/60)+(isKo?'분':' min');
         }
 
         const shdDesc = document.getElementById('desc-shade');
@@ -5558,7 +5564,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (route !== fst) element.innerText += ` · ${PublicTraffic.label(route.traffic, isKo)}`;
         });
         DriveExperience.routeSummary(routeData);
-        NaviUI.preview(selectedRouteObj, routeData, currentMode, routeBudget);
+        NaviUI.preview(selectedRouteObj, routeData, currentMode, routeBudget, r=>etaQuote(r,etaEstimate(r)));
     }
 
     function getRouteRequestKeyFor(start, end, mode, tollFree, dateObj) {
@@ -5819,7 +5825,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateSummaryBox(selectedRouteObj) {
-        NaviUI.preview(selectedRouteObj, routeData, currentMode, routeBudget);
+        NaviUI.preview(selectedRouteObj, routeData, currentMode, routeBudget, r=>etaQuote(r,etaEstimate(r)));
         journeyControls?.render();
         updateRemainingSummary(selectedRouteObj.durationSec, selectedRouteObj.distanceMeters);
     }

@@ -87,8 +87,16 @@
             fitDiagram();
         }
     }
-    function etaEvidence(base,estimate,delay,active){
-        if(!eta)return;const range=estimate?.range;eta.hidden=!active||(!range&&Math.abs(delay)<10);
+    function etaEvidence(base,estimate,delay,active,scenario){
+        if(!eta)return;const range=estimate?.range;eta.hidden=!active||(!range&&!scenario&&Math.abs(delay)<10);
+        if(!range&&scenario){
+            const minutes=Math.round(scenario.low/60)+'–'+Math.round(scenario.high/60);
+            const pace=Math.abs(delay)<10?'':t(' · 최근 흐름 ',' · Pace ')+(delay>0?'+':'−')+
+                Math.round(Math.abs(delay))+t('초',' s');
+            eta.textContent=t('예상 범위 '+minutes+'분','Est. range '+minutes+' min')+pace+
+                t(' · 실시간 교통 미반영',' · No live traffic');
+            return;
+        }
         const parts=[];
         if(range){const low=Math.max(1,Math.floor(base*range.lowFactor/60)),high=Math.max(low,Math.ceil(base*range.highFactor/60));parts.push(estimate.basis==='weekdays'?t(`평일 기록 예상 ${low}–${high}분`,`Weekday estimate ${low}–${high} min`):
             t(`같은 시간대 기록 ${range.count}회: ${low}–${high}분`,`Same-time history (${range.count} trips): ${low}–${high} min`));}

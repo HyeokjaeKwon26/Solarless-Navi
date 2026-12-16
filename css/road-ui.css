@@ -272,6 +272,7 @@ body:is(.night-ui,.battery-saver-active) #route-compare-map .leaflet-tile-pane {
     background:var(--action);color:white;border-radius:50%;font-weight:900;
 }
 #compare-cards strong {font-size:24px;letter-spacing:-.04em}
+#compare-cards .route-eta-span {display:block;letter-spacing:normal;font-size:12px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
 #compare-cards [aria-pressed=true] strong {color:var(--choice-ink)}
 #compare-cards .route-glare {display:block;font-weight:650;border-top:1px solid var(--line);margin-top:6px;padding-top:7px}
 #compare-cards .route-glare::before {content:"\f185";font:900 14px "Font Awesome 6 Free";color:#cf6800;margin-right:6px}
