@@ -390,6 +390,7 @@ body.pip-mode #stop-offer{display:none!important}
 #glare-profile{margin-top:10px}#glare-profile summary{cursor:pointer;padding:12px 0;font-weight:700}
 #glare-profile label,#glare-profile small{display:block;margin:8px 0}
 #glare-profile input[type=range]{width:100%;height:44px}
+#glare-profile select{display:block;width:100%;max-width:100%;min-height:44px;margin-top:6px}
 body.live-driving #map-top-bar:has(#trip-pill){display:none}
 @media(max-width:400px){body.live-driving .header-voice-controls{gap:2px}body.live-driving .app-header .voice-btn{min-width:44px!important;width:44px!important}}
 

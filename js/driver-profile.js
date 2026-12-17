@@ -10,6 +10,7 @@
         const angle=(key,min,max,value)=>Number.isInteger(p?.[key])&&p[key]>=min&&p[key]<=max?p[key]:value;
         return {header:angle('header',0,65,0),left:angle('left',0,85,0),right:angle('right',0,85,0),
             width:angle('width',1,15,6),on:p?.on===true,vehicle,eye:p?.on===true?heights[vehicle]:1.5,
+            seat:['left','right'].includes(p?.seat)?p.seat:'unknown',
             visor:Number.isInteger(p?.visor)&&p.visor>=0&&p.visor<=50?p.visor:0};
     }
     let prefs=normalize(),threshold=.45;
@@ -64,13 +65,26 @@
         const status=details.querySelector('small[role=status]');
         const [on,vehicle,visor]=['profile-enable','profile-vehicle','profile-visor'].map($);
         const [enable,type,angle]=details.querySelectorAll('label span'),[review,reset]=details.querySelectorAll('button');
+        const seatRow=document.createElement('label'),seatTitle=document.createElement('span'),seat=document.createElement('select');
+        seat.id='profile-seat';
+        for(const v of ['unknown','left','right'])seat.add(new Option('',v));
+        seatRow.append(seatTitle,seat);
+        vehicle.closest('label').after(seatRow);
+        const explanation=document.createElement('small');
+        seatRow.after(explanation);
         function render(){
             const rows=root.DriveLab.feedback();calibrate(rows);
             on.checked=prefs.on;vehicle.value=prefs.vehicle;visor.value=prefs.visor;
             vehicle.disabled=visor.disabled=!prefs.on;
-            title.textContent=t('앞유리 가림 각도 · 검증용','Windshield angles · validation');
-            note.textContent=t('정차 후 운전석에서 정면을 기준으로 설정하세요. 앞유리 위쪽과 양쪽 기둥은 검증 기록에만 반영합니다. 모르면 꺼 두세요.',
-                'Set when parked. Measure from straight ahead. The top edge and pillars affect validation logs only. Leave unknown angles off.');
+            seat.disabled=!prefs.on;
+            seat.value=prefs.seat;
+            seatTitle.textContent=t('그늘 우선 경로의 운전석 위치','Driver position for shade routes');
+            [...seat.options].forEach((o,i)=>o.textContent=[t('차량 내부 가림 제외','Ignore cabin shading'),t('왼쪽 운전석','Left-hand drive'),t('오른쪽 운전석','Right-hand drive')][i]);
+            explanation.textContent=t('운전석을 선택하면 다음 경로부터 앞유리와 옆유리로 들어오는 햇빛을 추정합니다. 역광 경고는 유지됩니다.',
+                'Choose a seat to estimate sun through the windshield and side windows on your next route. Glare warnings stay on.');
+            title.textContent=t('앞유리와 기둥 각도','Windshield and pillar angles');
+            note.textContent=t('주차 후 정면을 기준으로 설정하세요. 상단 각도를 끄면 차종 기본값을 씁니다. 모르는 기둥 각도는 꺼 두세요.',
+                'Set while parked, relative to straight ahead. The vehicle preset supplies the top angle when off. Leave unknown pillar angles off.');
             sliders.forEach(({key,range,caption},i)=>{
                 range.disabled=!prefs.on;range.value=prefs[key];
                 const [,,,ko,en]=masks[i];
@@ -91,8 +105,8 @@
             try{root.localStorage.setItem(KEY,JSON.stringify(next));prefs=normalize(next);render();}
             catch{render();status.textContent=t('저장 실패','Could not save.');}
         }
-        for(const input of [on,vehicle,visor,...sliders.map(s=>s.range)])input.onchange=()=>store({
-            on:on.checked,vehicle:vehicle.value,visor:+visor.value,
+        for(const input of [on,vehicle,seat,visor,...sliders.map(s=>s.range)])input.onchange=()=>store({
+            on:on.checked,vehicle:vehicle.value,seat:seat.value,visor:+visor.value,
             ...Object.fromEntries(sliders.map(({key,range})=>[key,+range.value]))});
         review.onclick=()=>$('btn-drive-replay').click();
         reset.onclick=()=>store(normalize());

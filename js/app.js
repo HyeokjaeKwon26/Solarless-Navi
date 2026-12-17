@@ -5587,6 +5587,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        const weightedSaved=shd.tradeoff?.weightedSunSaved;
+        if(shdDesc&&!shd.isNight&&shd.id!==fst.id&&weightedSaved>=30){
+            const benefit=RoutePresentation.elapsedLabel(weightedSaved,I18n.getLanguage());
+            shdDesc.innerText=(isKo?'가림 반영 환산 노출 약 '+benefit+' 감소':'Weighted exposure ~'+benefit+' less')+
+                ' · '+shdDesc.innerText;
+        }
+
         // Make data provenance visible beside every route card. A route stays
         // usable when public scene services fail, but it must not look as if a
         // full building/terrain model was used in that case.

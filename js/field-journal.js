@@ -246,6 +246,9 @@
         const g=segment.surface,model=root.SolarPhysics;
         const glass=root.DriverProfile?.obstruction?.(segment.heading,sun,g?.trialPitch??segment.roadPitch??0);
         if(glass)result.glass=glass;
+        const cabin=root.ShadeExposure?.cabin(root.DriverProfile?.get?.(),segment.heading,sun,segment.roadPitch??0);
+        if(cabin)result.cabin={pane:cabin.pane,blocked:E.n(cabin.blocked,3)};
+        if(segment.shadeTrial)result.plannedObstacle=E.n(segment.shadeTrial.obstacle,3);
         if(g&&Number.isFinite(segment.heading)&&segment.irradiance){
             // Shadow comparison only. Use identical time, light and road bearing.
             const pitchDeg=g.trialPitch??segment.roadPitch??0;

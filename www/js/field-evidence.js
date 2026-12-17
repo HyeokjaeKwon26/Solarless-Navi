@@ -36,6 +36,7 @@
         const lastIndex=a.segments[count-1]?.geometryIndex;
         const points=Number.isInteger(lastIndex)?Math.min(lastIndex+2,count+1024):count+1;
         return {at,mode,baseSec:n(route.baseDurationSec,1),initialSec:n(route.durationSec,1),
+            ...(a.shadeEstimate?{shadeEstimate:a.shadeEstimate}:{}),
             timing:route.timeBreakdown?route.routeSteps?.slice(0,600).map(step=>({
                 group:step.timingGroup||'other',meters:n(step.distance,1),sec:n(step.duration,2),
                 roadSec:n(step.roadDelta,2),controlSec:n(step.controlDelta,2),turnSec:n(step.turnDelta,2),

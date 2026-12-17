@@ -131,6 +131,10 @@ function estimateSegmentShade(p1, p2, sunPos) {
 self.onmessage = function (e) {
     let { id, coordinates, startTimestamp, durationSec, timeLookup: timeLookupArr, scene, weatherProfile } = e.data;
     const input=e.data.lightInput;
+    const shadeContext=e.data.shadeContext;
+    if(shadeContext&&!self.ShadeExposure)try{
+        importScripts('fflate.js','shade-index.js','shade-exposure.js');
+    }catch(_){/* Retain the outdoor exposure estimate. */}
     if(input?.regionalTiles&&!self.WorldTerrain)try{importScripts('fflate.js','world-terrain.js');}catch(_){}
     if(input?.regionalTiles&&!self.RegionalTerrain)try{importScripts('fflate.js','regional-terrain.js');}catch(_){}
     if((input?.elevationTiles||input?.maTiles||input?.usTiles||input?.usFineTiles)&&!self.GradeTiles)try{importScripts('fflate.js','grade-tiles.js');}catch(_){}
@@ -336,6 +340,7 @@ self.onmessage = function (e) {
         result: {
             startTimestamp,
             ...(light?{lightAxis:light.meta,coordinates}:{}),
+            ...(shadeContext?{shadeEstimate:self.ShadeExposure?.summarize(segments,shadeContext)}:{}),
             segments,
             avgGlareRisk: isFinite(avgGlare) ? avgGlare : 0,
             weatherProfile,

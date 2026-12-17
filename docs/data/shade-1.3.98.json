@@ -1,0 +1,184 @@
+{
+  "field": {
+    "files": 10,
+    "empty": 1,
+    "all": 11496,
+    "valid": 11031,
+    "usable": 830,
+    "direct": 834,
+    "obstacles": 491,
+    "tree": 448,
+    "roof": 43,
+    "markers": 4,
+    "markersWithObstacle": 2,
+    "dimDrives": 6,
+    "dimSamples": 10197,
+    "legacyCovered": 2,
+    "contrasts": [
+      {
+        "model": "OPEN_METEO_FORECAST",
+        "open": 324,
+        "obstacle": 476,
+        "openMedianLux": 123,
+        "obstacleMedianLux": 97
+      }
+    ]
+  },
+  "stats": {
+    "cases": 90,
+    "candidates": 209,
+    "common": 133,
+    "choices": 23,
+    "changed": 0,
+    "seatChanged": 2,
+    "fastChanges": 0,
+    "glareChanges": 0,
+    "withLidar": 18,
+    "withObstacles": 18,
+    "commonLidar": 6,
+    "withProfiles": 85,
+    "seatWins": 2,
+    "seatLosses": 0,
+    "sameHeightChanges": 2,
+    "profileGlareChanges": 0
+  },
+  "summary": {
+    "fast": {
+      "n": 23,
+      "time": 1273.87,
+      "outdoor": 1218.6,
+      "weighted": 1187.62,
+      "driver": 842.38,
+      "energy": 103.17,
+      "fixedSunlitMeters": 14216.48
+    },
+    "densoRoad": {
+      "n": 23,
+      "time": 1275.96,
+      "outdoor": 1216.86,
+      "weighted": 1186.29,
+      "driver": 841.82,
+      "energy": 103.02,
+      "fixedSunlitMeters": 14205.57
+    },
+    "annoki": {
+      "n": 23,
+      "time": 1310.78,
+      "outdoor": 1247.07,
+      "weighted": 1214.74,
+      "driver": 863.95,
+      "energy": 104.91,
+      "fixedSunlitMeters": 13854.24
+    },
+    "coolWalk": {
+      "n": 23,
+      "time": 1307.91,
+      "outdoor": 1247.83,
+      "weighted": 1217.29,
+      "driver": 866.82,
+      "energy": 104.94,
+      "fixedSunlitMeters": 13858.33
+    },
+    "densoSeat": {
+      "n": 23,
+      "time": 1313.22,
+      "outdoor": 1240.61,
+      "weighted": 1206.11,
+      "driver": 813.93,
+      "energy": 104.94,
+      "fixedSunlitMeters": 14624.38
+    },
+    "turner": {
+      "n": 23,
+      "time": 1284.83,
+      "outdoor": 1214.78,
+      "weighted": 1182.42,
+      "driver": 837.06,
+      "energy": 102.88,
+      "fixedSunlitMeters": 14205.47
+    },
+    "solarHarvest": {
+      "n": 23,
+      "time": 1461.13,
+      "outdoor": 1397.79,
+      "weighted": 1354.58,
+      "driver": 939.88,
+      "energy": 119.55,
+      "fixedSunlitMeters": 15587.83
+    },
+    "v97": {
+      "n": 23,
+      "time": 1273.87,
+      "outdoor": 1218.6,
+      "weighted": 1187.62,
+      "driver": 842.38,
+      "energy": 103.17,
+      "fixedSunlitMeters": 14216.48
+    },
+    "v97Sedan": {
+      "n": 23,
+      "time": 1273.87,
+      "outdoor": 1218.6,
+      "weighted": 1187.62,
+      "driver": 842.38,
+      "energy": 103.17,
+      "fixedSunlitMeters": 14216.48
+    },
+    "v98": {
+      "n": 23,
+      "time": 1273.87,
+      "outdoor": 1218.6,
+      "weighted": 1187.62,
+      "driver": 842.38,
+      "energy": 103.17,
+      "fixedSunlitMeters": 14216.48
+    },
+    "left": {
+      "n": 23,
+      "time": 1277.91,
+      "outdoor": 1216.71,
+      "weighted": 1188.38,
+      "driver": 835.27,
+      "energy": 103.02,
+      "fixedSunlitMeters": 14219.27
+    }
+  },
+  "changed": [
+    {
+      "id": "NE-S 2026-06-21T12:00:00.000Z",
+      "seconds": [
+        761,
+        761,
+        806
+      ],
+      "outdoor": [
+        730.42,
+        730.42,
+        726.99
+      ],
+      "driver": [
+        533.18,
+        533.18,
+        382.45
+      ]
+    },
+    {
+      "id": "NE-S 2026-06-21T22:00:00.000Z",
+      "seconds": [
+        771,
+        771,
+        819
+      ],
+      "outdoor": [
+        766.66,
+        766.66,
+        726.66
+      ],
+      "driver": [
+        237.84,
+        237.84,
+        224.91
+      ]
+    }
+  ]
+}

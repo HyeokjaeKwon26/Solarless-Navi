@@ -669,6 +669,16 @@
                 const saved = value.sunlitSecondsSaved;
                 details.push(t('직사광 노출 시간 예상 ','Predicted direct sun ') + (saved > 0 ? '−' : saved < 0 ? '+' : '') + duration(Math.abs(saved)));
             } else details.push(t('분석 조건이 달라 햇빛 비교 불가','Sun estimates use different data'));
+            const shade=route.analyzed.shadeEstimate;
+            if(shade){
+                if(shade.covered>0)details.push(t('수목·지붕 자료 범위 ','Tree and roof coverage ')+
+                    Math.round(shade.coverage*100)+t('% · 예상 직사광 시간 기준','% of predicted sun time'));
+                if(shade.seat)details.push(t('운전석 기준 추정 · ','Seat estimate · ')+
+                    (shade.seat==='left'?t('왼쪽','Left'):t('오른쪽','Right')));
+                if(shade.seat||shade.tree+shade.roof>0)details.push(
+                    t('가림을 반영한 환산 노출 ','Weighted sun exposure ')+duration(shade.weighted)+
+                    t(' · 실제 그늘은 다를 수 있음',' · actual shade may vary'));
+            }
             if (ease.known) details.push(t(`회전 ${ease.turns}회 · 연속 회전 ${ease.rapidTurns}회 · 급회전 ${ease.sharpTurns}회`,
                 `${ease.turns} turn${ease.turns === 1 ? '' : 's'} · ${ease.rapidTurns} close · ${ease.sharpTurns} sharp`));
             const bumps=route.controls?.filter(h=>h.kind==='bump').length;

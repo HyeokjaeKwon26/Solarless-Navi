@@ -6,16 +6,20 @@ const regionOnly=process.argv.find(v=>v.startsWith('--region='))?.slice(9);
 if(regionOnly)assert.ok(['NE','SO','WE','MW','KR'].includes(regionOnly));
 const dir=path.resolve(process.argv[2]||'dist-release/ui79');
 const base=process.argv.includes('--before');
-const prefix=base?'95':'96';
+const shade=process.argv.includes('--shade98');
+const seat=shade&&process.argv.includes('--left');
+const prefix=shade?((base?'97':'98')+(seat?'L':'')):(base?'95':'96');
+const out=shade?'dist-release/shade98':'dist-release/compare96';
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
-const read=name=>base?require('node:child_process').execFileSync('git',['show','app-v1.3.95:js/'+name+'.js'],{encoding:'utf8',maxBuffer:32*1024*1024}):fs.readFileSync('js/'+name+'.js','utf8');
+const read=name=>base?require('node:child_process').execFileSync('git',['show','app-v1.3.'+prefix.slice(0,2)+':js/'+name+'.js'],{encoding:'utf8',maxBuffer:32*1024*1024}):fs.readFileSync('js/'+name+'.js','utf8');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 global.window=global.self=global;
 global.Capacitor={isNativePlatform:()=>true};
 global.fflate=require('fflate');
 for(const name of [...(timing?['control-index','road-controls','road-timing','road-network','detour-policy','sun-paths','us-fine-index','us-fine','ma-roads-index']:[]),'brookline-grid','grade-index','grade-tiles','ma-terrain-index','us-terrain-index','regional-terrain-index','regional-terrain','road-terrain-index','road-terrain',
     'world-terrain-index','world-terrain','road-light','glare-motion','nrel-spa','solar-physics','suncalc',
-    'weather-radiation','shadow-router','scene-shadow',...(base?[]:['glare-history','glare-context']),'journey-upgrades','departure-window',
+    'weather-radiation','shadow-router','scene-shadow',...(base&&!shade?[]:['glare-history','glare-context']),'journey-upgrades','departure-window',
+    ...(shade&&!base?['shade-index','shade-exposure']:[]),...(seat?['driver-profile']:[]),
     'departure-shadows','route-comparison']){
     vm.runInThisContext(read(name),{filename:name});
 }
@@ -28,6 +32,22 @@ const layers=[
     [WorldTerrainIndex,'world-assets','tile-','.png']
 ];
 async function check(){
+    if(shade&&!base){
+        // Reproducible warm cache. Verify each pinned asset before exposing it.
+        const tiles={};
+        if(!regionOnly||regionOnly==='NE')for(const [k,[n,sha]] of Object.entries(ShadeIndex.entries)){
+            const bytes=fs.readFileSync(path.join(out,'assets','shade-'+k+'.bin'));
+            assert.equal(bytes.length,n);assert.equal(hash(bytes),sha);
+            tiles[k]=bytes;
+        }
+        const api=ShadeExposure;
+        global.ShadeExposure={...api,preload:lines=>Object.fromEntries(
+            [...api.tileKeys(lines,ShadeIndex)].map(k=>[k,tiles[k]]))};
+    }
+    if(seat){
+        const profile=DriverProfile.normalize({on:true,vehicle:'sedan',seat:'left'});
+        global.DriverProfile={get:()=>profile};
+    }
     const scenes=fs.readdirSync('data/scene').map(k=>[k,require('../data/scene/'+k+'/manifest.json')]);
     const pack=new Map(),errors=[];
     for(const [,m] of scenes)for(const p of Object.values(m.packs))pack.set(m.baseUrl+'/'+p.path,p.sha256);
@@ -61,23 +81,52 @@ const us = require('../docs/data/us-route-candidates.json').routes;
 const kr = Object.values(require('../docs/data/kr-scene-comparison-2026-10-27.json').candidateArchive);
 const point = ([lng,lat]) => ({lng,lat});
 const round = n => Math.round(n * 1000) / 1000;
+const fixed=new Map();
+if(shade&&!base&&!seat){
+    // A fixed-time building-only proxy. Keep the route solver untouched.
+    const fetchScene=SceneShadow.fetchPrecomputedSceneForRoute;
+    SceneShadow.fetchPrecomputedSceneForRoute=async(coords,options)=>{
+        const scene=await fetchScene(coords,options);
+        if(scene){
+            const sun=SunCalc.getPosition(options.dateObj,coords[0][1],coords[0][0]);
+            let distance=0,sunny=0;
+            for(let i=0;i+1<coords.length;i++){
+                const a=coords[i].slice().reverse(),b=coords[i+1].slice().reverse();
+                const d=ShadowRouter.calculateDistanceMeters(...a,...b);
+                distance+=d;
+                const hit=SceneShadow.getSegmentOcclusion(a,b,sun,scene,i);
+                if(!hit?.buildingBlocked&&sun.altitude>0)sunny+=d;
+            }
+            fixed.set(hash(JSON.stringify(coords)),{distance,sunny});
+        }
+        return scene;
+    };
+}
 
 function metrics(route, timing=false) {
     const glare = ShadowRouter.glareMetrics(route.analyzed);
     const id = crypto.createHash('sha256').update(JSON.stringify(route.analyzed.coordinates)).digest('hex').slice(0,16);
+    if(shade)return {id,seconds:route.durationSec,sun:route.analyzed.sunlitTimeSeconds,
+        fixed:fixed.get(hash(JSON.stringify(ShadowRouter.buildPrecisionAnalysisGeometry(route.raw,{steps:route.routeSteps}).coordinates))),
+        energy:route.analyzed.directSolarEnergyWhM2,mode:route.analyzed.analysisMode,
+        estimate:route.analyzed.shadeEstimate,glare:glare.strongSeconds,timing:route.tradeoff?.timingShade,
+        weightedSaved:route.tradeoff?.weightedSunSaved,
+        line:route.analyzed.segments.map(s=>[s.p1,s.p2,s.segmentDurationSec,s.heading,s.sunAltitude,s.sunAzimuth,
+            s.occlusionRatio,s.irradiance?.dni,s.shadeSource,s.directSolarEnergyWhM2,s.roadPitch||0])};
     return {id,line:route.analyzed.segments.map(s=>[s.p1,s.p2,s.segmentDurationSec,s.heading,s.sunAltitude,s.sunAzimuth,s.glareRisk,s.occlusionRatio,s.irradiance?.dni]),seconds:route.durationSec,sun:route.analyzed.sunlitTimeSeconds,...(timing?{base:route.baseDurationSec,extra:route.controlSeconds,breakdown:route.timeBreakdown,controls:route.controls.map(h=>h.kind)}:{}),strong:round(glare.strongSeconds),longest:round(glare.longestSeconds),
         mode:route.analyzed.analysisMode,turns:glare.turnCount||0,turnCost:round(glare.turnCost||0)};
 }
 async function compareDetours(region,manifestUrl,timing=false) {
     const rows = [];
     for (const row of baseline.rows.filter(r=>r.id.startsWith(region+'-'))) {
+        fixed.clear();
         const candidates = region==='KR' ? kr[Number(row.id.slice(3))-1] : us[row.id];
         const line = candidates[0].geometry.coordinates;
         // Match a phone in the replay region. The UTC solar timestamp remains unchanged.
         if(timing)process.env.TZ=({NE:'America/New_York',MW:'America/Chicago',KR:'Asia/Seoul',
             WE:'America/Los_Angeles',SO:row.id==='SO-M'?'America/Chicago':'America/New_York'})[region];
         const result = await ShadowRouter.fetchAndAnalyzeRoutes(point(line[0]),point(line.at(-1)),new Date(row.when),false,{
-            preferredRouteRole:'glareFree', candidates:structuredClone(candidates), adaptiveLight:true,
+            preferredRouteRole:shade?'shade':'glareFree', candidates:structuredClone(candidates), adaptiveLight:true,
             reviewExtra:true, detourLimit:t=>DetourPolicy.limit("auto",t), precomputedManifestUrl:manifestUrl,
             disableLiveSceneFallback:true, disableWeatherRefinement:true, sceneConcurrency:1, scenePackConcurrency:2,
             precomputedPackTimeoutMs:60000, precomputedPackRetryCount:0, onProgress:()=>{}
@@ -85,8 +134,9 @@ async function compareDetours(region,manifestUrl,timing=false) {
         const current = JourneyUpgrades.apply(result,DetourPolicy.limit("auto",result.routes.fastest.durationSec)/60).routes;
         const all = current.all.map(route=>metrics(route,timing));
         assert.ok(all.length>0);
-        for(const r of all)assert.ok(r.seconds>=Math.round(r.base)&&r.seconds<=Math.ceil(r.base*2.05)+1);
-        rows.push({id:row.id,when:row.when,fast:metrics(current.fastest,timing),choice:metrics(current.glareFree,timing),shade:metrics(current.shade,timing),all});
+        if(!shade)for(const r of all)assert.ok(r.seconds>=Math.round(r.base)&&r.seconds<=Math.ceil(r.base*2.05)+1);
+        rows.push({id:row.id,when:row.when,fast:metrics(current.fastest,timing),choice:metrics(current.glareFree,timing),shade:metrics(current.shade,timing),all,
+            ...(shade?{comparable:current.all.filter(r=>result.comparisonIds.includes(r.id)).map(r=>metrics(r).id)}:{})});
     }
     assert.equal(rows.length,18);
     return rows;
@@ -97,8 +147,8 @@ async function compareDetours(region,manifestUrl,timing=false) {
     for(const region of regionOnly?[regionOnly]:['NE','SO','WE','MW','KR']){
         const rows=await compareDetours(region,undefined,timing);
         if(errors.length)throw errors[0];
-        fs.mkdirSync('dist-release/compare96',{recursive:true});
-        fs.writeFileSync('dist-release/compare96/'+prefix+'-'+region+'.json',JSON.stringify(rows));
+        fs.mkdirSync(out,{recursive:true});
+        fs.writeFileSync(out+'/'+prefix+'-'+region+'.json',JSON.stringify(rows));
         console.log(prefix,region,rows.length,rows.reduce((n,x)=>n+x.all.length,0));
     }
 }

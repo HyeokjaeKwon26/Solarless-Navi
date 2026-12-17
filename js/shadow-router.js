@@ -1074,6 +1074,7 @@ window.ShadowRouter = (function () {
                 directSolarEnergyWhM2: precision.directSolarEnergyWhM2,
                 diffuseSkyEnergyWhM2: precision.diffuseSkyEnergyWhM2,
                 shadeSource: precision.shadeSource,
+                shadeTrial: precision.shadeTrial,
                 sceneOcclusion: precision.sceneOcclusion,
                 solarExposureScore: precision.solarExposureScore,
                 uvScore: precision.uvScore
@@ -1402,6 +1403,10 @@ window.ShadowRouter = (function () {
         const a=route?.analyzed;
         if(!a||!window.SunPaths||!window.SolarPhysics?.birdClearSky)return null;
         if(testedLight.has(a))return testedLight.get(a);
+        // Reproject the same seat at the shifted time. A longer journey alone
+        // does not imply greater cabin exposure. Never age a tree into certainty.
+        let vehicle=null;
+        if(a.shadeEstimate?.seat)try{vehicle=JSON.parse(a.shadeEstimate.profile);}catch{}
         const check=window.SunPaths.sensitivity(a,(s,shift)=>{
             const date=new Date(+new Date(s.passTime)+1000*shift);
             const sun=SunCalc.getPosition(date,s.p1[0],s.p1[1],s.atmosphereOptions||{});
@@ -1413,7 +1418,8 @@ window.ShadowRouter = (function () {
             const glare=s.roadPitch&&window.RoadLight?.glare?
                 window.RoadLight.glare(s.heading,sun,light,shade,s.roadPitch,s.terrainTrial).glareRisk:
                 calculateSegmentGlare(s.heading,sun,light,shade);
-            return {glare,direct:(1-(shade||0))*Math.min(1,light.dni/600)};
+            const cabin=window.ShadeExposure?.cabin(vehicle,s.heading,sun,s.roadPitch||0);
+            return {glare,direct:(1-(shade||0))*Math.min(1,light.dni/600)*(1-(cabin?.blocked||0))};
         });
         testedLight.set(a,check);
         return check;
@@ -1595,9 +1601,26 @@ window.ShadowRouter = (function () {
                 a.tradeoff.extraDurationSec - b.tradeoff.extraDurationSec)
             .map(item => item.route);
         const glareFree = window.GlareContext?.rank(fastest,eligibleGlare) ?? eligibleGlare;
-        const shade = scored.filter(item => isMeaningfulShadeAlternative(item.tradeoff))
-            .map(item => item.route).sort(compareShadeRoutes);
         const allowed = route => routeDurationForSelection(route) <= routeDurationForSelection(fastest) + maxExtraSeconds + .001;
+        const within=scored.filter(x=>allowed(x.route)&&x.tradeoff.detourRatio<=MAX_ALTERNATIVE_DETOUR_RATIO);
+        const estimate=window.ShadeExposure?.comparable([fastest,...within.map(x=>x.route)]);
+        const shade = scored.filter(({route,tradeoff:t})=>{
+            const baseline=isMeaningfulShadeAlternative(t);
+            if(!estimate||!allowed(route)||t.detourRatio>MAX_ALTERNATIVE_DETOUR_RATIO)return baseline;
+            if(t.extraDurationSec>0&&(t.timingShade?.overcast||t.timingShade?.reversed))return false;
+            const saved=estimate(fastest)-estimate(route);
+            t.weightedSunSaved=saved;
+            // Do not exchange a large rise in unshielded exposure for a tentative shadow.
+            if(saved < -SUNLIT_TIME_TIE_TOLERANCE_SEC)return false;
+            return baseline||(saved>=MIN_SUNLIT_TIME_REDUCTION_SEC&&t.sunlitTimeReductionSec>=0);
+        }).map(item=>item.route).sort((a,b)=>{
+            if(estimate&&allowed(a)!==allowed(b))return allowed(a)?-1:1;
+            if(estimate&&allowed(a)&&allowed(b)){
+                const delta=estimate(a)-estimate(b)+bumpBurden(a)-bumpBurden(b);
+                if(Math.abs(delta)>SUNLIT_TIME_TIE_TOLERANCE_SEC)return delta;
+            }
+            return compareShadeRoutes(a,b);
+        });
         return { fastest, glareFree: glareFree.find(allowed) || fastest, shade: shade.find(allowed) || fastest,
             solarAlternatives: { glareFree, shade } };
     }
@@ -2081,6 +2104,7 @@ window.ShadowRouter = (function () {
                     const graph=await window.RoadPack.corridor?.(center,k===0&&options.allowCorridor,options.signal)||window.RoadPack.graph;
                     if(!graph?.snap||options.signal?.aborted)continue;
                     const shadow=window.SunPaths.obstacles(graph,dateObj);
+                    const vehicle=mode==='shade'?window.DriverProfile?.get?.():null;
                     const score=(e,t,p)=>{
                         const key=Math.floor(t/60);
                         if(!memo.has(key)){
@@ -2092,7 +2116,8 @@ window.ShadowRouter = (function () {
                         const {sun,light}=memo.get(key);
                         if(sun.altitude<=0||light.dni<80)return {};
                         const shade=shadow(p,sun);
-                        return {glare:calculateSegmentGlare(e.heading,sun,light,shade),direct:Math.min(1,light.dni/600)*(1-shade)};
+                        const cabin=vehicle?.on?window.ShadeExposure?.cabin(vehicle,e.heading,sun)?.blocked||0:0;
+                        return {glare:calculateSegmentGlare(e.heading,sun,light,shade),direct:Math.min(1,light.dni/600)*(1-shade)*(1-cabin)};
                     };
                     paths.push(...window.SunPaths.probes(graph,fastestRaw,score,{heading:startHeading,tollFree:isTollFreeOnly,
                         interval:target,mode,weight:window.GlareContext?.weight,extra:options.detourLimit?.(projectedTime(fastestRaw))}));
@@ -2254,6 +2279,12 @@ window.ShadowRouter = (function () {
             ? selection.precisionCandidates.filter(r=>r.analyzed.segments.some(s=>s.sunAltitude>0&&s.sunAltitude<=35))
                 .map(r=>r.raw.geometry.coordinates) : [];
         const terrainSignal=options.sceneSignal||options.signal;
+        const shadeProfile=window.DriverProfile?.get?.();
+        const shadeLines=window.document?.body?.classList.contains('battery-saver-active')?[]:
+            selection.precisionCandidates.filter(r=>r.analyzed.segments.some(s=>s.sunAltitude>0))
+                .map(r=>r.raw.geometry.coordinates);
+        const shadeTiles=shadeLines.length?window.ShadeExposure?.preload(shadeLines,terrainSignal):null;
+        let shadeContext;
         const terrainTrial=options.terrainTrial===true;
         const compareTerrain=terrainTrial||window.FieldJournal?.status?.().enabled===true;
         const localTerrain=terrainLines.length?window.GradeTiles?.preload(terrainLines,terrainSignal,compareTerrain?roadTiles:null):null;
@@ -2368,6 +2399,10 @@ window.ShadowRouter = (function () {
                     }
                 }
                 // Freeze one snapshot for all candidates, without waiting on extra tiles.
+                if(shadeContext===undefined){
+                    const tiles=shadeTiles&&Object.keys(shadeTiles).length?{...shadeTiles}:null;
+                    shadeContext=tiles||shadeProfile?.on?{tiles,profile:shadeProfile}:null;
+                }
                 if(adaptive&&sharedTerrain===undefined){
                     const snapshot=tiles=>tiles&&Object.keys(tiles).length?{...tiles}:null;
                     sharedTerrain=snapshot(localTerrain);
@@ -2408,7 +2443,7 @@ window.ShadowRouter = (function () {
                     }
                     const sampledAnalysis = await analyzeRouteSegmentsAsync(
                         precisionCoordinates, dateObj, route.durationSec, route.routeSteps,
-                        scene, sceneSignal, { weatherProfile, lightInput }
+                        scene, sceneSignal, { weatherProfile, lightInput, shadeContext }
                     );
                     refinedAnalyzed = mapPrecisionAnalysisToOriginalGeometry(
                         sampledAnalysis, route.analyzed, rawCoordinates, precisionSampling
@@ -2429,7 +2464,7 @@ window.ShadowRouter = (function () {
             if (!refinedAnalyzed && weatherProfile) {
                 const weatherOnly = await analyzeRouteSegmentsAsync(
                     precisionCoordinates, dateObj, route.durationSec, route.routeSteps,
-                    null, options.sceneSignal || options.signal, { weatherProfile }
+                    null, options.sceneSignal || options.signal, { weatherProfile, shadeContext }
                 );
                 refinedAnalyzed = mapPrecisionAnalysisToOriginalGeometry(
                     weatherOnly, route.analyzed, rawCoordinates, precisionSampling
@@ -2463,6 +2498,13 @@ window.ShadowRouter = (function () {
 
         function buildTieredProgress(processedResults, phase, enrichmentPending) {
             const tier = comparisonViews(analyzedRoutes, selection.fastest, processedResults);
+            // Offline or missing scene coverage can still use the opt-in cabin
+            // model. Avoid mixing partial airborne data with this common fallback.
+            if(!tier.ready&&shadeProfile?.on&&shadeProfile.seat!=='unknown'&&window.ShadeExposure){
+                for(const r of tier.comparable)if(!r.analyzed.shadeEstimate){
+                    r.analyzed.shadeEstimate=window.ShadeExposure.summarize(r.analyzed.segments,{profile:shadeProfile});
+                }
+            }
             const { fastest, glareFree, shade, solarAlternatives } = selectRouteRoles(tier.comparable, allowance(tier.comparable));
             applyExposureReductions(fastest, glareFree, shade, dateObj, start, tier.comparable);
             const roleMeta = route => ({
@@ -2550,7 +2592,7 @@ window.ShadowRouter = (function () {
                     const sampling = buildPrecisionAnalysisGeometry(route.raw, { steps: route.routeSteps });
                     const weatherOnly = await analyzeRouteSegmentsAsync(
                         sampling.coordinates, dateObj, route.durationSec, route.routeSteps,
-                        null, options.sceneSignal || options.signal, { weatherProfile }
+                        null, options.sceneSignal || options.signal, { weatherProfile, shadeContext }
                     );
                     const mapped = mapPrecisionAnalysisToOriginalGeometry(
                         weatherOnly, route.analyzed, route.raw.geometry.coordinates, sampling
@@ -2755,7 +2797,9 @@ window.ShadowRouter = (function () {
         const weatherProfile = workerOptions && workerOptions.weatherProfile || null;
         if(scene&&window.SceneShadow?.withRouteTunnels)scene=window.SceneShadow.withRouteTunnels(scene,steps);
         // Set before structured clone so worker and fallback use the same eye height.
-        if(scene&&window.DriverProfile?.get)scene={...scene,driverEye:window.DriverProfile.get().on?window.DriverProfile.get().eye:null};
+        const shadeContext=workerOptions.shadeContext;
+        const driver=shadeContext?.profile||window.DriverProfile?.get?.();
+        if(scene&&driver)scene={...scene,driverEye:driver.on?driver.eye:null};
 
         const lightInput=workerOptions?.lightInput;
         const fallback = (profile=weatherProfile) => {
@@ -2766,6 +2810,7 @@ window.ShadowRouter = (function () {
             const result = analyzeRouteSegments(geometry, dateObj, durationSec, steps,
                 light?{...scene,lightLookup:light.lookup,lightHits:light.hits}:scene, profile);
             if(light)result.lightAxis=light.meta;
+            if(shadeContext)result.shadeEstimate=window.ShadeExposure?.summarize(result.segments,shadeContext);
             result.coordinates = geometry;
             return result;
         };
@@ -2814,6 +2859,7 @@ window.ShadowRouter = (function () {
                         durationSec,
                         timeLookup: Array.from(timeLookup),
                         lightInput,
+                        shadeContext,
                         scene,
                         weatherProfile
                     });

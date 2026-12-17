@@ -160,7 +160,7 @@
         const token=windowEpoch;
         const [lng,lat]=center.map(x=>Math.round(x*1000)/1000);
         const h=.0055,w=h/Math.cos(lat*Math.PI/180),bounds=[lat-h,lng-w,lat+h,lng+w],box=bounds.join(',');
-        const query='[out:json][timeout:5];way[highway]('+box+')->.r;(.r;rel(bw.r)[type~"^restriction"];way[building]('+box+');node[natural=tree]('+box+'););(._;>;);out body;';
+        const query='[out:json][timeout:5];way[highway]('+box+')->.r;(.r;rel(bw.r)[type~"^restriction"];way[building]('+box+');node[natural=tree]('+box+');way[barrier~"^(wall|retaining_wall|hedge)$"][height]('+box+'););(._;>;);out body;';
         try{
             const data=await download(query,2097152,3200,signal);
             if(token!==windowEpoch||signal?.aborted)return null;

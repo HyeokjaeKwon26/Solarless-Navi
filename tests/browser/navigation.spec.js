@@ -4581,10 +4581,14 @@ test('glare profile requires opt-in and persists locally until reset',async({pag
     await page.evaluate(()=>{
         document.getElementById('profile-enable').click();
         const v=document.getElementById('profile-vehicle');v.value='suv';v.dispatchEvent(new Event('change'));
+        const seat=document.getElementById('profile-seat');seat.value='right';seat.dispatchEvent(new Event('change'));
     });
     await page.reload();
-    expect(await page.evaluate(()=>DriverProfile.get())).toMatchObject({on:true,vehicle:'suv',eye:1.55});
+    expect(await page.evaluate(()=>DriverProfile.get())).toMatchObject({on:true,vehicle:'suv',eye:1.55,seat:'right'});
+    expect(await page.locator('#profile-seat').inputValue()).toBe('right');
     await page.locator('#glare-profile button').last().evaluate(b=>b.click());
+    await expect(page.locator('#profile-seat')).toBeDisabled();
+    expect(await page.locator('#profile-seat').inputValue()).toBe('unknown');
     expect(await page.evaluate(()=>DriverProfile.get())).toMatchObject({on:false,eye:1.5});
     expect(state.errors).toEqual([]);
 });

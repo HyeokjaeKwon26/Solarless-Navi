@@ -194,12 +194,15 @@
         const cells=new Map(),rad=Math.PI/180;
         for(const feature of graph?.pack?.elements||[]){
             const t=feature.tags,tree=t?.natural==='tree'&&feature.type==='node';
-            if(!tree&&(!t?.building||t.building==='no'||feature.type!=='way'||feature.nodes?.length<4))continue;
+            const wall=feature.type==='way'&&['wall','retaining_wall','hedge'].includes(t?.barrier)&&Number(t.height)>0;
+            if(!tree&&!wall&&(!t?.building||t.building==='no'||feature.type!=='way'||feature.nodes?.length<4))continue;
             const pts=tree?[[feature.lon,feature.lat]]:(feature.nodes||[]).map(i=>graph.nodes.get(i));
             if(!pts.length||pts.some(p=>!p)||pts.length>180)continue;
             const height=Number(t.height)||Number(t['building:levels'])*3;
             const h=Math.min(80,height>0?height:tree?7:6);
-            const target={pts,h,tree,weight:tree?.35:height>0?.85:.5};
+            const radius=Math.min(12,Math.max(1,Number(t['diameter_crown']||t['crown_diameter'])/2||3));
+            const target={pts,h,tree,radius,evergreen:t.leaf_cycle==='evergreen',
+                weight:tree ? .35 : wall ? .45 : height>0 ? .85 : .5};
             for(const key of new Set(pts.map(p=>Math.floor(p[0]*1000)+','+Math.floor(p[1]*1000)))){
                 if(!cells.has(key))cells.set(key,[]);
                 cells.get(key).push(target);
@@ -219,7 +222,8 @@
                         const dx=(point[0]-p[0])*scale,dy=(point[1]-p[1])*111195;
                         const f=dx*s+dy*c,l=dx*c-dy*s;
                         let d=Infinity;
-                        if(item.tree&&leaf&&Math.abs(l)<3)d=f;
+                        if(item.tree&&(leaf||item.evergreen)&&Math.abs(l)<item.radius&&
+                            f*slope+1.5>=Math.max(2,.30*item.h))d=f;
                         if(prev&&prev.l*l<=0&&l!==prev.l)d=prev.f+(f-prev.f)*prev.l/(prev.l-l);
                         if(d>0&&d<95&&d*slope+2.1<item.h){best=item.weight;break;}
                         prev={f,l};
