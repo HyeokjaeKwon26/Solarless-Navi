@@ -98,6 +98,29 @@
     "valid": 11031,
     "direct": 834,
     "marks": 4,
+    "paired": [
+      {
+        "seconds": 5,
+        "gained": 1,
+        "lost": 0,
+        "unchanged": 159,
+        "ties": 0
+      },
+      {
+        "seconds": 10,
+        "gained": 1,
+        "lost": 0,
+        "unchanged": 81,
+        "ties": 0
+      },
+      {
+        "seconds": 20,
+        "gained": 1,
+        "lost": 0,
+        "unchanged": 39,
+        "ties": 0
+      }
+    ],
     "models": {
       "v98": {
         "supported": 830,

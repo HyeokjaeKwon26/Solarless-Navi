@@ -1,0 +1,61 @@
+{
+  "checkedAt": "2026-12-17T02:22:34.962118+00:00",
+  "fingerprints": {
+    "ept": {
+      "anchorage": "b7e4e59a10ed70f7961bc762ace2286ac7c8868d75d83d66545850b8aac0d8fe",
+      "atlanta": "677e6edb0c11ff9dbb2501a03d5bb5034754170996f727e867ee2d74e6bf39cc",
+      "brownsville": "c817c301faf790447c1265557c794cf991572dc9188c177f99ced80788f138e6",
+      "chelsea": "387e594d9ac95ae718a0edf3e8c3677a97a59ab1e8067e1e95bf1711bdbacdd3",
+      "chicago": "63cf64f378b65d8e992861aa1fc79c9bc86649566ea631f380407d8efc71ee09",
+      "dallas": "b40292bf3089ffde5471f892265243ccf6249792be1b2ce8498f7c180257b13c",
+      "dallas-2018": "b40292bf3089ffde5471f892265243ccf6249792be1b2ce8498f7c180257b13c",
+      "dedham": "387e594d9ac95ae718a0edf3e8c3677a97a59ab1e8067e1e95bf1711bdbacdd3",
+      "denver": "f04dc1fff67dbc223d36901bca3497441fed30397a7873bca2759c8d62ce2c2f",
+      "fort-worth": "b40292bf3089ffde5471f892265243ccf6249792be1b2ce8498f7c180257b13c",
+      "fort-worth-2018": "b40292bf3089ffde5471f892265243ccf6249792be1b2ce8498f7c180257b13c",
+      "framingham": "a55849f86514f31c965e49f3aacb78669e449865a51abca553c44cfda7e31f49",
+      "honolulu": "836a8df39bbb8ffa698d0b1f511bfa21f9e695670abb0dc7668c8f098d218029",
+      "houston": "7d464cac2a964dda2026014df37aaa1ddb80dd634ddf9823d219b6b8b59c2c98",
+      "los-angeles": "d56e7df8e6158ad51b5fba47e8b73ff9ed0eba94e55255682c278365d16912d2",
+      "los-angeles-2016": "d56e7df8e6158ad51b5fba47e8b73ff9ed0eba94e55255682c278365d16912d2",
+      "lynn": "387e594d9ac95ae718a0edf3e8c3677a97a59ab1e8067e1e95bf1711bdbacdd3",
+      "macon": "7209373e4253690dcee84e48857d89ad2586366bc7f60dfa8b92d255fa32b0bf",
+      "miami": "e5864796662f71146be435317dad2996e8aab28e3633ed5de7dbdf5762045101",
+      "miami-2021": "e5864796662f71146be435317dad2996e8aab28e3633ed5de7dbdf5762045101",
+      "milwaukee": "8875f7917736cdfce9c25a0f4f3f5f6d5bde6b1691019d967cb75da855fc07cf",
+      "minneapolis": "6e400b9fa556a2bca49358c9998f09384b4eb1779b27d7ee36243453c625b6bc",
+      "new-york": "009a7be7191f836e0f54add6935e9958b21ebcf360e1e0ecb8ed7a36cce85be2",
+      "peabody": "387e594d9ac95ae718a0edf3e8c3677a97a59ab1e8067e1e95bf1711bdbacdd3",
+      "pittsfield": "859d2bd9bdc23dcbabe42fdb93b8610098fec41f9c85a59e12339bec2f49d0e5",
+      "pittsfield-2024": "859d2bd9bdc23dcbabe42fdb93b8610098fec41f9c85a59e12339bec2f49d0e5",
+      "pittsfield-2024-sample": "859d2bd9bdc23dcbabe42fdb93b8610098fec41f9c85a59e12339bec2f49d0e5",
+      "providence": "af623cfda85cf4ceb374a6690993d2d7021cb2c81d125b6cbc152a1681eb6447",
+      "randolph": "387e594d9ac95ae718a0edf3e8c3677a97a59ab1e8067e1e95bf1711bdbacdd3",
+      "richmond": "ae0360a16e51e103083df94111eae5273fedaf4e9883c56e49bf5096938fd14a",
+      "sacramento": "e171161a53c78d0691985468ee1ed2c26d2573f370f04e837c864eb51878209e",
+      "salem": "387e594d9ac95ae718a0edf3e8c3677a97a59ab1e8067e1e95bf1711bdbacdd3",
+      "salem-central": "387e594d9ac95ae718a0edf3e8c3677a97a59ab1e8067e1e95bf1711bdbacdd3",
+      "san-francisco": "22fa96b4fbd0fa47a631b8bbfe1030f52ddeb4793ef866cd5e18dc2034913d32",
+      "san-jose": "a2456db7ecf28cc1fee19448edf60bf489be4f856f25f55286fd44dc8e00609f",
+      "santa-monica": "d56e7df8e6158ad51b5fba47e8b73ff9ed0eba94e55255682c278365d16912d2",
+      "santa-monica-2016": "d56e7df8e6158ad51b5fba47e8b73ff9ed0eba94e55255682c278365d16912d2",
+      "seattle": "b903ab8a6a6ff20f93df78a42684262649457e8476a9348a70b666c268362c77",
+      "springfield": "cdfcbab2b489f687209f59a6e4fee5e321c38d3b10887ab4af362cf5ec01aaf3",
+      "springfield-2024": "cdfcbab2b489f687209f59a6e4fee5e321c38d3b10887ab4af362cf5ec01aaf3",
+      "springfield-2024-sample": "cdfcbab2b489f687209f59a6e4fee5e321c38d3b10887ab4af362cf5ec01aaf3",
+      "tacoma": "bb9212b0c452de600433dd211543b671a95f195feb0d9529dbaa985a9fcf178a",
+      "washington-dc": "85b9089de5597fb7be4bd31a1ce7a81f0b9116c1aa95211229936cff45a13fe8"
+    },
+    "headers": {
+      "Amsterdam, Netherlands": "85dd552eb80ab25ba5224d39fde2d78b0f99310a1472d925c103c8d008b1bbbc",
+      "Auckland, New Zealand": "32c5220d8ddde4b6e635bdd84c19c93256e6d54b3faca0ad4be3e997f902d9b4",
+      "Paris, France": "743e6c7234b8e2e7cce37dd252bfc84ed1c74b76565b4b0a6c1ea265c3740397",
+      "Shibuya, Tokyo, Japan": "0bff46932492e7feaf2eca1136d8df94ced0ed732dc00b8b4bb7ae94483099c3",
+      "Toronto, Canada": "6add593bd58dee12de8d5aa1277f3747604ef2ab2006adde2e853e202b2e73f5",
+      "Z\u00fcrich, Switzerland": "c76360c74f16d3af2bf23d0bbcd80c0de6253e353eacf40770373c4a23b902fa"
+    },
+    "swiss": {
+      "catalog": "e284caaac016582f7f4f3409573ab04b65549a938a10607da875aa503b8c7067"
+    }
+  }
+}

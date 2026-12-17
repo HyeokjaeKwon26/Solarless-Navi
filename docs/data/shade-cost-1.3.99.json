@@ -1,0 +1,31 @@
+{
+  "node": "v24.22.1",
+  "device": "win32",
+  "cases": 90,
+  "iterations": 6,
+  "warmups": 2,
+  "v98": {
+    "requested": 18,
+    "maxFiles": 5,
+    "sumBytes": 8088468,
+    "meanBytes": 89872,
+    "maxBytes": 760379,
+    "p95Bytes": 760379,
+    "wallMeanMs": 3.84,
+    "p95Ms": 30.37,
+    "sharedCases": 18,
+    "sharedMeanMs": 19.09
+  },
+  "v99": {
+    "requested": 48,
+    "maxFiles": 6,
+    "sumBytes": 17748702,
+    "meanBytes": 197208,
+    "maxBytes": 762058,
+    "p95Bytes": 762058,
+    "wallMeanMs": 8.23,
+    "p95Ms": 37.71,
+    "sharedCases": 18,
+    "sharedMeanMs": 26.97
+  }
+}

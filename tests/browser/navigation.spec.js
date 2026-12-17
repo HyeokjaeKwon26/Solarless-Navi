@@ -4574,6 +4574,32 @@ for(const rollback of [false,true])test(rollback?'failed live stop restores prev
     expect(state.errors).toEqual([]);
 });
 
+test('regional canopy queries require separate consent and list source credits on a narrow screen',async({page})=>{
+    await page.setViewportSize({width:320,height:700});
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    const opt=page.locator('#profile-city-canopy');
+    await expect(opt).not.toBeChecked();
+    expect(await page.evaluate(()=>CityCanopy.enabled())).toBe(false);
+    await opt.evaluate(b=>b.click());
+    await page.reload();
+    await expect(opt).toBeChecked();
+    expect(await page.evaluate(()=>DriverProfile.get().on)).toBe(false);
+    await page.locator('#btn-toggle-lang').evaluate(el=>el.click());
+    await expect(page.locator('#glare-profile')).toContainText('330');
+    await opt.evaluate(b=>b.click());
+    await page.reload();
+    expect(await page.evaluate(()=>CityCanopy.enabled())).toBe(false);
+    await validationPanel(page);
+    const credits=page.locator('#shade-credits');
+    await credits.locator('..').locator('summary').click();
+    await expect(credits).toBeVisible();
+    await expect(credits).toContainText('swisstopo');
+    await expect(credits).toContainText('Open Government Licence');
+    expect(await credits.evaluate(el=>el.clientWidth>0&&el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    expect(state.errors).toEqual([]);
+});
+
 test('glare profile requires opt-in and persists locally until reset',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});
     await page.goto('./');

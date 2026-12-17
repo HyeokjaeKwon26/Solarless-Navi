@@ -1,8 +1,17 @@
 import unittest
 from catalog import acquisition, compare
+from review import fingerprints, changed_sources
 
 
 class CatalogTest(unittest.TestCase):
+    def test_edition_and_project_monitor(self):
+        before = {"sourceHeaders": [{"area": "a", "url": "https://example.org/x", "etag": "one"}],
+                  "eptMatches": {"north": ["a", "b"]}, "swissItems": ["first"]}
+        after = {"sourceHeaders": [dict(before["sourceHeaders"][0], etag="two")],
+                 "eptMatches": {"north": ["b", "a"], "west": ["c"]}, "swissItems": ["next"]}
+        self.assertEqual(changed_sources(fingerprints(before), fingerprints(after)),
+                         {"headers": ["a"], "ept": ["west"], "swiss": ["catalog"]})
+
     def test_publication_is_not_the_survey_date(self):
         self.assertIsNone(acquisition(b"<metadata><pubdate>20261201</pubdate></metadata>"))
         self.assertEqual(acquisition(b"<a><idinfo><timeperd><timeinfo><rngdates><enddate>20240522</enddate>"

@@ -37,6 +37,7 @@ jobs:
           git fetch --depth=1 origin tag app-v1.3.98
           node tools/shade99/verify-public.cjs --baseline
           node tools/shade99/verify-public.cjs
+          node tools/shade99/audit.cjs
       - name: Survey US and overseas sources
         id: sources
         continue-on-error: true

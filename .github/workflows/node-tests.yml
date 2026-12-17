@@ -70,7 +70,7 @@ jobs:
           test -n "$sdk_root"
           printf 'sdk.dir=%s\n' "$sdk_root" > local.properties
           chmod +x gradlew
-          bash ./gradlew testDebugUnitTest assembleDebug lintDebug --no-daemon --max-workers=2
+          bash ../tools/ci-android.sh testDebugUnitTest assembleDebug lintDebug --no-daemon --max-workers=2
 
   browser:
     runs-on: ubuntu-24.04

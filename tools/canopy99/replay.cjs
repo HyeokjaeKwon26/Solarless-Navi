@@ -64,4 +64,5 @@ function main() {
     console.log(record);
 }
 
-main();
+if(require.main===module)main();
+module.exports={readAssets,Shade,Sun};

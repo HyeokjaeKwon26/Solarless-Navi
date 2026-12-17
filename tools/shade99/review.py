@@ -1,4 +1,5 @@
 """Compare regenerated tiles and monitored providers against the pinned public catalog."""
+import hashlib
 import json
 from pathlib import Path
 import zlib
@@ -10,10 +11,30 @@ def read(file):
     return json.loads((BASE / file).read_bytes())
 
 
+def fingerprints(provider):
+    def digest(items):
+        return hashlib.sha256(json.dumps(sorted(items), separators=(",", ":")).encode()).hexdigest()
+    regions = {}
+    for entry in provider["sourceHeaders"]:
+        # Some sites only support a four-byte range probe. Do not treat this as full file verification.
+        regions.setdefault(entry["area"], []).append([entry["url"], entry.get("etag"), entry.get("lastModified"),
+                                                      entry.get("length"), entry.get("rangeRead")])
+    return {"ept": {k: digest(v) for k, v in provider["eptMatches"].items()},
+            "headers": {k: digest(v) for k, v in regions.items()},
+            "swiss": {"catalog": digest(provider["swissItems"])}}
+
+
+def changed_sources(previous, current):
+    return {group: sorted(k for k in set(previous[group]) | set(current[group])
+                          if previous[group].get(k) != current[group].get(k)) for group in current}
+
+
 def main():
     shipped = read("verified-tiles/sources.json")
     index = read("verified-tiles/shade.json")
     provider = read("monitor.json")
+    reference = json.loads(Path(__file__).with_name("source-reference.json").read_bytes())
+    different = changed_sources(reference["fingerprints"], fingerprints(provider))
     candidate = read("ma/assets/shade.json")
     coords = {r["name"]: r for r in shipped["inputs"]}
     old = shipped["source"]["ma"]["canopy"]
@@ -37,7 +58,10 @@ def main():
     change = new["inputSha256"] != old["inputSha256"]
     status = compare(old["year"], new["year"], classified=new["sourceCrownCount"] > 0, licensed=True,
                      support=new["observed2024TreeCells"], minimum=old["observed2024TreeCells"])
+    lacking = {r["name"]: sum(1 for v in r.get("samples", []) if not v["captureEnd"]) for r in provider["nationalMap"]}
     report = dict(checkedAt=provider["checkedAt"], needsReviewTNM=pending,
+                  missingAcquisitionCounts={k: v for k, v in lacking.items() if v},
+                  referenceDate=reference["checkedAt"], sourceChanges=different,
                   newOrMissingInternational=sorted(set(unstable)), cambridgeSourceChanged=change,
                   cambridgeChangedTiles=changed, acquisitionStatus=status,
                   eptProjects=provider["eptCount"], swissAssets=len(provider["swissItems"]),

@@ -36,6 +36,7 @@ logs/
 test-results/
 playwright-report/
 dist-release/
+tools/*99/__pycache__/
 
 # OS / Editor Files
 .DS_Store

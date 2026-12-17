@@ -52,7 +52,7 @@ jobs:
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
           chmod +x android/gradlew
           cd android
-          ./gradlew testDebugUnitTest assembleDebug lintDebug --no-daemon --max-workers=2
+          bash ../tools/ci-android.sh testDebugUnitTest assembleDebug lintDebug --no-daemon --max-workers=2
 
   browser:
     runs-on: ubuntu-24.04
@@ -144,7 +144,7 @@ jobs:
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
           chmod +x android/gradlew
           cd android
-          ./gradlew assembleRelease --no-daemon --max-workers=2
+          bash ../tools/ci-android.sh assembleRelease --no-daemon --max-workers=2
       - name: Verify signature and generate update manifest
         if: steps.release.outputs.existing != 'true'
         run: node tools/generate-update.mjs android/app/build/outputs/apk/release/app-release.apk dist-release

@@ -1,6 +1,6 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.98](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.98/SolarLessNavi-1.3.98.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.99](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.99/SolarLessNavi-1.3.99.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
@@ -16,21 +16,25 @@
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.98/SolarLessNavi-1.3.98.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
-2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui98/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.99/SolarLessNavi-1.3.99.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui99/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.97에서 본 시작 알림 | 다운로드 확인 | 1.3.98 운전석 선택 |
+| 1.3.98에서 본 시작 알림 | 다운로드 확인 | 보스턴 수목 설정 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui98/startup-android.png" width="225" alt="1.3.97에서 1.3.98로 업데이트 안내">](docs/screenshots/ui98/startup-android.png) | [<img src="docs/screenshots/ui98/download-android.png" width="225" alt="다운로드한 업데이트의 설치 버튼">](docs/screenshots/ui98/download-android.png) | [<img src="docs/screenshots/ui98/seat-android.png" width="225" alt="승용차의 왼쪽 운전석을 적용한 그늘 우선 설정">](docs/screenshots/ui98/seat-android.png) |
+| [<img src="docs/screenshots/ui99/startup-android.png" width="225" alt="1.3.98에서 1.3.99로 업데이트 안내">](docs/screenshots/ui99/startup-android.png) | [<img src="docs/screenshots/ui99/download-android.png" width="225" alt="다운로드한 업데이트의 설치 버튼">](docs/screenshots/ui99/download-android.png) | [<img src="docs/screenshots/ui99/canopy-android.png" width="225" alt="보스턴시 수목 자료 직접 조회 선택과 전송 범위">](docs/screenshots/ui99/canopy-android.png) |
 
-Android 16 에뮬레이터에서 1.3.97의 시작 알림으로 정식 APK를 설치했습니다. 승용차 설정과 선바이저 가림 시작 각도 22°가 유지됐습니다. **설정 → 알림 → 차량과 눈부심 개인화**에서 개인화를 켜고 왼쪽 또는 오른쪽 운전석을 고르면 다음 경로부터 차량 내부의 가림을 추정합니다. 기본값은 차량 내부 가림 제외입니다. [운전석 선택 방법과 검증 결과](docs/SHADE_1.3.98.md)
+Android 16 에뮬레이터에서 1.3.98의 시작 알림을 통해 서명된 1.3.99를 설치했습니다. **설정 → 알림 → 차량과 눈부심 개인화**에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
 
-[설치 후 버전 확인](docs/screenshots/ui98/installed-android.png) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.98) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.98/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.98/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[설치 후 버전 확인](docs/screenshots/ui99/installed-android.png) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.99) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.99/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.99/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
 ## 경로 비교 결과
+
+**[1.3.99 그늘 우선 비교](docs/SHADE_1.3.99.md)**에서 같은 90건 중 수목이나 건물의 높이를 반영할 수 있는 조건이 18건에서 41건으로 늘었습니다. 34건의 환산 노출 시간이 바뀌었고 최종 추천은 모두 같았습니다. 조도와 대조할 수 있었던 주행은 한 건으로, 5초 구간 160쌍 가운데 조도 변화와 예측이 일치한 횟수는 84회에서 85회로 늘었습니다.
+
+[![케임브리지의 수목 자료를 갱신하기 전과 후의 예상 그늘 변화](docs/screenshots/ui99/cambridge.png)](docs/SHADE_1.3.99.md)
 
 **[1.3.98 그늘 우선 비교](docs/SHADE_1.3.98.md)**에서 기본 설정의 90건은 1.3.97과 같은 경로를 선택했습니다. 왼쪽 운전석을 지정한 승용차는 2건에서 다른 길을 골랐습니다. 대안이 있던 23건에서 운전석 직사광 환산 시간은 평균 7.11초 줄고 예상 주행시간은 4.04초 늘었습니다. 조도 변화와 비교할 수 있었던 주행은 한 건입니다.
 
@@ -456,7 +460,7 @@ $$T_{sun}=\sum_i \mathbf{1}\!\left[\alpha_i>0\land DNI_i\ge120\land O_i\ne1\righ
 
 그늘 우선 경로의 기존 기준은 허용 가능한 우회 후보 중 `T_sun`이 가장 짧은 경로를 먼저 선택하는 것입니다. 노출시간 차이가 30초 이내이면 구간 표본·시간 매핑의 작은 차이로 보아, **거리 평균이 아닌 시간 적분 직접 일사 에너지**가 더 낮은 경로를 선택합니다. 두 값도 같으면 주행시간이 짧은 경로를 사용합니다. 30초 기준은 의학적 임계값이 아니라 불필요한 우회를 막기 위한 제품상 잡음 방지 기준입니다.
 
-1.3.98부터 [매사추세츠 일부 지역의 수목·지붕 자료](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/shade-ma-v1)와 선택한 운전석의 창문 방향을 이용해 그늘 우선 순위를 조정합니다. 도로 밖 수목·지붕은 2021년 항공 자료로 추정하며, 후보별 자료 범위가 불균형하면 순위에 반영하지 않습니다. 실외 직사광 시간과 운전석 환산 시간은 별도로 표시하며, 추정 그늘로 역광 경고를 끄지 않습니다.
+[지역별 수목·건물 높이 자료](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/shade-world-v1)는 미국과 해외의 26개 표본 구역을 포함합니다. 케임브리지에는 2024년 수목과 수관 변화 자료를 반영했고 브루클라인은 2021년 자료를 유지했습니다. [구역별 자료와 검증 결과](docs/SHADE_1.3.99.md)에서 판독 범위와 촬영 연도를 확인하세요. 후보별 자료 범위가 불균형하면 우회 추천에 사용하지 않습니다. 실외 직사광 시간과 운전석 환산 시간은 따로 표시하며 그늘을 예측해도 역광 경고는 유지합니다.
 
 $$H_{dir}=\sum_i I_{dir,i}(1-O_i)\frac{\Delta t_i}{3600}\quad[Wh/m^2]$$
 
@@ -620,13 +624,15 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.98](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.98/SolarLessNavi-1.3.98.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.98) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.98/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.99](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.99/SolarLessNavi-1.3.99.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.99) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.99/SHA256SUMS.txt)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 Open the APK on Android and approve installation. To update an existing signed release, use the startup prompt or **Settings → Updates → Check for updates** while parked. After the download, tap **Install update** and confirm in Android. If Android asks for permission, return to the app and tap **Install update** again.
 
 Use the microphone at the right of the search field or type a place or address. Under **Settings → Route → Avoid glare**, adjust **Glare avoidance** from 0 to 100. The default is 75. Higher settings give more weight to reducing glare within the detour limit. The app can flag possible reflections using rain forecasts and mapped glass walls. It also checks for sudden sunlight after shade and nearby US crash records involving limited visibility in daylight.
+
+[Version 1.3.99](docs/SHADE_1.3.99.md) adds regional LiDAR and Cambridge canopy changes. Of the same 90 cases, 41 had usable height data on at least one candidate, up from 18. The route choice stayed the same in all 90. Only one trip supported a paired light-sensor comparison. Boston tree queries are optional and off by default. Enabling them sends approximate 330 m map squares along the route to the city.
 
 In [the 1.3.98 shade comparison](docs/SHADE_1.3.98.md), the default choice matched 1.3.97 in all 90 cases. Enabling the left-hand sedan profile changed two choices. Among the 23 cases with alternatives, the modeled driver exposure fell by 7.11 seconds on average, with 4.04 seconds more travel. Actual exposure still needs field testing. To enable the model, open **Settings → Alerts → Vehicle & glare estimates** and choose a driver position.
 

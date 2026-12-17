@@ -29,9 +29,10 @@ const median=xs=>{
     const sorted=xs.slice().sort((a,b)=>a-b);
     return (sorted[sorted.length>>1]+sorted[(sorted.length-1)>>1])/2;
 };
-const models={v98:load(98),newCodeOldData:load(99,'dist-release/shade98/assets'),v99:load(99)};
+const models={v98:load(98),newCodeOldData:load(99,'dist-release/shade98/assets'),v99:load(99,'dist-release/shade99/verified-tiles')};
 if(process.env.SHADE_INTERNAL==='1')models.bostonResearchOnly=load(99,'dist-release/shade99/ma/internal/assets');
-const report={drives:drives.length,empty:files.length-drives.length,samples:0,valid:0,direct:0,marks:0,models:{}};
+const report={drives:drives.length,empty:files.length-drives.length,samples:0,valid:0,direct:0,marks:0,
+    paired:[5,10,20].map(seconds=>({seconds,gained:0,lost:0,unchanged:0,ties:0})),models:{}};
 for(const name of Object.keys(models))report.models[name]={supported:0,tree:0,roof:0,changedFrom98:0,markOverlap:0,updated:0,contrasts:[],
     sensor:[5,10,20].map(seconds=>({seconds,samples:0,drives:0,pairs:0,same:0,tied:0}))};
 for(const {session,rows} of drives){
@@ -47,6 +48,7 @@ for(const {session,rows} of drives){
         for(const [name,ray] of Object.entries(models))hits[name]=ray(r,session.vehicle?.on?session.vehicle.eye:1.5);
         selected.push({r,p,hits});
     }
+    const oldPairs=new Map();
     for(const [name,data] of Object.entries(report.models)){
         const times=[],strata=new Map(),lights=[];
         for(const {r,p,hits} of selected){
@@ -83,6 +85,16 @@ for(const {session,rows} of drives){
                 if(prev&&prev.key===key-1&&lux!==prev.lux){
                     const sign=(lux-prev.lux)*(value-prev.value);
                     d.pairs++;d.same+=+(sign>0);d.tied+=+(sign===0);
+                    const index=d.seconds+'-'+key;
+                    if(name==='v98')oldPairs.set(index,Math.sign(sign));
+                    if(name==='v99'){
+                        const old=oldPairs.get(index),p=report.paired.find(x=>x.seconds===d.seconds);
+                        assert.ok(Number.isFinite(old));
+                        if(!sign||!old)p.ties++;
+                        else if(Math.sign(sign)===old)p.unchanged++;
+                        else if(sign>0)p.gained++;
+                        else p.lost++;
+                    }
                 }
                 prev={key,lux,value};
             }

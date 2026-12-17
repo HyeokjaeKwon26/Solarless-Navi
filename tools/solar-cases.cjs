@@ -7,6 +7,8 @@ if(regionOnly)assert.ok(['NE','SO','WE','MW','KR'].includes(regionOnly));
 const dir=path.resolve(process.argv[2]||'dist-release/ui79');
 const base=process.argv.includes('--before');
 const world=process.argv.includes('--shade99');
+const capture=world&&process.argv.includes('--capture-work');
+const workload=[];
 const shade=world||process.argv.includes('--shade98');
 const seat=shade&&process.argv.includes('--left');
 const seasons=shade&&process.argv.includes('--seasons98');
@@ -15,6 +17,7 @@ if(seasons)assert.equal(regionOnly,'NE','Seasonal sensitivity uses --region=NE')
 const prefix=shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
 const out=world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
 const tileRoot=world&&base?'dist-release/shade98':out;
+const tileDir=world&&!base&&fs.existsSync(path.join(tileRoot,'verified-tiles','shade.json'))?'verified-tiles':'assets';
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
 const read=name=>base||shade&&!world?require('node:child_process').execFileSync('git',['show','app-v1.3.'+prefix.slice(0,2)+':js/'+name+'.js'],{encoding:'utf8',maxBuffer:32*1024*1024}):fs.readFileSync('js/'+name+'.js','utf8');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
@@ -42,13 +45,22 @@ async function check(){
         // Reproducible warm cache. Verify each pinned asset before exposing it.
         const tiles={};
         if(world||!regionOnly||regionOnly==='NE')for(const [k,[n,sha]] of Object.entries(ShadeIndex.entries)){
-            const bytes=fs.readFileSync(path.join(tileRoot,'assets','shade-'+k+'.bin'));
+            const bytes=fs.readFileSync(path.join(tileRoot,tileDir,'shade-'+k+'.bin'));
             assert.equal(bytes.length,n);assert.equal(hash(bytes),sha);
             tiles[k]=bytes;
         }
         const api=ShadeExposure;
-        global.ShadeExposure={...api,preload:lines=>Object.fromEntries(
-            [...api.tileKeys(lines,ShadeIndex)].map(k=>[k,tiles[k]]))};
+        global.ShadeExposure={...api,preload:lines=>{
+            if(capture)workload.at(-1).lines=lines;
+            return Object.fromEntries([...api.tileKeys(lines,ShadeIndex)].map(k=>[k,tiles[k]]));
+        },summarize:(segments,context)=>{
+            if(capture)workload.at(-1).calls.push({approaches:context.approaches,
+                segments:segments.map(({p1,p2,segmentDurationSec,sunAltitude,sunAzimuth,heading,passTime,
+                    occlusionRatio,irradiance,sceneOcclusion})=>({p1,p2,segmentDurationSec,sunAltitude,sunAzimuth,
+                    heading,passTime,occlusionRatio,irradiance:{dni:irradiance?.dni},
+                    sceneOcclusion:{tunnel:sceneOcclusion?.tunnel,source:sceneOcclusion?.source}}))});
+            return api.summarize(segments,context);
+        }};
     }
     if(seat){
         const profile=DriverProfile.normalize({on:true,vehicle:'sedan',seat:'left'});
@@ -133,6 +145,7 @@ async function compareDetours(region,manifestUrl,timing=false) {
             cases.push({id:'NE-S',when:new Date(2026,month,15,hour).toISOString()});
     }
     for (const row of cases) {
+        if(capture)workload.push({id:row.id,lines:[],calls:[]});
         fixed.clear();
         const candidates = region==='KR' ? kr[Number(row.id.slice(3))-1] : us[row.id];
         const line = candidates[0].geometry.coordinates;
@@ -163,7 +176,11 @@ async function compareDetours(region,manifestUrl,timing=false) {
         if(errors.length)throw errors[0];
         fs.mkdirSync(out,{recursive:true});
         const suffix=seasons?'-seasons'+(noLidar?'-no-lidar':''):'';
-        fs.writeFileSync(out+'/'+prefix+'-'+region+suffix+'.json',JSON.stringify(rows));
+        if(capture){
+            fs.mkdirSync(out+'/work',{recursive:true});
+            fs.writeFileSync(out+'/work/'+region+'.json',JSON.stringify(workload.splice(0)));
+        }
+        else fs.writeFileSync(out+'/'+prefix+'-'+region+suffix+'.json',JSON.stringify(rows));
         console.log(prefix,region,rows.length,rows.reduce((n,x)=>n+x.all.length,0));
     }
 }
