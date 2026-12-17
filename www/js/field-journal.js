@@ -248,7 +248,13 @@
         if(glass)result.glass=glass;
         const cabin=root.ShadeExposure?.cabin(root.DriverProfile?.get?.(),segment.heading,sun,segment.roadPitch??0);
         if(cabin)result.cabin={pane:cabin.pane,blocked:E.n(cabin.blocked,3)};
-        if(segment.shadeTrial)result.plannedObstacle=E.n(segment.shadeTrial.obstacle,3);
+        if(segment.shadeTrial){
+            const trial=segment.shadeTrial;
+            result.plannedObstacle=E.n(trial.obstacle,3);
+            if(trial.byLane)result.laneShade=trial.byLane;
+            if(trial.municipal)result.cityCanopy=true;
+            if(trial.uncertain)result.unclassifiedObstacle=true;
+        }
         if(g&&Number.isFinite(segment.heading)&&segment.irradiance){
             // Shadow comparison only. Use identical time, light and road bearing.
             const pitchDeg=g.trialPitch??segment.roadPitch??0;

@@ -72,8 +72,22 @@
         vehicle.closest('label').after(seatRow);
         const explanation=document.createElement('small');
         seatRow.after(explanation);
+        const city=document.createElement('label'),opt=document.createElement('input'),
+            optTitle=document.createElement('span'),notice=document.createElement('small');
+        opt.type='checkbox';opt.id='profile-city-canopy';
+        city.append(opt,optTitle);
+        if(root.CityCanopy)group.after(city,notice);
+        opt.onchange=()=>{
+            const saved=root.CityCanopy.set(opt.checked);
+            opt.checked=root.CityCanopy.enabled();
+            if(!saved)status.textContent=t('저장 실패','Could not save.');
+        };
         function render(){
             const rows=root.DriveLab.feedback();calibrate(rows);
+            opt.checked=!!root.CityCanopy?.enabled();
+            optTitle.textContent=t('보스턴시 수목 자료 직접 조회 · 2024','Use City of Boston trees · 2024');
+            notice.textContent=t('켜면 경로 주변 약 330m 격자를 보스턴시에 전송합니다. 기기 메모리에서만 사용하며 끄면 지웁니다.',
+                'Sends approximate 330 m map squares along your route to the City of Boston. Kept in memory until switched off or closed.');
             on.checked=prefs.on;vehicle.value=prefs.vehicle;visor.value=prefs.visor;
             vehicle.disabled=visor.disabled=!prefs.on;
             seat.disabled=!prefs.on;

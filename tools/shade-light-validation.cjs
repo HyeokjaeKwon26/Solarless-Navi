@@ -2,8 +2,8 @@
 // are printed. No raw positions, marks, times, or individual sensor values leave the process.
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const {decode}=require('./analyze-validation.cjs'),S=require('../js/shade-exposure'),D=require('../js/driver-profile');
-require('../js/shade-index');
+const {decode}=require('./analyze-validation.cjs'),D=require('../js/driver-profile');
+const {ShadeIndex,ShadeExposure:S}=require('./shade99/baseline.cjs');
 global.fflate=require('fflate');
 const tiles={};
 for(const [key,[n,h]] of Object.entries(ShadeIndex.entries)){

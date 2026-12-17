@@ -1,0 +1,300 @@
+{
+  "tag": "shade-world-v1",
+  "counts": [
+    {
+      "name": "Greater Boston",
+      "group": "ma",
+      "tiles": 35,
+      "compressed": 4819558,
+      "measured": 5944988,
+      "trees": 2725791,
+      "roofs": 1726388,
+      "unknown": 0,
+      "updated": 113430
+    },
+    {
+      "name": "Central MA",
+      "group": "ma",
+      "tiles": 12,
+      "compressed": 1645743,
+      "measured": 2296958,
+      "trees": 1565556,
+      "roofs": 134233,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "chicago",
+      "group": "us",
+      "tiles": 8,
+      "compressed": 494263,
+      "measured": 893251,
+      "trees": 254951,
+      "roofs": 195495,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "atlanta",
+      "group": "us",
+      "tiles": 7,
+      "compressed": 681176,
+      "measured": 683390,
+      "trees": 439043,
+      "roofs": 176518,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "springfield-2024-sample",
+      "group": "us",
+      "tiles": 1,
+      "compressed": 7005,
+      "measured": 8207,
+      "trees": 2322,
+      "roofs": 1481,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "pittsfield-2024-sample",
+      "group": "us",
+      "tiles": 1,
+      "compressed": 2075,
+      "measured": 1567,
+      "trees": 698,
+      "roofs": 196,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "macon",
+      "group": "us",
+      "tiles": 4,
+      "compressed": 522861,
+      "measured": 669836,
+      "trees": 307013,
+      "roofs": 116387,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "peabody",
+      "group": "us",
+      "tiles": 1,
+      "compressed": 121612,
+      "measured": 191002,
+      "trees": 103368,
+      "roofs": 17749,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "lynn",
+      "group": "us",
+      "tiles": 4,
+      "compressed": 197815,
+      "measured": 286353,
+      "trees": 77701,
+      "roofs": 97967,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "framingham",
+      "group": "us",
+      "tiles": 4,
+      "compressed": 188295,
+      "measured": 267653,
+      "trees": 124323,
+      "roofs": 53073,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "dedham",
+      "group": "us",
+      "tiles": 2,
+      "compressed": 134106,
+      "measured": 192616,
+      "trees": 113421,
+      "roofs": 23448,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "randolph",
+      "group": "us",
+      "tiles": 4,
+      "compressed": 359012,
+      "measured": 530277,
+      "trees": 306344,
+      "roofs": 67380,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "miami-2021",
+      "group": "us",
+      "tiles": 3,
+      "compressed": 179123,
+      "measured": 148735,
+      "trees": 59642,
+      "roofs": 77512,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "washington-dc",
+      "group": "us",
+      "tiles": 4,
+      "compressed": 253182,
+      "measured": 249280,
+      "trees": 98391,
+      "roofs": 110999,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "richmond",
+      "group": "us",
+      "tiles": 4,
+      "compressed": 238143,
+      "measured": 232304,
+      "trees": 58419,
+      "roofs": 99534,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "brownsville",
+      "group": "us",
+      "tiles": 2,
+      "compressed": 133005,
+      "measured": 199213,
+      "trees": 80094,
+      "roofs": 45170,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "san-jose",
+      "group": "us",
+      "tiles": 1,
+      "compressed": 126419,
+      "measured": 141579,
+      "trees": 30303,
+      "roofs": 57649,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "salem-central",
+      "group": "us",
+      "tiles": 1,
+      "compressed": 149049,
+      "measured": 203180,
+      "trees": 117316,
+      "roofs": 23901,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "chelsea",
+      "group": "us",
+      "tiles": 1,
+      "compressed": 126665,
+      "measured": 179259,
+      "trees": 40959,
+      "roofs": 72759,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "minneapolis",
+      "group": "us",
+      "tiles": 1,
+      "compressed": 123301,
+      "measured": 155465,
+      "trees": 31621,
+      "roofs": 59312,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "Paris, France",
+      "group": "intl",
+      "tiles": 2,
+      "compressed": 254089,
+      "measured": 246467,
+      "trees": 66814,
+      "roofs": 186865,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "Zürich, Switzerland",
+      "group": "intl",
+      "tiles": 1,
+      "compressed": 206321,
+      "measured": 196675,
+      "trees": 63096,
+      "roofs": 118856,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "Toronto, Canada",
+      "group": "intl",
+      "tiles": 4,
+      "compressed": 490731,
+      "measured": 539895,
+      "trees": 0,
+      "roofs": 318750,
+      "unknown": 199266,
+      "updated": 0
+    },
+    {
+      "name": "Auckland, New Zealand",
+      "group": "intl",
+      "tiles": 1,
+      "compressed": 111489,
+      "measured": 100871,
+      "trees": 37545,
+      "roofs": 48722,
+      "unknown": 0,
+      "updated": 0
+    },
+    {
+      "name": "Amsterdam, Netherlands",
+      "group": "intl",
+      "tiles": 1,
+      "compressed": 124042,
+      "measured": 98976,
+      "trees": 0,
+      "roofs": 86491,
+      "unknown": 38942,
+      "updated": 0
+    },
+    {
+      "name": "Shibuya, Tokyo, Japan",
+      "group": "intl",
+      "tiles": 1,
+      "compressed": 11652,
+      "measured": 9877,
+      "trees": 0,
+      "roofs": 0,
+      "unknown": 6670,
+      "updated": 0
+    }
+  ],
+  "total": {
+    "tiles": 110,
+    "compressed": 11700732,
+    "measured": 14667874,
+    "trees": 6704731,
+    "roofs": 3916835,
+    "unknown": 244878,
+    "updated": 113430
+  }
+}

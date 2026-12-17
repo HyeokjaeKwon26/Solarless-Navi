@@ -2401,7 +2401,8 @@ window.ShadowRouter = (function () {
                 // Freeze one snapshot for all candidates, without waiting on extra tiles.
                 if(shadeContext===undefined){
                     const tiles=shadeTiles&&Object.keys(shadeTiles).length?{...shadeTiles}:null;
-                    shadeContext=tiles||shadeProfile?.on?{tiles,profile:shadeProfile}:null;
+                    shadeContext=tiles||shadeProfile?.on?{tiles,profile:shadeProfile,
+                        cityTrees:tiles?shadeTiles.city?.snapshot():undefined}:null;
                 }
                 if(adaptive&&sharedTerrain===undefined){
                     const snapshot=tiles=>tiles&&Object.keys(tiles).length?{...tiles}:null;
@@ -2797,7 +2798,8 @@ window.ShadowRouter = (function () {
         const weatherProfile = workerOptions && workerOptions.weatherProfile || null;
         if(scene&&window.SceneShadow?.withRouteTunnels)scene=window.SceneShadow.withRouteTunnels(scene,steps);
         // Set before structured clone so worker and fallback use the same eye height.
-        const shadeContext=workerOptions.shadeContext;
+        const shadeContext=workerOptions.shadeContext?.tiles?{...workerOptions.shadeContext,
+            approaches:window.ShadeExposure?.approaches?.(steps)}:workerOptions.shadeContext;
         const driver=shadeContext?.profile||window.DriverProfile?.get?.();
         if(scene&&driver)scene={...scene,driverEye:driver.on?driver.eye:null};
 

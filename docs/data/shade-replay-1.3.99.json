@@ -1,0 +1,239 @@
+{
+  "standard": {
+    "cases": 90,
+    "candidates": 209,
+    "withinCap": 133,
+    "choices": 23,
+    "fastChanges": 0,
+    "glareChanges": 0,
+    "shadeChanges": 0,
+    "changedCandidates": 56,
+    "affectedCases": 34,
+    "lower": 38,
+    "higher": 18,
+    "laneCases": 29,
+    "municipalCases": 0,
+    "affectedByArea": {
+      "NE-S": 4,
+      "NE-M": 5,
+      "NE-L": 2,
+      "SO-S": 5,
+      "MW-S": 6,
+      "MW-M": 6,
+      "MW-L": 6
+    },
+    "oldChoiceRevalued": 238842.4,
+    "newChoice": 238842.4,
+    "v98": {
+      "cases": 18,
+      "candidates": 40,
+      "withObstacle": 18,
+      "common": 6,
+      "outdoor": 69765.19,
+      "covered": 26667.02,
+      "trees": 361.78,
+      "roofs": 3706.51
+    },
+    "v99": {
+      "cases": 41,
+      "candidates": 69,
+      "withObstacle": 41,
+      "common": 6,
+      "outdoor": 155578.75,
+      "covered": 50109.17,
+      "trees": 925.27,
+      "roofs": 5309.57
+    }
+  },
+  "sedanLeft": {
+    "cases": 90,
+    "candidates": 209,
+    "withinCap": 133,
+    "choices": 23,
+    "fastChanges": 0,
+    "glareChanges": 0,
+    "shadeChanges": 0,
+    "changedCandidates": 57,
+    "affectedCases": 36,
+    "lower": 38,
+    "higher": 19,
+    "laneCases": 29,
+    "municipalCases": 0,
+    "affectedByArea": {
+      "NE-S": 5,
+      "NE-M": 5,
+      "NE-L": 3,
+      "SO-S": 5,
+      "MW-S": 6,
+      "MW-M": 6,
+      "MW-L": 6
+    },
+    "oldChoiceRevalued": 169503.85,
+    "newChoice": 169503.85,
+    "v98": {
+      "cases": 18,
+      "candidates": 40,
+      "withObstacle": 18,
+      "common": 6,
+      "outdoor": 291073.33,
+      "covered": 26632.69,
+      "trees": 374.84,
+      "roofs": 3778.02
+    },
+    "v99": {
+      "cases": 41,
+      "candidates": 69,
+      "withObstacle": 41,
+      "common": 6,
+      "outdoor": 291073.33,
+      "covered": 50066.64,
+      "trees": 944.22,
+      "roofs": 5441.83
+    }
+  },
+  "field": {
+    "drives": 10,
+    "empty": 1,
+    "samples": 11496,
+    "valid": 11031,
+    "direct": 834,
+    "marks": 4,
+    "models": {
+      "v98": {
+        "supported": 830,
+        "tree": 448,
+        "roof": 43,
+        "changedFrom98": 0,
+        "markOverlap": 2,
+        "updated": 0,
+        "contrasts": [
+          {
+            "open": 324,
+            "shade": 476,
+            "openLux": 123,
+            "shadeLux": 96.5
+          }
+        ],
+        "sensor": [
+          {
+            "seconds": 5,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 160,
+            "same": 84,
+            "tied": 0,
+            "agreementPct": 52.5
+          },
+          {
+            "seconds": 10,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 82,
+            "same": 43,
+            "tied": 0,
+            "agreementPct": 52.4
+          },
+          {
+            "seconds": 20,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 40,
+            "same": 23,
+            "tied": 0,
+            "agreementPct": 57.5
+          }
+        ]
+      },
+      "newCodeOldData": {
+        "supported": 830,
+        "tree": 440,
+        "roof": 43,
+        "changedFrom98": 8,
+        "markOverlap": 2,
+        "updated": 0,
+        "contrasts": [
+          {
+            "open": 332,
+            "shade": 468,
+            "openLux": 122.5,
+            "shadeLux": 96.5
+          }
+        ],
+        "sensor": [
+          {
+            "seconds": 5,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 160,
+            "same": 85,
+            "tied": 0,
+            "agreementPct": 53.1
+          },
+          {
+            "seconds": 10,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 82,
+            "same": 44,
+            "tied": 0,
+            "agreementPct": 53.7
+          },
+          {
+            "seconds": 20,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 40,
+            "same": 24,
+            "tied": 0,
+            "agreementPct": 60
+          }
+        ]
+      },
+      "v99": {
+        "supported": 830,
+        "tree": 440,
+        "roof": 43,
+        "changedFrom98": 8,
+        "markOverlap": 2,
+        "updated": 0,
+        "contrasts": [
+          {
+            "open": 332,
+            "shade": 468,
+            "openLux": 122.5,
+            "shadeLux": 96.5
+          }
+        ],
+        "sensor": [
+          {
+            "seconds": 5,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 160,
+            "same": 85,
+            "tied": 0,
+            "agreementPct": 53.1
+          },
+          {
+            "seconds": 10,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 82,
+            "same": 44,
+            "tied": 0,
+            "agreementPct": 53.7
+          },
+          {
+            "seconds": 20,
+            "samples": 800,
+            "drives": 1,
+            "pairs": 40,
+            "same": 24,
+            "tied": 0,
+            "agreementPct": 60
+          }
+        ]
+      }
+    }
+  }
+}

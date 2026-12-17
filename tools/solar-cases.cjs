@@ -6,15 +6,17 @@ const regionOnly=process.argv.find(v=>v.startsWith('--region='))?.slice(9);
 if(regionOnly)assert.ok(['NE','SO','WE','MW','KR'].includes(regionOnly));
 const dir=path.resolve(process.argv[2]||'dist-release/ui79');
 const base=process.argv.includes('--before');
-const shade=process.argv.includes('--shade98');
+const world=process.argv.includes('--shade99');
+const shade=world||process.argv.includes('--shade98');
 const seat=shade&&process.argv.includes('--left');
 const seasons=shade&&process.argv.includes('--seasons98');
 const noLidar=seasons&&!base&&process.argv.includes('--no-lidar');
 if(seasons)assert.equal(regionOnly,'NE','Seasonal sensitivity uses --region=NE');
-const prefix=shade?((base?'97':'98')+(seat?'L':'')):(base?'95':'96');
-const out=shade?'dist-release/shade98':'dist-release/compare96';
+const prefix=shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
+const out=world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
+const tileRoot=world&&base?'dist-release/shade98':out;
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
-const read=name=>base?require('node:child_process').execFileSync('git',['show','app-v1.3.'+prefix.slice(0,2)+':js/'+name+'.js'],{encoding:'utf8',maxBuffer:32*1024*1024}):fs.readFileSync('js/'+name+'.js','utf8');
+const read=name=>base||shade&&!world?require('node:child_process').execFileSync('git',['show','app-v1.3.'+prefix.slice(0,2)+':js/'+name+'.js'],{encoding:'utf8',maxBuffer:32*1024*1024}):fs.readFileSync('js/'+name+'.js','utf8');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 global.window=global.self=global;
 global.Capacitor={isNativePlatform:()=>true};
@@ -22,7 +24,7 @@ global.fflate=require('fflate');
 for(const name of [...(timing?['control-index','road-controls','road-timing','road-network','detour-policy','sun-paths','us-fine-index','us-fine','ma-roads-index']:[]),'brookline-grid','grade-index','grade-tiles','ma-terrain-index','us-terrain-index','regional-terrain-index','regional-terrain','road-terrain-index','road-terrain',
     'world-terrain-index','world-terrain','road-light','glare-motion','nrel-spa','solar-physics','suncalc',
     'weather-radiation','shadow-router','scene-shadow',...(base&&!shade?[]:['glare-history','glare-context']),'journey-upgrades','departure-window',
-    ...(shade&&!base?['shade-index','shade-exposure']:[]),...(seat?['driver-profile']:[]),
+    ...(shade&&(!base||world)?['shade-index','shade-exposure']:[]),...(seat?['driver-profile']:[]),
     'departure-shadows','route-comparison']){
     vm.runInThisContext(read(name),{filename:name});
 }
@@ -36,11 +38,11 @@ const layers=[
 ];
 async function check(){
     if(noLidar)global.ShadeExposure={...ShadeExposure,preload:()=>({})};
-    if(shade&&!base&&!noLidar){
+    if(shade&&(!base||world)&&!noLidar){
         // Reproducible warm cache. Verify each pinned asset before exposing it.
         const tiles={};
-        if(!regionOnly||regionOnly==='NE')for(const [k,[n,sha]] of Object.entries(ShadeIndex.entries)){
-            const bytes=fs.readFileSync(path.join(out,'assets','shade-'+k+'.bin'));
+        if(world||!regionOnly||regionOnly==='NE')for(const [k,[n,sha]] of Object.entries(ShadeIndex.entries)){
+            const bytes=fs.readFileSync(path.join(tileRoot,'assets','shade-'+k+'.bin'));
             assert.equal(bytes.length,n);assert.equal(hash(bytes),sha);
             tiles[k]=bytes;
         }
@@ -86,7 +88,7 @@ const kr = Object.values(require('../docs/data/kr-scene-comparison-2026-10-27.js
 const point = ([lng,lat]) => ({lng,lat});
 const round = n => Math.round(n * 1000) / 1000;
 const fixed=new Map();
-if(shade&&!base&&!seat){
+if(shade&&!world&&!base&&!seat){
     // A fixed-time building-only proxy. Keep the route solver untouched.
     const fetchScene=SceneShadow.fetchPrecomputedSceneForRoute;
     SceneShadow.fetchPrecomputedSceneForRoute=async(coords,options)=>{

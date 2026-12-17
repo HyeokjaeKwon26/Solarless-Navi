@@ -2,8 +2,9 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {decode}=require('./analyze-validation.cjs');
-const D=require('../js/detour-policy'),S=require('../js/shade-exposure');
-global.fflate=require('fflate');require('../js/shade-index');
+const D=require('../js/detour-policy');
+const {ShadeIndex,ShadeExposure:S}=require('./shade99/baseline.cjs');
+global.fflate=require('fflate');
 const dir='dist-release/shade98',round=x=>Math.round(x*100)/100;
 const mean=a=>a.length?round(a.reduce((s,x)=>s+x,0)/a.length):null;
 const median=a=>a.length?a.slice().sort((a,b)=>a-b)[a.length>>1]:null;

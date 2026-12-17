@@ -20,7 +20,8 @@ test('cabin projects the sun through the correct window and rotates over a grade
     assert.ok(S.cabin({...left,right:30},60,{...sun,altitude:5}).blocked>0);
 });
 test('height, season, multiple cells and both lateral rays must support a canopy estimate',()=>{
-    const shoot=(read,month=7,eye=1.5)=>S.ray(read,index,12,12,90,sun,eye,'left',month);
+    const temperate={...index,regions:[{...index.regions[0],south:30}]};
+    const shoot=(read,month=7,eye=1.5)=>S.ray(read,temperate,12,42,90,sun,eye,'left',month);
     assert.equal(shoot(surface(0,20)).kind,'roof');
     assert.equal(shoot(surface(0,0)).kind,'none');
     assert.equal(shoot(surface(15)).kind,'tree');

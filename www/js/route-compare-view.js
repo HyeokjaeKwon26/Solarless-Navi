@@ -675,6 +675,11 @@
                     Math.round(shade.coverage*100)+t('% · 예상 직사광 시간 기준','% of predicted sun time'));
                 if(shade.seat)details.push(t('운전석 기준 추정 · ','Seat estimate · ')+
                     (shade.seat==='left'?t('왼쪽','Left'):t('오른쪽','Right')));
+                if(shade.citySec>0)details.push(t('보스턴시 수목 자료 · 2024','City of Boston trees · 2024'));
+                if(shade.unknownSec>0)details.push(t('종류가 불분명한 물체는 그늘 계산에서 제외','Unclassified objects do not count as shade'));
+                if(shade.updatedSec>shade.citySec)details.push(t('케임브리지시 수목 자료 · 2024','City of Cambridge trees · 2024'));
+                if(shade.spread>=1)details.push(t('교차로 접근 차로에 따라 그늘이 달라질 수 있음',
+                    'Shade may vary by approach lane'));
                 if(shade.seat||shade.tree+shade.roof>0)details.push(
                     t('가림을 반영한 환산 노출 ','Weighted sun exposure ')+duration(shade.weighted)+
                     t(' · 실제 그늘은 다를 수 있음',' · actual shade may vary'));

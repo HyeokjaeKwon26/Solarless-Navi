@@ -1,0 +1,772 @@
+[
+  {
+    "name": "Paris, France",
+    "bounds": [
+      2.2910544,
+      48.8379518,
+      2.3324141,
+      48.8741585
+    ],
+    "epsg": 2154,
+    "verticalDatum": "IGN69",
+    "classes": {
+      "ground": [
+        2
+      ],
+      "trees": [
+        5
+      ],
+      "roofs": [
+        6
+      ]
+    },
+    "source": "https://www.data.gouv.fr/datasets/nuages-de-points-lidar-hd",
+    "attribution": "LiDAR HD © IGN (2023 acquisition, 2025 edition) — SolarLess Navi 6 m derivative",
+    "license": "Licence Ouverte 2.0 / Etalab",
+    "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+    "sources": [
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0648_6861_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 17437341,
+        "points": 17437341,
+        "sha256": "2485e9306a304e7c3a0c8131d70faf844b5f4e36ea52238661373216acfe45b2"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0648_6862_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 18284460,
+        "points": 18284460,
+        "sha256": "e47eea9a2bd75e911ca1b5c1de86d34dee80181d34ffb7dc60c3a75888af4757"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0648_6863_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 16340108,
+        "points": 16339239,
+        "sha256": "f59121627dbe72005a2ae3d33d8ea6f93b868fa078955212deb7b5d34f3a22e5"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0648_6864_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 17715578,
+        "points": 17715578,
+        "sha256": "5f3e215737f5be3a461cc59b16cd23fa77c5eecb4a756944df7b00fa04f839ea"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0649_6861_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 17469196,
+        "points": 17469196,
+        "sha256": "575fda1a5ccb01365ee77fa18330927cfd80f609a5485e9210dfaf6898b74a48"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0649_6862_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 19190028,
+        "points": 19189989,
+        "sha256": "48c7ccdce6899cbcc58f1174ac8c989f864dcbff7278104a018c35dc38c81f59"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0649_6863_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 15692840,
+        "points": 15692509,
+        "sha256": "5036f8b0e7123485cadb09fcee54c2db81896d0f3236af318d463aa59e0254f3"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0649_6864_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 17232681,
+        "points": 17232646,
+        "sha256": "39cd601db2c3dc7c1353b5bda7f1f500a6e8c5b2f8806c1faf7b77c0097f4ef1"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0650_6861_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 18161309,
+        "points": 18161309,
+        "sha256": "f73a886a6f6619258ee148ed6c87124a5b8e2c89d3b54fb8e0f7368f92bc697d"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0650_6862_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 17091469,
+        "points": 17091469,
+        "sha256": "f7a303f7dc0d3c6043be4a798721f568a32fc9bfe32b86a44dcd77f89c858916"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0650_6863_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 15752610,
+        "points": 15752308,
+        "sha256": "979c5aeec48dca1b1782cf475d6c91e76369992ae27105530425d7e707d0e0dd"
+      },
+      {
+        "url": "https://data.geopf.fr/telechargement/download/LiDARHD-NUALID/NUALHD_1-0__LAZ_LAMB93_KE_2025-06-06/LHD_FXX_0650_6864_PTS_LAMB93_IGN69.copc.laz",
+        "captureStart": "2023-03-03",
+        "captureEnd": "2023-03-03",
+        "edition": "2025-06-06",
+        "catalogPoints": 16690271,
+        "points": 16690271,
+        "sha256": "1826795b852b5b4430f5b5ea617b848999036b70b7a504e4b43fd8a5b083ea11"
+      }
+    ]
+  },
+  {
+    "name": "Zürich, Switzerland",
+    "bounds": [
+      8.5240839,
+      47.3593655,
+      8.5643602,
+      47.3867258
+    ],
+    "epsg": 2056,
+    "verticalDatum": "LN02",
+    "z0": 380,
+    "classes": {
+      "ground": [
+        2
+      ],
+      "trees": [
+        3
+      ],
+      "roofs": [
+        6
+      ]
+    },
+    "source": "https://www.swisstopo.admin.ch/en/height-model-swisssurface3d",
+    "attribution": "© swisstopo — swissSURFACE3D (2024 acquisition), SolarLess Navi 6 m derivative",
+    "license": "swisstopo Open Government Data terms",
+    "licenseUrl": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+    "sources": [
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2682-1246/swisssurface3d_2024_2682-1246_2056_5728.copc.laz",
+        "sha256": "64295db5bf2e227a277f2e16ed3a1f690147f11e108089c0f3b739bd459dce57",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 29049159
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2682-1247/swisssurface3d_2024_2682-1247_2056_5728.copc.laz",
+        "sha256": "82ba44196f1e7f973166081fcfa8a98b1164558a8b804a900c70bae0eede318e",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 25653296
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2682-1248/swisssurface3d_2024_2682-1248_2056_5728.copc.laz",
+        "sha256": "5f60d989e5239b16a767f80b331673136032d7e1177f8e00b7812b645adb5254",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 26331433
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2683-1246/swisssurface3d_2024_2683-1246_2056_5728.copc.laz",
+        "sha256": "07a2b1276dd35a86101e93cb42f4337c56bdcb3a2d0f9ae00588f8097ca10dcc",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 17679586
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2683-1247/swisssurface3d_2024_2683-1247_2056_5728.copc.laz",
+        "sha256": "4e63984de2bd70632b6ddebd3a06de581b7edcb361d3ca14e0956746e5af546e",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 25540245
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2683-1248/swisssurface3d_2024_2683-1248_2056_5728.copc.laz",
+        "sha256": "43e3653399d82ac0e8dd5407c9502e598ddf09ba89a02d2b1e666bdd4272a89f",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 27954483
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2684-1246/swisssurface3d_2024_2684-1246_2056_5728.copc.laz",
+        "sha256": "494921099f09ece4b54ab75acf30b78b5445bf68dbef259b9be1af510cea44b6",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 29450675
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2684-1247/swisssurface3d_2024_2684-1247_2056_5728.copc.laz",
+        "sha256": "9c98ff242ff3fa8012eccdf08c4ff2aa495ab5d0424a37b278833a6923b534c3",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 31410401
+      },
+      {
+        "url": "https://data.geo.admin.ch/ch.swisstopo.swisssurface3d/swisssurface3d_2024_2684-1248/swisssurface3d_2024_2684-1248_2056_5728.copc.laz",
+        "sha256": "d17c2e7dfe9a78146fc1539358be37757b97f5741cbcb9dd9a2394e75eea87f9",
+        "captureYear": 2024,
+        "edition": "2025-08-15",
+        "points": 32767651
+      }
+    ]
+  },
+  {
+    "name": "Toronto, Canada",
+    "bounds": [
+      -79.4378653,
+      43.6382906,
+      -79.3625287,
+      43.675334
+    ],
+    "epsg": 2958,
+    "verticalDatum": "CGVD2013",
+    "classes": {
+      "ground": [
+        2
+      ],
+      "trees": [
+        5
+      ],
+      "roofs": [
+        6
+      ],
+      "unknown": [
+        1
+      ]
+    },
+    "source": "https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947",
+    "attribution": "Contains information licensed under the Open Government Licence – Canada. Natural Resources Canada CanElevation, Toronto and Region Conservation Authority GTA (2023), SolarLess Navi 6 m derivative",
+    "license": "Open Government Licence – Canada",
+    "licenseUrl": "https://open.canada.ca/en/open-government-licence-canada",
+    "sources": [
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6260_N48330_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 27842355,
+        "sha256": "4564db8f7896d20894b3eb53e8788b526350ab9a760aec395e9d50cfa83db431"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6260_N48340_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 28230726,
+        "sha256": "59ed9ab6bb02d9dd41e3c69d66479980a5f9c2df596712d1827114ab59a0e131"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6260_N48350_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 28225514,
+        "sha256": "679c4f7906a845fc04da69cd7e47306e994fa117c357078170ab3f60a1736339"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6260_N48360_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 27402028,
+        "sha256": "320cf961fdaac7ead4f0eb583f22d87ef27a3d504adfd56ebbf6525d5bba8e67"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6270_N48330_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 27051974,
+        "sha256": "adf1db448400f7520835268cf9251cc4c517ce0c2a47492c87ddb68834b74086"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6270_N48340_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 28139748,
+        "sha256": "f9675971df0c3791062a81b443c0fff7ee4388858f05c9c349480328fac0c5c4"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6270_N48350_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 28577736,
+        "sha256": "6beb11dfcca689391e0e7c0f5db5c31e2db4ddce1ac7775d637b7b0d6e42c995"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6270_N48360_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 28684135,
+        "sha256": "a21e46803fe9639afd7ad1d29ab0905c76124e88975b23080ee3cb8f974c741c"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6280_N48330_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 25867699,
+        "sha256": "5543d96812d4d6c83943b63a9b58bdeb0821a73709af8430d59e47bc0895d6d1"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6280_N48340_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 26701003,
+        "sha256": "12d789a1a8c270dd660f380c4bf4e1dc19a6ef142c63ebaff7541d0e508ef97d"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6280_N48350_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 28701921,
+        "sha256": "acb77c5dd08c06d59537bb059c696291ae635cf65eb3a629628bbcc6eaf53d5b"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6280_N48360_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 31310457,
+        "sha256": "131bb3ba5c3fc11e7f9c05bb845b5d4011ec7e6a192c1da528a5e4bd4fffd6a1"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6290_N48330_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 24926873,
+        "sha256": "99c501e0f38872e9c7de18eb14c990ee04166457862b2ddb1a4370e6e9e2282c"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6290_N48340_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 25954003,
+        "sha256": "cc3cb54d704ade6dca8e671a94c3810ecdc64d0ac4ab33dd4eb79f4559bf8376"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6290_N48350_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 27145963,
+        "sha256": "3eae3978f2467d91c13add4072b080617cb1067fd5b01e7a1983cb1c75dc2ef7"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6290_N48360_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 28177860,
+        "sha256": "6fa3285efc849665842c01007805145017329ba65c79d57901e0a2821a6de80f"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6300_N48330_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 24044605,
+        "sha256": "ace7ac440b10613d9f7e22e7378dc6b9bcf23495557fc6f87733b91b9181fa60"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6300_N48340_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 24485976,
+        "sha256": "324066494d45f1a1ae1c99406bd141d712cf15df208fb97da54e8f3cc44c9eb9"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6300_N48350_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 26092188,
+        "sha256": "e1cbbf76cd9d275c49ae24f3263c264d71684452ce77374e0c5d754862d215eb"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6300_N48360_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 29199413,
+        "sha256": "31fb1400549a231539d0efd9f699fa70296f88922fb14d4736de25931e406d8a"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6310_N48330_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 15044943,
+        "sha256": "0764581024d8c1ab3ba3dab9a8015865d5a57335eb427cf07cc6267a3bc117a6"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6310_N48340_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 26563492,
+        "sha256": "3b4eb5ac069f2b31c692de7d3614fdb66e656fb2e1ec62d82a9cdabf045db1cf"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6310_N48350_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 29298728,
+        "sha256": "360de2189f92c59e3226a776958c66f46487eb3b4b4174809c0ab430c2c3b40b"
+      },
+      {
+        "url": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/TRCA/GTA_2023/ON_TRCA2023_20230511_NAD83CSRS_UTMZ17_1km_E6310_N48360_CLASS.copc.laz",
+        "archiveDateLabel": "2023-05-11",
+        "projectCaptureStart": "2023-04-09",
+        "projectCaptureEnd": "2023-05-11",
+        "points": 34641568,
+        "sha256": "9349fa5befc780752afd478ebeb19a752f2c928b1c9ff71242a9800895344896"
+      }
+    ]
+  },
+  {
+    "name": "Auckland, New Zealand",
+    "bounds": [
+      174.7552623,
+      -36.8646815,
+      174.7781432,
+      -36.8445254
+    ],
+    "epsg": 2193,
+    "verticalDatum": "NZVD2016",
+    "classes": {
+      "ground": [
+        2
+      ],
+      "trees": [
+        5
+      ],
+      "roofs": [
+        6
+      ]
+    },
+    "source": "https://doi.org/10.5069/G9HH6H8T",
+    "attribution": "Copyright in the underlying dataset from which this work has been derived is owned by Regional Software Holdings Ltd (RSHL). Toitū Te Whenua Land Information New Zealand, Ministry for the Environment and Woolpert; distributed by OpenTopography and LINZ. SolarLess Navi 6 m derivative",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sources": [
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3502.laz",
+        "points": 4604964,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "ef80818c9956ad31ef26b1ee20a4996e711699ba05982859228987e2eeb5ef1f"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3503.laz",
+        "points": 2471174,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "40d90563b773a3aa220bf8e3268b9183ee7e24bba7d7ad371e68581fca334760"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3504.laz",
+        "points": 2538641,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "3f5d02f1c87c44ce9a2931cf979c969778ebbf17a1ff11a6ae94a4b4a4d1e050"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3505.laz",
+        "points": 2918171,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "011cdeb0c286a6862f446552ae40c6d5e709cd1da9a72e2ae87ede58519ed1bd"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3506.laz",
+        "points": 1235405,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "9fdf06893618672038a4178645776b7b123aba183d6bbeb4a43029b3b3ea4281"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3602.laz",
+        "points": 4730936,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "d1954120a98f7c99155b9ce45cf8d0a9a309fe2abbdbf12905bdc21809bbb344"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3603.laz",
+        "points": 5056994,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "9b82afe5ad4b52106076a5bb465ed38735c139235e7cf81ac6c88e014832e53a"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3604.laz",
+        "points": 4287350,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "ad622b77807a5646ded925b8d77cde7764ff75cccbd1f39045b60f2f6f792898"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3605.laz",
+        "points": 6539561,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "c1d1511320c58b85482ef0851411f7734d79c42ab2b1f321ce7664a0e810b57a"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3606.laz",
+        "points": 3367677,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "b7bd5acb70896cdd0be3524283593b1bf8219f89befbc067107b22080be4b8a4"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3702.laz",
+        "points": 3705714,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "943d38cfecd503c4f40789cf5ece9f52ced269c4484fda75093face583f597bc"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3703.laz",
+        "points": 6804791,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "f84d4a1fcb0923223dd22331bcdc92c8e0f540ea9be33c4e43ff0df3e3e7aaa6"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3704.laz",
+        "points": 4157096,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "23ee51205afd67610b6bc1b8a2487ffc41ef9f4db9b8bd9ff7c857b26549dbd9"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3705.laz",
+        "points": 7479846,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "3c557ec80d12c8290d0a896a4c603be87c923d26c0090550d869e651227f0018"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3706.laz",
+        "points": 5862289,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "c85436a37e90a91c16bcdbc4ccc211c018bbb0621a4c6753d761aff3be727d0f"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3802.laz",
+        "points": 4255552,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "fe83730ecb2d507bae3b86d1746d48af20ac49f6ef8a721ec4e0dfa9ff6d4272"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3803.laz",
+        "points": 5555619,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "347760eaf91153c600687ac73d0befbd5258a0aad4b5d02a1cb138d37e812b88"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3804.laz",
+        "points": 5778981,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "a82a2109f0397eeeb4db1d6e8590e07944b38ffe6ef27c01115581c4eba51ead"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3805.laz",
+        "points": 4351499,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "6a8bad38317032c946dc0c08213624b0229932f71db103e2dcfe0c3fde3d8327"
+      },
+      {
+        "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ24_Auckland/CL2_BA32_2024_1000_3806.laz",
+        "points": 7259449,
+        "captureStart": "2024-04-30",
+        "captureEnd": "2024-06-27",
+        "edition": "2025-04-16",
+        "sha256": "5d9085eaa3cf35ead20f789a6e0cc152646a5b18a8173ebed4e5a061c736ce18"
+      }
+    ]
+  },
+  {
+    "name": "Amsterdam, Netherlands",
+    "bounds": [
+      4.8731838,
+      52.3607761,
+      4.9174316,
+      52.3789337
+    ],
+    "epsg": 28992,
+    "verticalDatum": "NAP",
+    "classes": {
+      "ground": [
+        2
+      ],
+      "unknown": [
+        1
+      ],
+      "roofs": [
+        6
+      ]
+    },
+    "source": "https://www.ahn.nl/dataroom",
+    "attribution": "Actueel Hoogtebestand Nederland (AHN6 / Het Waterschapshuis), 2026 acquisition — SolarLess Navi 6 m derivative",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sources": [
+      {
+        "url": "https://basisdata.nl/hwh-ahn/AHN6/01_LAZ/AHN6_2026_C_120000_486000.LAZ",
+        "captureYear": 2026,
+        "sourceLastModifiedDate": "2026-10-09",
+        "points": 32626233,
+        "sha256": "df48229ae2077f4bf6e097a7b0f74d43ba1c21126aba46731f8ceb1515f5d6a2"
+      },
+      {
+        "url": "https://basisdata.nl/hwh-ahn/AHN6/01_LAZ/AHN6_2026_C_120000_487000.LAZ",
+        "captureYear": 2026,
+        "sourceLastModifiedDate": "2026-10-09",
+        "points": 25760617,
+        "sha256": "f2fc55f11bf62cccfba709ead1147c550d2e016fb28a06290b4c2f7ed7629a3c"
+      },
+      {
+        "url": "https://basisdata.nl/hwh-ahn/AHN6/01_LAZ/AHN6_2026_C_121000_486000.LAZ",
+        "captureYear": 2026,
+        "sourceLastModifiedDate": "2026-10-09",
+        "points": 29145619,
+        "sha256": "06256db06adf2d28765fc94b75910bdffd095e04361a327566dd518981e380e9"
+      },
+      {
+        "url": "https://basisdata.nl/hwh-ahn/AHN6/01_LAZ/AHN6_2026_C_121000_487000.LAZ",
+        "captureYear": 2026,
+        "sourceLastModifiedDate": "2026-10-09",
+        "points": 22034831,
+        "sha256": "0f76e12af29bb499fbe81935eed161fe4cd9c792718f8067cabbceef2930078d"
+      },
+      {
+        "url": "https://basisdata.nl/hwh-ahn/AHN6/01_LAZ/AHN6_2026_C_122000_486000.LAZ",
+        "captureYear": 2026,
+        "sourceLastModifiedDate": "2026-10-09",
+        "points": 32192399,
+        "sha256": "e347fdf55a79fc5ac22c8acc79e2a377dbaf10460f7c680649787ccde3d2e877"
+      },
+      {
+        "url": "https://basisdata.nl/hwh-ahn/AHN6/01_LAZ/AHN6_2026_C_122000_487000.LAZ",
+        "captureYear": 2026,
+        "sourceLastModifiedDate": "2026-10-09",
+        "points": 17153338,
+        "sha256": "34be16110cf51aaca7e3acbf28478bde495696ac94d4a5cadd49ee2679e5d733"
+      }
+    ]
+  },
+  {
+    "name": "Shibuya, Tokyo, Japan",
+    "bounds": [
+      139.70079218428842,
+      35.6565128261355,
+      139.7096365713388,
+      35.661930454290385
+    ],
+    "epsg": 6677,
+    "verticalDatum": "Provider LAS height in metres; vertical datum unverified",
+    "classes": {
+      "ground": [
+        2
+      ],
+      "unknown": [
+        1
+      ]
+    },
+    "source": "https://www.geospatial.jp/ckan/dataset/tokyopc-23ku-2024",
+    "attribution": "東京都デジタルツイン実現プロジェクト 区部点群データ (Tokyo Metropolitan Government), SolarLess Navi 6 m derivative",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sources": [
+      {
+        "url": "https://japan-pointcloud.s3.ap-northeast-1.amazonaws.com/Tokyo/2024/01/LP/Original/LAS/09/LD/27/09LD2750.zip",
+        "captureStart": "2023-03",
+        "captureEnd": "2023-04",
+        "points": 6389138,
+        "sha256": "28a227ade02414f3858229a6d630e36742fef1b2cae8c44587099791e8e0dd11",
+        "datasetPublishedDate": "2024-10-31",
+        "sourceLastModifiedDate": "2025-12-25"
+      },
+      {
+        "url": "https://japan-pointcloud.s3.ap-northeast-1.amazonaws.com/Tokyo/2024/01/LP/Original/LAS/09/LD/27/09LD2751.zip",
+        "captureStart": "2023-03",
+        "captureEnd": "2023-04",
+        "points": 6125083,
+        "sha256": "706b273be5953fcaf7ae523379420d14d15e4c640e2962be983c89f38aac1ca4",
+        "datasetPublishedDate": "2024-10-31",
+        "sourceLastModifiedDate": "2025-12-25"
+      },
+      {
+        "url": "https://japan-pointcloud.s3.ap-northeast-1.amazonaws.com/Tokyo/2024/01/LP/Original/LAS/09/LD/27/09LD2760.zip",
+        "captureStart": "2023-03",
+        "captureEnd": "2023-04",
+        "points": 6415715,
+        "sha256": "e1c647eb7435f8763026c31d7a1ad21524f0afc2880f7e657d9309718d49be62",
+        "datasetPublishedDate": "2024-10-31",
+        "sourceLastModifiedDate": "2025-12-25"
+      },
+      {
+        "url": "https://japan-pointcloud.s3.ap-northeast-1.amazonaws.com/Tokyo/2024/01/LP/Original/LAS/09/LD/27/09LD2761.zip",
+        "captureStart": "2023-03",
+        "captureEnd": "2023-04",
+        "points": 6052471,
+        "sha256": "241d5cf3b5c7d8f27b5eb8e136392f95a055bfbc5eb20d47277357b3dc270e60",
+        "datasetPublishedDate": "2024-10-31",
+        "sourceLastModifiedDate": "2025-12-25"
+      }
+    ]
+  }
+]

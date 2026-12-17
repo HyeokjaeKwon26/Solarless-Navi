@@ -1,0 +1,64 @@
+name: Shade source review
+on:
+  schedule:
+    - cron: '19 7 6 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: shade-source-review
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: |
+          python -m pip install numpy pyogrio pyproj rasterio "shapely>=2.1" "laspy[lazrs]" scipy affine
+          npm ci --ignore-scripts
+      - name: Check source and grid readers
+        run: |
+          for dir in canopy99 us-lidar99 intl-lidar99 shade99; do
+            python -m unittest discover -s "tools/$dir" -v
+          done
+          node --test tests/shade98.test.js tests/shade99.test.js
+      - name: Validate the pinned assets independently of the upstream catalog
+        run: |
+          git fetch --depth=1 origin tag app-v1.3.98
+          node tools/shade99/verify-public.cjs --baseline
+          node tools/shade99/verify-public.cjs
+      - name: Survey US and overseas sources
+        id: sources
+        continue-on-error: true
+        run: python tools/shade99/catalog.py
+      - name: Rebuild the municipal overlay without writing to the shipped catalog
+        run: |
+          python tools/canopy99/fetch_cambridge.py --roads
+          python tools/canopy99/build.py
+          python tools/canopy99/verify.py dist-release/shade99/ma/assets
+          python tools/canopy99/road_samples.py dist-release/shade99/ma/raw/cambridge-roads.zip dist-release/shade99/ma/roads.json
+          node tools/canopy99/replay.cjs dist-release/shade98/assets dist-release/shade99/ma/assets dist-release/shade99/ma/roads.json dist-release/shade99/ma/cambridge-replay.json
+          python tools/shade99/review.py
+          test "${{ steps.sources.outcome }}" = "success"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-shade-candidates
+          retention-days: 10
+          path: |
+            dist-release/shade99/monitor.json
+            dist-release/shade99/review.json
+            dist-release/shade99/ma/canopy-report.json
+            dist-release/shade99/ma/cambridge-replay.json
+            dist-release/shade99/ma/assets/
+            dist-release/shade99/ma/raw/cambridge-upstream.json
