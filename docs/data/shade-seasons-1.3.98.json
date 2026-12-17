@@ -1,0 +1,132 @@
+{
+  "conditions": 60,
+  "summary": {
+    "v97": {
+      "eta": 819.05,
+      "outdoor": 765.69,
+      "driver": 403.09,
+      "changesFrom97": 0
+    },
+    "v97Sedan": {
+      "eta": 819.05,
+      "outdoor": 765.69,
+      "driver": 403.09,
+      "changesFrom97": 0
+    },
+    "v98": {
+      "eta": 819.05,
+      "outdoor": 765.69,
+      "driver": 403.09,
+      "changesFrom97": 0
+    },
+    "leftOnly": {
+      "eta": 823.85,
+      "outdoor": 764.41,
+      "driver": 400.41,
+      "changesFrom97": 4
+    },
+    "left": {
+      "eta": 821.15,
+      "outdoor": 765.12,
+      "driver": 400.69,
+      "changesFrom97": 2
+    }
+  },
+  "pairs": {
+    "v97-to-v98": {
+      "changed": 0,
+      "lower": 0,
+      "higher": 0,
+      "meanDelta": {
+        "eta": 0,
+        "outdoor": 0,
+        "driver": 0
+      },
+      "changes": []
+    },
+    "v97Sedan-to-leftOnly": {
+      "changed": 4,
+      "lower": 4,
+      "higher": 0,
+      "meanDelta": {
+        "eta": 4.8,
+        "outdoor": -1.27,
+        "driver": -2.68
+      },
+      "changes": [
+        {
+          "when": "2026-02-15T19:00:00.000Z",
+          "eta": 63,
+          "outdoor": -32.65,
+          "driver": -34.95
+        },
+        {
+          "when": "2026-04-15T20:00:00.000Z",
+          "eta": 81,
+          "outdoor": -25.78,
+          "driver": -8.78
+        },
+        {
+          "when": "2026-09-15T20:00:00.000Z",
+          "eta": 81,
+          "outdoor": -16.33,
+          "driver": -7.97
+        },
+        {
+          "when": "2026-11-15T19:00:00.000Z",
+          "eta": 63,
+          "outdoor": -1.52,
+          "driver": -108.98
+        }
+      ]
+    },
+    "v97Sedan-to-left": {
+      "changed": 2,
+      "lower": 2,
+      "higher": 0,
+      "meanDelta": {
+        "eta": 2.1,
+        "outdoor": -0.57,
+        "driver": -2.4
+      },
+      "changes": [
+        {
+          "when": "2026-02-15T19:00:00.000Z",
+          "eta": 63,
+          "outdoor": -32.65,
+          "driver": -34.95
+        },
+        {
+          "when": "2026-11-15T19:00:00.000Z",
+          "eta": 63,
+          "outdoor": -1.52,
+          "driver": -108.98
+        }
+      ]
+    },
+    "leftOnly-to-left": {
+      "changed": 2,
+      "lower": 0,
+      "higher": 2,
+      "meanDelta": {
+        "eta": -2.7,
+        "outdoor": 0.7,
+        "driver": 0.28
+      },
+      "changes": [
+        {
+          "when": "2026-04-15T20:00:00.000Z",
+          "eta": -81,
+          "outdoor": 25.78,
+          "driver": 8.78
+        },
+        {
+          "when": "2026-09-15T20:00:00.000Z",
+          "eta": -81,
+          "outdoor": 16.33,
+          "driver": 7.97
+        }
+      ]
+    }
+  }
+}

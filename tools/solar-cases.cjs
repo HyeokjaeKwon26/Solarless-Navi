@@ -8,6 +8,9 @@ const dir=path.resolve(process.argv[2]||'dist-release/ui79');
 const base=process.argv.includes('--before');
 const shade=process.argv.includes('--shade98');
 const seat=shade&&process.argv.includes('--left');
+const seasons=shade&&process.argv.includes('--seasons98');
+const noLidar=seasons&&!base&&process.argv.includes('--no-lidar');
+if(seasons)assert.equal(regionOnly,'NE','Seasonal sensitivity uses --region=NE');
 const prefix=shade?((base?'97':'98')+(seat?'L':'')):(base?'95':'96');
 const out=shade?'dist-release/shade98':'dist-release/compare96';
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
@@ -32,7 +35,8 @@ const layers=[
     [WorldTerrainIndex,'world-assets','tile-','.png']
 ];
 async function check(){
-    if(shade&&!base){
+    if(noLidar)global.ShadeExposure={...ShadeExposure,preload:()=>({})};
+    if(shade&&!base&&!noLidar){
         // Reproducible warm cache. Verify each pinned asset before exposing it.
         const tiles={};
         if(!regionOnly||regionOnly==='NE')for(const [k,[n,sha]] of Object.entries(ShadeIndex.entries)){
@@ -118,7 +122,15 @@ function metrics(route, timing=false) {
 }
 async function compareDetours(region,manifestUrl,timing=false) {
     const rows = [];
-    for (const row of baseline.rows.filter(r=>r.id.startsWith(region+'-'))) {
+    const cases=baseline.rows.filter(r=>r.id.startsWith(region+'-'));
+    if(seasons){
+        // Same four archived road geometries, five local hours, all 12 months.
+        process.env.TZ='America/New_York';
+        cases.length=0;
+        for(let month=0;month<12;month++)for(const hour of [8,10,12,14,16])
+            cases.push({id:'NE-S',when:new Date(2026,month,15,hour).toISOString()});
+    }
+    for (const row of cases) {
         fixed.clear();
         const candidates = region==='KR' ? kr[Number(row.id.slice(3))-1] : us[row.id];
         const line = candidates[0].geometry.coordinates;
@@ -138,7 +150,7 @@ async function compareDetours(region,manifestUrl,timing=false) {
         rows.push({id:row.id,when:row.when,fast:metrics(current.fastest,timing),choice:metrics(current.glareFree,timing),shade:metrics(current.shade,timing),all,
             ...(shade?{comparable:current.all.filter(r=>result.comparisonIds.includes(r.id)).map(r=>metrics(r).id)}:{})});
     }
-    assert.equal(rows.length,18);
+    assert.equal(rows.length,seasons?60:18);
     return rows;
 };
 
@@ -148,7 +160,8 @@ async function compareDetours(region,manifestUrl,timing=false) {
         const rows=await compareDetours(region,undefined,timing);
         if(errors.length)throw errors[0];
         fs.mkdirSync(out,{recursive:true});
-        fs.writeFileSync(out+'/'+prefix+'-'+region+'.json',JSON.stringify(rows));
+        const suffix=seasons?'-seasons'+(noLidar?'-no-lidar':''):'';
+        fs.writeFileSync(out+'/'+prefix+'-'+region+suffix+'.json',JSON.stringify(rows));
         console.log(prefix,region,rows.length,rows.reduce((n,x)=>n+x.all.length,0));
     }
 }

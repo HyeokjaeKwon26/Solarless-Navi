@@ -1,0 +1,119 @@
+[
+  {
+    "seconds": 5,
+    "drives": 1,
+    "samples": 800,
+    "windows": 163,
+    "pairs": 160,
+    "counts": {
+      "fixedRoof": {
+        "same": 2,
+        "tie": 157,
+        "opposite": 1,
+        "agreementPct": 50.3
+      },
+      "v97": {
+        "same": 85,
+        "tie": 0,
+        "opposite": 75,
+        "agreementPct": 53.1
+      },
+      "lidar": {
+        "same": 84,
+        "tie": 0,
+        "opposite": 76,
+        "agreementPct": 52.5
+      },
+      "seatOnly": {
+        "same": 85,
+        "tie": 0,
+        "opposite": 75,
+        "agreementPct": 53.1
+      },
+      "lidarAndSeat": {
+        "same": 84,
+        "tie": 0,
+        "opposite": 76,
+        "agreementPct": 52.5
+      }
+    }
+  },
+  {
+    "seconds": 10,
+    "drives": 1,
+    "samples": 800,
+    "windows": 83,
+    "pairs": 82,
+    "counts": {
+      "fixedRoof": {
+        "same": 0,
+        "tie": 82,
+        "opposite": 0,
+        "agreementPct": 50
+      },
+      "v97": {
+        "same": 42,
+        "tie": 0,
+        "opposite": 40,
+        "agreementPct": 51.2
+      },
+      "lidar": {
+        "same": 43,
+        "tie": 0,
+        "opposite": 39,
+        "agreementPct": 52.4
+      },
+      "seatOnly": {
+        "same": 42,
+        "tie": 0,
+        "opposite": 40,
+        "agreementPct": 51.2
+      },
+      "lidarAndSeat": {
+        "same": 43,
+        "tie": 0,
+        "opposite": 39,
+        "agreementPct": 52.4
+      }
+    }
+  },
+  {
+    "seconds": 20,
+    "drives": 1,
+    "samples": 800,
+    "windows": 41,
+    "pairs": 40,
+    "counts": {
+      "fixedRoof": {
+        "same": 0,
+        "tie": 40,
+        "opposite": 0,
+        "agreementPct": 50
+      },
+      "v97": {
+        "same": 19,
+        "tie": 0,
+        "opposite": 21,
+        "agreementPct": 47.5
+      },
+      "lidar": {
+        "same": 23,
+        "tie": 0,
+        "opposite": 17,
+        "agreementPct": 57.5
+      },
+      "seatOnly": {
+        "same": 19,
+        "tie": 0,
+        "opposite": 21,
+        "agreementPct": 47.5
+      },
+      "lidarAndSeat": {
+        "same": 23,
+        "tie": 0,
+        "opposite": 17,
+        "agreementPct": 57.5
+      }
+    }
+  }
+]
