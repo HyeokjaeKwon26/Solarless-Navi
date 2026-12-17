@@ -1,16 +1,78 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.85](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.85/SolarLessNavi-1.3.85.apk)**　·　[앱 화면](#앱-화면)　·　[릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.85)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.97](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.97/SolarLessNavi-1.3.97.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
-같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
+같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
+
+## 앱 화면
+
+| 목적지 검색 | 경로별 예상 역광 | 연속 회전 안내 |
+|:--:|:--:|:--:|
+| [<img src="docs/screenshots/ui97/home.png" width="245" alt="목적지를 입력하거나 검색창 오른쪽 마이크로 말하기">](docs/screenshots/ui97/home.png) | [<img src="docs/screenshots/ui97/compare.png" width="245" alt="두 경로의 주행시간과 예상 역광을 비교하는 지도와 시간 막대">](docs/screenshots/ui97/compare.png) | [<img src="docs/screenshots/ui97/drive.png" width="245" alt="Clarendon Street 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui97/drive.png) |
+
+보스턴 코플리 광장에서 케임브리지 하버드 광장까지의 예시입니다. 두 번째 경로는 2분 25초 더 걸리지만 강한 역광 예상 시간이 22초에서 0초로 줄어듭니다. 이 22초는 전부 차광 자료가 제한된 구간에서 계산됐습니다. 실제로 눈이 부셨는지는 이 화면만으로 알 수 없습니다.
+
+1.3.97의 앱용 웹 화면에 저장된 OSRM 경로와 모의 GPS를 적용했습니다. 지도는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 자료를 사용합니다.
+
+## 설치와 업데이트
+
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.97/SolarLessNavi-1.3.97.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui97/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
+3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
+
+| 검색창과 음성 입력 | 역광 회피 강도 | 설정에서 다시 연 업데이트 알림 |
+|:--:|:--:|:--:|
+| [<img src="docs/screenshots/ui97/search-android.png" width="225" alt="영문 목적지 입력란과 중앙 정렬된 마이크">](docs/screenshots/ui97/search-android.png) | [<img src="docs/screenshots/ui97/glare-android.png" width="225" alt="경로 설정에서 우회 한도와 역광 회피 강도 선택">](docs/screenshots/ui97/glare-android.png) | [<img src="docs/screenshots/ui97/update-android.png" width="225" alt="1.3.96에서 1.3.97을 확인한 업데이트 알림">](docs/screenshots/ui97/update-android.png) |
+
+Android 16 에뮬레이터에서 GitHub 정식 APK를 1.3.95 → 1.3.96 → 1.3.97 순으로 업데이트했습니다. 왼쪽은 보스턴 커먼의 모의 위치입니다. 음성 입력 언어로 선택한 한국어와 역광 회피 강도 85가 업데이트 후에도 유지됐습니다.
+
+[설치 후 버전 확인](docs/screenshots/ui97/installed-android.png) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.97) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.97/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.97/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+
+오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
+
+## 경로 비교 결과
+
+미국 네 권역과 한국에서 출발 조건 90건에 같은 경로 후보를 주면 기본 설정의 1.3.95와 1.3.97이 모두 같은 길을 골랐습니다. 워싱턴 DC에서는 동일한 도로망에서 각 방식이 직접 경로를 탐색하도록 했습니다. 추가 192건에서 1.3.95 대비 강한 역광 예상 시간의 합은 1.16% 줄고 주행시간은 0.32% 늘었습니다. 실제 운전자의 눈부심 감소 효과는 아직 확인하지 못했습니다.
+
+[고정 후보 90건과 주행기록 재생](docs/SOLAR_1.3.96.md) · [워싱턴 DC 최초 32건과 추가 192건](docs/DC_ROUTES_1.3.97.md) · [빌드와 테스트](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/runs/49936520745) · [검증 기록 읽는 법](docs/GUIDANCE_VALIDATION.md)
+
+## 경로를 고르는 방법
+
+| 우선순위 | 비교하는 항목 |
+| --- | --- |
+| 최단시간 | 도로별 예상시간과 이용 가능한 공개 교통 정보 |
+| 운전하기 편한 경로 | 회전, 연속 회전, 유턴과 복잡한 분기 |
+| 역광 회피 | 진행 방향과 태양의 각도, 강한 눈부심의 총시간과 가장 긴 연속 구간 |
+| 그늘 우선 | 예상 직사광선 노출시간과 누적 직접 일사 에너지 |
+
+**설정 → 경로 → 역광 회피**에서 우회 한도와 강도를 정하세요. 강도는 0부터 100까지이고 기본값은 75입니다. 0에서는 최단시간을 우선하고, 높일수록 허용한 우회 시간 안에서 강한 역광을 덜 받는 길을 우선합니다. 유리한 대안이 없으면 여러 선택지에 같은 길이 표시될 수 있습니다. **경로 비교 → 출발 시각 비교**에서는 나중에 출발하면 눈부심이 줄어들지도 볼 수 있습니다.
+
+자료가 있으면 그늘을 벗어나는 시점, 젖은 노면이나 유리 외벽의 반사 가능성, 미국의 주간 시야 방해 사고 기록을 참고합니다. 비 예보만으로 노면의 상태를 알 수 없고 사고 기록에는 전조등의 영향도 포함됩니다. 출발 전 주차장이나 주유소를 찾을 때 잠시 쉬면 역광이 줄어들 것으로 예상되는 곳을 표시할 수 있습니다. 실제 진입과 주차 가능 여부를 확인하세요.
+
+목적지를 정하기 전 검색창 위의 막대를 내리면 지도를 둘러볼 수 있습니다. 목적지를 확인한 다음 **＋ 경유지**로 최대 8곳을 추가할 수 있습니다. [주행 중 눈부심 기록](docs/LIVE_GLARE_1.3.71.md)과 [검증 ZIP 저장](docs/ZIP_EXPORT_1.3.75.md)은 선택 사항입니다.
+
+### 주행 중 달라지는 것
+
+- **도착시간과 재탐색**　교차로 대기와 이동 속도를 구분해 남은 시간을 추정합니다. GPS가 불안정할 때는 마지막으로 확인된 경로를 유지합니다. 주유소나 주차장의 일시 정차와 도로 정체를 구분하는 데는 오차가 있습니다.
+- **교차로와 지도**　도로번호와 이름을 구분하고, 연속 회전이 가까우면 다음 회전까지 표시합니다. 일반 지도와 위성사진에서 2D와 3D 조감도를 전환할 수 있습니다. 회전교차로에서는 확인된 출구 번호와 순환 방향을 보여 줍니다. [신호등과 STOP 표지](docs/ROAD_CONTROLS.md), [과속방지턱](docs/SPEED_HUMPS.md)은 지도 자료가 있는 구간에서 표시합니다. 신호등의 세 색은 위치를 나타내며 현재 신호 상태는 제공하지 않습니다.
+- **대안 제안**　기존 경로와 갈라지는 구간에 하늘색 실선이 나타납니다. **변경**을 누르거나 마이크를 누르고 “변경해 줘”라고 말하면 경로를 바꿉니다. **유지**를 누르거나 “그대로 가”라고 말하거나 25초가 지나면 기존 안내가 이어집니다. 지도 출처는 더보기의 범례에서 확인할 수 있습니다.
+- **탐색 제한**　일반 비교 간격은 5분이며, 남은 거리가 30km 이상이면 정기 비교 간격을 8분으로 늘립니다. 지연이나 서행, 일사량 변화가 있으면 앞당깁니다. 최근 1시간에 최대 12회, 배터리가 부족하거나 발열이 있으면 최대 5회까지 비교합니다. 절전·데이터 절약·PiP 상태에서는 제안을 보류합니다. 통제 우회와 경로 이탈 재탐색은 따로 동작합니다.
+- **도착 후**　안내가 끝나면 자유 주행이 이어집니다. 안전하게 정차한 뒤 주차 위치를 저장하거나 다음 경유지로 출발할 수 있습니다. 자유 주행을 종료하면 휴대폰의 화면 꺼짐 설정이 다시 적용됩니다.
+
+> 눈부심과 그늘은 모델 추정치입니다. 공개 교통 정보는 지역과 시점에 따라 제한됩니다. 주행 중 빠른 대안 비교에서는 두 경로에 같은 시각과 기상 조건을 적용하며 건물·지형 차폐를 새로 계산하지 않습니다. 운전 중에는 도로 상황과 현장 표지를 우선하세요.
+
+[계산 모델](#과학-모델과-수식) · [장면 데이터](#사전계산-장면-데이터) · [개인정보](#외부-서비스와-개인정보) · [개발 환경](#개발과-검증) · [AGPL-3.0](LICENSE)
+
+<details>
+<summary>이전 버전의 화면과 변경 기록 · 1.3.49~1.3.88</summary>
+
+[1.3.88 지역별 과속방지턱 자료](docs/MUNICIPAL_HUMPS_1.3.88.md) · [1.3.84 역광 경로 비교](docs/SOLAR_ROUTING_1.3.84.md)
 
 1.3.85에서는 주행이 지연되거나 햇빛 예보가 달라지면 남은 길을 다시 비교합니다. 하늘색 경로가 나타나면 변경 버튼이나 음성 명령으로 선택할 수 있습니다. [이전 버전의 경로 90건 비교](docs/SOLAR_ROUTING_1.3.84.md) · [검증 기록 읽는 법](docs/GUIDANCE_VALIDATION.md)
 
 1.3.80에서는 회전교차로의 순환 방향과 출구 번호를 확인할 수 있습니다. [신호등과 STOP](docs/ROAD_CONTROLS.md)은 남은 경로에서 지도 자료로 확인된 지점에 표시합니다. 신호등 세 색은 위치를 나타내며 현재 신호 상태는 제공하지 않습니다. 목적지 진입 전에는 마지막 회전을, 진입 후에는 가까운 길을 확대합니다.
 
 [1.3.79 교차로 표지·도착시간과 주행 검증](docs/GUIDANCE_1.3.79.md) · [1.3.78 감속·회전 안내와 지역 지형 비교](docs/TERRAIN_1.3.78.md) · [1.3.77 세계 지형과 도로 고도 검증](docs/TERRAIN_1.3.77.md) · [1.3.76 회전 중 햇빛과 도로 경사](docs/GLARE_1.3.76.md) · [1.3.75 검증 ZIP 저장](docs/ZIP_EXPORT_1.3.75.md) · [1.3.73 가로 화면과 경로 비교](docs/UI_1.3.73.md) · [1.3.72 새 화면과 검증 결과](docs/UI_1.3.72.md) · [1.3.71 주행 중 눈부심 표시와 분석](docs/LIVE_GLARE_1.3.71.md) · [1.3.70 개발자 검증과 ZIP 내보내기](docs/FIELD_VALIDATION_1.3.70.md) · [1.3.69 GPS 복구와 도착 판정 비교](docs/GPS_RECOVERY_1.3.69.md) · [1.3.68 GPS 안내와 경고 화면 전후 비교](docs/GPS_LAYOUT_1.3.68.md) · [1.3.66 갈림길 화살표와 재탐색 전후 비교](docs/JUNCTION_GUIDANCE_1.3.66.md) · [1.3.65 갈림길·음성 안내와 재탐색 비교](docs/JUNCTION_GUIDANCE_1.3.65.md) · [1.3.63 도로와 램프](#1363-도로와-램프) · [1.3.62 주행 지도와 알림](#1362-주행-지도와-알림) · [1.3.61 주소창과 자동 주행](#1361-주소창과-자동-주행) · [1.3.60 지도 조회와 출발 감지](#1360-지도-조회와-출발-감지) · [1.3.59 교차로와 연속 회전](#1359-교차로와-연속-회전) · [1.3.58 회전 앞쪽 시야](#1358-회전-앞쪽-시야) · [1.3.57 주행 화면·경유지·음성](#1357-주행-화면경유지음성) · [1.3.56 개인 ETA와 주행 중 제안](docs/PERSONAL_GUIDANCE_1.3.56.md) · [1.3.55 골목 우회 검증](docs/ROUTE_DETOURS_1.3.55.md) · [1.3.54 그늘 경계 검증](#1354-그늘-경계-검증) · [1.3.53 경유지와 전체 여정](#1353-경유지와-전체-여정) · [1.3.52 검색 속도와 2D·3D 주행 화면 비교](#1352-검색과-주행-화면)
-
-## 앱 화면
 
 ### 1.3.73 길안내와 경로 비교
 
@@ -187,38 +249,6 @@ Boylston Street에서 좌회전하고 95m 뒤 Lee Street에서 우회전하는 �
 
 1.3.51의 모바일 크기 브라우저 화면입니다. 왼쪽은 공개 검색 결과이고 오른쪽은 같은 장소를 한 번 찾은 후 `Brighma`로 다시 입력한 예입니다.
 
-## 설치와 업데이트
-
-1.3.50부터 [기본 설정 화면](docs/screenshots/09-settings-basic.png) 맨 위의 **업데이트**를 누르면 [설치 버전과 업데이트 확인 버튼](docs/screenshots/08-settings-update.png)이 보입니다. **전체 → 도구 → 주행 진단**에서는 제한속도·표지 데이터를 불러오지 못한 시각을 볼 수 있습니다.
-
-1. Android 휴대폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.85/SolarLessNavi-1.3.85.apk)를 내려받아 엽니다. 첫 설치 때 Android가 요청하면 해당 브라우저나 파일 앱에 설치 권한을 허용하고, 설치 후에는 이 권한을 다시 꺼도 됩니다.
-2. 앱을 열고 위치 권한을 허용합니다. 목적지를 검색하거나 주소창 위 가운데 막대를 눌러 지도를 둘러보세요. 목적지 없이 바로 출발하려면 **자유 주행**을 누릅니다.
-3. **설정 → 업데이트 → 업데이트 확인**에서 새 버전을 확인합니다. 1.3.50부터는 주차 후 GPS로 10초간 정차가 확인되면 안내를 켠 채 내려받을 수 있습니다. 설치할 때는 먼저 여정을 저장하고 안내를 종료할지 선택합니다. 이전 버전에서 버튼이 잠기면 자유 주행까지 종료하거나 위 APK를 기존 앱 위에 설치하세요.
-
-같은 인증서로 서명한 정식 버전은 기존 앱 위에 설치할 수 있습니다. 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 삭제하면 저장 정보가 사라질 수 있으므로 먼저 [서명과 업데이트 안내](docs/APP_UPDATES.md)를 확인하세요.
-
-[APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.85/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.85/update.json) · [전체 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases)
-
-## 경로를 고르는 방법
-
-| 우선순위 | 비교하는 항목 |
-| --- | --- |
-| 최단시간 | 도로별 예상시간과 이용 가능한 공개 교통 정보 |
-| 운전하기 편한 경로 | 회전, 연속 회전, 유턴과 복잡한 분기 |
-| 역광 회피 | 진행 방향과 태양의 각도, 강한 눈부심의 총시간과 가장 긴 연속 구간 |
-| 그늘 우선 | 예상 직사광선 노출시간과 누적 직접 일사 에너지 |
-
-허용할 우회 시간을 먼저 정하세요. 기준을 충족하는 다른 길이 없으면 여러 선택지에 같은 경로가 표시될 수 있습니다. **경로 비교 → 출발 시각 비교**에서는 더 늦게 출발하면 강한 눈부심이 줄어드는지도 확인할 수 있습니다. 출발 전에는 연속 눈부심을 줄일 가능성이 있는 후보를 설정한 우회 한도보다 최대 2분 더 넓게 검토할 수 있습니다.
-
-### 주행 중 달라지는 것
-
-- **교차로와 지도**　도로번호와 이름을 구분하고, 연속 회전이 가까우면 다음 회전까지 표시합니다. 일반 지도와 위성사진에서 2D와 3D 조감도를 전환할 수 있습니다. 1.3.49에서는 주행 방향을 처음 인식한 뒤 2D로 복귀할 때 배경 지도가 밀리는 문제를 고쳤습니다.
-- **대안 제안**　기존 경로와 갈라지는 구간에 하늘색 실선이 나타납니다. **변경**을 누르거나 마이크를 누르고 “변경해 줘”라고 말하면 경로를 바꿉니다. **유지**를 누르거나 “그대로 가”라고 말하거나 25초가 지나면 기존 안내가 이어집니다. 지도 출처는 더보기의 범례에서 확인할 수 있습니다.
-- **탐색 제한**　일반 비교 간격은 5분이며, 남은 거리가 30km 이상이면 정기 비교 간격을 8분으로 늘립니다. 지연이나 서행, 일사량 변화가 있으면 앞당깁니다. 최근 1시간에 최대 12회, 배터리가 부족하거나 발열이 있으면 최대 5회까지 비교합니다. 절전·데이터 절약·PiP 상태에서는 제안을 보류합니다. 통제 우회와 경로 이탈 재탐색은 따로 동작합니다.
-- **도착 후**　안내가 끝나면 자유 주행이 이어집니다. 안전하게 정차한 뒤 주차 위치를 저장하거나 다음 경유지로 출발할 수 있습니다. 자유 주행을 종료하면 휴대폰의 화면 꺼짐 설정이 다시 적용됩니다.
-
-> 눈부심과 그늘은 모델 추정치입니다. 공개 교통 정보는 지역과 시점에 따라 제한됩니다. 주행 중 빠른 대안 비교에서는 두 경로에 같은 시각과 기상 조건을 적용하며 건물·지형 차폐를 새로 계산하지 않습니다. 운전 중에는 도로 상황과 현장 표지를 우선하세요.
-
 ## 1.3.54 그늘 경계 검증
 
 해가 낮을 때 그늘이 바뀌는 곳을 최대 2.5m 간격으로 계산합니다. 도로 좌우의 판정이 다르면 그늘로 확정하지 않습니다. 지하 구조물이 가까워도 주행 경로에 터널 표시가 있어야 터널 그늘로 처리합니다. 미국 브루클라인 Beacon Street 일대는 2021년 공개 LiDAR 자료로 도로 경사와 수목·건물의 영향도 검토합니다.
@@ -343,7 +373,7 @@ Boston의 같은 교차로에서 모의 GPS를 사용한 412 × 884 모바일 �
 
 세로 5종과 가로 1종에서 방향 정보 없이 출발한 뒤 3D에서 주행 방향을 인식시키고, 정차 상태로 2D에 복귀했습니다. 각 크기에서 한 번씩 측정한 새 버전의 가로·세로 중심 오차는 모두 1 CSS px 이내였습니다. 이 값은 화면 정렬 오차입니다. 실제 GPS 정확도, 배터리 소모, 경로 단축 및 눈부심 감소 효과는 실기기와 도로에서 별도로 검증해야 합니다.
 
-[경로 비교 모델](#과학-모델과-수식) · [장면 데이터](#사전계산-장면-데이터) · [개인정보](#외부-서비스와-개인정보) · [개발 환경](#개발과-검증) · [AGPL-3.0](LICENSE)
+</details>
 
 ## 계산 흐름
 
@@ -392,7 +422,7 @@ $$I_{dir,i}=DNI_i\max(0,\cos z_i)$$
 
 ### 3-1. 기상예보 직접일사 보정
 
-백그라운드 보정에서는 경로를 약 10 km 또는 15분 통과 간격으로 표본화하고 Open-Meteo의 15분별 `direct_normal_irradiance`, `direct_radiation`, `diffuse_radiation`, `shortwave_radiation`과 시간별 운량을 조회합니다. 겹치는 경로의 위치 셀은 한 번만 조회하고, 각 구간의 예상 통과시각에 선형 보간합니다. 예보가 완전히 확보된 비교 후보에만 같은 기상 등급을 적용합니다.
+백그라운드 보정에서는 경로를 약 10 km 또는 15분 통과 간격으로 표본화하고 Open-Meteo의 15분별 `direct_normal_irradiance`, `direct_radiation`, `diffuse_radiation`, `shortwave_radiation`과 시간별 운량과 비 예보을 조회합니다. 겹치는 경로의 위치 셀은 한 번만 조회하고, 각 구간의 예상 통과시각에 선형 보간합니다. 예보가 완전히 확보된 비교 후보에만 같은 기상 등급을 적용합니다.
 
 예보 범위 밖의 날짜, 응답 누락, 시간초과 또는 네트워크 장애에서는 모든 후보가 Bird 맑은하늘 기준으로 함께 돌아갑니다. 일부 구간만 예보값을 쓰고 나머지를 맑은하늘 값으로 채워 한 점수에 섞지 않습니다. 성공 예보는 25분, 실패 결과는 약 90초만 메모리에 보관하며 취소된 요청은 캐시에 남기지 않습니다.
 
@@ -518,7 +548,7 @@ CSV, JSON과 SVG 그래프도 보고서와 함께 저장됩니다. 재현 명령
 | 장면 fallback | OSM Overpass, OpenTopoData |
 | 지도 데이터 | © OpenStreetMap contributors |
 | 사전계산 장면 | GitHub Releases |
-| 기상예보·직접일사 | Open-Meteo |
+| 기상예보·직접일사·강수량 | Open-Meteo |
 | 지도·지형·위성사진 | OpenFreeMap, OpenMapTiles, OpenStreetMap, Mapterhorn, Esri World Imagery |
 | 지원 지역의 공개 교통 정보 | 뉴욕시 공개 속도 자료, 매사추세츠주 MassDOT 공사·통제 자료 |
 
@@ -539,6 +569,8 @@ npm run test:browser
 npm run simulate:us
 npx @capacitor/cli sync android
 ```
+
+지도 파일을 읽는 두 테스트까지 실행하려면 [CI의 지형 자료 준비 절차](.github/actions/test-with-terrain/action.yml)에 따라 공개 파일을 검증하고 `SOLARLESS_MA_ROADS`와 `US_FINE_ASSETS`를 지정한 뒤 `npm test`를 실행합니다.
 
 브라우저 회귀 테스트는 root와 `www`에서 로컬 MapLibre Worker 렌더링, 지도 fallback,
 자유주행·북쪽 정렬·화면 복귀, 연속 목적지 변경을 검사합니다. GPS와 외부 서비스는 모의 데이터로
@@ -584,7 +616,26 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.85](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.85/SolarLessNavi-1.3.85.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.85)
+**[Download the signed Android APK · 1.3.97](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.97/SolarLessNavi-1.3.97.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.97) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.97/SHA256SUMS.txt)
+
+SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
+
+Open the APK on Android and approve installation. To update an existing signed release, use the startup prompt or **Settings → Updates → Check for updates** while parked. After the download, tap **Install update** and confirm in Android. If Android asks for permission, return to the app and tap **Install update** again.
+
+Use the microphone at the right of the search field or type a place or address. Under **Settings → Route → Avoid glare**, adjust **Glare avoidance** from 0 to 100. The default is 75. Higher settings give more weight to reducing glare within the detour limit. The app can flag possible reflections using rain forecasts and mapped glass walls. It also checks for sudden sunlight after shade and nearby US crash records involving limited visibility in daylight.
+
+The [90 fixed comparisons](docs/SOLAR_1.3.96.md) produced the same default choices as 1.3.95. Across [192 additional Washington, DC network tests](docs/DC_ROUTES_1.3.97.md), total modeled strong glare fell by 1.16% and travel time rose by 0.32%. Performance on the road still needs testing.
+
+Type a business and city in either search field. Check the address when a suggestion is marked **Similar spelling**. House numbers and postal codes stay unchanged.
+
+Tap the centered handle or pull down the search sheet to browse the map. With location permission and the app open, detected driving starts free drive when no destination is set. After you confirm a route, driving near its origin starts a five-second countdown. Tap **Cancel** to stay in preview or **Start now** to begin guidance. After arrival, free drive keeps the display awake until you end it.
+
+Tap **Switch** or press the microphone and say “switch route” to accept an offer. **Keep**, “stay on this route” or 25 seconds without a response leaves guidance unchanged. The app limits regular checks to 12 per rolling hour, or five when battery or thermal headroom is low. It pauses proposals near turns, during weak GPS reception and in power-saving, data-saving or picture-in-picture mode. Map credits are accessible from the route legend.
+
+The [gallery](#앱-화면) uses the 1.3.97 release web bundle with simulated GPS and public places in the Boston area. The [update screens](#설치와-업데이트) come from the signed Android releases on an Android 16 emulator. Public traffic coverage varies. In-trip comparisons use the same time and weather assumptions for both routes and skip new building and terrain analysis.
+
+<details>
+<summary>Earlier releases and screen comparisons</summary>
 
 Version 1.3.85 compares the remaining drive again when progress slows or sunlight forecasts change. A light blue line marks the parts of a proposed route that differ from yours.
 
@@ -604,10 +655,6 @@ Version 1.3.80 shows roundabout circulation and available exit numbers. The map 
 
 Version 1.3.71 adds [one-tap glare markers and a private GPS trace](docs/LIVE_GLARE_1.3.71.md) to optional field validation. In **Settings → Updates → App & Developer Info**, tap the version number seven times. After opting in, use a destination for paired predictions. During the drive, a passenger can tap **Glare**. A tap with no reliable fix retains the time only. Once parked, review the marked points, adjust ratings and export a ZIP. Precise coordinates are excluded by default. Time and motion data remain. The optional rear camera stores brightness measurements only.
 
-SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
-
-Type a business and city in either search field. Check the address when a suggestion is marked **Similar spelling**. House numbers and postal codes stay unchanged.
-
 Version 1.3.59 shows verified branches and successive turns in the spare space beside the road name. The diagram grows from 65 × 37 to 96 × 80 CSS pixels in the paired replay, with the same banner height. [Day and night examples](#1359-교차로와-연속-회전).
 
 Version 1.3.58 positions the vehicle lower in portrait guidance. On the same simulated turn at 412 × 915, the map ahead covered 85.0% of the clear map in 2D and 84.7% in 3D. [Screen comparison and turn overview behavior](#1358-회전-앞쪽-시야).
@@ -624,11 +671,7 @@ In 1.3.53, select a destination and tap **＋ Stop** to add up to eight stops. S
 
 In 1.3.52, heading-up mode shows more of the road ahead in 2D and 3D. Under **Settings → All → Offline and storage**, save a search area or reuse place names from the loaded map without an extra download. Verify the destination address when only the name is available. You can also clear or disable the seven-day cache of up to 40 submitted search results.
 
-Open the APK on Android and approve installation. New versions appear at startup or under **Settings → Updates**. From 1.3.50, once parked and stationary for 10 seconds with a GPS fix, you can download while guidance continues. Confirm separately to end guidance and install. On older builds, end free drive first or install the signed APK over your existing app. Tap the centered handle or pull down the search sheet to browse the map. With location permission and the app open, detected driving starts free drive when no destination is set. After you confirm a route, driving near its origin starts a five-second countdown. Tap **Cancel** to stay in preview or **Start now** to begin guidance. After arrival, free drive keeps the display awake until you end it.
-
-Tap **Switch** or press the microphone and say “switch route” to accept an offer. **Keep**, “stay on this route” or 25 seconds without a response leaves guidance unchanged. The app limits regular checks to 12 per rolling hour, or five when battery or thermal headroom is low. It pauses proposals near turns, during weak GPS reception and in power-saving, data-saving or picture-in-picture mode. Map credits are accessible from the route legend.
-
-The [screenshots](#앱-화면) use the release web bundle, simulated GPS and public places in the Boston area. The night example uses a simulated delay. Public traffic coverage varies. In-trip comparisons use the same time and weather assumptions for both routes and skip new building and terrain analysis.
+</details>
 
 <details>
 <summary><strong>English technical notes, limitations and build instructions</strong></summary>
@@ -637,7 +680,7 @@ The [screenshots](#앱-화면) use the release web bundle, simulated GPS and pub
 
 1. **Time mapping:** OSRM step durations are scaled to the route duration to estimate each segment pass time.
 2. **Solar position:** NREL SPA computes zenith and azimuth ([Reda & Andreas](https://doi.org/10.2172/15003974)).
-3. **Clear-sky irradiance and weather:** the Bird model provides the immediate clear-sky baseline ([Bird & Hulstrom](https://doi.org/10.2172/6510849)). Background refinement samples the route at approximately 10 km or 15-minute intervals and obtains 15-minute DNI/direct/diffuse/shortwave radiation plus hourly cloud cover from the [Open-Meteo Forecast API](https://open-meteo.com/en/docs). Overlapping route cells share requests. Forecast values are interpolated to segment pass times. Forecasts are predictions rather than observations and may miss smoke, fog, rapid cloud changes and street-scale microclimate.
+3. **Clear-sky irradiance and weather:** the Bird model provides the immediate clear-sky baseline ([Bird & Hulstrom](https://doi.org/10.2172/6510849)). Background refinement samples the route at approximately 10 km or 15-minute intervals and obtains 15-minute DNI/direct/diffuse/shortwave radiation plus hourly cloud cover and rain from the [Open-Meteo Forecast API](https://open-meteo.com/en/docs). Overlapping route cells share requests. Forecast values are interpolated to segment pass times. Forecasts are predictions rather than observations and may miss smoke, fog, rapid cloud changes and street-scale microclimate.
 4. **Occlusion and uncertainty:** a sun ray is tested against 2.5D OSM buildings, tunnels and SRTM terrain profiles. A v3 scene confirms shade only when the obstruction remains under the lower height/elevation bound. `building:levels` uses 3.2 m/storey with a 3.0–4.5 m sensitivity envelope; missing heights use 6 m with a 3–12 m envelope. `min_height` and `building:min_level` preserve the open space below floating building parts. Terrain uses a ±10 m sensitivity test informed by NASADEM/SRTM 90% guidance; that confidence level is not established for the mixed-source Skadi elevations added in the Korea refresh. DEM elevation also supplies the pressure correction used by SPA/Bird when a nearby sample exists. A marginal result is marked uncertain and receives no shade credit. These envelopes are sensitivity bounds, not statistical confidence intervals. Missing buildings, unresolved multipolygon geometry, trees and finite horizontal resolution remain limitations ([NASADEM guide](https://lpdaac.usgs.gov/documents/592/NASADEM_User_Guide_V1.pdf), [Usui](https://doi.org/10.1177/23998083221116117), [GeoClimate](https://doi.org/10.5194/gmd-15-7505-2022)).
 5. **Direct-sun duration and energy integration:** a segment contributes to expected direct-sun duration when the sun is above the horizon, forecast or Bird DNI is at least 120 W/m², and scene data does not confirm occlusion. Missing or uncertain occlusion is conservatively counted as exposed:
 
