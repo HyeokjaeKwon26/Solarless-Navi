@@ -25,16 +25,16 @@
 ## 설치와 업데이트
 
 1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SolarLessNavi-1.3.100.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
-2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui99/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
+2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui100/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.98에서 본 시작 알림 | 다운로드 확인 | 보스턴 수목 설정 |
+| 1.3.99에서 본 시작 알림 | 다운로드 확인 | 보스턴 수목 설정 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui99/startup-android.png" width="225" alt="1.3.98에서 1.3.99로 업데이트 안내">](docs/screenshots/ui99/startup-android.png) | [<img src="docs/screenshots/ui99/download-android.png" width="225" alt="다운로드한 업데이트의 설치 버튼">](docs/screenshots/ui99/download-android.png) | [<img src="docs/screenshots/ui99/canopy-android.png" width="225" alt="보스턴시 수목 자료 직접 조회 선택과 전송 범위">](docs/screenshots/ui99/canopy-android.png) |
+| [<img src="docs/screenshots/ui100/startup-android.png" width="225" alt="1.3.99에서 1.3.100으로 업데이트 안내">](docs/screenshots/ui99/startup-android.png) | [<img src="docs/screenshots/ui100/download-android.png" width="225" alt="다운로드한 업데이트의 설치 버튼">](docs/screenshots/ui100/download-android.png) | [<img src="docs/screenshots/ui99/canopy-android.png" width="225" alt="보스턴시 수목 자료 직접 조회 선택과 전송 범위">](docs/screenshots/ui99/canopy-android.png) |
 
-Android 16 에뮬레이터에서 1.3.98의 시작 알림을 통해 서명된 1.3.99를 설치했습니다. **설정 → 알림 → 차량과 눈부심 개인화**에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
+Android 16 에뮬레이터에서 1.3.99의 시작 알림으로 GitHub에서 서명된 1.3.100을 내려받았습니다. 앱에서 서명과 파일을 검증한 뒤 Android 설치 화면에서 업데이트했고, 최초 설치 시각이 유지됐습니다. **설정 → 알림 → 차량과 눈부심 개인화**에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
 
-[이전 버전 설치 예시](docs/screenshots/ui99/installed-android.png) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.100) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[설치 후 1.3.100 버전 확인](docs/screenshots/ui100/installed-android.png) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.100) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
