@@ -64,7 +64,7 @@
         const waits=Array.from(days.values(),a=>a.reduce((s,v)=>s+v,0)/a.length).sort((a,b)=>a-b);
         const ceiling=Math.min(100,Math.max(30,waits.at(-2)+15));
         const mean=waits.reduce((s,v)=>s+Math.min(v,ceiling),0)/days.size;
-        return {mean,n:days.size,recurrent:waits.filter(v=>v>=40).length>=days.size/2};
+        return {mean,n:days.size,spread:Math.min(45,waits[Math.floor(.8*(waits.length-1))]-waits[Math.floor(.2*(waits.length-1))]),recurrent:waits.filter(v=>v>=40).length>=days.size/2};
     }
     function road(step,hits){
         const tag=step.highway||step.tags?.highway||step.class;
@@ -146,7 +146,7 @@
         if(!Number.isFinite(+date))return 0;
         const demandRows=describe(root.RoadDemand,line,steps,date);
         const hours=describe(root.TypicalTraffic,line,steps,date);
-        let length=0,elapsed=0,index=0,previous=-Infinity,variance=0;
+        let length=0,elapsed=0,index=0,previous=-Infinity,variance=0,tail=0;
         for(let j=0;j<steps.length;j++){
             const step=steps[j],meters=Number(step.distance),seconds=Number(step.duration);
             if(!(meters>0&&seconds>0))continue;
@@ -195,7 +195,10 @@
                         const bottleneck=constrained(step,steps[j+1],c);
                         if(!ex&&!bottleneck)continue;
                         const load=clip((ex?.load??.36)+(bottleneck?.16:0),0,1);
-                        const miss=(activity*load)**2*.30;
+                        const weekday=new Date(+date+elapsed*1000).getDay()%6!==0;
+                        const pressure=weekday&&signals.length>=2&&ex?.load>.45&&speed>22?
+                            activity*Math.min(1,signals.length*250/meters):0;
+                        const miss=(activity*load)**2*(.30+.08*pressure);
                         const cycle=clip(78+activity*14+(c.seconds>=20?16:0),78,108);
                         const increment=weight*spacing*clip(cycle*miss-Math.max(0,c.seconds-16)*.5,0,Math.min(24,c.seconds*.85));
                         if(increment>0){
@@ -221,7 +224,11 @@
                 out.controlSec+=cycleDelta;out.queueSec+=cycleDelta;
             }
             // Scenario spread only; do not call this a measured percentile.
-            variance+=signals.length*(12+activity*12)**2;
+            for(const {c,spacing} of signals){
+                const learnedSpread=Number.isFinite(c.waitSpread)?c.waitSpread:0;
+                variance+=Math.max(12+activity*12,learnedSpread*.7)**2;
+                if(!typical&&activity>.25)tail+=spacing*activity*(learnedSpread?learnedSpread*.25:constrained(step,steps[j+1],c)?9:4);
+            }
             elapsed+=seconds+change;
         }
         if(length>0){
@@ -229,6 +236,7 @@
             out.volumeCoverage/=length;
             const margin=Math.sqrt(variance)+out.priorSec*.5+elapsed*(.12-.06*out.typicalCoverage);
             out.uncertaintySec=Math.round(Math.min(elapsed*.3,margin));
+            if(tail>0)out.queueTailSec=Math.round(Math.min(elapsed*.1,tail));
         }
         return out.priorSec+out.typicalSec;
     }
@@ -271,7 +279,10 @@
             const activity=demand(new Date(+date+(elapsed+seconds/2)*1000));
             const density=clip((last-first)*1000/(meters+600)/3,0,1);
             const urban=(!motorway&&speed<80)?density:0;
-            const cap=group==='local'?30-urban*(3+activity*3):
+            // Through residential streets price the approach to repeated stops;
+            // a motorway or a solitary stop does not inherit an urban slowdown.
+            const stopDensity=group==='local'&&!motorway?clip((hits.filter(h=>h.kind==='all'||h.kind==='stop').length-1)*250/Math.max(meters,1),0,1):0;
+            const cap=group==='local'?30-urban*(3+activity*3)-stopDensity*(2+3*activity):
                 urban?49-urban*(9+activity*8):0;
             const roadSec=cap&&speed<80&&!motorway?clip(meters*3.6/cap-seconds,0,
                 seconds*((group==='local'?.16:.08)+urban*(.14+.12*activity))):0;
@@ -308,6 +319,7 @@
                     estimate+=(Math.max(0,prior.mean-2)-estimate)*blend;
                     increment*=1-blend;
                     h.samples=prior.n;out.learnedStops++;
+                    if(h.kind==='signal')h.waitSpread=prior.spread;
                 }
                 if(h.kind==='bump'){
                     out.humps++;

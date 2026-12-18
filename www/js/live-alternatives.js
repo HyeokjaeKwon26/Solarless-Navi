@@ -12,14 +12,16 @@
             s.meters>=1000&&s.turn>buffer&&Number.isFinite(s.progress);
     }
     const horizons = new WeakMap();
-    function glareAhead(route, progress, now) {
+    const shadeHorizons=new WeakMap();
+    function glareAhead(route, progress, now, mode='glareFree') {
         const refreshed=route?.remainingForecast;
         const useRefresh=refreshed && now>=refreshed.at && now-refreshed.at<=600000 && progress>=refreshed.progressMeters;
         const analysis=useRefresh ? refreshed.analyzed : route?.analyzed;
         const segments=analysis?.segments;
         if(!Number.isFinite(progress)||!Number.isFinite(analysis?.startTimestamp)||!segments?.length)return false;
         const offset=progress-(useRefresh?refreshed.progressMeters:0);
-        let runs=horizons.get(segments);
+        const cache=mode==='shade'?shadeHorizons:horizons;
+        let runs=cache.get(segments);
         if (!runs) {
             runs=[];
             let meters=0, seconds=0, run=null;
@@ -28,13 +30,15 @@
                 if(!a||!b||!Number.isFinite(dt)||dt<0) {runs=[];break;}
                 const length=111195*Math.hypot(b[0]-a[0],(b[1]-a[1])*Math.cos((a[0]+b[0])*Math.PI/360));
                 if(!Number.isFinite(length)){runs=[];break;}
-                if(dt>0 && s.glareRisk>.45 && !s.confirmedShade) {
+                const exposed=mode==='shade'?s.sunAltitude>0&&s.irradiance?.dni>=250&&
+                    s.occlusionRatio===0&&!(s.shadeTrial?.obstacle>0||s.shadeTrial?.cabin>.4):s.glareRisk>.45;
+                if(dt>0 && exposed && !s.confirmedShade) {
                     if(!run)run={at:seconds,meters};
                     if(seconds+dt-run.at>=45 && runs.at(-1)!==run)runs.push(run);
                 }else if(dt>0)run=null;
                 meters+=length;seconds+=dt;
             }
-            horizons.set(segments,runs);
+            cache.set(segments,runs);
         }
         let lo=0,hi=runs.length;
         while(lo<hi){const mid=(lo+hi)>>>1;if(runs[mid].meters<offset+250)lo=mid+1;else hi=mid;}
@@ -95,14 +99,17 @@
         const continuous=a.longestSeconds-b.longestSeconds;
         const shorterStretch=continuous>=60 && continuous>=.3*a.longestSeconds &&
             glare>=-15 && b.burden<a.burden;
-        const cooler=sun>=120&&energy>0&&after<=energy*.8;
+        const shadeMetric=s.mode==='shade'?globalThis.ShadeExposure?.comparable?.([base,r]):null;
+        const weighted=shadeMetric?shadeMetric(base)-shadeMetric(r):null;
+        const cooler=energy>0&&sun>=0&&((sun>=120&&after<=energy*.8&&!(weighted<0))||
+            (weighted>=90&&after<=energy&&continuous>=-10&&glare>=-10));
         // Personal time estimates must still save a minute at the conservative
         // ends of the observed ranges before a time-only offer is shown.
         const robustSaving=(times?.lowCurrent??current)-(times?.highAlternative??alternative);
         const queueGain=s.congested&&saved>=90&&saved>=current*.15&&robustSaving>=60;
         const faster=(queueGain||saved>=120&&saved>=current*.1)&&(!(times?.personal||s.delay>0)||robustSaving>=60);
         if(s.mode==='glareFree'&&(glare< -15||b.longestSeconds>a.longestSeconds+15))return reject('worse-glare');
-        if(s.mode==='shade'&&(sun< -30||after>energy*1.1))return reject('worse-sun');
+        if(s.mode==='shade'&&(sun< -30||weighted< -30||after>energy*1.1))return reject('worse-sun');
         let reason=faster?'time':null;
         if(s.mode==='glareFree'&&safer)reason='glare';
         else if(s.mode==='glareFree'&&shorterStretch)reason='continuous';
@@ -112,8 +119,8 @@
             if(w===0||(a.burden-b.burden+continuous)*w<=Math.max(0,-saved)*(100-w))reason=faster?'time':null;
         }
         if(!reason)return reject('insufficient-gain');
-        const benefit=reason==='continuous'?continuous:reason==='sun'?sun:glare;
-        return {route:r,reason,saved,glare,sun,continuous,personal:!!times?.personal,
+        const benefit=reason==='continuous'?continuous:reason==='sun'?(weighted??sun):glare;
+        return {route:r,reason,saved,glare,sun,weighted,continuous,personal:!!times?.personal,
             score:reason==='time'?saved:600+benefit+saved*.25};
     }
     function create(api){
@@ -168,7 +175,7 @@
             if(calls.length>=(s.reduced?5:12))return;
             const backlog=s.congested&&s.delay>=30;
             const solar=['glareFree','shade'].includes(s.mode);
-            const upcoming=s.mode==='glareFree'&&glareAhead(s.route,s.progress,now);
+            const upcoming=solar&&glareAhead(s.route,s.progress,now,s.mode);
             const trigger=s.incident?'incident':backlog?'queue':evidence.creeping?'slow-progress':
                 s.delay>=60?'delayed':solar&&evidence.skyChanged?'weather':upcoming?'sun-ahead':
                 s.mode==='glareFree'&&s.glare>.45?'glare':s.delay>=40?'pace':'periodic';

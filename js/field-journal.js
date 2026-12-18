@@ -276,6 +276,7 @@
         if(row?.at===at&&row.valid){
             row.screenRisk=E.n(assessment?.risk);
             row.warningRisk=E.n(assessment?.warningRisk);
+            row.screenUncertain=!!assessment?.uncertain;
             const m=assessment?.motion;
             if(m)row.motion={base:E.n(m.base),course:E.n(m.course),gap:E.n(m.gap,1),rotating:m.rotating,
                 raised:m.raised,reason:m.reason,preview:m.preview,cue:assessment.cue,arc:m.arc,holdMs:m.holdMs,

@@ -31,6 +31,9 @@ jobs:
       - name: Labelled drive regression gate
         run: npm run test:drive-regression
 
+      - name: Check restricted turns and detour budgets on 2400 offline routes
+        run: node tools/route-gate.cjs
+
       - name: Check JavaScript syntax
         shell: bash
         run: |

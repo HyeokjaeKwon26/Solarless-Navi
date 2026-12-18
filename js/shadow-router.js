@@ -519,7 +519,7 @@ window.ShadowRouter = (function () {
         };
     }
 
-    function analyzeRouteSegments(coordinates, dateObj, durationSec = 0, steps = null, scene = null, weatherProfile = null) {
+    function analyzeRouteSegments(coordinates, dateObj, durationSec = 0, steps = null, scene = null, weatherProfile = null, shift = 0) {
         if(scene&&window.SceneShadow?.withRouteTunnels)scene=window.SceneShadow.withRouteTunnels(scene,steps);
         const segments = [];
         let totalGlareWeighted = 0;
@@ -574,7 +574,7 @@ window.ShadowRouter = (function () {
             // 4D Spatio-Temporal: Use midpoint time of this segment
             const segMidTimeSec = (timeLookup[i] + timeLookup[i + 1]) / 2;
             const elapsedSec = Math.min(segMidTimeSec, durationSec || 0);
-            const segmentPassTime = new Date(startTimestamp + elapsedSec * 1000);
+            const segmentPassTime = new Date(startTimestamp + (elapsedSec + shift*Math.min(600,elapsedSec*.15)) * 1000);
 
             // Dynamic solar azimuth & altitude for this specific geographic point at that exact future arrival time
             const atmosphereOptions = segmentAtmosphereOptions(p1, p2, scene);
@@ -1398,6 +1398,11 @@ window.ShadowRouter = (function () {
         while (osrmRouteCache.size > OSRM_ROUTE_CACHE_MAX) osrmRouteCache.delete(osrmRouteCache.keys().next().value);
     }
 
+    let shadeBatch=0;
+    function constrained(){
+        const styles=window.document?.body?.classList;
+        return !!(styles?.contains('battery-saver-active')||styles?.contains('thermal-reduced'));
+    }
     const testedLight=new WeakMap();
     function sensitivity(route){
         const a=route?.analyzed;
@@ -1605,6 +1610,13 @@ window.ShadowRouter = (function () {
         const within=scored.filter(x=>allowed(x.route)&&x.tradeoff.detourRatio<=MAX_ALTERNATIVE_DETOUR_RATIO);
         const estimate=window.ShadeExposure?.comparable([fastest,...within.map(x=>x.route)]);
         const shade = scored.filter(({route,tradeoff:t})=>{
+            const pair=estimate&&allowed(route)&&window.ShadeExposure?.paired?.(fastest,route);
+            if(pair&&t.timingShade&&!t.timingShade.overcast){
+                // Require a positive margin on both sides to overturn a veto.
+                if(Math.min(...pair.savings)>=10&&estimate(fastest)-estimate(route)>=30)
+                    t.timingShade={...t.timingShade,...pair,recast:true};
+                else if(Math.min(...pair.savings)<=0)return false;
+            }
             const baseline=isMeaningfulShadeAlternative(t);
             if(!estimate||!allowed(route)||t.detourRatio>MAX_ALTERNATIVE_DETOUR_RATIO)return baseline;
             if(t.extraDurationSec>0&&(t.timingShade?.overcast||t.timingShade?.reversed))return false;
@@ -1751,7 +1763,7 @@ window.ShadowRouter = (function () {
         return results;
     }
 
-    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null,precomputed=null) {
+    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null,precomputed=null,shadeContext=null) {
         if (signal?.aborted) throw createAbortError();
         const baseDuration = Number(rawRoute.duration) || 0;
         let liveDuration = Math.round((rawRoute.traffic?.duration || baseDuration) * timeOfDayAdjustment);
@@ -1803,7 +1815,7 @@ window.ShadowRouter = (function () {
             (initial.routeSteps === routeSteps || (routeSteps && routeSteps.length === initial.routeSteps?.length &&
                 routeSteps.every((step, i) => step === initial.routeSteps[i])));
         const analyzed = reuse ? initial.analyzed :
-            await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, liveDuration, routeSteps, null, signal, {weatherProfile});
+            await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, liveDuration, routeSteps, null, signal, {weatherProfile,shadeContext});
         return {
             id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute,
             distanceMeters: Number(rawRoute.distance) || 0, durationSec: liveDuration,
@@ -1922,7 +1934,7 @@ window.ShadowRouter = (function () {
         let costCache=new WeakMap(),costRevision=revision();
         const canWarmHistory=()=>window.TypicalTraffic&&options.viaRequestBudget!==0&&
             !Number.isFinite(options.startHeading)&&!options.comparisonRoute&&!options.signal?.aborted&&
-            !window.document?.body?.classList.contains('battery-saver-active');
+            !constrained();
         const warmHistory=line=>canWarmHistory()
             ? Promise.resolve().then(()=>window.TypicalTraffic.warm(line,dateObj)).catch(()=>{}) : null;
         function projectedTime(raw){
@@ -1984,7 +1996,7 @@ window.ShadowRouter = (function () {
             let all=candidates.slice();
             if(difficult&&!base.some(r=>r.offline)&&!options.signal?.aborted&&
                (typeof navigator==='undefined'||navigator.onLine!==false)&&
-               (!best||!window.document?.body?.classList.contains('battery-saver-active'))){
+               (!best||!constrained())){
                 const probe=ctx.probe(best||base[0],Date.now());
                 if(probe){
                     const coords=[probe.start,probe.hint,[end.lng,end.lat]].map(p=>p.map(n=>n.toFixed(6)).join(',')).join(';');
@@ -2019,6 +2031,7 @@ window.ShadowRouter = (function () {
             if(!kept.some(permitted))throw Object.assign(new Error('Wait for a forward route'),{movingHold:true});
             return kept;
         }
+        let searchTiles;
         let rawCandidates = Array.isArray(options.candidates) && options.candidates.length
             ? options.candidates.filter(route => route && route.geometry && Array.isArray(route.geometry.coordinates))
             : (options.reuseOsrmCache === true ? getCachedOsrmRoutes(routeCacheKey) : null);
@@ -2074,7 +2087,7 @@ window.ShadowRouter = (function () {
             const solarProbe=!!(options.comparisonRoute&&options.solarProbe&&!options.queueProbe);
             const liveProbe=!!(options.comparisonRoute&&(solarProbe||options.queueProbe));
             const canExplore = fastestRaw && !fastestRaw.offline && (!options.comparisonRoute||liveProbe) &&
-                options.viaRequestBudget !== 0 && !window.document?.body?.classList.contains('battery-saver-active');
+                options.viaRequestBudget !== 0 && !constrained();
             // Background refreshes have no preview callback. Reuse the analysis
             // in the ordinary candidate pass instead of sampling a second time.
             if (!segments && canExplore && (!liveProbe||solarProbe) && ['glareFree','shade'].includes(options.preferredRouteRole) && window.SolarExploration?.junctions) {
@@ -2084,6 +2097,10 @@ window.ShadowRouter = (function () {
             }
             const mode=options.preferredRouteRole;
             const solarMode=['shade','glareFree'].includes(mode);
+            if(canExplore&&!liveProbe&&mode==='shade'&&segments?.some(s=>s.sunAltitude>0&&s.irradiance?.dni>=120)&&window.RoadPack){
+                const streets=rawCandidates.filter(tollAllowed).slice(0,4).map(r=>r.geometry?.coordinates).filter(Boolean);
+                if(streets.length)searchTiles=window.ShadeExposure?.preload?.(streets,options.sceneSignal||options.signal,[segments]);
+            }
             const hotspots=canExplore&&solarMode&&(!liveProbe||solarProbe) ? window.SunPaths?.windows(segments,mode)||[] : [];
             const interval = hotspots[0] || (mode==='glareFree' ? glareInterval(segments) : null);
             const exploreJunctions = canExplore && interval;
@@ -2105,6 +2122,7 @@ window.ShadowRouter = (function () {
                     if(!graph?.snap||options.signal?.aborted)continue;
                     const shadow=window.SunPaths.obstacles(graph,dateObj);
                     const vehicle=mode==='shade'?window.DriverProfile?.get?.():null;
+                    const canopy=window.ShadeExposure?.corridor?.(searchTiles,vehicle,dateObj);
                     const score=(e,t,p)=>{
                         const key=Math.floor(t/60);
                         if(!memo.has(key)){
@@ -2115,12 +2133,14 @@ window.ShadowRouter = (function () {
                         }
                         const {sun,light}=memo.get(key);
                         if(sun.altitude<=0||light.dni<80)return {};
-                        const shade=shadow(p,sun);
+                        const shade=Math.max(shadow(p,sun),canopy?.(p,e.heading,sun)||0);
                         const cabin=vehicle?.on?window.ShadeExposure?.cabin(vehicle,e.heading,sun)?.blocked||0:0;
                         return {glare:calculateSegmentGlare(e.heading,sun,light,shade),direct:Math.min(1,light.dni/600)*(1-shade)*(1-cabin)};
                     };
-                    paths.push(...window.SunPaths.probes(graph,fastestRaw,score,{heading:startHeading,tollFree:isTollFreeOnly,
-                        interval:target,mode,weight:window.GlareContext?.weight,extra:options.detourLimit?.(projectedTime(fastestRaw))}));
+                    const searchOptions={heading:startHeading,tollFree:isTollFreeOnly,
+                        interval:target,mode,weight:window.GlareContext?.weight,extra:options.detourLimit?.(projectedTime(fastestRaw))};
+                    const local=target?window.SunPaths.probes(graph,fastestRaw,score,{...searchOptions,compact:true}):[];
+                    paths.push(...(local.length?local:window.SunPaths.probes(graph,fastestRaw,score,searchOptions)));
                 }
             }
             const connected = !canExplore || liveProbe || !window.SolarExploration || !['shade','glareFree'].includes(options.preferredRouteRole) ? [] : window.SolarExploration.select(window.RoadPack?.graph,fastestRaw,(a,b,fraction)=>{
@@ -2246,7 +2266,20 @@ window.ShadowRouter = (function () {
                     dateObj,{signal:options.signal,timeoutMs:4000});
                 if(forecast?.available&&forecast.coverage>=.999)weather=forecast;
             }catch(error){if(options.signal?.aborted)throw error;}
-            const analyze=profile=>Promise.all(raws.map((r,i)=>analyzeRawRoute(r,i-1,dateObj,timeOfDayAdjustment,options.signal,null,profile)));
+            // Freeze the same resident scene for the remaining route and all
+            // offers. Let the solar worker do the ray casts, without new I/O.
+            let liveContext=null;
+            if(options.preferredRouteRole==='shade'&&!constrained()&&window.ShadeIndex&&window.ShadeExposure?.tileKeys&&
+                window.GradeTiles?.cached&&raws.every(r=>r.geometry.coordinates.length<=1201)){
+                const tiles={};
+                for(const id of window.ShadeExposure.tileKeys(raws.map(r=>r.geometry.coordinates),window.ShadeIndex)){
+                    const bytes=window.GradeTiles.cached(window.ShadeIndex,id);
+                    if(bytes)tiles[id]=bytes;
+                }
+                if(Object.keys(tiles).length)liveContext={tiles,profile:window.DriverProfile?.get?.(),batch:++shadeBatch};
+            }
+            const analyze=profile=>Promise.all(raws.map((r,i)=>analyzeRawRoute(r,i-1,dateObj,timeOfDayAdjustment,
+                options.signal,null,profile,null,liveContext)));
             let batch=await analyze(weather);
             if(weather&&batch.some(r=>r.weatherMode!==batch[0].weatherMode))batch=await analyze(null);
             const baseline=batch.shift();
@@ -2272,7 +2305,7 @@ window.ShadowRouter = (function () {
             if(near&&!selection.precisionCandidates.includes(near.route))selection.precisionCandidates.push(near.route);
         }
         const adaptive=window.RoadLight && options.adaptiveLight!==false &&
-            !window.document?.body?.classList.contains('battery-saver-active') &&
+            !constrained() &&
             selection.precisionCandidates.every(r=>r.distanceMeters<=16000&&r.raw.geometry.coordinates.length<=4000);
         const roadTiles={};
         const terrainLines=adaptive&&!options.precomputedManifestUrl
@@ -2280,10 +2313,12 @@ window.ShadowRouter = (function () {
                 .map(r=>r.raw.geometry.coordinates) : [];
         const terrainSignal=options.sceneSignal||options.signal;
         const shadeProfile=window.DriverProfile?.get?.();
-        const shadeLines=window.document?.body?.classList.contains('battery-saver-active')?[]:
+        const shadeLines=constrained()?[]:
             selection.precisionCandidates.filter(r=>r.analyzed.segments.some(s=>s.sunAltitude>0))
                 .map(r=>r.raw.geometry.coordinates);
-        const shadeTiles=shadeLines.length?window.ShadeExposure?.preload(shadeLines,terrainSignal):null;
+        const shadeTiles=shadeLines.length?(searchTiles||window.ShadeExposure?.preload(shadeLines,terrainSignal,
+            selection.precisionCandidates.map(r=>r.analyzed.segments))):null;
+        const review=new Map();
         let shadeContext;
         const terrainTrial=options.terrainTrial===true;
         const compareTerrain=terrainTrial||window.FieldJournal?.status?.().enabled===true;
@@ -2401,7 +2436,7 @@ window.ShadowRouter = (function () {
                 // Freeze one snapshot for all candidates, without waiting on extra tiles.
                 if(shadeContext===undefined){
                     const tiles=shadeTiles&&Object.keys(shadeTiles).length?{...shadeTiles}:null;
-                    shadeContext=tiles||shadeProfile?.on?{tiles,profile:shadeProfile,
+                    shadeContext=tiles||shadeProfile?.on?{tiles,batch:++shadeBatch,profile:shadeProfile,
                         cityTrees:tiles?shadeTiles.city?.snapshot():undefined}:null;
                 }
                 if(adaptive&&sharedTerrain===undefined){
@@ -2446,6 +2481,14 @@ window.ShadowRouter = (function () {
                         precisionCoordinates, dateObj, route.durationSec, route.routeSteps,
                         scene, sceneSignal, { weatherProfile, lightInput, shadeContext }
                     );
+                    // Retain inputs only for a short, well-covered, user-requested comparison.
+                    // Repricing reuses the frozen scene and does not refetch any data.
+                    if(!constrained()&&options.preferredRouteRole==='shade'&&!options.comparisonRoute&&sampledAnalysis.shadeEstimate?.coverage>=.70&&
+                        precisionCoordinates.length<=2200&&route.distanceMeters<=16000&&review.size<5){
+                        const snapshot=scene;
+                        review.set(route,shift=>analyzeRouteSegmentsAsync(precisionCoordinates,dateObj,route.durationSec,
+                            route.routeSteps,snapshot,sceneSignal,{weatherProfile,lightInput,shadeContext,shift}));
+                    }
                     refinedAnalyzed = mapPrecisionAnalysisToOriginalGeometry(
                         sampledAnalysis, route.analyzed, rawCoordinates, precisionSampling
                     );
@@ -2650,7 +2693,7 @@ window.ShadowRouter = (function () {
             (baselineAnalysis && glareMetrics(baselineAnalysis).strongSeconds);
         if (solarMode && selection.precisionCandidates.length < 5 && baselineResult?.ready &&
             ['scene', 'hybrid-scene'].includes(baselineAnalysis.analysisMode) && daylightExposure >= 30 &&
-            !window.document?.body?.classList.contains('battery-saver-active')) {
+            !constrained()) {
             const raw = solarReserve(allowedCandidates, filteredCandidates, selection.fastest.raw, maxExtraSeconds);
             if (raw) {
                 try {
@@ -2668,6 +2711,36 @@ window.ShadowRouter = (function () {
                 }
             }
         }
+        // A cheap timing check can discard a tree, but cannot establish that a
+        // detour actually loses its benefit. Recast only promising matched pairs.
+        if(review.has(selection.fastest)&&review.size>=2&&window.ShadeExposure?.paired){
+            const eligible=comparisonResults.filter(x=>x.ready&&x.refinedAnalyzed?.weatherMode===baselineAnalysis?.weatherMode&&
+                x.refinedAnalyzed.analysisMode===baselineAnalysis?.analysisMode&&review.has(x.route));
+            const base=eligible.find(x=>x.route===selection.fastest);
+            const score=x=>x.refinedAnalyzed.shadeEstimate?.weighted;
+            const contenders=!base?[]:eligible.filter(x=>x!==base&&score(base)-score(x)>=MIN_SUNLIT_TIME_REDUCTION_SEC&&
+                x.refinedAnalyzed.sunlitTimeSeconds<=base.refinedAnalyzed.sunlitTimeSeconds&&
+                routeDurationForSelection(x.route)<=routeDurationForSelection(base.route)+maxExtraSeconds+.001)
+                .sort((a,b)=>score(a)-score(b)).slice(0,2);
+            if(contenders.length)for(const item of [base,...contenders]){
+                const shifts=[];
+                for(const sign of [-1,1]){
+                    if(options.signal?.aborted||options.sceneSignal?.aborted)throw createAbortError();
+                    if(constrained())break;
+                    try{
+                        const check=await review.get(item.route)(sign);
+                        if(check.weatherMode!==item.refinedAnalyzed.weatherMode||!check.shadeEstimate)break;
+                        const {weighted,coverage}=check.shadeEstimate;
+                        shifts.push({weighted,coverage});
+                    }catch(err){
+                        if(options.signal?.aborted||options.sceneSignal?.aborted)throw err;
+                        break;
+                    }
+                }
+                if(shifts.length===2)item.refinedAnalyzed.shadeEstimate.shifts=shifts;
+            }
+        }
+        review.clear();
         const finalResult = buildTieredProgress(comparisonResults, 'precision-final', false);
 
         // OSRM/heuristic progress is emitted before the optional scene
@@ -2804,13 +2877,14 @@ window.ShadowRouter = (function () {
         if(scene&&driver)scene={...scene,driverEye:driver.on?driver.eye:null};
 
         const lightInput=workerOptions?.lightInput;
+        const shift=workerOptions.shift||0;
         const fallback = (profile=weatherProfile) => {
             if (signal && signal.aborted) throw createAbortError();
             const light=lightInput&&window.RoadLight?.prepare(lightInput,scene,dateObj.getTime(),
-                (ms,lat,lng)=>SunCalc.getPosition(new Date(ms),lat,lng));
+                (ms,lat,lng)=>SunCalc.getPosition(new Date(ms+shift*Math.min(600000,(ms-dateObj.getTime())*.15)),lat,lng));
             const geometry=light?.coordinates||coordinates;
             const result = analyzeRouteSegments(geometry, dateObj, durationSec, steps,
-                light?{...scene,lightLookup:light.lookup,lightHits:light.hits}:scene, profile);
+                light?{...scene,lightLookup:light.lookup,lightHits:light.hits}:scene, profile,shift);
             if(light)result.lightAxis=light.meta;
             if(shadeContext)result.shadeEstimate=window.ShadeExposure?.summarize(result.segments,shadeContext);
             result.coordinates = geometry;
@@ -2859,7 +2933,7 @@ window.ShadowRouter = (function () {
                         coordinates,
                         startTimestamp: dateObj.getTime(),
                         durationSec,
-                        timeLookup: Array.from(timeLookup),
+                        timeLookup: Array.from(timeLookup),shift,
                         lightInput,
                         shadeContext,
                         scene,

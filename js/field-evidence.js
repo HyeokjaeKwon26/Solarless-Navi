@@ -220,6 +220,36 @@
                     (r.live.previousRisk>.45)!==(r.live.trialRisk>.45))},
             planned:metrics(rows,'planned'),live:metrics(rows,'live'),guidance:metrics(rows,'guidance')};
     }
+    // Compare the seconds leading up to each mark, allowing a short reaction
+    // delay. Unlabelled samples are not negatives. Keep only non-location data.
+    function review(rows,marks=[]){
+        const events=marks.slice(0,600).map(mark=>{
+            const window=rows.filter(r=>r.valid&&r.live&&r.at>=mark.at-10000&&r.at<=mark.at+2000);
+            const peak=window.reduce((a,b)=>!a||b.live.risk>a.live.risk?b:a,null);
+            if(!peak)return {seq:mark.seq??null,samples:0};
+            const p=peak.live;
+            const lux=window.filter(r=>r.sensor?.lightFresh&&Number.isFinite(r.sensor.light?.lux)).map(r=>r.sensor.light.lux);
+            const advice=window.some(r=>r.warningRisk>.45&&r.motion?.visual===true);
+            return {seq:mark.seq??null,samples:window.length,offsetMs:peak.at-mark.at,
+                peak:n(p.risk),warning:advice,weather:p.weather==='OPEN_METEO_FORECAST',
+                dni:n(p.dni),sunAltitude:n(p.sunAltitude),headingGap:Number.isFinite(p.sunAzimuth)&&Number.isFinite(p.heading)?
+                    n(Math.abs((p.sunAzimuth-p.heading+540)%360-180)):null,
+                grade:n(p.pitch),terrain:p.terrain===true,building:p.building===true,unknown:p.occlusion==null,
+                luxRange:lux.length?[Math.min(...lux),Math.max(...lux)]:null};
+        });
+        const labels={hit:0,miss:0,falseAlarm:0,correctNegative:0,unknown:0};
+        let possible=0,warning=0;
+        for(const r of rows){
+            if(!r.valid)continue;
+            const high=r.warningRisk>.45;
+            if(high)warning++;
+            else if(r.screenRisk>.45)possible++;
+            if(typeof r.glare!=='boolean')continue;
+            if(!Number.isFinite(r.warningRisk)||r.motion?.visual!==true){labels.unknown++;continue;}
+            labels[r.glare?(high?'hit':'miss'):(high?'falseAlarm':'correctNegative')]++;
+        }
+        return {events,labels,possible,warning};
+    }
     // No free text, device identifiers, pixels, search history or destination names.
     function archive(trip,rows,precise){
         const session={schema,type,version:trip.version,code:trip.code,started:trip.started,ended:trip.ended,
@@ -228,7 +258,7 @@
             requestedCamera:trip.camera,vehicle:trip.vehicle,
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
-            summary:summary(rows)};
+            summary:summary(rows),exposureReview:review(rows,trip.marks)};
         if(trip.guidance)session.guidance={...trip.guidance,events:trip.guidance.events.map(({detail,...event})=>
             precise&&detail?{...event,detail}:event)};
         const samples=rows.map(row=>{
@@ -253,5 +283,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,archive};
+    return {type,schema,n,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
 });

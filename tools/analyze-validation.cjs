@@ -110,7 +110,7 @@ function analyze(trip){
     const boundaries=edges(rows,changes,events);
     const liveMarks=(session.marks||[]).map(m=>({elapsedMs:m.at-session.started,seq:m.seq,ageMs:m.ageMs,
         reason:m.reason,confirmed:m.seq==null?null:rows[m.seq].glare??null,prior3s:inspectMark(rows,m)}));
-    return {guidanceLog:guidanceLog(session.guidance),version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
+    return {exposureReview:E.review(rows,session.marks),guidanceLog:guidanceLog(session.guidance),version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
         liveMarkCount:liveMarks.length,timeOnlyCount:liveMarks.filter(m=>m.seq==null).length,liveMarks,
         motionWindows:require('./replay-glare-motion.cjs').windows(rows,session.marks||[]),
         geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,comparison:compareEvidence(rows),

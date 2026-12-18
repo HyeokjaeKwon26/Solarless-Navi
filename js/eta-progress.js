@@ -233,7 +233,7 @@
            seconds<240||base<=0||route.durationSec<=0||!(b.signals>=2||b.priorSec>0||b.typicalCoverage>0))return null;
         const spread=Math.min(seconds*.30,b.uncertaintySec*Math.min(1,base/route.durationSec));
         if(spread<60)return null;
-        return {low:Math.max(60,Math.round(seconds-spread)),high:Math.round(seconds+spread)};
+        return {low:Math.max(60,Math.round(seconds-spread)),high:Math.round(seconds+spread+Math.min(seconds*.1,Math.max(0,Number(b.queueTailSec)||0)*Math.min(1,base/route.durationSec)))};
     }
     // Keep a statistical allowance separate from the routing clock: observed
     // delays must not be learned twice or added on top of a personal estimate.

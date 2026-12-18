@@ -20,7 +20,7 @@ test('route slice clips endpoints, bounds output and handles duplicate points',(
 });
 test('driving exposure edge only marks fresh, confirmed clear samples',()=>{
     const now=Date.now(),base={p1:[a[1],a[0]],p2:[b[1],b[0]],passTime:new Date(now).toISOString(),occlusionRatio:1,shadeState:'confirmed-shade'};
-    const states=nav.shadeData([base,{...base,occlusionRatio:null},{...base,occlusionAt:new Date(now-700000).toISOString()},{...base,shadeState:'night'},{...base,occlusionRatio:0,shadeState:'confirmed-clear'}],0,true,now).features.map(f=>f.properties.state);
+    const states=nav.shadeData([base,{...base,occlusionRatio:null},{...base,occlusionAt:new Date(now-700000).toISOString()},{...base,shadeState:'night'},{...base,sunAltitude:12,sunAzimuth:110,heading:112,glareRisk:.8,irradiance:{model:'OPEN_METEO_FORECAST',dni:450},shadeBoundary:false,peripheralGlare:false,occlusionRatio:0,shadeState:'confirmed-clear'}],0,true,now).features.map(f=>f.properties.state);
     assert.deepEqual(states,['clear']);assert.equal(nav.shadeData([base],0,false).features.length,0);
 });
 test('arrival pin connector is labeled as a gap and requires near reliable progress',()=>{

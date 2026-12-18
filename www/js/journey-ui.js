@@ -62,7 +62,7 @@
         if (!cached || cached.pass!==pass || cached.model !== model || cached.sequence !== turn.sequence || cached.at !== turn.progressMeters ||
             cached.graph !== graph || cached.language !== language) {
             const layout = root.JunctionPreview.layout(model, turn, graph);
-            cached = {model, sequence:turn.sequence, at:turn.progressMeters, graph, language, pass, kind:layout?.kind};
+            cached = {model, sequence:turn.sequence, at:turn.progressMeters, graph, language, pass, layout, kind:layout?.kind};
             schematic.replaceChildren();
             if (layout?.kind) {
                 const label = layout.kind === 'chain' ? t('연속 회전 경로','Two successive turns') : t('교차로에서 선택한 경로','Selected route through the junction');
@@ -72,11 +72,25 @@
                 if (layout.successor.length) drawPath(svg, layout.successor, 'junction-next', true);
                 drawPath(svg, layout.points, 'junction-outline', true);
                 drawPath(svg, layout.points, 'junction-primary', true);
-                const [cx, cy] = layout.points[0];
-                svg.append(svgNode('circle', {cx,cy,r:3.5,class:'junction-origin'}));
+                cached.label=label;
+                cached.dot=svgNode('circle',{r:5.4,class:'junction-vehicle'});
+                svg.append(cached.dot);
                 schematic.append(svg);
             }
             fitText = null;
+        }
+        // Move the dot even when geometry and text were reused from the last GPS fix.
+        const pos=root.JunctionPreview.vehicle(cached.layout,turn.distanceFromCar);
+        if(cached.dot){
+            cached.dot.style.display=pos?'':'none';
+            if(pos){
+                cached.dot.setAttribute('cx',pos.x);
+                cached.dot.setAttribute('cy',pos.y);
+                cached.dot.classList.toggle('approaching',pos.approaching);
+                cached.dot.parentNode.setAttribute('aria-label',cached.label+' · '+(pos.approaching?
+                    t('교차로 개요 진입 전','Approaching diagram entry'):
+                    t('흰 점은 경로상 현재 위치 · 차로 위치 아님','White dot shows route progress, not lane position')));
+            }
         }
         canDraw = !!cached.kind;
         // Reserve space before measuring. Leave the full width for long street names.

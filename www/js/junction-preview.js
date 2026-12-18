@@ -158,9 +158,12 @@
         const pass=turn.ordinalReliable&&turn.distanceFromCar>turn.cue?.passGap+6&&turn.distanceFromCar<turn.cue?.passGap+45;
         if (!chain && !pass && distinct.length===1 && arms.length===1) {
             const fork=simpleFork(turn,first,chosen,distinct[0]);
-            if (fork) return fork;
+            if (fork) return {...fork,locate:m=>{
+                const t=Math.min(1, m/Math.min(72,at));
+                return [48,46+23*t];
+            },reach:Math.min(72,at)};
         }
-        const start = Math.max(0, at - (pass?turn.cue.passGap+24:40)), split = chain ? at + gap / 2 : Math.min(model.total, at + 48);
+        const start = Math.max(0, at - (pass?Math.max(72,turn.cue.passGap+24):72)), split = chain ? at + gap / 2 : Math.min(model.total, at + 48);
         const primary = routeSlice(model, start, split);
         const successor = chain ? routeSlice(model, split, Math.min(model.total, following.progressMeters + 40)) : [];
         const origin = pointAt(model, at);
@@ -191,7 +194,12 @@
         }
         const scale = Math.min(74 / Math.max(1, right - left), 58 / Math.max(1, bottom - top));
         const fit = ([x, y]) => [+(48 + (x - (left + right) / 2) * scale).toFixed(2), +(40 + (y - (top + bottom) / 2) * scale).toFixed(2)];
-        return {kind: chain ? 'chain' : branches.length ? 'branch' : null, points: path.map(fit), successor: next.map(fit), branches: branches.map(b => b.map(fit))};
+        return {reach:at-start,locate:m=>fit(project(pointAt(model,Math.max(start,at-m)))),kind: chain ? 'chain' : branches.length ? 'branch' : null, points: path.map(fit), successor: next.map(fit), branches: branches.map(b => b.map(fit))};
     }
-    return { layout, choice, cuesFor, shape: (model, turn) => layout(model, turn)?.points || null };
+    function vehicle(layout,metres){
+        if(!layout?.kind||!layout.locate||!Number.isFinite(metres)||metres<0)return null;
+        const [x,y]=layout.locate(metres);
+        return Number.isFinite(x+y)?{x,y,approaching:metres>layout.reach}:null;
+    }
+    return { vehicle, layout, choice, cuesFor, shape: (model, turn) => layout(model, turn)?.points || null };
 });

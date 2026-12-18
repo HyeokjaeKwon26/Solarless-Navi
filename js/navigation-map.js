@@ -49,7 +49,7 @@
         if(valid(position)){const a=offset(position,-85,-85),b=offset(position,85,85);polygons.push([[a,[b[0],a[1]],b,[a[0],b[1]],a]]);}
         return {type:'MultiPolygon',coordinates:polygons};
     }
-    function shadeData(segments,index,reliable,now=Date.now()){
+    function shadeData(segments,index,reliable,now=Date.now(),position=null){
         const data=empty();if(!reliable)return data;let length=0;
         for(const s of (segments||[]).slice(Math.max(0,index||0),Math.max(0,index||0)+64)){
             const a=[s.p1?.[1],s.p1?.[0]],b=[s.p2?.[1],s.p2?.[0]];if(!valid(a)||!valid(b))continue;
@@ -57,6 +57,17 @@
             const stamp=Number(new Date(s.occlusionAt||s.passTime));
             const known=Number.isFinite(stamp)&&Math.abs(now-stamp)<=10*60*1000&&typeof s.occlusionRatio==='number'&&Number.isFinite(s.occlusionRatio);
             if (!known || s.shadeState !== 'confirmed-clear' || s.occlusionRatio >= .5) continue;
+            // A clear skyward ray can point behind the driver. In driving view
+            // require forward, weather-supported exposure and trim the travelled part.
+            if(!(s.sunAltitude>0&&s.glareRisk>.45&&s.irradiance?.model==='OPEN_METEO_FORECAST'&&
+                s.irradiance.dni>=120&&!s.shadeBoundary&&!s.peripheralGlare&&
+                Math.cos((s.sunAzimuth-s.heading)*Math.PI/180)>.86))continue;
+            if(s===segments[index]&&valid(position)){
+                const dx=b[0]-a[0],dy=b[1]-a[1],scale=Math.cos(a[1]*Math.PI/180)**2;
+                const f=((position[0]-a[0])*dx*scale+(position[1]-a[1])*dy)/(dx*dx*scale+dy*dy||1);
+                if(f>=1)continue;
+                if(f>0){a[0]+=f*dx;a[1]+=f*dy;}
+            }
             data.features.push({type:'Feature',properties:{state:'clear'},geometry:{type:'LineString',coordinates:[a,b]}});
         }return data;
     }
@@ -213,7 +224,7 @@
             if(!force&&!changed&&Date.now()-lastAt<2000)return;lastKey=key;lastSegments=s.segments;lastAt=Date.now();
             if(!s.satellite)style(map,options.dark,prefs.style);
             setData('nav-arrows',prefs.arrows?arrowData(s.model,s.maneuver,s.reliable):empty());
-            setData('nav-shade',prefs.shade&&!s.satellite&&!reduced?shadeData(s.segments,s.index,s.reliable):empty());
+            setData('nav-shade',prefs.shade&&!s.satellite&&!reduced?shadeData(s.segments,s.index,s.reliable,Date.now(),s.position):empty());
             const arrival=prefs.arrival?arrivalData(s):empty();setData('nav-arrival',arrival);lastArrival=arrival.features.length>0;
             const close=s.maneuver?.distanceFromCar>=0&&s.maneuver.distanceFromCar<180;
             if(building){

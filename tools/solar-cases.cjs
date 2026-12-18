@@ -6,7 +6,8 @@ const regionOnly=process.argv.find(v=>v.startsWith('--region='))?.slice(9);
 if(regionOnly)assert.ok(['NE','SO','WE','MW','KR'].includes(regionOnly));
 const dir=path.resolve(process.argv[2]||'dist-release/ui79');
 const base=process.argv.includes('--before');
-const world=process.argv.includes('--shade99');
+const audit=process.argv.includes('--audit100');
+const world=audit||process.argv.includes('--shade99');
 const capture=world&&process.argv.includes('--capture-work');
 const workload=[];
 const shade=world||process.argv.includes('--shade98');
@@ -14,10 +15,10 @@ const seat=shade&&process.argv.includes('--left');
 const seasons=shade&&process.argv.includes('--seasons98');
 const noLidar=seasons&&!base&&process.argv.includes('--no-lidar');
 if(seasons)assert.equal(regionOnly,'NE','Seasonal sensitivity uses --region=NE');
-const prefix=shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
-const out=world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
-const tileRoot=world&&base?'dist-release/shade98':out;
-const tileDir=world&&!base&&fs.existsSync(path.join(tileRoot,'verified-tiles','shade.json'))?'verified-tiles':'assets';
+const prefix=audit?((base?'99':'100')+(seat?'L':'')):shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
+const out=audit?'dist-release/audit100':world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
+const tileRoot=audit?'dist-release/shade99':world&&base?'dist-release/shade98':out;
+const tileDir=world&&(!base||audit)&&fs.existsSync(path.join(tileRoot,'verified-tiles','shade.json'))?'verified-tiles':'assets';
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
 const read=name=>base||shade&&!world?require('node:child_process').execFileSync('git',['show','app-v1.3.'+prefix.slice(0,2)+':js/'+name+'.js'],{encoding:'utf8',maxBuffer:32*1024*1024}):fs.readFileSync('js/'+name+'.js','utf8');
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
@@ -50,9 +51,9 @@ async function check(){
             tiles[k]=bytes;
         }
         const api=ShadeExposure;
-        global.ShadeExposure={...api,preload:lines=>{
+        global.ShadeExposure={...api,preload:(lines,signal,plans)=>{
             if(capture)workload.at(-1).lines=lines;
-            return Object.fromEntries([...api.tileKeys(lines,ShadeIndex)].map(k=>[k,tiles[k]]));
+            return Object.fromEntries([...api.tileKeys(lines,ShadeIndex,0,plans)].map(k=>[k,tiles[k]]));
         },summarize:(segments,context)=>{
             if(capture)workload.at(-1).calls.push({approaches:context.approaches,
                 segments:segments.map(({p1,p2,segmentDurationSec,sunAltitude,sunAzimuth,heading,passTime,

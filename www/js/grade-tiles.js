@@ -52,7 +52,7 @@
     }
     async function load(cell,signal,roads=false,layer=null){
         const index=layer?.index||(roads?root.RoadTerrainIndex:root.GradeIndex),entry=index.entries[cell];
-        const key=index.tag+':'+cell;
+        const key=index.tag+':'+cell+':'+entry?.[1];
         if(!entry||signal?.aborted)return;
         if(cache.has(key))return cache.get(key);
         if(pending.has(key))return pending.get(key);
@@ -160,5 +160,7 @@
         })().catch(()=>{});
         return out;
     }
-    return {position,reader,verify,load,preload,additional,usLayout,decode};
+    // Read-only access for a moving comparison. Never start downloads here.
+    function cached(index,cell){return index?.entries?.[cell]?cache.get(index.tag+':'+cell+':'+index.entries[cell][1]):undefined;}
+    return {position,reader,verify,load,cached,preload,additional,usLayout,decode};
 });

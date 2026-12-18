@@ -38,9 +38,39 @@
         return null;
     }
     const key=(id,x,y,n)=>id+'-'+Math.floor(x/n)+'-'+Math.floor(y/n);
-    function tileKeys(lines,index,reserved=0){
+    function tileKeys(lines,index,reserved=0,plans=[]){
         const ids=new Set(),n=index.side;
         let budget=limit-reserved;
+        // Spend at most the old cold-start budget. Each candidate has one vote,
+        // distributed by its expected uncovered time rather than vertex density.
+        if(plans?.length){
+            const original=tileKeys(lines,index,reserved);
+            budget=[...original].reduce((n,k)=>n+index.entries[k][0],0);
+            const scores=new Map();
+            for(const segments of plans){
+                const local=new Map();
+                let total=0;
+                for(const s of segments||[]){
+                    if(!s.p2||!s.p1||!(s.segmentDurationSec>0&&s.sunAltitude>0&&s.sunAltitude<=75)||
+                        s.irradiance?.dni<120||s.occlusionRatio===1)continue;
+                    const v=s.segmentDurationSec;
+                    total+=v;
+                    const p=locate(index,(s.p1[1]+s.p2[1])/2,(s.p1[0]+s.p2[0])/2);
+                    if(!p)continue;
+                    const k=key(p.id,p.x,p.y,n);
+                    local.set(k,(local.get(k)||0)+v);
+                }
+                for(const [k,v] of local)scores.set(k,(scores.get(k)||0)+v/total);
+            }
+            if(scores.size){
+                for(const [k] of [...scores].sort((a,b)=>b[1]-a[1])){
+                    const size=index.entries[k]?.[0];
+                    if(size>0&&size<=budget){ids.add(k);budget-=size;}
+                    if(ids.size>=6)break;
+                }
+                return ids.size?ids:original;
+            }
+        }
         // Share a single budget across all routes, round robin from the start.
         for(let i=0;i<Math.max(0,...lines.map(l=>l.length))&&ids.size<6;i++)for(const line of lines){
             if(!line[i]||ids.size>=6)continue;
@@ -51,14 +81,14 @@
         }
         return ids;
     }
-    function preload(lines,signal){
+    function preload(lines,signal,plans){
         const tiles={},index=root.ShadeIndex;
         if(!index||!root.GradeTiles?.load||!root.crypto?.subtle||signal?.aborted||
             !root.Capacitor?.isNativePlatform?.()||root.navigator?.connection?.saveData)return tiles;
         const city=root.CityCanopy?.start(lines,signal);
         // A non-enumerable property cannot be sent to the worker by tile spread.
         if(city)Object.defineProperty(tiles,'city',{value:city});
-        const ids=tileKeys(lines,index,city?.budget||0);
+        const ids=tileKeys(lines,index,city?.budget||0,plans);
         (async()=>{
             for(const k of ids){
                 if(signal?.aborted)break;
@@ -68,8 +98,17 @@
         })().catch(()=>{});
         return tiles;
     }
-    function reader(tiles,index=root.ShadeIndex){
-        const cache=new Map(),n=index.side,size=n*n;
+    // Only the most recent immutable, verified snapshot is retained in each worker.
+    // Scope the decoded planes and shared ray geometry to a single request.
+    let shared;
+    function scope(index,batch){
+        if(!batch)return {decoded:new Map()};
+        if(!shared||shared.index!==index||shared.batch!==batch)
+            shared={index,batch,decoded:new Map(),rays:new Map()};
+        return shared;
+    }
+    function reader(tiles,index=root.ShadeIndex,batch){
+        const cache=scope(index,batch).decoded,n=index.side,size=n*n;
         return (id,x,y)=>{
             if(!(x>=0&&y>=0&&x<index.regions[id].w&&y<index.regions[id].h))return null;
             const k=key(id,x,y,n);
@@ -113,7 +152,9 @@
         const angle=Math.atan2(up,pane==='front'?f:Math.abs(y))/rad;
         const visor=pane==='front'&&profile.visor>0&&angle>=profile.visor;
         // Retain residual exposure even above the nominal edge. Allow a 6° transition.
-        const blocked=Math.max(pillar ? .35 : 0,visor ? .55 : 0,.75*clamp((angle-top)/6));
+        // Near a pillar's edge the entire disc need not be covered.
+        const align=Math.min(profile.left>0?Math.abs(h+profile.left):180,profile.right>0?Math.abs(h-profile.right):180);
+        const blocked=Math.max(pillar ? .35*clamp((profile.width/2-align)/1.5) : 0,visor ? .55 : 0,.75*clamp((angle-top)/6));
         return {pane,blocked,angle,top};
     }
     // Temperate deciduous proxy; unknown tropical species get a neutral weight.
@@ -143,7 +184,10 @@
             const x=lon*sx,y=lat*sy;
             const row=bins.get(Math.floor(x/12)*1000000+Math.floor(y/12));
             let height=0;
-            if(row)for(const t of row)if((t.a-x)**2+(t.b-y)**2<t.rr)height=Math.max(height,t.h);
+            if(row)for(const t of row){
+                const r2=((t.a-x)**2+(t.b-y)**2)/t.rr;
+                if(r2<1)height=Math.max(height,t.h*(.65+.35*Math.sqrt(1-r2)));
+            }
             return height;
         };
     }
@@ -183,6 +227,29 @@
         const shift=seat==='left'?-.38:seat==='right' ? .38 : 0;
         const cos=Math.cos(rad*heading),sin=Math.sin(rad*heading);
         const leaf=foliage(lat,month);
+        // Near-field samples interpolate the ray, never the occupancy data.
+        // One coarse cell cannot count as two independent observations.
+        const steep=sun.altitude>=43&&step>=4;
+        function overhead(x,y){
+            if(!steep)return false;
+            let count=0,previous,independent=false,precise=0;
+            for(let d=1;d<=Math.min(12,step*2);d+=d<6?1:2){
+                const u=x+dx*d/step,v=y+dy*d/step,i=Math.floor(u),j=Math.floor(v);
+                const c=read(p.id,i,j);
+                if(!c?.measured){count=0;precise=0;continue;}
+                const h=origin.z+eye+slope*d-c.z;
+                const observed=city&&p.id===0?city(r.west+u/(r.dx||index.dx),r.south+v/(r.dy||index.dy)):0;
+                const top=observed||c.tree;
+                if(!(top>h+2.5&&h>=Math.max(3,.32*top))){count=0;precise=0;continue;}
+                const id=j*r.w+i;
+                independent=count>0&&(independent||previous!==id);
+                previous=id;count++;precise=observed?precise+1:0;
+                if(c.newCanopy)updated=true;
+                if(observed)local=true;
+                if(count>=2&&(independent||precise>=2))return true;
+            }
+            return false;
+        }
         let updated=false,local=false,uncertain=false;
         function cast(lateral){
             const x=p.x+lateral*cos/step,y=p.y-lateral*sin/step;
@@ -203,13 +270,14 @@
                 if(cell.uncertainHeight>h+2.5)uncertain=true;
                 if(top>h+2.5&&h>=Math.max(3,.32*top))tree++;
             }
-            return hits<8?null:roof>=2?'roof':tree>=2?'tree':'none';
+            return hits<8?null:roof>=2?'roof':tree>=2?'tree':overhead(x,y)?'near':'none';
         }
         const mid=cast(shift),left=cast(shift-1.8),right=cast(shift+1.8);
         if(!mid||!left||!right)return null;
         const kind=mid===left&&mid===right?mid:'none';
-        const weight=k=>k==='roof' ? .55 : k==='tree' ? leaf : 0;
-        const result={kind,blocked:weight(kind)};
+        const weight=k=>k==='roof' ? .55 : k==='tree' ? leaf : k==='near' ? leaf*.7 : 0;
+        const result={kind:kind==='near'?'tree':kind,blocked:weight(kind)};
+        if(kind==='near')result.near=true;
         if(Number.isInteger(lanes)&&lanes>=2&&lanes<=6){
             const byLane=[];
             for(let i=0;i<lanes;i++){
@@ -226,7 +294,8 @@
     function summarize(segments,context){
         if(!context)return;
         const {profile,tiles}=context;
-        const read=tiles&&root.ShadeIndex&&Object.keys(tiles).length?reader(tiles):null;
+        const read=tiles&&root.ShadeIndex&&Object.keys(tiles).length?reader(tiles,root.ShadeIndex,context.batch):null;
+        const memo=read&&scope(root.ShadeIndex,context.batch).rays;
         if(!read&&!profile?.on)return;
         const city=read?crowns(context.cityTrees):null;
         let outdoor=0,covered=0,tree=0,roof=0,glass=0,glassOnly=0,probes=0;
@@ -249,7 +318,13 @@
                 for(let i=0;i<count&&probes<4800;i++){
                     const t=(i+.5)/count,x=a[1]+t*(b[1]-a[1]),y=a[0]+t*(b[0]-a[0]);
                     const n=laneCount(context.approaches,x,y,s.heading);
-                    const hit=ray(read,root.ShadeIndex,x,y,s.heading,sun,profile?.on?profile.eye:1.5,seat,month,n,city);
+                    // Reuse exact shared segments. Keep time-shifted rays separate.
+                    const k=memo&&[x,y,s.heading,sun.azimuth,sun.altitude,seat,month,n,profile?.eye].join('/');
+                    let hit=memo?.get(k);
+                    if(hit===undefined){
+                        hit=ray(read,root.ShadeIndex,x,y,s.heading,sun,profile?.on?profile.eye:1.5,seat,month,n,city);
+                        if(memo&&memo.size<2048)memo.set(k,hit);
+                    }
                     probes++;
                     if(!hit)continue;
                     const seconds=dt/count;
@@ -290,5 +365,32 @@
             return aerial?e.weighted:e.outdoor-e.glassOnly;
         };
     }
-    return {locate,tileKeys,preload,reader,cabin,ray,summarize,comparable,approaches,laneCount,foliage,crowns};
+    // Coarse edge screening is proposal-only. Final decisions still compare
+    // complete routes with common evidence and the existing detour ceiling.
+    function corridor(tiles,profile,date){
+        if(!root.ShadeIndex||!tiles||!Object.keys(tiles).length)return null;
+        const read=reader(tiles),memo=new Map(),month=date.getUTCMonth()+1;
+        return (p,heading,sun)=>{
+            const k=[p[0],p[1],heading,Math.round(sun.azimuth*10),Math.round(sun.altitude*10)].join('/');
+            if(memo.has(k))return memo.get(k);
+            if(memo.size>=1000)return 0;
+            const hit=ray(read,root.ShadeIndex,p[0],p[1],heading,sun,profile?.on?profile.eye:1.5,profile?.on?profile.seat:null,month);
+            const value=hit&&!hit.uncertain?hit.blocked:0;
+            memo.set(k,value);return value;
+        };
+    }
+    function paired(a,b){
+        const estimates=[a,b].map(r=>r.analyzed?.shadeEstimate);
+        if(!estimates.every(e=>e?.coverage>=.7&&e.profile===estimates[0].profile&&e.shifts?.length===2))return null;
+        if(Math.abs(estimates[0].coverage-estimates[1].coverage)>.15)return null;
+        const savings=[];
+        for(let i=0;i<2;i++){
+            const [x,y]=estimates.map(e=>e.shifts[i]);
+            if(!x||!y||![x.weighted,y.weighted,x.coverage,y.coverage].every(Number.isFinite)||
+               Math.min(x.coverage,y.coverage)<.70||Math.abs(x.coverage-y.coverage)>.15)return null;
+            savings.push(x.weighted-y.weighted);
+        }
+        return {savings,stable:Math.min(...savings)>0,reversed:Math.max(...savings)<-10};
+    }
+    return {corridor,paired,locate,tileKeys,preload,reader,cabin,ray,summarize,comparable,approaches,laneCount,foliage,crowns};
 });

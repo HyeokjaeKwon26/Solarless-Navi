@@ -32,7 +32,7 @@
         }
         return times;
     }
-    const strength=(l,mode,w)=>l.time+.8*l.difficulty+(mode==='shade'?l.direct*1.7:(l.glare*2+l.longest*.7)*w/75);
+    const strength=(l,mode,w)=>l.time+.8*l.difficulty+(mode==='shade'?l.direct*1.7+l.glare*.32+l.longest*.18:(l.glare*2+l.longest*.7)*w/75);
     function search(graph,start,end,score,opt={}){
         const {heading,tollFree,mode='glareFree',maxSeconds=Infinity}=opt;
         let starts,ends;
@@ -55,6 +55,10 @@
                 glare:(prev?.glare||0)+risk*travel,direct:(prev?.direct||0)+bounds(light.direct)*travel,
                 difficulty:(prev?.difficulty||0)+(turn?3:0)+(e.constrained?travel*.25:0)};
             const bucket=goal?results:labels.get(e.id)||[];
+            if(recovering){
+                if(bucket.length&&bucket[0].time<=time)return;
+                bucket.length=0;
+            }
             if(bucket.some(other=>covers(other,l)))return;
             for(let i=bucket.length-1;i>=0;i--)if(dominates(l,bucket[i]))bucket.splice(i,1);
             bucket.push(l);
@@ -71,25 +75,44 @@
             }
             if(goal||!bucket.includes(l))return;
             labels.set(e.id,bucket);
-            l.cost=strength(l,mode,weight)+remaining;
+            l.cost=(recovering?time:strength(l,mode,weight))+remaining;
             deck.push(l);
         }
         function step(prev,e,t){
             if(finish.has(e.id))visit(prev,e,t,finish.get(e.id),true);
             visit(prev,e,t,1,false);
         }
+        let recovering=false;
         for(const s of starts)step(null,s.edge,s.t);
-        for(let n=0;n<3500&&deck.items.length;n++){
+        // On a one-way grid a legal approach can require coming back to a
+        // junction from a different street. Defer these until every simple
+        // approach fails. Never add a loop to a viable route to buy shade.
+        let junctionReturn=false;
+        for(let n=0;n<3500;n++){
+            if(!deck.items.length||n===2000&&!results.length&&junctionReturn&&!recovering){
+                if(results.length||!junctionReturn||recovering)break;
+                // Restart with time-only edge dominance. This also permits
+                // a legal return via several nodes of a divided road. Keep
+                // the original expansion budget and all turn restrictions.
+                recovering=true;labels.clear();deck.items.length=0;
+                for(const s of starts)step(null,s.edge,s.t);
+                if(!deck.items.length)break;
+            }
             const p=deck.pop();
             if(!labels.get(p.edge.id)?.includes(p))continue;
+            if(recovering&&results.length&&reverse&&p.cost>=results[0].time)break;
             for(const e of graph.outgoing(p.edge.to)){
                 if(!graph.permitted(p.edge,e))continue;
-                let ancestor=p;
-                while(ancestor&&ancestor.edge.from!==e.to)ancestor=ancestor.prev;
-                if(!ancestor)step(p,e,0);
+                if(!recovering){
+                    let ancestor=p;
+                    while(ancestor&&ancestor.edge.from!==e.to)ancestor=ancestor.prev;
+                    if(ancestor){junctionReturn=true;continue;}
+                }
+                step(p,e,0);
             }
         }
-        return results.sort(order).map(label=>{
+        const selected=recovering?results.sort((a,b)=>a.time-b.time).slice(0,1):results.sort(order);
+        return selected.map(label=>{
             const points=[];let it=label;
             while(it){points.push(mix(it.edge.a,it.edge.b,it.b));if(!it.prev)points.push(mix(it.edge.a,it.edge.b,it.a));it=it.prev;}
             const {time,glare,direct,longest,difficulty}=label;
@@ -101,7 +124,8 @@
         for(const s of segments||[]){
             const m=s.distanceMeters??s.distance??(s.p1&&s.p2?distance([s.p1[1],s.p1[0]],[s.p2[1],s.p2[0]]):0);
             if(!(m>0))continue;
-            const weight=mode==='shade'?(s.confirmedShade?0:bounds(s.directSolarExposure)):bounds(s.glareRisk);
+            const shielding=Math.max(bounds(s.shadeTrial?.obstacle),bounds(s.shadeTrial?.cabin));
+            const weight=mode==='shade'?(s.confirmedShade?0:bounds(s.directSolarExposure)*(1-shielding)):bounds(s.glareRisk);
             if(weight>(mode==='shade'?.1:.45)&&s.segmentDurationSec>0&&!(s.irradiance?.dni<80)){
                 if(!run||meters-run.start>=750||meters-run.end>50){run={start:meters,score:0,seconds:0};list.push(run);}
                 run.end=meters+m;run.seconds+=s.segmentDurationSec;run.score+=s.segmentDurationSec*weight;
@@ -130,11 +154,13 @@
         if(!graph?.snap||!coords?.length||raw.offline)return [];
         const {dist,d,hot}=section(coords,opt.interval);
         const b=graph.pack.bounds;
+        // Keep a local alternative local even on a cross-country itinerary.
+        const radius=opt.compact&&opt.interval?Math.min(1250,Math.max(430,Math.abs(opt.interval.end-opt.interval.start)*d*.5+260)):1500;
         let i=dist.findIndex(v=>v>=hot);
         if(i<0||!inside(coords[i],b)||opt.mode==='glareFree'&&opt.weight===0)return [];
         let j=i;
-        while(i>0&&hot-dist[i-1]<1500&&inside(coords[i-1],b))i--;
-        while(j+1<coords.length&&dist[j+1]-hot<1500&&inside(coords[j+1],b))j++;
+        while(i>0&&hot-dist[i-1]<radius&&inside(coords[i-1],b))i--;
+        while(j+1<coords.length&&dist[j+1]-hot<radius&&inside(coords[j+1],b))j++;
         if(dist[j]-dist[i]<180||j-i>650)return [];
         const span=coords.slice(i,j+1),seconds=(raw.duration||d/10)/d;
         // If a boundary point is ambiguous or not mapped, try a shorter
@@ -147,6 +173,13 @@
                 {...opt,heading:a>0?roads.bearing(coords[a],coords[a+1]):opt.heading,
                     maxSeconds:Math.max((dist[b]-dist[a])/6,seconds*(dist[b]-dist[a]))+Math.min(300,opt.extra??300)});
             if(labels.length)break;
+        }
+        // Preserve a low-exposure extreme instead of consuming both via
+        // slots on variations of the same arterial. OSRM must verify the whole path.
+        if(labels.length>2){
+            const key=opt.mode==='shade'?'direct':'glare';
+            const low=labels.reduce((best,p)=>p[key]<best[key]?p:best);
+            labels=[...new Set([labels[0],low,...labels])];
         }
         const out=[];
         for(const l of labels){
@@ -222,8 +255,12 @@
                         const dx=(point[0]-p[0])*scale,dy=(point[1]-p[1])*111195;
                         const f=dx*s+dy*c,l=dx*c-dy*s;
                         let d=Infinity;
-                        if(item.tree&&(leaf||item.evergreen)&&Math.abs(l)<item.radius&&
-                            f*slope+1.5>=Math.max(2,.30*item.h))d=f;
+                        if(item.tree&&(leaf||item.evergreen)&&Math.abs(l)<item.radius){
+                            // Ellipsoidal crowns taper toward their edge. Reject
+                            // low rays through the trunk space and tangent hits.
+                            const z=(f*slope+1.5-.65*item.h)/(.35*item.h);
+                            if(f*slope+1.5>=2&&z*z+(l/item.radius)**2<1)d=f;
+                        }
                         if(prev&&prev.l*l<=0&&l!==prev.l)d=prev.f+(f-prev.f)*prev.l/(prev.l-l);
                         if(d>0&&d<95&&d*slope+2.1<item.h){best=item.weight;break;}
                         prev={f,l};

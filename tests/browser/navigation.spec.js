@@ -1207,7 +1207,7 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
                 });
                 const branches = {location:first,bearings:[0,90,180,270],entry:[true,false,false,true],in:2,out:3};
                 const steps = [step('Approach', [start,first], {type:'depart',bearing_after:0},65),
-                    {...step('Boylston Street', [first,second], {type:'turn',modifier:'left',bearing_before:0,bearing_after:270},95,[branches]),ref:'MA 9'},
+                    {...step('Boylston Street', [first,second], {type:junctionExample==='merge'?'merge':'turn',modifier:'left',bearing_before:0,bearing_after:270},95,[branches]),ref:'MA 9'},
                     step('Lee Street',[second,beyond,end],{type:'turn',modifier:'right',bearing_before:270,bearing_after:0},700),
                     step('Lee Street',[end,end],{type:'arrive'},0)];
                 return json({code:'Ok',waypoints:[{location:start},{location:end}],routes:[{distance:860,duration:86,
@@ -3438,6 +3438,24 @@ test('reliability search recovery keeps area input usable and confirms map pins'
     await page.locator('#btn-review-cancel').click();expect(state.routes).toHaveLength(0);expect(state.errors).toEqual([]);
 });
 
+test('MA 9 signed merge uses the full direction arrow and anchored driver dot',async({page},info)=>{
+    await page.setViewportSize({width:390,height:844});
+    const state=await fixtures(page,{brokenMap:true,junctionExample:'merge'});
+    await page.goto('./');await selectDestination(page,'Alpha');await page.locator('#btn-map-start-nav').click();
+    const arrow=page.locator('#banner-turn-icon svg[data-maneuver="left"]');
+    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return !!document.querySelector('#banner-turn-icon svg');})).toBe(true);
+    await expect(arrow).toBeVisible();
+    expect((await arrow.boundingBox()).width).toBeGreaterThanOrEqual(42);
+    const dot=page.locator('#junction-schematic .junction-vehicle');
+    await expect(dot).toBeVisible();
+    for(const night of [true,false]){
+        await page.evaluate(night=>document.body.classList.toggle('night-ui',night),night);
+        await expect(dot).toHaveCSS('fill','rgb(255, 255, 255)');
+        await page.locator('#mobile-turn-banner').screenshot({path:info.outputPath(night?'night.png':'day.png')});
+    }
+    expect(state.errors).toEqual([]);
+});
+
 test('junction diagram follows two signed turns, preserves map space and yields to the road name',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,junctionExample:true});
     await captureJourneyControls(page);
@@ -3449,6 +3467,22 @@ test('junction diagram follows two signed turns, preserves map space and yields 
     await expect(diagram.locator('.junction-arm')).toHaveCount(1);
     await expect(diagram.locator('.junction-next')).toHaveCount(2);
     const banner=page.locator('#mobile-turn-banner'), day=await banner.boundingBox();
+    const marker=diagram.locator('.junction-vehicle');
+    await expect(marker).toBeVisible();
+    const progress=await page.evaluate(()=>{
+        const route=journeyTestApi.state().route;
+        const first=NavigationGuidance.next(route,{progressMeters:0,isSnapped:true});
+        const positions=[];
+        for(const distanceFromCar of [44,25,10]){
+            JourneyUI.junction(route,{...first,distanceFromCar},true);
+            const dot=document.querySelector('.junction-vehicle');
+            if(dot)positions.push([dot.getAttribute('cx'),dot.getAttribute('cy'),getComputedStyle(dot).fill]);
+        }
+        return positions;
+    });
+    expect(progress).toHaveLength(3);
+    expect(progress[0][2]).toBe('rgb(255, 255, 255)');
+    expect(progress[0]).not.toEqual(progress[2]);
     const [active,night]=await page.evaluate(()=>{
         const path=document.querySelector('.junction-primary');
         document.body.classList.remove('night-ui');
@@ -3689,7 +3723,7 @@ test('map upgrades render bounded buildings, route arrows, shade and arrival wit
     });
     expect(JSON.stringify(result.height)).toContain('60');expect(JSON.stringify(result.filter)).toContain('within');expect(result.errors).toEqual([]);
     await expect.poll(()=>page.evaluate(async()=>{
-        const s=mapDetailBase,segments=s.segments.map(x=>({...x,occlusionRatio:0,shadeState:'confirmed-clear',occlusionAt:new Date().toISOString()}));
+        const s=mapDetailBase,segments=s.segments.map(x=>({...x,sunAltitude:12,sunAzimuth:110,heading:112,glareRisk:.8,irradiance:{model:'OPEN_METEO_FORECAST',dni:450},shadeBoundary:false,peripheralGlare:false,occlusionRatio:0,shadeState:'confirmed-clear',occlusionAt:new Date().toISOString()}));
         mapDetailUpdate({...s,details:{...s.details,shade:true},segments});return (await drivingTestMap.getSource('nav-shade').getData()).features.length;
     })).toBeGreaterThan(0);
     expect(await page.evaluate(async()=>JSON.stringify((await drivingTestMap.getSource('driving-route').getData()).features.map(f=>f.geometry.coordinates)))).toBe(result.coords);

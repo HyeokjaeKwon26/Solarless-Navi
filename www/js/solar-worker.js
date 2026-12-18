@@ -142,7 +142,9 @@ self.onmessage = function (e) {
     if(input?.usFineTiles&&!self.UsFine)try{importScripts('us-fine-index.js','us-fine.js');}catch(_){}
     if(input?.roadTiles&&!self.RoadTerrain)try{importScripts('fflate.js','road-terrain.js');}catch(_){}
     if(input?.localGrid&&!self.BrooklineGrid)try{importScripts('fflate.js','brookline-grid.js');}catch(_){}
-    const light=input&&self.RoadLight?.prepare(input,scene,startTimestamp,getSunPosition);
+    const shift=e.data.shift||0;
+    const light=input&&self.RoadLight?.prepare(input,scene,startTimestamp,
+        (ms,lat,lng)=>getSunPosition(ms+shift*Math.min(600000,(ms-startTimestamp)*.15),lat,lng));
     if(light){coordinates=light.coordinates;timeLookupArr=light.lookup;}
 
     // Keep scene capability checks outside the segment loop.  The previous
@@ -204,7 +206,7 @@ self.onmessage = function (e) {
 
         const segMidTime = (timeLookup[i] + timeLookup[i + 1]) / 2;
         const elapsedSec = Math.min(segMidTime, durationSec || 0);
-        const passTimeMs = startTimestamp + elapsedSec * 1000;
+        const passTimeMs = startTimestamp + (elapsedSec + shift*Math.min(600,elapsedSec*.15)) * 1000;
 
         const atmosphereOptions = segmentAtmosphereOptions(p1, p2, scene);
         const segSunPos = getSunPosition(passTimeMs, p1[0], p1[1], atmosphereOptions);

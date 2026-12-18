@@ -33,12 +33,13 @@ window.JourneyControls={create(api){
     // Language changes only repaint text. Do not restart the countdown, redraw maps or repeat speech.
     function refreshOfferText(){
         if(!displayedChoice)return;
-        const {reason,saved,glare,sun,continuous,personal}=displayedChoice;
+        const {reason,saved,glare,sun,weighted,continuous,personal}=displayedChoice;
         const elapsed=n=>RoutePresentation.elapsedLabel(Math.abs(n),I18n.getLanguage());
         const time=Math.round(Math.abs(saved))===0?text('예상시간 동일','Same ETA'):
             elapsed(saved)+' '+(saved>0?text('단축','faster'):text('추가','longer'));
         const gain=reason==='glare'?text('강한 역광 ','Strong glare ')+elapsed(glare)+text(' 감소',' less'):
             reason==='continuous'?text('최장 연속 역광 ','Longest glare stretch ')+elapsed(continuous)+text(' 감소',' shorter'):
+            reason==='sun'&&weighted>=90?text('예상 노출 ','Est. exposure ')+elapsed(weighted)+text(' 감소',' less'):
             reason==='sun'?text('직사광 ','Direct sun ')+elapsed(sun)+text(' 감소',' less'):time;
         $('alternative-gain').textContent=gain;
         const context=[];
@@ -47,6 +48,8 @@ window.JourneyControls={create(api){
             context.push(text('총역광 ','Total glare ')+(glare>0?'−':'+')+elapsed(glare));
         else if(reason!=='continuous' && Math.abs(continuous)>=15)
             context.push(text('최장 역광 ','Longest glare ')+(continuous>0?'−':'+')+elapsed(continuous));
+        if(reason==='time'&&Math.abs(glare)>=30&&Math.abs(continuous)<15)
+            context.push(text('예상 역광 ','Est. glare ')+(glare>0?'−':'+')+elapsed(glare));
         if(personal)context.push(text('내 기록 ETA','Personal ETA'));
         $('alternative-context').textContent=context.join(' · ')||text('대안 경로','Alternative');
         const bubble=$('alternative-bubble');

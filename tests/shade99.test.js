@@ -40,7 +40,7 @@ test('unclassified objects never count as shade, inconsistent lane rays can only
     assert.equal(b.byLane.length,4);assert.ok(Math.max(...b.byLane)>0);
     assert.ok(shoot(()=>blob,2,()=>15).local);
     const near=S.crowns([[-71,42,20,6]]);
-    assert.equal(near(-71.00001,42),20);assert.equal(near(-71.001,42),0);
+    assert.equal(near(-71,42),20);assert.ok(near(-71.00001,42)>19&&near(-71.00006,42)<19);assert.equal(near(-71.001,42),0);
 });
 function city(fetch){
     const ctx={fetch,AbortController,URLSearchParams,TextDecoder,setTimeout,clearTimeout,

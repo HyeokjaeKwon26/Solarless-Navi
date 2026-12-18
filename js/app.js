@@ -2166,8 +2166,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 '" viewBox="0 0 64 64" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
                 '<g transform="'+(cw?'translate(64 0) scale(-1 1)':'')+'"><path d="M32 59V48A19 19 0 1 0 13 29M5 21L13 30L22 21"/></g></svg>';
         }
-        if (type === 'merge') return '<i class="fa-solid fa-code-merge"></i>';
         const normalizedModifier = String(modifier || '').trim().toLowerCase();
+        // Provider merge steps can announce a left/right turn. Follow the spoken direction.
+        if(type==='merge' && !/^(left|right|sharp left|sharp right|uturn)$/.test(normalizedModifier)){
+            const flip=normalizedModifier.includes('right')?'translate(64 0) scale(-1 1)':'';
+            return '<svg class="maneuver-icon maneuver-turn-svg merge-icon" viewBox="0 0 64 64" aria-hidden="true"><g transform="'+flip+'">'+
+                '<path class="fork-inactive" d="M26 56V29"/><path d="M49 56Q49 44 37 39T26 24V8M13 20L26 7L39 20"/></g></svg>';
+        }
         if (type === 'fork') return forkIcon(normalizedModifier,turn);
         // Left/right/U-turn use purpose-built road-shaped SVG paths. Slight
         // and sharp turns retain the long straight arrow with a deterministic

@@ -537,20 +537,27 @@
         // A stationary phone may drift to a parallel road and report an
         // arbitrary heading. Keep normal moving evidence at its original cadence.
         const parked=Number.isFinite(sample.speedKmh)&&sample.speedKmh<3;
+        // Reject an isolated heading reversal while the GPS position has barely
+        // moved. Distinct fork/parallel-road evidence has its own fast path.
+        const reverse=sample.oppositeDirection===true&&accuracy<=20&&!(sample.speedKmh<7);
         const outside = reliable && (!parked || distance-accuracy>120) && (distance - accuracy > 45 ||
-            (sample.oppositeDirection === true && accuracy <= 20 && !(sample.speedKmh<7)));
+            reverse);
         const continuous = outside && state.count > 0 && Number.isFinite(state.since) &&
             Number.isFinite(state.lastAt) && now > state.lastAt && now - state.lastAt <= 5000;
         const since = outside ? (continuous ? state.since : now) : null;
         const count = outside ? (continuous ? state.count + 1 : 1) : 0;
-        const confirmed = (reliable && sample.forkConfirmed===true && !parked) || (outside && count >= 3 && now - since >= 2000);
+        const anchor=continuous&&state.anchor?state.anchor:
+            Number.isFinite(sample.lat)&&Number.isFinite(sample.lng)?[sample.lat,sample.lng]:null;
+        const stationaryReversal=reverse&&distance-accuracy<=45&&anchor&&
+            Math.hypot(sample.lat-anchor[0],(sample.lng-anchor[1])*Math.cos(sample.lat*Math.PI/180))*111195<Math.min(9,Math.max(4,accuracy*.65));
+        const confirmed = (reliable && sample.forkConfirmed===true && !parked) || (outside && !stationaryReversal && count >= 3 && now - since >= 2000);
         const lastAttempt = Number.isFinite(state.lastAttempt) ? state.lastAttempt : -Infinity;
         const moved=Number.isFinite(state.attemptLat)&&Number.isFinite(state.attemptLng)&&Number.isFinite(sample.lat)&&Number.isFinite(sample.lng)
             ? Math.hypot(sample.lat-state.attemptLat,(sample.lng-state.attemptLng)*Math.cos(sample.lat*Math.PI/180))*111195 : Infinity;
         const sameSpot=moved<30&&now-lastAttempt<60000;
         const wait=sameSpot?Math.min(32000,8000*2**Math.min(2,state.repeats||0)):8000;
         const shouldReroute = confirmed && sample.online !== false && !sample.pending && now - lastAttempt >= wait;
-        return { since, count, lastAt: now, lastAttempt: shouldReroute ? now : lastAttempt,
+        return { since, count, ...(anchor&&outside?{anchor}:{}), lastAt: now, lastAttempt: shouldReroute ? now : lastAttempt,
             attemptLat:shouldReroute?sample.lat:state.attemptLat,attemptLng:shouldReroute?sample.lng:state.attemptLng,
             repeats:shouldReroute?(sameSpot?(state.repeats||0)+1:0):state.repeats,
             confirmed, shouldReroute };
