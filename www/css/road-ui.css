@@ -441,7 +441,13 @@ body:is(.night-ui,.battery-saver-active) #route-compare-map .leaflet-tile-pane {
 #field-timeline i {position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#ffc03b;border:1px solid #7d5800;width:12px;height:12px}
 #field-timeline i.missing {background:#ccc;border-color:#46556b}
 #field-timeline i.current {outline:3px solid var(--ink);z-index:1}
-#field-panel #field-choices button[aria-pressed=true] {background:var(--action)!important;color:white!important;border:0}
+#field-panel :is(#field-choices,#field-shade) button[aria-pressed=true] {background:var(--action)!important;color:white!important;border:0}
+/* The opaque trip-review sheet covers the map. Restore attribution on close. */
+body:has(#about-app-modal:not(.hidden) .field-visible) :is(#map-attribution,#launch-map-sources){display:none!important}
+#about-app-modal #field-panel #field-review{gap:8px;padding:12px 0}
+#about-app-modal #field-panel #field-observe{font-size:21px;letter-spacing:-.3px;line-height:1.3}
+#about-app-modal #field-panel .field-question{margin:6px 0 0}
+#about-app-modal #field-panel :is(#field-choices,#field-shade) button{font-size:14px;line-height:1.3;min-height:46px}
 #field-panel #field-prompt {order:5}
 #field-panel #field-judgement {font-weight:600;line-height:1.6;background:var(--mint)}
 @media(max-width:360px){

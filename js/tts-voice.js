@@ -201,6 +201,7 @@ window.TTSVoice = (function () {
         activeSpeechTurnKey=options.turnKey||"";
         const generation = speechGeneration;
         const utteranceId = `web-${now}-${generation}`;
+        if(playChimeType==='glare')window.FieldJournal?.spoken?.(utteranceId,now);
         const language = options.language || currentLang;
         let segments = window.NavigationGuidance.speechSegments(text, language, roadNames);
         const preferences = window.VoiceSettings?.get() || {rate:1,pitch:1,koVoice:'',enVoice:''};

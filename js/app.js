@@ -3370,8 +3370,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if(DriverProfile.get().on)segment=DriverProfile.adjust(segment,segment.sunAltitude??SunCalc.getPosition(at,lat,lng).altitude);
         if(edges&&fix&&glareTracker){
-            const preview=GlareMotion.ahead(edges,snap.segmentIndex,snap.t,fix.speed);
-            liveGlareAssessment=glareTracker.evaluate(segment,{...fix,route:selectedRouteObj,heading,
+            const preview=GlareMotion.sweep?.(edges,snap.segmentIndex,snap.t,fix.speed,heading)||
+                GlareMotion.ahead(edges,snap.segmentIndex,snap.t,fix.speed);
+            liveGlareAssessment=glareTracker.evaluate(segment,{...fix,route:selectedRouteObj,heading,vehicle:DriverProfile.get(),
                 snap:snap.distMeters,progress:snap.progressMeters},preview);
         }else{
             glareTracker?.reset();

@@ -9,7 +9,8 @@
     const pref='solarless_field_optin_v1';
     let enabled=false,camera=false,active=null,db,queue=Promise.resolve(),error='',pip=false;
     try{enabled=localStorage.getItem(pref)==='on';}catch{}
-    function status(){return {enabled,camera,error,running:!!active,count:active?.count||0,marks:active?.marks.length||0,
+    let yaw=0;
+    function status(){return {enabled,camera,yaw,error,running:!!active,count:active?.count||0,marks:active?.marks.length||0,
         sensor:active?.sensor,paused:hidden(),started:active?.id,keep,limit};}
     function notify(){root.dispatchEvent(new Event('field-status'));}
     function hidden(){return pip||document.hidden||document.body.classList.contains('pip-mode');}
@@ -113,7 +114,8 @@
         const savePlans=s.changed;
         s.changed=false;
         const meta={started:s.id,ended:s.ended||null,reason:s.reason||'interrupted',code:root.BuildInfo.versionCode,
-            version:root.BuildInfo.versionName,vehicle:s.vehicle,count:s.count,camera:s.requestedCamera,marks:s.marks.slice()};
+            version:root.BuildInfo.versionName,vehicle:s.vehicle,count:s.count,camera:s.requestedCamera,
+            cameraYaw:s.requestedCamera?yaw:undefined,marks:s.marks.slice()};
         const events=s.trace?.flush(),chunk=s.chunk++;
         if(s.trace)meta.guidance={...s.trace.stats(),errors:s.traceErrors||0};
         const routes=savePlans?s.plans.slice():null;
@@ -166,8 +168,12 @@
         trace('select',route,mode,s.index);
         if(s.index>=0)s.changed=true;
     }
-    async function read(){
-        try{return await plugin()?.read({active:true,impulses:!document.body.classList.contains('battery-saver-active'),
+    async function read(row){
+        const l=row?.live;
+        const aim=camera&&row?.valid&&row.accuracy<=15&&l?.sunAltitude>0&&Number.isFinite(l.sunAzimuth)&&
+            row.speed>=8&&Number.isFinite(row.heading)?
+            {at:row.at,yaw:((l.sunAzimuth-row.heading-yaw+540)%360)-180,altitude:l.sunAltitude}:undefined;
+        try{return await plugin()?.read({active:true,aim,impulses:!document.body.classList.contains('battery-saver-active'),
             camera:camera&&!document.body.classList.contains('battery-saver-active')&&powerSnapshot?.mode!=='reduced'});}catch{return null;}
     }
     function begin(route,mode){
@@ -243,6 +249,10 @@
             sun={altitude:segment.sunAltitude,azimuth:segment.sunAzimuth};
         }
         const result={...E.prediction(segment),sunAltitude:E.n(sun.altitude),sunAzimuth:E.n(sun.azimuth)};
+        const weather=segment.irradiance?.weather;
+        if(weather?.timing)result.beam={timing:weather.timing,instant:E.n(weather.instant,1),
+            centered:E.n(weather.centered,1),mean:E.n(weather.meanDni,1),
+            directShare:E.n(weather.beamShare,2),cloud:E.n(weather.cloudCover,1),volatile:weather.volatile};
         const g=segment.surface,model=root.SolarPhysics;
         const glass=root.DriverProfile?.obstruction?.(segment.heading,sun,g?.trialPitch??segment.roadPitch??0);
         if(glass)result.glass=glass;
@@ -279,9 +289,20 @@
             row.screenUncertain=!!assessment?.uncertain;
             const m=assessment?.motion;
             if(m)row.motion={base:E.n(m.base),course:E.n(m.course),gap:E.n(m.gap,1),rotating:m.rotating,
+                sweep:m.sweep,exposureMs:m.exposureMs,cabin:m.cabin,exit:m.exit,
                 raised:m.raised,reason:m.reason,preview:m.preview,cue:assessment.cue,arc:m.arc,holdMs:m.holdMs,
                 visual:!!root.AlertSettings?.allows('glare','visual'),voiceEnabled:!!root.AlertSettings?.allows('glare','voice')};
         }
+    }
+    function displayed(assessment,visible,warning){
+        const row=active?.previous;
+        if(!row?.valid||row.at!==assessment?.motion?.at||row.display||hidden())return;
+        row.display={at:Date.now(),kind:visible?(warning?'warning':assessment.cue||'possible'):
+            root.AlertSettings?.allows('glare','visual')?'none':'off'};
+    }
+    function spoken(id,at){
+        const r=active?.previous;
+        if(r?.valid&&at>=r.at&&at-r.at<=4000)r.glareRequest={at,id};
     }
     function etaUpdate(route,base,hud,delta,pace,meters,eligible,policy,extra=0){
         const s=active,r=s?.previous;
@@ -311,6 +332,18 @@
             try{
                 if(valid){
                     row.live=passage(route,snap,at,lat,lng,heading,index);
+                    if(row.live?.sunAltitude>0&&row.live.dni>=120&&powerSnapshot?.mode!=='reduced'&&
+                        !document.body.classList.contains('battery-saver-active')){
+                        try{
+                            const v=s.vehicle,live=row.live;
+                            s.observeShade??=root.ShadeExposure?.observer?.();
+                            const hit=s.observeShade?.(lng,lat,live.heading,{azimuth:live.sunAzimuth,altitude:live.sunAltitude},
+                                v?.on?v.eye:1.5,v?.on?v.seat:null,new Date(at).getUTCMonth()+1,accuracy);
+                            if(hit)live.obstacle={kind:hit.kind,estimate:E.n(hit.estimate,3),credit:E.n(hit.blocked,3),
+                                agree:hit.agree,known:hit.known,edge:hit.boundary,sky:hit.sky};
+                            live.ambient=E.ambient(live,hit?.estimate??live.plannedObstacle);
+                        }catch{/* no extra network or sensor fallback */}
+                    }
                     // An isolated world pixel is terrain context only. It
                     // cannot identify a road level, deck, grade, or exposure.
                     if(row.live&&!row.live.groundSource&&row.live.sunAltitude>0&&row.live.sunAltitude<=35&&
@@ -336,9 +369,12 @@
             const previous=s.previous;
             s.previous=row;
             // A delayed plugin reply cannot attach to a later point or another trip.
-            read().then(value=>{
+            read(row).then(value=>{
                 if(active!==s||!s.buffer.includes(row)||hidden())return;
                 row.sensor=E.mark(value,at);
+                const image=row.sensor.image;
+                if(image&&row.sensor.imageFresh&&image.at!==previous?.sensor?.image?.at)
+                    row.solarFrame=E.frame(image,row,previous);
                 const candidate=E.impulseCandidate(row,value,route&&root.RoadControls?.onRoute?.(route));
                 if(candidate){
                     row.impulseCandidate=candidate;
@@ -415,9 +451,12 @@
     root.FieldJournal={trace,power,select(route,mode){try{setRoute(route,mode);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
-        label:async(row,value,method)=>{
-            const next={...row,glare:value,reviewMethod:method};
+        displayed,spoken,setYaw(v){if(!active&&[-30,-15,0,15,30].includes(v))yaw=v;},
+        label:async(row,value,method,group)=>{
+            const patch=typeof value==='string'?{sunLabel:value,sunSample:group}:
+                {glare:value,reviewMethod:method,glareSample:group};
+            const next={...row,...patch};
             await transact((t,p)=>p.put(next),true);
-            row.glare=value;row.reviewMethod=method;
+            Object.assign(row,patch);
         }};
 })(window);

@@ -133,7 +133,7 @@ self.onmessage = function (e) {
     const input=e.data.lightInput;
     const shadeContext=e.data.shadeContext;
     if(shadeContext&&!self.ShadeExposure)try{
-        importScripts('fflate.js','shade-index.js','shade-exposure.js');
+        importScripts('fflate.js','shade-index.js','canopy-light.js','shade-horizon.js','shade-exposure.js');
     }catch(_){/* Retain the outdoor exposure estimate. */}
     if(input?.regionalTiles&&!self.WorldTerrain)try{importScripts('fflate.js','world-terrain.js');}catch(_){}
     if(input?.regionalTiles&&!self.RegionalTerrain)try{importScripts('fflate.js','regional-terrain.js');}catch(_){}

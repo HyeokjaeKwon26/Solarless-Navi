@@ -88,11 +88,20 @@
         field('enable').setAttribute('aria-pressed',String(enabled));
         field('camera').checked=camera;
         field('camera').disabled=!enabled||running;
+        field('aim').hidden=!camera;
+        field('yaw').disabled=running;
+        field('yaw').value=String(J.status().yaw||0);
+        set('mount','후면 렌즈 방향','Rear camera angle');
+        set('alignment','렌즈가 도로 정면을 향하면 0°입니다. 왼쪽은 −, 오른쪽은 +로 맞추세요.','Use 0° for straight ahead, − for left or + for right. Adjust while parked.');
         field('camera').nextElementSibling.textContent=t('후면 카메라 밝기 측정','Measure rear camera brightness');
         set('camera-info','선택 사항입니다. 영상은 저장하지 않습니다. 앱을 다시 실행하면 카메라는 꺼집니다. 발열·절전 시 측정이 제한됩니다.',
             'Optional. No images saved. Camera permission is requested separately. Resets at app restart. Heat or low power can pause capture.');
         set('recent','이 기기의 주행 기록','Trips on this device');
-        set('observe','눈부심 평가','Glare review');
+        set('observe','햇빛과 그늘','Sun and shade');
+        set('glare-question','눈이 부셨나요?','Did you feel glare?');
+        set('shade-question','운전석에 햇빛이 들었나요?','Was the driver’s seat in direct sun?');
+        set('sun','직사광','Direct sun');set('partial','부분 그늘','Partial shade');
+        set('shadow','그늘','Shade');set('unknown','모름','Unsure');
         set('instruction','주차 후 기억나는 위치를 누르거나 시간을 옮겨 보세요. 평가를 누르면 바로 저장됩니다.',
             'Once parked, tap the route or move through time. Tap a rating to save it.');
         set('prev','−10초','−10 sec');
@@ -142,12 +151,13 @@
         slider.setAttribute('aria-valuetext',time+' · '+(index+1)+' / '+loaded.valid.length);
         field('prev').disabled=!index;
         field('next').disabled=index===loaded.valid.length-1;
-        const pending=loaded.prompts.filter(i=>!Object.hasOwn(loaded.valid[i],'glare')).length;
+        const pending=loaded.prompts.filter(i=>pendingReview(loaded.valid[i])).length;
         field('prompt').hidden=!pending;
         set('prompt','다음 평가 지점 · '+pending+'곳 남음','Next review point · '+pending+' left');
         for(const [k,value] of [['yes',true],['no',false],['skip',null]]){
             field(k).setAttribute('aria-pressed',String(r.glare===value));
         }
+        for(const k of shadeKeys)field(k).setAttribute('aria-pressed',String(r.sunLabel===k));
         const saved=Object.hasOwn(r,'glare');
         const note=field('judgement');
         note.hidden=!saved;
@@ -155,7 +165,7 @@
             const label=r.glare==null?t('모름','Unsure'):r.glare?t('눈부셨음','Glare'):t('없었음','No glare');
             const estimate=p=>!p?.evidence||!Number.isFinite(p.risk)?t('근거 부족','Insufficient data'):
                 p.risk>.45?t('눈부심 예상','Glare expected'):t('낮음','Low');
-            note.textContent=t('저장됨 · ','Saved · ')+label;
+            note.textContent=t('저장됨 · ','Saved · ')+label+(r.sunLabel&&shadeKeys.includes(r.sunLabel)?' · '+field(r.sunLabel).textContent:'');
             if(r.glare!=null){
                 note.textContent+='\n'+t('경로 선택 시 · ','Route plan · ')+estimate(r.planned);
                 if(r.matched)note.textContent+='\n'+t('같은 지점의 예정 시각 · ','Planned at point · ')+estimate(r.matched);
@@ -208,6 +218,8 @@
         field('stats').textContent=t(
             '위치 확인 '+s.valid+'/'+s.samples+' · 예측 비교 '+s.paired+'\n조도 '+s.luxReadings+' · 카메라 '+s.cameraFrames+' · 내 평가 '+s.labels,
             'Valid fixes '+s.valid+'/'+s.samples+' · Paired '+s.paired+'\nLux '+s.luxReadings+' · Camera '+s.cameraFrames+' · Labels '+s.labels);
+        field('stats').textContent+=t('\n운전석 햇빛 평가 '+s.sunLabels+' · 태양 방향 측정 '+s.sunFrames,
+            '\nSun labels '+s.sunLabels+' · Sun regions '+s.sunFrames);
         if(s.impulses)field('stats').textContent+=t('\n노면 충격 후보 '+s.impulses+'건 · 방지턱 여부 미확인','\nRoad impact candidates · '+s.impulses+' (unverified)');
         const g=loaded.trip?.guidance;
         if(g){
@@ -261,7 +273,8 @@
             const item=rows[m.seq];
             return new Option(clock(m.at)+' · '+(m.seq==null?t('시각만 저장','Time only'):item?.street||t('눈부심','Glare')),i);
         }));
-        loaded.prompts=R.prompts(loaded.valid);
+        const sampled=R.balanced(loaded.valid);
+        loaded.prompts=sampled.picks;loaded.tags=sampled.tags;
         const labelled=loaded.markIndexes[0]??loaded.valid.findIndex(r=>typeof r.glare==='boolean');
         loaded.method=labelled<0&&loaded.prompts.length?'interval':'manual';
         field('review').hidden=!loaded.valid.length;
@@ -271,7 +284,7 @@
         slider.disabled=loaded.valid.length<=1;
         field('export').disabled=exporting||(!rows.length&&!marks.length);
         field('delete').disabled=exporting;
-        for(const k of ['yes','no','skip'])field(k).disabled=false;
+        for(const k of ['yes','no','skip',...shadeKeys])field(k).disabled=false;
         field('result').hidden=false;
         stats();
         if(marks.length){
@@ -350,6 +363,7 @@
         if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치, 센서값과 노면 충격 후보, 경로 후보, 화면 및 음성 안내 문장과 재생 상태를 이 기기에 저장할까요? 지형 조회 시 GitHub, AWS 또는 일본 국토지리원에 주변 타일 번호를 보냅니다.','Save precise location, sensor readings and possible road impacts during foreground drives, plus routes, guidance text and voice playback status on this device? Terrain requests send area tile IDs to GitHub, AWS or Japan’s GSI.')))return;
         J.setEnabled(on);refresh().catch(failure);
     };
+    field('yaw').onchange=e=>J.setYaw(Number(e.target.value));
     field('camera').onchange=async e=>{
         const wanted=e.target.checked;
         e.target.disabled=true;
@@ -385,7 +399,7 @@
     field('next').onclick=()=>step(10);
     field('prompt').onclick=()=>{
         if(!loaded)return;
-        const choices=loaded.prompts.filter(i=>!Object.hasOwn(loaded.valid[i],'glare'));
+        const choices=loaded.prompts.filter(i=>pendingReview(loaded.valid[i]));
         const next=choices.find(i=>i>Number(slider.value))??choices[0];
         if(next!=null)seek(next,'interval');
     };
@@ -397,7 +411,9 @@
     };
     if(root.ResizeObserver)new ResizeObserver(draw).observe(sketch);
     else root.addEventListener('resize',draw);
-    for(const [name,value] of [['yes',true],['no',false],['skip',null]]){
+    const shadeKeys=['sun','partial','shadow','unknown'];
+    const pendingReview=r=>!Object.hasOwn(r,'glare')||(r.live?.sunAltitude>0&&!r.sunLabel);
+    for(const [name,value] of [['yes',true],['no',false],['skip',null],...shadeKeys.map(k=>[k,k])]){
         field(name).onclick=async()=>{
             if(!loaded)return;
             const current=loaded;
@@ -405,17 +421,17 @@
             if(!r||current.busy||exporting)return;
             const method=typeof r.glare==='boolean'&&r.glare!==value?'revised':r.reviewMethod||current.method;
             current.busy=true;
-            for(const k of ['yes','no','skip'])field(k).disabled=true;
+            for(const k of ['yes','no','skip',...shadeKeys])field(k).disabled=true;
             field('export').disabled=true;field('delete').disabled=true;
             try{
-                await J.label(r,value,method);
-                if(current===loaded){eventList();stats();message('평가를 저장했습니다.','Observation saved.');}
+                await J.label(r,value,method,current.tags.get(+slider.value)||'manual');
+                if(current===loaded){eventList();stats();point();message('평가를 저장했습니다.','Observation saved.');}
             }catch{failure();}
             finally{
                 current.busy=false;
                 if(current===loaded){
                     field('export').disabled=false;field('delete').disabled=false;
-                    for(const k of ['yes','no','skip'])field(k).disabled=false;
+                    for(const k of ['yes','no','skip',...shadeKeys])field(k).disabled=false;
                 }
             }
         };
@@ -431,7 +447,7 @@
         const precise=field('precise').checked;
         if(precise&&!confirm(t('이 ZIP에 출발지와 목적지를 포함한 정밀 좌표, 경로 후보, 도로명과 음성 안내 문장이 들어갑니다. 계속할까요?','Include precise locations, route endpoints, alternate routes, road names and spoken instructions in this ZIP?')))return;
         exporting=true;
-        const controls=['export','precise','trips','delete','yes','no','skip'];
+        const controls=['export','precise','trips','delete','yes','no','skip',...shadeKeys];
         for(const k of controls)field(k).disabled=true;
         message('','');
         receipt.hidden=false;

@@ -239,6 +239,15 @@
                             <button type="button" id="field-stop" hidden></button>
                             <label id="field-camera-line"><input id="field-camera" type="checkbox"><span></span></label>
                             <p id="field-camera-info"></p>
+                            <div id="field-aim" hidden>
+                                <label for="field-yaw" id="field-mount"></label>
+                                <select id="field-yaw">
+                                    <option value="-30">−30°</option><option value="-15">−15°</option>
+                                    <option value="0" selected>0°</option>
+                                    <option value="15">+15°</option><option value="30">+30°</option>
+                                </select>
+                                <p id="field-alignment"></p>
+                            </div>
                         </div>
                         <div class="field-box">
                             <h3 id="field-recent"></h3>
@@ -263,10 +272,18 @@
                                         <button type="button" id="field-next"></button>
                                     </div>
                                     <button type="button" id="field-prompt"></button>
-                                    <div id="field-choices">
+                                    <div class="field-question" id="field-glare-question"></div>
+                                    <div id="field-choices" role="group" aria-labelledby="field-glare-question">
                                         <button type="button" id="field-yes"></button>
                                         <button type="button" id="field-no"></button>
                                         <button type="button" id="field-skip"></button>
+                                    </div>
+                                    <div class="field-question" id="field-shade-question"></div>
+                                    <div id="field-shade" role="group" aria-labelledby="field-shade-question">
+                                        <button type="button" id="field-sun"></button>
+                                        <button type="button" id="field-partial"></button>
+                                        <button type="button" id="field-shadow"></button>
+                                        <button type="button" id="field-unknown"></button>
                                     </div>
                                     <div id="field-judgement" role="status" hidden></div>
                                 </div>
@@ -1030,6 +1047,8 @@
     <script src="js/road-light.js"></script>
     <script src="js/shade-index.js"></script>
     <script src="js/city-canopy.js"></script>
+    <script src="js/canopy-light.js"></script>
+    <script src="js/shade-horizon.js"></script>
     <script src="js/shade-exposure.js"></script>
     <script src="js/glare-motion.js"></script>
     <script src="js/glare-history.js"></script>

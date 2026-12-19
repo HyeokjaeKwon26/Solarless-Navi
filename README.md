@@ -1,10 +1,18 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.100](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SolarLessNavi-1.3.100.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.101](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.101/SolarLessNavi-1.3.101.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
 ## 앱 화면
+
+**[1.3.101 햇빛과 그늘 검증](docs/LIGHT_1.3.101.md)**　주차한 뒤 지도를 누르거나 시간을 옮겨 그때 눈이 부셨는지, 운전석에 직사광선이 들었는지를 따로 기록할 수 있습니다. 일반 길안내에는 카메라가 필요 없습니다.
+
+| 한국어 | English |
+|:--:|:--:|
+| [<img src="docs/screenshots/ui101/sun-review-ko.png" width="272" alt="주차 후 지도에서 한 지점을 골라 눈부심 없음과 부분 그늘을 기록한 예시">](docs/screenshots/ui101/sun-review-ko.png) | [<img src="docs/screenshots/ui101/sun-review-en.png" width="272" alt="English trip review with No glare and Partial shade selected">](docs/screenshots/ui101/sun-review-en.png) |
+
+두 화면은 모의 주행을 앱에서 재생해 캡처했습니다. 기존 주행의 5초 구간을 비교했을 때 조도가 밝아지거나 어두워지는 방향은 317쌍 중 166쌍에서 206쌍으로 더 많이 맞혔습니다. 어두워지는 경우는 133쌍에서 114쌍으로 줄었습니다. 운전자가 실제로 느낀 눈부심의 정확도는 새 주행기록으로 확인해야 합니다.
 
 **[1.3.100 주행 안내와 검증 결과](docs/ADAPTIVE_1.3.100.md)**　교차로에 접근하면 우측 개요의 흰 점이 경로를 따라 움직입니다. 차로 위치는 표시하지 않습니다.
 
@@ -24,17 +32,17 @@
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SolarLessNavi-1.3.100.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.101/SolarLessNavi-1.3.101.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
 2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui100/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
 | 1.3.99에서 본 시작 알림 | 다운로드 확인 | 보스턴 수목 설정 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui100/startup-android.png" width="225" alt="1.3.99에서 1.3.100으로 업데이트 안내">](docs/screenshots/ui99/startup-android.png) | [<img src="docs/screenshots/ui100/download-android.png" width="225" alt="다운로드한 업데이트의 설치 버튼">](docs/screenshots/ui100/download-android.png) | [<img src="docs/screenshots/ui99/canopy-android.png" width="225" alt="보스턴시 수목 자료 직접 조회 선택과 전송 범위">](docs/screenshots/ui99/canopy-android.png) |
+| [<img src="docs/screenshots/ui100/startup-android.png" width="225" alt="1.3.99에서 1.3.100으로 업데이트 안내">](docs/screenshots/ui100/startup-android.png) | [<img src="docs/screenshots/ui100/download-android.png" width="225" alt="다운로드한 업데이트의 설치 버튼">](docs/screenshots/ui100/download-android.png) | [<img src="docs/screenshots/ui99/canopy-android.png" width="225" alt="보스턴시 수목 자료 직접 조회 선택과 전송 범위">](docs/screenshots/ui99/canopy-android.png) |
 
 Android 16 에뮬레이터에서 1.3.99의 시작 알림으로 GitHub에서 서명된 1.3.100을 내려받았습니다. 앱에서 서명과 파일을 검증한 뒤 Android 설치 화면에서 업데이트했고, 최초 설치 시각이 유지됐습니다. **설정 → 알림 → 차량과 눈부심 개인화**에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
 
-[설치 후 1.3.100 버전 확인](docs/screenshots/ui100/installed-android.png) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.100) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[설치 후 1.3.100 버전 확인](docs/screenshots/ui100/installed-android.png) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.101) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.101/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.101/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -632,7 +640,9 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.100](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SolarLessNavi-1.3.100.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.100) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.100/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.101](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.101/SolarLessNavi-1.3.101.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.101) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.101/SHA256SUMS.txt)
+
+[Version 1.3.101 results](docs/LIGHT_1.3.101.md) · [English review screen](docs/screenshots/ui101/sun-review-en.png). After parking, rate glare and sunlight on the driver’s seat separately. Camera measurements are optional and limited to validation mode. In a replay of two drives, the direction of phone brightness changes matched in 206 of 317 pairs, up from 166. Dimming predictions declined. These figures do not measure driver glare accuracy.
 
 [Version 1.3.100 verification](docs/ADAPTIVE_1.3.100.md) covers the moving approach marker, directional sunlight markings and the offline routing benchmark.
 

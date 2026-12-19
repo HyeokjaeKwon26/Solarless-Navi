@@ -95,6 +95,14 @@
                 const bytes=await root.GradeTiles.load(k,signal,false,{index,file:'/shade-'});
                 if(bytes)tiles[k]=bytes;
             }
+            // Warm only the low-sun sector. This optional fetch never blocks guidance.
+            if(!signal?.aborted&&root.ShadeHorizon&&root.navigator?.connection?.effectiveType!=='2g'){
+                for(const plan of plans||[]){
+                    const low=plan?.find(s=>s.sunAltitude>0&&s.sunAltitude<12&&s.irradiance?.dni>=120&&
+                        Number.isFinite(s.sunAzimuth)&&s.occlusionRatio!==1);
+                    if(low){await root.ShadeHorizon.preload(tiles,ids,signal,low.sunAzimuth);break;}
+                }
+            }
         })().catch(()=>{});
         return tiles;
     }
@@ -109,23 +117,36 @@
     }
     function reader(tiles,index=root.ShadeIndex,batch){
         const cache=scope(index,batch).decoded,n=index.side,size=n*n;
+        // Nearby rays revisit the same cells many times. Avoid rebuilding a string
+        // key and a height record per step. One tile pointer + 512 read-only cells,
+        // local to this reader. Misses are never cached across arriving downloads.
+        let lastId=-1,lastTx=-1,lastTy=-1,lastBytes=null;
+        const recent=Array(512),positions=new Int32Array(512).fill(-1);
         return (id,x,y)=>{
             if(!(x>=0&&y>=0&&x<index.regions[id].w&&y<index.regions[id].h))return null;
-            const k=key(id,x,y,n);
-            if(!tiles[k])return null;
-            if(!cache.has(k)){
-                let bytes;
-                try{bytes=root.fflate.unzlibSync(tiles[k]);}catch{}
-                const plane=Math.ceil(size/8);
-                cache.set(k,bytes?.length===size*2+plane||bytes?.length===size*2+2*plane?bytes:null);
+            const tx=Math.floor(x/n),ty=Math.floor(y/n);
+            if(id!==lastId||tx!==lastTx||ty!==lastTy){
+                const k=key(id,x,y,n);
+                if(!tiles[k])return null;
+                if(!cache.has(k)){
+                    let bytes;
+                    try{bytes=root.fflate.unzlibSync(tiles[k]);}catch{}
+                    const plane=Math.ceil(size/8);
+                    cache.set(k,bytes?.length===size*2+plane||bytes?.length===size*2+2*plane?bytes:null);
+                }
+                lastId=id;lastTx=tx;lastTy=ty;lastBytes=cache.get(k);
+                positions.fill(-1);
             }
-            const b=cache.get(k),i=Math.floor(y)%n*n+Math.floor(x)%n;
+            const b=lastBytes,i=(Math.floor(y)-ty*n)*n+Math.floor(x)-tx*n;
             if(!b||!b[i])return null;
+            const slot=(i+Math.floor(y)*29)&511;
+            if(positions[slot]===i)return recent[slot];
             const code=b[size+i];
             const cell={z:(b[i]-1)*2+(index.regions[id].z0??-10),measured:!!(b[size*2+(i>>3)]&(1<<(i&7))),
                 tree:code>=4&&code<=100?code:0,roof:code>=132?code-128:0};
             if(code>=101&&code<=124)cell.uncertainHeight=code-97;
             if(b[size*2+Math.ceil(size/8)+(i>>3)]&(1<<(i&7)))cell.newCanopy=true;
+            positions[slot]=i;recent[slot]=cell;
             return cell;
         };
     }
@@ -216,7 +237,7 @@
         }
         return lanes;
     }
-    function ray(read,index,lon,lat,heading,sun,eye,seat,month,lanes=0,city=null){
+    function ray(read,index,lon,lat,heading,sun,eye,seat,month,lanes=0,city=null,extended=false){
         if(!(sun?.altitude>0&&sun.altitude<=75&&Number.isFinite(sun.azimuth)&&Number.isFinite(heading)&&Number.isFinite(eye)))return null;
         const p=locate(index,lon,lat);
         if(!p)return null;
@@ -226,7 +247,8 @@
         const dx=Math.sin(rad*sun.azimuth),dy=Math.cos(rad*sun.azimuth),slope=Math.tan(rad*sun.altitude);
         const shift=seat==='left'?-.38:seat==='right' ? .38 : 0;
         const cos=Math.cos(rad*heading),sin=Math.sin(rad*heading);
-        const leaf=foliage(lat,month);
+        let leaf=foliage(lat,month);
+        const steps=extended?Math.max(12,Math.min(50,Math.ceil(15/slope/step))):12;
         // Near-field samples interpolate the ray, never the occupancy data.
         // One coarse cell cannot count as two independent observations.
         const steep=sun.altitude>=43&&step>=4;
@@ -254,7 +276,8 @@
         function cast(lateral){
             const x=p.x+lateral*cos/step,y=p.y-lateral*sin/step;
             let roof=0,tree=0,hits=0,lastX=Math.floor(x),lastY=Math.floor(y);
-            for(let i=1;i<=12;i++){
+            let first=0,end=0,runs=0;
+            for(let i=1;i<=steps;i++){
                 const cx=x+dx*i,cy=y+dy*i,col=Math.floor(cx),row=Math.floor(cy);
                 if(col===lastX&&row===lastY)continue;
                 lastX=col;lastY=row;
@@ -268,8 +291,15 @@
                 if(cell.newCanopy)updated=true;
                 if(crown)local=true;
                 if(cell.uncertainHeight>h+2.5)uncertain=true;
-                if(top>h+2.5&&h>=Math.max(3,.32*top))tree++;
+                if(top>h+2.5&&h>=Math.max(3,.32*top)){
+                    if(!tree||i-end>1)runs++;
+                    if(!tree)first=i;
+                    end=i;tree++;
+                }
             }
+            if(lateral===shift&&tree>=2&&root.CanopyLight)
+                leaf=root.CanopyLight.weight(r.south+(y+dy*first)/(r.dy||index.dy),month,
+                    tree,end-first+1,runs,r.west+(x+dx*first)/(r.dx||index.dx));
             return hits<8?null:roof>=2?'roof':tree>=2?'tree':overhead(x,y)?'near':'none';
         }
         const mid=cast(shift),left=cast(shift-1.8),right=cast(shift+1.8);
@@ -291,6 +321,68 @@
         }
         return {...result,updated,local,uncertain};
     }
+    // Sample along and across the road. Never claim a side lane is available.
+    // The centre is mandatory. Missing neighbouring evidence earns no extra credit.
+    function probe(read,index,lon,lat,heading,sun,eye,seat,month,lanes=0,city=null,options={}){
+        const {accuracy=3.8,horizon,spread=true}=options;
+        const a=heading*rad,scale=111195*Math.cos(lat*rad);
+        const radius=Math.max(1,Math.min(3,accuracy||3));
+        const width=Math.min(radius,lanes>=2?3:1.75);
+        const long=sun.altitude>0&&sun.altitude<12;
+        const cast=(x,y,n)=>{
+            const sky=long&&n<2&&horizon?horizon(x,y,sun.azimuth):null;
+            const skip=!city&&eye>=1&&Number.isFinite(sky?.ceiling)&&sun.altitude>sky.ceiling;
+            const h=ray(read,index,x,y,heading,sun,eye,seat,month,n,city,long&&!skip);
+            if(h&&sky)h.sky=sky;
+            return h;
+        };
+        const mid=cast(lon,lat,lanes);
+        if(!mid)return null;
+        if(!spread||scale<1||!Number.isFinite(radius))return mid;
+        let total=mid.blocked,agree=1,known=1,roof=mid.kind==='roof'?mid.blocked:0;
+        for(const [east,north] of [[radius,0],[-radius,0],[0,radius],[0,-radius]]){
+            // Clamp only the normal component. Avoid sampling a parallel street.
+            const lateral=east*Math.cos(a)-north*Math.sin(a);
+            const offset=Math.min(width,Math.max(-width,lateral))-lateral;
+            const h=cast(lon+(east+offset*Math.cos(a))/scale,lat+(north-offset*Math.sin(a))/111195,0);
+            if(!h)continue;
+            known++;total+=h.blocked;
+            if(h.kind==='roof')roof+=h.blocked;
+            if(h.kind===mid.kind)agree++;
+        }
+        const estimate=total/5;
+        const boundary=agree<5||known<5||accuracy>10;
+        // Keep a continuous estimate for validation. Route scoring needs consensus
+        // and cannot exceed the centre lane minimum or suppress a glare alert.
+        const credit=agree>=4&&known===5&&accuracy<=10&&!mid.uncertain?Math.min(mid.blocked,estimate):0;
+        return {...mid,estimate,roofShare:roof/5,agree,known,boundary,blocked:credit};
+    }
+    // Validation-only local lookup. Reuse the selected session's verified buffers.
+    // Never issue a network request from a GPS fix.
+    function observer(){
+        let snapshot=null,decoded=null,sky=null;
+        return (lon,lat,heading,sun,eye,seat,month,accuracy)=>{
+            const index=root.ShadeIndex;
+            if(!index||!root.GradeTiles?.cached||!(sun.altitude>0&&sun.altitude<=75))return null;
+            const p=locate(index,lon,lat);
+            if(!p)return null;
+            const k=key(p.id,p.x,p.y,index.side);
+            if(!snapshot?.[k]){
+                const bytes=root.GradeTiles.cached(index,k);
+                if(!bytes)return null;
+                snapshot={[k]:bytes};
+                for(const dx of [-index.side,0,index.side])for(const dy of [-index.side,0,index.side]){
+                    const id=key(p.id,p.x+dx,p.y+dy,index.side);
+                    if(id===k||!index.entries[id])continue;
+                    const nearby=root.GradeTiles.cached(index,id);
+                    if(nearby)snapshot[id]=nearby;
+                }
+                decoded=reader(snapshot,index);sky=null;
+            }
+            if(root.ShadeHorizon?.cached?.(snapshot,sun.azimuth))sky=root.ShadeHorizon.reader(snapshot,index);
+            return probe(decoded,index,lon,lat,heading,sun,eye,seat,month,0,null,{accuracy,horizon:sky});
+        };
+    }
     function summarize(segments,context){
         if(!context)return;
         const {profile,tiles}=context;
@@ -298,6 +390,8 @@
         const memo=read&&scope(root.ShadeIndex,context.batch).rays;
         if(!read&&!profile?.on)return;
         const city=read?crowns(context.cityTrees):null;
+        const horizon=read&&root.ShadeHorizon?.reader(tiles,root.ShadeIndex);
+        let refined=0;
         let outdoor=0,covered=0,tree=0,roof=0,glass=0,glassOnly=0,probes=0;
         let laneSec=0,spread=0,updatedSec=0,citySec=0,unknownSec=0;
         const seat=profile?.on&&['left','right'].includes(profile.seat)?profile.seat:null;
@@ -313,7 +407,7 @@
             const length=111195*Math.hypot(a[0]-b[0],(a[1]-b[1])*Math.cos(a[0]*rad));
             const count=read?Math.min(8,Math.max(1,Math.ceil(length/12))):1;
             const month=new Date(s.passTime).getUTCMonth()+1;
-            let shadow=0,byLane,municipal=false,uncertain=false;
+            let shadow=0,byLane,municipal=false,uncertain=false,edge=false,expected=0;
             if(read&&probes<4800&&!s.sceneOcclusion?.tunnel&&s.sceneOcclusion?.source!=='road-structure'){
                 for(let i=0;i<count&&probes<4800;i++){
                     const t=(i+.5)/count,x=a[1]+t*(b[1]-a[1]),y=a[0]+t*(b[0]-a[0]);
@@ -322,12 +416,17 @@
                     const k=memo&&[x,y,s.heading,sun.azimuth,sun.altitude,seat,month,n,profile?.eye].join('/');
                     let hit=memo?.get(k);
                     if(hit===undefined){
-                        hit=ray(read,root.ShadeIndex,x,y,s.heading,sun,profile?.on?profile.eye:1.5,seat,month,n,city);
+                        // Bound extra work independently of trip length and never
+                        // spread all 4800 probes on a long intercity route.
+                        hit=probe(read,root.ShadeIndex,x,y,s.heading,sun,profile?.on?profile.eye:1.5,seat,month,n,city,
+                            {horizon,spread:refined++<480});
                         if(memo&&memo.size<2048)memo.set(k,hit);
                     }
                     probes++;
                     if(!hit)continue;
                     const seconds=dt/count;
+                    expected+=(hit.estimate??hit.blocked)/count;
+                    if(hit.boundary)edge=true;
                     if(!hit.uncertain||hit.blocked>0)covered+=seconds;
                     if(hit.byLane){
                         byLane=hit.byLane;
@@ -344,7 +443,8 @@
                 }
             }
             glass+=dt*(1-shadow)*cabinWeight;
-            if(shadow||view||byLane||municipal||uncertain)s.shadeTrial={pane:view?.pane||null,obstacle:shadow,cabin:cabinWeight,
+            if(shadow||view||byLane||municipal||uncertain||edge)s.shadeTrial={pane:view?.pane||null,obstacle:shadow,cabin:cabinWeight,
+                edge,expected,
                 byLane,municipal,uncertain};
         }
         if(!(outdoor>0)||(!covered&&!seat&&!unknownSec))return;
@@ -392,5 +492,5 @@
         }
         return {savings,stable:Math.min(...savings)>0,reversed:Math.max(...savings)<-10};
     }
-    return {corridor,paired,locate,tileKeys,preload,reader,cabin,ray,summarize,comparable,approaches,laneCount,foliage,crowns};
+    return {corridor,paired,locate,tileKeys,preload,reader,cabin,ray,probe,observer,summarize,comparable,approaches,laneCount,foliage,crowns};
 });

@@ -136,6 +136,17 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
                     if (camera==null && "ready".equals(cameraStatus))
                         camera=new ValidationCamera(getContext().getApplicationContext(),charging);
                 }
+                if(camera!=null){
+                    SunWindow target=null;
+                    JSObject aim=call.getObject("aim");
+                    if(aim!=null&&pose!=null&&pose.optBoolean("gravity")){
+                        long at=aim.optLong("at",0);
+                        if(Math.abs(at-pose.optLong("at",0))<=1500)
+                            target=new SunWindow(at,aim.optDouble("yaw"),aim.optDouble("altitude"),
+                                pose.optDouble("x"),pose.optDouble("y"),pose.optDouble("z"));
+                    }
+                    camera.aim(target);
+                }
                 result.put("lightAvailable",luxAvailable);
                 result.put("cameraState",camera==null?cameraStatus:camera.status());
                 if (light!=null) result.put("light",light);

@@ -92,6 +92,37 @@
         if(Math.abs(delta(segment.sunAzimuth,h))>18||direct(segment,h)<=.45)return null;
         return {side:velocity>0?'right':'left',seconds:Math.round(seconds*10)/10};
     }
+    // Follow a short chain of real tangents. Small bends can bring the sun into
+    // view without any one junction satisfying the signed-crossing test.
+    function sweep(edges,index,fraction,speed,heading){
+        if(!Number.isInteger(index)||!Number.isFinite(fraction)||!(speed>=8&&speed<=160)||!angle(heading))return null;
+        let elapsed=0,prior=heading,turn=0;
+        const start=edges?.[index];
+        if(!daylight(start)||!angle(start.heading)||Math.abs(delta(start.heading,heading))>42||
+            Math.abs(delta(start.sunAzimuth,heading))<20)return null;
+        for(let i=index;i<Math.min(index+10,edges.length);i++){
+            const s=edges[i];
+            if(!daylight(s)||!clear(s)||!angle(s.heading)||s.shadeFresh===false||s.irradiance.weather?.volatile||
+                s.irradiance.model!=='OPEN_METEO_FORECAST'||s.shadeTrial?.edge)break;
+            if(i!==index){
+                const step=delta(s.heading,prior);
+                if(Math.abs(step)>100||Math.abs(step)>10&&turn*step<0)break;
+                turn+=step;prior=s.heading;
+                if(elapsed>=.5&&Math.abs(turn)>=15&&Math.abs(turn)<=100&&
+                    Math.abs(delta(s.sunAzimuth,s.heading))<16&&direct(s,s.heading)>.45)
+                    return {turn:turn<0?'left':'right',seconds:Math.round(10*elapsed)/10,sweep:true};
+            }else prior=s.heading;
+            let duration=s.segmentDurationSec;
+            if(s.p1&&s.p2){
+                const length=111195*Math.hypot(s.p2[0]-s.p1[0],(s.p2[1]-s.p1[1])*Math.cos(s.p1[0]*Math.PI/180));
+                if(length>0)duration=3.6*length/speed;
+            }
+            if(!(duration>0))break;
+            elapsed+=duration*(i===index?1-Math.min(1,Math.max(0,fraction)):1);
+            if(elapsed>3)break;
+        }
+        return null;
+    }
     function create(){
         let prev=null,sideSince=null,lastCue=null,brake={};
         function reset(){prev=sideSince=lastCue=null;brake={};}
@@ -111,6 +142,16 @@
             const course=known&&eligible?direct(segment,heading):null;
             // Do not substitute an inferred grade or a lateral glance for measured motion.
             const raised=!!(known&&rotating&&course>.45&&(course>base||segment.peripheralGlare));
+            const cabin=eligible&&known&&fix.vehicle?.on?root.ShadeExposure?.cabin(fix.vehicle,heading,
+                {azimuth:segment.sunAzimuth,altitude:segment.sunAltitude},segment.roadPitch??0):null;
+            const clearFix=known&&eligible&&segment.shadeFresh!==false&&!segment.irradiance.weather?.volatile;
+            const shielded=segment.occlusionRatio===1&&segment.shadeFresh!==false&&!segment.shadeBoundary;
+            const shadedSince=shielded&&eligible?(continuous&&prev.shadedSince!=null?prev.shadedSince:at):null;
+            const exposureMs=clearFix&&course>=.11&&continuous&&prev.lit?
+                Math.min(30000,prev.exposureMs+(at-prev.at)):0;
+            const exit=!!(clearFix&&continuous&&prev.shadedSince!=null&&at-prev.shadedSince>=1500&&
+                Math.abs(delta(segment.sunAzimuth,heading))<=40&&course>.17&&
+                (!cabin||cabin.blocked<.35));
             const evaluated=raised?{...segment,glareRisk:Math.max(base,course),peripheralGlare:false}:segment;
             const current=root.RoutePresentation.assessment(evaluated);
             const relative=eligible&&angle(segment.sunAzimuth)?delta(segment.sunAzimuth,heading):null;
@@ -125,24 +166,26 @@
             const side=oblique&&at-sideSince>=900?(relative<0?'left':'right'):null;
             let cue=null;
             if(known&&eligible&&!current.warningRisk){
-                if(preview)cue='turn-'+preview.turn;
-                else if(arc)cue='turn-'+arc.side;
-                else if(side)cue='side-'+side;
+                if(preview&&clearFix&&(!preview.sweep||continuous))cue='turn-'+preview.turn;
+                else if(arc&&clearFix)cue='turn-'+arc.side;
+                else if(exit)cue='shade-exit';
+                else if(side&&clearFix&&(!cabin||cabin.blocked<.35))cue='side-'+side;
                 else if(lastCue&&at-lastCue.at<=2500&&course>.09)cue='linger';
             }
             const held=!current.warningRisk&&!cue&&brake.side;
             if(held)cue='recent-'+held;
             if(current.warningRisk||side)lastCue={at};
             if(!known||!eligible)lastCue=null;
-            prev=eligible?{at,heading,progress,route,trusted:known&&segment.shadeFresh!==false,
+            prev=eligible?{at,heading,progress,route,shadedSince,exposureMs,lit:clearFix&&course>=.11,trusted:known&&segment.shadeFresh!==false,
                 rate:continuous&&known&&segment.shadeFresh!==false&&prev.trusted&&at-prev.at>=400?yaw*1000/(at-prev.at):null}:null;
             return {...current,cue,side:evaluated.peripheralGlare,edge:evaluated.shadeBoundary,
-                motion:{base,course,gap,rotating:!!rotating,raised,preview:preview?.seconds??arc?.seconds??null,
+                motion:{at,base,course,gap,rotating:!!rotating,raised,preview:preview?.seconds??arc?.seconds??null,
+                    sweep:preview?.sweep||undefined,exposureMs,exit,cabin:cabin?{pane:cabin.pane,blocked:+cabin.blocked.toFixed(2)}:undefined,
                     arc:!!arc,holdMs:held?at-brake.last.at:null,
                     reason:raised?'turn':current.warningRisk?'direct':cue||(!clear(segment)?'shade-or-unknown':
                         segment.irradiance?.model!=='OPEN_METEO_FORECAST'?'weather':current.uncertain?'uncertain':'below')}};
         }
         return {evaluate,reset};
     }
-    return {create,turns,crossing,ahead,delta};
+    return {create,turns,crossing,ahead,sweep,delta};
 });

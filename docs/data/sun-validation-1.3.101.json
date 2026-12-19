@@ -1,0 +1,184 @@
+{
+  "versions": [
+    "1.3.100",
+    "1.3.101"
+  ],
+  "field": {
+    "trips": 12,
+    "empty": 1,
+    "rows": 13661,
+    "valid": 13187,
+    "paired": 1769,
+    "unpaired": 42,
+    "directional": 1730,
+    "edges": 455,
+    "observedLabels": 4,
+    "dayFrames": 0,
+    "marks": 4,
+    "cues": [
+      3,
+      3
+    ],
+    "warnings": [
+      1,
+      1
+    ],
+    "sampleWarnings": [
+      168,
+      168
+    ],
+    "byTrip": [
+      {
+        "pairs": 157,
+        "up": 82,
+        "big": 43,
+        "baseline": [
+          81,
+          19,
+          23
+        ],
+        "position": [
+          90,
+          33,
+          26
+        ],
+        "direction": [
+          92,
+          35,
+          33
+        ],
+        "combined": [
+          101,
+          44,
+          33
+        ]
+      },
+      {
+        "pairs": 160,
+        "up": 75,
+        "big": 35,
+        "baseline": [
+          85,
+          14,
+          17
+        ],
+        "position": [
+          93,
+          40,
+          23
+        ],
+        "direction": [
+          106,
+          48,
+          24
+        ],
+        "combined": [
+          105,
+          48,
+          24
+        ]
+      }
+    ],
+    "total": {
+      "pairs": 317,
+      "up": 157,
+      "big": 78,
+      "baseline": [
+        166,
+        33,
+        40
+      ],
+      "position": [
+        183,
+        73,
+        49
+      ],
+      "direction": [
+        198,
+        83,
+        57
+      ],
+      "combined": [
+        206,
+        92,
+        57
+      ]
+    },
+    "definition": "Each array counts correct directions for all pairs, rising pairs and large (1.5x) pairs. Ties receive 0.5."
+  },
+  "road": {
+    "cases": 90,
+    "matchedRoutes": 209,
+    "pairedEstimates": 69,
+    "changedEstimates": 67,
+    "changedCases": 39,
+    "changedTimes": 0,
+    "changedStrongSeconds": 0,
+    "changedChoices": {
+      "fast": 0,
+      "choice": 0,
+      "shade": 0
+    },
+    "exposureSeconds": [
+      149512.627,
+      149305.748
+    ],
+    "meanAbsDifference": 10.385
+  },
+  "localTiming": [
+    {
+      "before": {
+        "calls": 77,
+        "bytes": 17104411,
+        "peak": 762058,
+        "decodes": 137,
+        "ms": 1513,
+        "p95": 61.87
+      },
+      "after": {
+        "calls": 77,
+        "bytes": 17104411,
+        "peak": 762058,
+        "decodes": 137,
+        "ms": 1527,
+        "p95": 55.62
+      }
+    },
+    {
+      "before": {
+        "calls": 77,
+        "bytes": 17104411,
+        "peak": 762058,
+        "decodes": 137,
+        "ms": 1300,
+        "p95": 46.57
+      },
+      "after": {
+        "calls": 77,
+        "bytes": 17104411,
+        "peak": 762058,
+        "decodes": 137,
+        "ms": 1597,
+        "p95": 65.13
+      }
+    },
+    {
+      "before": {
+        "calls": 77,
+        "bytes": 17104411,
+        "peak": 762058,
+        "decodes": 137,
+        "ms": 1648,
+        "p95": 57.67
+      },
+      "after": {
+        "calls": 77,
+        "bytes": 17104411,
+        "peak": 762058,
+        "decodes": 137,
+        "ms": 2168,
+        "p95": 88.63
+      }
+    }
+  ]
+}

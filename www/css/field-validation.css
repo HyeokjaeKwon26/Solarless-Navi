@@ -44,6 +44,13 @@ body:not(.live-driving) #field-chip{display:none}
 #field-choices button[aria-pressed=true]::before {content:"✓ "}
 #field-panel #field-prompt {font-size:14px}
 #field-panel #field-choices button {padding-inline:6px}
+#field-panel .field-question{font-size:1rem;font-weight:700;line-height:1.4;margin:16px 0 8px}
+#field-panel #field-shade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#field-panel #field-shade button{min-height:46px;padding:8px 4px;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#field-panel #field-shade button[aria-pressed=true]{color:white;background:#08645e;border-color:transparent}
+#field-panel #field-shade button[aria-pressed=true]::before{content:"✓ "}
+#field-panel #field-aim:not([hidden]){display:grid;grid-template-columns:1fr minmax(86px,30%);gap:6px;align-items:center}
+#field-panel #field-aim p{grid-column:1/-1;font-size:.875rem;line-height:1.45}
 #field-panel #field-point::-webkit-slider-runnable-track {height:6px;border-radius:4px;background:linear-gradient(to right,#00877d var(--done,0%),#98aebd var(--done,0%))}
 #field-panel #field-point::-webkit-slider-thumb {margin-top:-8px;width:22px;height:22px;background:#00776d;border:2px solid white;box-shadow:0 0 0 1px #00534d}
 #field-panel #field-point::-moz-range-track {height:6px;border-radius:4px;background:#98aebd}

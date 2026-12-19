@@ -173,6 +173,7 @@
             radiation: {
                 times: radiationTimes,
                 dni: numericArray(minutely.direct_normal_irradiance),
+                instant: numericArray(minutely.direct_normal_irradiance_instant),
                 direct: numericArray(minutely.direct_radiation),
                 diffuse: numericArray(minutely.diffuse_radiation),
                 shortwave: numericArray(minutely.shortwave_radiation)
@@ -220,18 +221,31 @@
         const targetMs = new Date(timeInput).getTime();
         const radiation = nearest.radiation;
         const cloud = nearest.cloud;
-        const dni = interpolate(radiation.times, radiation.dni, targetMs);
+        const meanDni = interpolate(radiation.times, radiation.dni, targetMs);
+        const instant = interpolate(radiation.times, radiation.instant||[], targetMs);
+        // 15 minute means end at the reported time. Their centres are 450 s earlier.
+        // Do not extrapolate past the final complete interval or fill holes with zero.
+        const centered = interpolate(radiation.times,radiation.dni,targetMs+450000);
+        const modern = profile.radiationPeriodSec===900;
+        const dni = modern ? instant ?? centered ?? meanDni : meanDni;
         const directRadiation = interpolate(radiation.times, radiation.direct, targetMs);
         const diffuseRadiation = interpolate(radiation.times, radiation.diffuse, targetMs);
         const shortwaveRadiation = interpolate(radiation.times, radiation.shortwave, targetMs);
         // The direct beam governs both glare and direct exposure. Missing
         // observations (including a time outside the profile) are not zeroes.
-        if (![dni, directRadiation, diffuseRadiation, shortwaveRadiation].every(finite)) return null;
+        if (![meanDni,dni, directRadiation, diffuseRadiation, shortwaveRadiation].every(finite)) return null;
+        const cloudCover=interpolate(cloud.times,cloud.total,targetMs);
+        const beamShare=shortwaveRadiation>20?clamp(directRadiation/shortwaveRadiation,0,1):null;
+        const swing=Math.abs(dni-meanDni);
+        const volatile=swing>120 || (beamShare!=null && beamShare<.2 && dni>300) ||
+            (cloudCover>=90&&dni>400);
         return {
+            beamShare,volatile,meanDni,centered,instant,
+            timing:modern&&instant!=null?'instant':modern&&centered!=null?'center':'mean',
             dni, directRadiation, diffuseRadiation, shortwaveRadiation,
             // Hourly precipitation covers the preceding interval, not a point sample.
             rainMm: cloud.rain?.[cloud.times.findIndex(t=>t>=targetMs&&t-targetMs<3600000)] ?? null,
-            cloudCover: interpolate(cloud.times, cloud.total, targetMs),
+            cloudCover,
             cloudCoverLow: interpolate(cloud.times, cloud.low, targetMs),
             cloudCoverMid: interpolate(cloud.times, cloud.mid, targetMs),
             cloudCoverHigh: interpolate(cloud.times, cloud.high, targetMs),
@@ -268,7 +282,7 @@
     function buildUrl(samples, forecastDays) {
         const latitude = samples.map(sample => Number(sample.lat).toFixed(4)).join(',');
         const longitude = samples.map(sample => Number(sample.lng).toFixed(4)).join(',');
-        const radiation = 'direct_normal_irradiance,direct_radiation,diffuse_radiation,shortwave_radiation';
+        const radiation = 'direct_normal_irradiance,direct_radiation,diffuse_radiation,shortwave_radiation,direct_normal_irradiance_instant';
         const cloud = 'cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,rain';
         return `${API_URL}?latitude=${latitude}&longitude=${longitude}` +
             `&minutely_15=${radiation}&hourly=${cloud}&timezone=GMT&forecast_days=${forecastDays}`;
@@ -334,6 +348,7 @@
                     weatherSource: 'open-meteo-best-match',
                     weatherRetrievedAt: nowMs,
                     weatherResolutionMinutes: 15,
+                    radiationPeriodSec: 900,
                     coverage: locations.length / samples.length,
                     requestedLocationCount: samples.length,
                     locations,

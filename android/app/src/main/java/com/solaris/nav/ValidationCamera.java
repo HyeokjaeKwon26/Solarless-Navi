@@ -27,6 +27,12 @@ final class ValidationCamera {
     private volatile JSObject stats;
     private boolean realtime;
     private int rotation;
+    private volatile SunWindow target;
+    private SunWindow sampled;
+    private double sensorW,sensorH;
+    private float focal;
+    private double[] window;
+    void aim(SunWindow aim) { target=aim; }
     private long lastFrame, lastResult;
     private double[] values;
     private Long exposure;
@@ -60,6 +66,10 @@ final class ValidationCamera {
                 if (size == null) continue;
                 Integer angle = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
                 rotation = angle == null ? -1 : angle;
+                android.util.SizeF sizeMm=c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+                float[] focalLengths=c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+                if(sizeMm!=null){sensorW=sizeMm.getWidth();sensorH=sizeMm.getHeight();}
+                if(focalLengths!=null&&focalLengths.length>0)focal=focalLengths[0];
                 realtime = Integer.valueOf(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
                     .equals(c.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));
                 reader = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, 2);
@@ -107,6 +117,8 @@ final class ValidationCamera {
                     lastResult = timestamp == null ? -1 : timestamp;
                     exposure = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
                     iso = result.get(CaptureResult.SENSOR_SENSITIVITY);
+                    Float actual=result.get(CaptureResult.LENS_FOCAL_LENGTH);
+                    if(actual!=null)focal=actual;
                     publish();
                     handler.postDelayed(ValidationCamera.this::shoot, interval);
                 }
@@ -124,6 +136,11 @@ final class ValidationCamera {
             measuredAt = System.currentTimeMillis() - (realtime ?
                 (SystemClock.elapsedRealtimeNanos()-lastFrame)/1000000L : 0);
             values = LightMetrics.measure(y.getBuffer(), image.getWidth(), image.getHeight(), y.getRowStride(), y.getPixelStride());
+            sampled=target;window=null;
+            if(sampled!=null&&Math.abs(measuredAt-sampled.at)<=1200){
+                double[] pos=sampled.project(rotation,sensorW,sensorH,focal,image.getWidth(),image.getHeight());
+                window=SunWindow.sample(y.getBuffer(),image.getWidth(),image.getHeight(),y.getRowStride(),y.getPixelStride(),pos);
+            }
             publish();
         } catch (RuntimeException ignored) { fail(); }
     }
@@ -134,11 +151,20 @@ final class ValidationCamera {
         data.put("at", measuredAt);
         data.put("clock", realtime ? "sensor" : "receipt");
         data.put("sensorRotation", rotation);
+        data.put("target",sampled==null?"unaligned":Math.abs(measuredAt-sampled.at)>1200?"stale":
+            window==null?"outside-or-unknown":"projected");
+        if(window!=null){
+            data.put("aimAt",sampled.at);
+            String[] names={"sunX","sunY","sunClip","sunContrast","ringClip"};
+            for(int i=0;i<names.length;i++)data.put(names[i],Math.round(window[i]*10000)/10000.0);
+        }
         String[] keys = {"meanY","contrastY","brightFraction","centerBright","brightX","brightY"};
         for (int i=0;i<keys.length;i++) if (values[i]>=0) data.put(keys[i], Math.round(values[i]*10000)/10000.0);
         if (lastFrame == lastResult) {
             if (iso != null) data.put("iso", iso.intValue());
             if (exposure != null) data.put("exposureNs", exposure.longValue());
+            if (iso!=null && iso>0 && exposure!=null && exposure>0)
+                data.put("relativeY",Math.round(values[0]*1e9/iso/exposure*1000)/1000.0);
         }
         stats = data;
         status = "active";

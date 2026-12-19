@@ -107,5 +107,28 @@
         marker(index);
         for(const k of marks)if(k!==index)marker(k);
     }
-    return {continuous,prompts,project,layout,nearest,paint};
+    // Retain the independent interval sample. Add blind, equal-sized strata for
+    // exploratory review only. The seed is stable across a trip reload.
+    function balanced(rows){
+        const picks=prompts(rows),tags=new Map(picks.map(i=>[i,'interval']));
+        let seed=(rows[0]?.at||1)>>>0;
+        function draw(type,predicate){
+            let chosen=-1,n=0;
+            for(let i=0;i<rows.length;i++){
+                const r=rows[i];
+                if(!r.valid||!(r.accuracy>0&&r.accuracy<=15)||!(r.live?.sunAltitude>0)||
+                    !predicate(r)||picks.some(j=>Math.abs(r.at-rows[j].at)<15000))continue;
+                seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+                if(seed/4294967296<1/++n)chosen=i;
+            }
+            if(chosen>=0){picks.push(chosen);tags.set(chosen,type);}
+        }
+        for(let i=0;i<2;i++){
+            draw('alert',r=>r.display?.kind==='warning');
+            draw('quiet',r=>r.display?.kind==='none');
+            draw('random',()=>true);
+        }
+        return {picks:picks.sort((a,b)=>a-b),tags};
+    }
+    return {continuous,prompts,balanced,project,layout,nearest,paint};
 });

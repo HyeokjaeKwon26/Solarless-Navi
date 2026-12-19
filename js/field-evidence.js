@@ -146,6 +146,26 @@
         if(imageFresh && image.centerBright>=.08 && image.brightFraction<.92)return 'bright-center';
         return lightFresh||imageFresh?'observed':'unknown';
     }
+    // Auxiliary directional irradiance in W/m², not lux or driver glare risk.
+    function ambient(p,blocked){
+        if(![p?.sunAltitude,p?.heading,p?.sunAzimuth,p?.dni,blocked].every(Number.isFinite)||
+            p.sunAltitude<=0||p.dni<0||blocked<0||blocked>1)return null;
+        const rad=Math.PI/180,alt=p.sunAltitude*rad;
+        return n((p.occlusion===1?0:p.dni)*(1-blocked)*
+            (Math.sin(alt)+Math.abs(Math.cos(alt)*Math.cos((p.sunAzimuth-p.heading)*rad))),2);
+    }
+    // A bright patch can be glare, reflection or a cloud. It is never a driver label.
+    function frame(image,row,previous){
+        if(!row?.valid||!(row.live?.sunAltitude>0)||image.target!=='projected'||
+            ![image.aimAt,image.at,image.sunContrast,image.sunClip,image.ringClip].every(Number.isFinite)||
+            Math.abs(image.aimAt-image.at)>1200||Math.abs(row.at-image.at)>1500)return;
+        const aimed=previous?.at===image.aimAt&&!row.resumed&&previous.route===row.route?previous:row;
+        if(aimed.at!==image.aimAt||!aimed.valid||![aimed.heading,row.heading].every(Number.isFinite)||
+            Math.abs(((aimed.heading-row.heading+540)%360)-180)>8)return;
+        return {offsetMs:image.at-row.at,clock:image.clock,exposureMatched:Number.isFinite(image.relativeY),
+            signal:image.ringClip>.3?'diffuse':image.sunClip>.03&&image.sunContrast>=20?'localized':
+                image.sunClip>.03?'ambiguous':'no-peak'};
+    }
     function metrics(rows,kind){
         const m={hit:0,miss:0,falseAlarm:0,correctNegative:0,excluded:0};
         for(const r of rows){
@@ -202,6 +222,8 @@
             impulsePassages:impulsePassages(rows).length,matched:count(r=>r.valid&&!!r.matched),
             nightBrightCenter:count(r=>r.signal==='night-bright-center'),
             luxReadings:freshLux.size,cameraFrames:freshImages.size,
+            sunLabels:count(r=>r.valid&&['sun','shadow','partial'].includes(r.sunLabel)),
+            sunFrames:count(r=>r.valid&&!!r.solarFrame),
             brightCenter:count(r=>r.signal==='bright-center'),darker:count(r=>r.signal==='darker'),
             brighter:count(r=>r.signal==='brighter'),labels:count(r=>typeof r.glare==='boolean'),
             medianPassOffsetSec:drift.length?n(drift[Math.floor(drift.length/2)]/1000,1):null,
@@ -250,15 +272,44 @@
         }
         return {events,labels,possible,warning};
     }
+    // Summarize observations without using the phone sensor as a substitute for
+    // a person. Count the UI state and TTS requests separately from delivery.
+    function channels(rows){
+        const lightTimes=new Set(),frames=new Set();
+        const glare={hit:0,miss:0,falseAlarm:0,correctNegative:0,unknown:0};
+        const seat={sun:0,partial:0,shadow:0,unknown:0},camera={localized:0,diffuse:0,ambiguous:0,'no-peak':0};
+        let obstacles=0,boundaries=0,sky=0,requests=0;
+        for(const r of rows){
+            if(!r.valid)continue;
+            if(r.glareRequest)requests++;
+            const kind=r.display?.kind;
+            if(typeof r.glare==='boolean'){
+                if(!kind||kind==='off')glare.unknown++;
+                else glare[r.glare?(kind==='warning'?'hit':'miss'):(kind==='warning'?'falseAlarm':'correctNegative')]++;
+            }
+            if(Object.hasOwn(seat,r.sunLabel))seat[r.sunLabel]++;
+            if(r.sensor?.lightFresh&&Number.isFinite(r.sensor.light?.at))lightTimes.add(r.sensor.light.at);
+            const f=r.sensor?.image;
+            if(Number.isFinite(f?.at)&&!frames.has(f.at)&&Object.hasOwn(camera,r.solarFrame?.signal)){
+                frames.add(f.at);camera[r.solarFrame.signal]++;
+            }
+            if(r.live?.obstacle){
+                obstacles++;
+                if(r.live.obstacle.edge)boundaries++;
+                if(r.live.obstacle.sky)sky++;
+            }
+        }
+        return {glare,seat,camera,lightReadings:lightTimes.size,obstacles,boundaries,sky,requests};
+    }
     // No free text, device identifiers, pixels, search history or destination names.
     function archive(trip,rows,precise){
         const session={schema,type,version:trip.version,code:trip.code,started:trip.started,ended:trip.ended,
             reason:trip.reason,precise:!!precise,
             marks:(trip.marks||[]).map(({at,seq,ageMs,reason})=>({at,seq,ageMs,reason})),
-            requestedCamera:trip.camera,vehicle:trip.vehicle,
+            requestedCamera:trip.camera,cameraYaw:trip.cameraYaw,vehicle:trip.vehicle,
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
-            summary:summary(rows),exposureReview:review(rows,trip.marks)};
+            summary:summary(rows),exposureReview:review(rows,trip.marks),channels:channels(rows)};
         if(trip.guidance)session.guidance={...trip.guidance,events:trip.guidance.events.map(({detail,...event})=>
             precise&&detail?{...event,detail}:event)};
         const samples=rows.map(row=>{
@@ -283,5 +334,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
+    return {type,schema,n,ambient,frame,channels,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
 });

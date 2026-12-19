@@ -183,11 +183,13 @@ window.NaviUI = (() => {
             :state.cue==='side-right'?t('오른쪽 낮은 해 · 눈부심 가능','Right · possible side glare')
             :state.cue==='recent-left'?t('감속 중 · 왼쪽 햇빛 가능','Slowing · possible glare on left')
             :state.cue==='recent-right'?t('감속 중 · 오른쪽 햇빛 가능','Slowing · possible glare on right')
+            :state.cue==='shade-exit'?t('그늘 끝 · 전방 햇빛 주의','Leaving shade · sun ahead')
             :state.cue==='linger'?t('낮은 해 · 눈부심 가능','Low sun · possible glare')
             :state.side?t('낮은 해 · 측면 눈부심 가능','Low sun · possible side glare')
             :state.edge?t('그늘 경계 · 눈부심 가능','Shade boundary · possible glare')
             :t('눈부심 가능 · 차폐/기상 미확인','Possible glare · shade/weather unverified');
         if(strip.textContent!==text)strip.textContent=text;
+        window.FieldJournal?.displayed?.(state,!strip.hidden,strong);
         if(isFree)free.setAttribute('aria-label',free.textContent);
     }
     function explain(route,data,mode,budget){

@@ -5076,6 +5076,50 @@ async function seedFieldTrial(page) {
         }finally{Date.now=real;}
     });
 }
+test('field validation keeps sunlight separate from glare on phone screens',async({page},info)=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.setViewportSize({width:440,height:1060});
+    await page.goto('./');
+    await unlockValidation(page);
+    await page.locator('#field-back').click();
+    await seedFieldTrial(page);
+    await page.locator('#field-open').click();
+    const at=page.locator('#field-point');
+    await expect(at).toHaveAttribute('max','234');
+    const seq=Number(await at.inputValue());
+    await page.locator('#field-partial').click();
+    await expect(page.locator('#field-partial')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#field-judgement')).toBeHidden();
+    await page.locator('#field-no').click();
+    await expect(page.locator('#field-no')).toHaveAttribute('aria-pressed','true');
+    const record=await page.evaluate(async seq=>{
+        const [trip]=await FieldJournal.list();
+        const {rows}=await FieldJournal.load(trip.started);
+        const r=rows.filter(p=>p.valid)[seq];
+        return [r.glare,r.sunLabel,r.sunSample];
+    },seq);
+    expect(record.slice(0,2)).toEqual([false,'partial']);
+    expect(['random','interval','quiet','alert']).toContain(record[2]);
+    for(const lang of ['en','ko']){
+        if(lang==='ko')await page.evaluate(()=>document.getElementById('btn-toggle-lang').click());
+        const review=page.locator('#field-review');
+        await expect(page.locator('#map-attribution')).toBeHidden();
+        await expect(page.locator('#map-attribution-text')).toBeHidden();
+        expect(await page.locator('a[href*="openfreemap.org"]:visible').count()).toBe(0);
+        await expect(page.locator('#field-glare-question')).toContainText(lang==='ko'?'눈이':'glare');
+        await review.evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+        await page.waitForTimeout(200);
+        const b=await review.boundingBox();
+        await page.screenshot({path:info.outputPath('sun-review-'+lang+'.png'),
+            clip:{x:b.x-15,y:b.y-7,width:b.width+30,height:b.height+14}});
+    }
+    for(const size of [{width:320,height:640},{width:812,height:375}]){
+        await page.setViewportSize(size);
+        expect(await page.locator('#field-panel').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+        expect(await page.locator('#field-shade button').evaluateAll(els=>els.every(e=>e.clientHeight>=44))).toBe(true);
+    }
+    expect(state.errors).toEqual([]);
+});
 test('field validation reviews a full trace without revealing forecasts before a rating',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
     await page.goto('./');
