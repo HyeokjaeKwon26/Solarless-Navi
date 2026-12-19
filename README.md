@@ -1,14 +1,18 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.102](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.102/SolarLessNavi-1.3.102.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.103](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SolarLessNavi-1.3.103.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
 ## 앱 화면
 
-**[1.3.102 후면 카메라 맞추기](docs/VALIDATION_1.3.102.md)**　주차 중에 앞유리 너머로 차량 정면을 눌러 거치 각도를 맞춥니다. 눈부심은 운전자 응답으로 평가하고, 후면 카메라로 태양이 예상되는 위치의 밝기를 비교합니다. 휴대폰 조도는 실내 밝기를 확인할 때만 참고합니다.
+**[1.3.103 후면 카메라 맞추기](docs/VALIDATION_1.3.102.md)**　주차 중에 앞유리 너머로 차량 정면을 눌러 거치 각도를 맞춥니다. 눈부심은 운전자 응답으로 평가하고, 후면 카메라로 태양이 예상되는 위치의 밝기를 비교합니다. 휴대폰 조도는 실내 밝기를 확인할 때만 참고합니다. 1.3.103부터 같은 GPS 시점에 두 번 측정한 경우, 두 번째 값이 늦게 들어와도 처음 얻은 유효한 수치를 보존합니다.
 
-[<img src="docs/screenshots/ui102/alignment-android.png" width="250" alt="Android 16 에뮬레이터에서 후면 카메라 거치 각도를 저장한 화면">](docs/screenshots/ui102/alignment-android.png)
+| 출발 전 거치 각도 설정 | 주차 후 운전자 평가 |
+|:--:|:--:|
+| [<img src="docs/screenshots/ui102/alignment-android.png" width="250" alt="Android 16 에뮬레이터에서 후면 카메라 거치 각도를 저장한 화면">](docs/screenshots/ui102/alignment-android.png) | [<img src="docs/screenshots/ui103/driver-android.png" width="250" alt="모의 주행에서 운전자의 눈부심 응답과 카메라 결과를 나란히 확인">](docs/screenshots/ui103/driver-android.png) |
+
+두 화면은 Android 16 에뮬레이터에서 촬영했습니다. 오른쪽은 카메라가 밝은 점을 찾지 못해도 운전자의 눈부심 응답을 유지하는지 시험한 예시입니다.
 
 일반 길안내에는 카메라가 필요 없습니다. 검증 모드에서도 사진과 영상은 저장하지 않습니다. 앱을 다시 실행하면 거치 각도만 유지되고 카메라 측정은 꺼집니다.
 
@@ -38,19 +42,19 @@
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.102/SolarLessNavi-1.3.102.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
-2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui101/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SolarLessNavi-1.3.103.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui102/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.100에서 본 시작 알림 | 서명과 다운로드 확인 | 1.3.101 설치 후 재확인 |
+| 1.3.101에서 본 시작 알림 | 서명과 다운로드 확인 | 1.3.102 설치 후 재확인 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui101/startup-android.png" width="225" alt="1.3.100에서 1.3.101로 업데이트 안내">](docs/screenshots/ui101/startup-android.png) | [<img src="docs/screenshots/ui101/download-android.png" width="225" alt="다운로드한 파일의 서명 확인과 설치 버튼">](docs/screenshots/ui101/download-android.png) | [<img src="docs/screenshots/ui101/installed-android.png" width="225" alt="설치된 1.3.101이 최신 버전임을 확인한 화면">](docs/screenshots/ui101/installed-android.png) |
+| [<img src="docs/screenshots/ui102/startup-android.png" width="225" alt="1.3.101에서 1.3.102로 업데이트 안내">](docs/screenshots/ui102/startup-android.png) | [<img src="docs/screenshots/ui102/download-android.png" width="225" alt="다운로드한 파일의 서명 확인과 설치 버튼">](docs/screenshots/ui102/download-android.png) | [<img src="docs/screenshots/ui102/installed-android.png" width="225" alt="설치한 버전 1.3.102가 최신임을 확인한 화면">](docs/screenshots/ui102/installed-android.png) |
 
-Android 16 에뮬레이터에서 1.3.100의 시작 알림을 통해 서명된 1.3.101을 내려받았습니다. [Android 설치 화면](docs/screenshots/ui101/confirm-android.png)에서 업데이트한 후 최초 설치 시각이 유지됐고, 설치된 APK의 SHA-256이 공개 파일과 일치했습니다.
+Android 16 에뮬레이터에서 1.3.101의 시작 알림을 통해 1.3.102 설치 파일을 내려받았습니다. [Android 설치 화면](docs/screenshots/ui102/confirm-android.png)에서 업데이트한 후 최초 설치 시각이 유지됐고, 설치된 APK의 SHA-256이 공개 파일과 일치했습니다. 업데이트 후에도 카메라 권한은 꺼져 있었습니다.
 
 [설정 → 알림 → 차량과 눈부심 개인화](docs/screenshots/ui99/canopy-android.png)에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
 
-[1.3.102 거치 각도 설정](docs/VALIDATION_1.3.102.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.102) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.102/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.102/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[1.3.103 거치 각도 설정](docs/VALIDATION_1.3.102.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.103) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -648,9 +652,9 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.102](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.102/SolarLessNavi-1.3.102.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.102) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.102/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.103](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SolarLessNavi-1.3.103.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.103) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SHA256SUMS.txt)
 
-[Rear camera alignment in 1.3.102](docs/screenshots/ui102/alignment-android.png). While parked, tap a distant point straight ahead in the rear preview. Only the angle persists across launches. Driver ratings score glare, the rear camera checks for a bright spot near the predicted sun, and phone light readings describe cabin brightness. No photos or video are stored.
+[Rear camera alignment in 1.3.103](docs/screenshots/ui102/alignment-android.png). While parked, tap a distant point straight ahead in the rear preview. Only the angle persists across launches. Driver ratings score glare, the rear camera checks for a bright spot near the predicted sun, and phone light readings describe cabin brightness. No photos or video are stored.
 
 [Version 1.3.101 results](docs/LIGHT_1.3.101.md) · [English review screen](docs/screenshots/ui101/sun-review-en.png). After parking, rate glare and sunlight on the driver’s seat separately. Camera measurements are optional and limited to validation mode. In a replay of two drives, the direction of phone brightness changes matched in 206 of 317 pairs, up from 166. Dimming predictions declined. These figures do not measure driver glare accuracy.
 

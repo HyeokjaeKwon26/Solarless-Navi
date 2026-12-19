@@ -121,11 +121,26 @@
     function fresh(reading,t,limit){
         return Number.isFinite(reading?.at)&&Math.abs(t-reading.at)<=limit;
     }
-    function mark(reading,t){
+    function mark(reading,t,row,previous){
         const s=reading||{};
+        let image=s.image||null;
+        // Numeric backup from the same aim, only when the last capture missed
+        // its deadline. Keep the original clock, never extend the matching window.
+        if(image?.previousSun){
+            const {previousSun:prior,...latest}=image;
+            image=latest;
+            if(row?.at===t && previous && latest.target==='stale' &&
+               prior.aimAt===previous.at && prior.at!==previous.sensor?.image?.at &&
+               Number.isFinite(latest.at) && latest.at-prior.aimAt>1200 &&
+               prior.at>=prior.aimAt && latest.at>prior.at && latest.at-prior.at<=1200 &&
+               row.accuracy>0 && row.accuracy<=15 && row.speed>=8 &&
+               frame(prior,row,previous)){
+                image={...prior,skippedStaleAt:latest.at};
+            }
+        }
         return {status:s.paused?'paused':s.cameraState||'unavailable',lightAvailable:s.lightAvailable===true,
-            light:s.light||null,image:s.image||null,pose:s.pose||null,pressure:s.pressure||null,
-            lightFresh:fresh(s.light,t,2500),imageFresh:fresh(s.image,t,1500)};
+            light:s.light||null,image,pose:s.pose||null,pressure:s.pressure||null,
+            lightFresh:fresh(s.light,t,2500),imageFresh:fresh(image,t,1500)};
     }
     // Look for a rapid change, not a universal lux threshold. A windshield,
     // the mount and phone autoexposure can all change this signal.
@@ -179,7 +194,7 @@
         return ['localized','no-peak','diffuse','ambiguous'].includes(row.solarFrame.signal)?row.solarFrame.signal:null;
     }
     function validation(rows){
-        const rear={localized:0,'no-peak':0,diffuse:0,ambiguous:0,unique:0,usable:0,
+        const rear={localized:0,'no-peak':0,diffuse:0,ambiguous:0,unique:0,usable:0,recovered:0,
             outside:0,unaligned:0,stale:0,other:0};
         const driver={glare:0,noGlare:0,unsure:0,unrated:0,paired:0,withPeak:0,withoutPeak:0,
             seatRatings:0,reviewed:0,liveMarks:0};
@@ -206,6 +221,7 @@
             rear[result]++;
             if(result==='diffuse'||result==='ambiguous')continue;
             rear.usable++;
+            if(Number.isFinite(f.skippedStaleAt))rear.recovered++;
             if(rated){
                 driver.paired++;
                 if(r.glare)driver[result==='localized'?'withPeak':'withoutPeak']++;

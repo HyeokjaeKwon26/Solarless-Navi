@@ -248,9 +248,9 @@
                 loaded.trip.camera?t('비교할 주간 표본 없음','No daytime samples'):t('측정 꺼짐','Off')));
         field('stats').textContent=t(
             '태양 방향 밝은 점 '+a.localized+' · 밝은 점 미검출 '+a['no-peak']+' · 불확실 '+(a.diffuse+a.ambiguous)+
-            '\n화각 밖 또는 위치 불명 '+a.outside+' · 방향 미확인 '+a.unaligned+' · 시각 오류 등 '+(a.stale+a.other)+'\n',
+             '\n지연 시 보존한 표본 '+a.recovered+' · 화각 밖 또는 위치 불명 '+a.outside+' · 방향 미확인 '+a.unaligned+' · 시각 오류 등 '+(a.stale+a.other)+'\n',
             'Bright spot '+a.localized+' · No peak '+a['no-peak']+' · Uncertain '+(a.diffuse+a.ambiguous)+
-            '\nOutside or unknown '+a.outside+' · Not aimed '+a.unaligned+' · Stale or unmatched '+(a.stale+a.other)+'\n');
+            '\nRetained before delay '+a.recovered+' · Outside or unknown '+a.outside+' · Not aimed '+a.unaligned+' · Stale or unmatched '+(a.stale+a.other)+'\n');
         field('stats').textContent+=t(
             '위치 확인 '+s.valid+'/'+s.samples+' · 예측 비교 '+s.paired+'\n조도 '+s.luxReadings+' · 카메라 '+s.cameraFrames+' · 내 평가 '+s.labels,
             'Valid fixes '+s.valid+'/'+s.samples+' · Paired '+s.paired+'\nLux '+s.luxReadings+' · Camera '+s.cameraFrames+' · Labels '+s.labels);

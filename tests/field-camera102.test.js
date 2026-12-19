@@ -25,6 +25,28 @@ test('driver is the only glare reference, including dark cabins and bright unlab
     for(const r of rows)r.sensor.light.lux=99999;
     assert.deepEqual(a,E.validation(rows));
 });
+test('a late capture can recover a numeric reading only for the same fix without loosening motion or clock checks',()=>{
+    const previous=sample(0,false);
+    function replay(override={},patch={},delay=1340){
+        const row=Object.assign(sample(1,false),{speed:33},override);
+        const prior={...row.sensor.image,...patch};
+        const image={at:previous.at+delay,target:'stale',previousSun:prior};
+        row.sensor=E.mark({image},row.at,row,previous);
+        assert.equal(row.sensor.image.previousSun,undefined);
+        row.solarFrame=E.frame(row.sensor.image,row,previous);
+        return E.validation([row]).rear;
+    }
+    assert.equal(replay().recovered,1);
+    assert.equal(replay({},{sunClip:.1,sunContrast:50}).localized,1);
+    for(const blocked of [{heading:20},{route:3},{resumed:true},{accuracy:19},{speed:2},{valid:false},{at:105000}]){
+        assert.equal(replay(blocked).recovered,0);
+    }
+    for(const bad of [{aimAt:50000},{at:101201},{at:99999},{target:'outside-or-unknown'}]){
+        assert.equal(replay({},bad).recovered,0);
+    }
+    assert.equal(replay({},{},1200).recovered,0);
+    assert.equal(replay({},{},2050).recovered,0);
+});
 test('duplicate and missing frames, uncertain light, night, turns and off-axis targets never vote',()=>{
     const a=sample(0,true,true),bad=sample(2,true,true),stale=sample(3,true,true),night=sample(4,true,true);
     const other=sample(5,true,true),sky=sample(6,true,true);

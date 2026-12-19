@@ -25,6 +25,7 @@ final class ValidationCamera {
     private boolean opening;
     private volatile String status = "opening";
     private volatile JSObject stats;
+    private final SunSampleBuffer<JSObject> samples = new SunSampleBuffer<>();
     private boolean realtime;
     private int rotation;
     private volatile SunWindow target;
@@ -150,7 +151,7 @@ final class ValidationCamera {
                 (SystemClock.elapsedRealtimeNanos()-lastFrame)/1000000L : 0);
             values = LightMetrics.measure(y.getBuffer(), image.getWidth(), image.getHeight(), y.getRowStride(), y.getPixelStride());
             sampled=target;window=null;
-            if(sampled!=null&&Math.abs(measuredAt-sampled.at)<=1200){
+            if(sampled!=null&&Math.abs(measuredAt-sampled.at)<=SunSampleBuffer.LIMIT_MS){
                 double[] pos=sampled.project(rotation,sensorW,sensorH,focal,image.getWidth(),image.getHeight());
                 window=SunWindow.sample(y.getBuffer(),image.getWidth(),image.getHeight(),y.getRowStride(),y.getPixelStride(),pos);
             }
@@ -164,7 +165,7 @@ final class ValidationCamera {
         data.put("at", measuredAt);
         data.put("clock", realtime ? "sensor" : "receipt");
         data.put("sensorRotation", rotation);
-        data.put("target",sampled==null?"unaligned":Math.abs(measuredAt-sampled.at)>1200?"stale":
+        data.put("target",sampled==null?"unaligned":Math.abs(measuredAt-sampled.at)>SunSampleBuffer.LIMIT_MS?"stale":
             window==null?"outside-or-unknown":"projected");
         if(window!=null){
             data.put("aimAt",sampled.at);
@@ -179,6 +180,8 @@ final class ValidationCamera {
             if (iso!=null && iso>0 && exposure!=null && exposure>0)
                 data.put("relativeY",Math.round(values[0]*1e9/iso/exposure*1000)/1000.0);
         }
+        JSObject earlier = samples.offer(sampled, measuredAt, window != null, data);
+        if (earlier != null) data.put("previousSun", earlier);
         stats = data;
         status = "active";
     }
@@ -198,6 +201,7 @@ final class ValidationCamera {
             if (session != null) session.close();
             if (device != null) device.close();
             if (reader != null) reader.close();
+            samples.clear();
             stats = null;
             if(!opening)thread.quitSafely();
         });

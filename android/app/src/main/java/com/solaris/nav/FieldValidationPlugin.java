@@ -213,7 +213,8 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
                 if (light!=null) result.put("light",light);
                 if (pose!=null) result.put("pose",pose);
                 if (pressure!=null) result.put("pressure",pressure);
-                if (camera!=null && camera.stats()!=null) result.put("image",camera.stats());
+                JSObject image=camera==null?null:camera.stats();
+                if(image!=null)result.put("image",image);
                 call.resolve(result);
             } catch (RuntimeException e) { stopSensors(); call.reject("VALIDATION_UNAVAILABLE"); }
         });

@@ -423,7 +423,7 @@
             // A delayed plugin reply cannot attach to a later point or another trip.
             read(row).then(value=>{
                 if(active!==s||!s.buffer.includes(row)||hidden())return;
-                row.sensor=E.mark(value,at);
+                row.sensor=E.mark(value,at,row,previous);
                 const image=row.sensor.image;
                 if(image&&row.sensor.imageFresh&&image.at!==previous?.sensor?.image?.at)
                     row.solarFrame=E.frame(image,row,previous);
