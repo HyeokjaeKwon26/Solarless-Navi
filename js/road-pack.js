@@ -3,7 +3,12 @@
     let graph=null,pack=null,db=null,layer=null, drawnGraph=null, lastDownload=0,catalog=[],generation=0,journey=null;
     const MAX_BYTES=12*1024*1024;
     const bytes=value=>new TextEncoder().encode(JSON.stringify(value));
-    async function digest(value){const hash=await crypto.subtle.digest('SHA-256',bytes([value.bounds,value.elements]));return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');}
+    async function digest(value){
+        const payload=[value.bounds,value.elements];
+        if(value.boxes)payload.push(value.boxes);
+        const hash=await crypto.subtle.digest('SHA-256',bytes(payload));
+        return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
     const valid=()=>pack&&Date.now()>=pack.savedAt&&Date.now()-pack.savedAt<=7*86400000;
     const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
     const status=text=>{const el=document.getElementById('road-pack-status');if(el)el.textContent=text;};
@@ -108,12 +113,14 @@
         const query=corridor?`[out:json][timeout:25];(${corridor.boxes.map(b=>`way[highway](${b.join(',')});`).join('')})->.roads;(.roads;rel(bw.roads)[type~"^restriction"];);(._;>;);out body;`:`[out:json][timeout:25];way[highway](${box})->.roads;(.roads;rel(bw.roads)[type~"^restriction"];node["addr:housenumber"](${box});way["addr:housenumber"](${box});nwr[amenity~"^(fuel|parking|charging_station)$"](${box}););(._;>;);out body;`;
         const data=await download(query,MAX_BYTES);
         const next={version:1,savedAt:Date.now(),bounds,source:'© OpenStreetMap contributors · ODbL',elements:data.elements};
+        if(corridor)next.boxes=corridor.boxes;
         const built=RoadGraph.build(next);
         const nextCatalog=OfflineCatalog.build(next);next.sha256=await digest(next);
         if(placeBytes+bytes(next).length+(journey?bytes(journey).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
         if(token!==generation||!isCurrent()||root.StorageBudget?.protected())throw Error('DOWNLOAD_CANCELLED');
         await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(next,'local');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
         if(token!==generation)throw Error('DOWNLOAD_CANCELLED');
+        retirePlanner();
         pack=next;graph=built;catalog=nextCatalog;show();return graph;
     }
     async function clear(all=true){if(root.StorageBudget?.protected())return false;generation++;if(db)await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');const store=tx.objectStore('packs');if(all)store.clear();else{store.delete('local');store.delete('journey');}tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});if(all){placeBytes=0;root.PlaceLibrary?.attach(null);}pack=graph=null;catalog=[];if(layer){layer.remove();layer=null;}show();}
@@ -169,10 +176,89 @@
             return g;
         }catch{return null;}
     }
-    root.RoadPack={get glareGraphs(){
+    // Only try local guidance on complete, already available road areas. A
+    // pre-existing corridor stores just an envelope, so only its old offline
+    // fallback is available. Area downloads have exact 3 km/6 km dimensions.
+    function complete(saved){
+        if(!saved?.sha256||!saved.bounds)return false;
+        if(saved.boxes)return Array.isArray(saved.boxes)&&saved.boxes.length>0;
+        const [s,w,n,e]=saved.bounds,dy=(n-s)*111195,dx=(e-w)*111195*Math.cos((s+n)*Math.PI/360);
+        return [3000,6000].some(m=>Math.abs(dy-m)<.001&&Math.abs(dx-m)<.001);
+    }
+    function eligibleArea(start,end){
+        if(![start?.lat,start?.lng,end?.lat,end?.lng].every(Number.isFinite)||
+            Number.isFinite(start.accuracy)&&start.accuracy>20||
+            Number.isFinite(start.courseFix?.accuracy)&&start.courseFix.accuracy>20)return null;
+        const now=Date.now();
+        const fits=area=>[start,end].every(p=>(area.boxes||[area.bounds]).some(b=>{
+            const dy=45/111195,dx=dy/Math.cos(p.lat*Math.PI/180);
+            return p.lat>b[0]+dy&&p.lat<b[2]-dy&&p.lng>b[1]+dx&&p.lng<b[3]-dx;
+        }));
+        if(valid()&&complete(pack)&&fits(pack))return pack;
+        return windows.find(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000&&fits(g.pack))?.pack||null;
+    }
+    let planner=null,planId=0;
+    function retirePlanner(reason='superseded'){
+        const old=planner;
+        if(!old)return;
+        planner=null;
+        clearTimeout(old.idle);
+        old.worker.terminate();
+        old.finish?.(null,reason);
+    }
+    const canPlanDevice=(start,end)=>typeof Worker==='function'&&!!eligibleArea(start,end);
+    async function devicePlan(start,end,options={}){
+        const {signal,heading,tollFree,detour,maxExtraSec,weight,mode,dateMs}=options;
+        const decision=reason=>{try{options.onDecision?.(reason);}catch{}};
+        if(signal?.aborted||!canPlanDevice(start,end)){decision(signal?.aborted?'cancelled':'no-coverage');return null;}
+        const area=eligibleArea(start,end),id=++planId;
+        if(!area)return null;
+        if(planner?.area!==area||planner?.finish)retirePlanner();
+        const first=!planner;
+        if(first){
+            try{ planner={area,worker:new Worker('js/road-network-worker.js')}; }
+            catch{decision('worker-error');return null;}
+        }
+        const active=planner;
+        clearTimeout(active.idle);
+        const limit=Number.isFinite(options.timeoutMs)?Math.max(1,Math.min(1500,options.timeoutMs)):650;
+        return new Promise(resolve=>{
+            const stop=reason=>{if(planner===active&&active.finish===finish)retirePlanner(reason);};
+            const abort=()=>stop('cancelled');
+            const finish=(value,reason)=>{
+                if(active.finish!==finish)return;
+                active.finish=null;
+                clearTimeout(timer);
+                signal?.removeEventListener('abort',abort);
+                active.worker.onmessage=active.worker.onerror=active.worker.onmessageerror=null;
+                if(planner===active)active.idle=setTimeout(()=>{if(planner===active)retirePlanner();},45000);
+                decision(reason);resolve(value);
+            };
+            const timer=setTimeout(()=>stop('time-limit'),limit);
+            active.finish=finish;
+            signal?.addEventListener('abort',abort,{once:true});
+            active.worker.onerror=active.worker.onmessageerror=()=>stop('worker-error');
+            active.worker.onmessage=event=>{
+                if(active.finish!==finish||event.data?.id!==id)return;
+                if(event.data.error){stop('worker-error');return;}
+                if(signal?.aborted||eligibleArea(start,end)!==area){abort();return;}
+                const result=event.data.plan;
+                finish(result?.packSavedAt===area.savedAt&&result.routes?.length?result:null,event.data.reason);
+            };
+            const request={device:true,id,start:[start.lng,start.lat],end:[end.lng,end.lat],
+                options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs}};
+            if(first){
+                if(area===pack)request.stored={savedAt:area.savedAt,sha256:area.sha256};
+                else request.pack=area;
+            }
+            try{active.worker.postMessage(request);}catch{stop('worker-error');}
+        });
+    }
+    root.addEventListener?.('pagehide',()=>retirePlanner('page-hidden'));
+    root.RoadPack={canPlanDevice,devicePlan,get glareGraphs(){
         const now=Date.now();
         return [valid()?graph:null,...windows.filter(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)].filter(Boolean);
-    },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false)journey=null;return result;},
+    },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false)journey=null;return result;},
         savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,{...options,graph:valid()?graph:null}),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
         storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:placeBytes+(saved?bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(placeBytes?1:0)+(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
 })(window);

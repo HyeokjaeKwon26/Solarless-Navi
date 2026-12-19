@@ -191,23 +191,25 @@
         }
         notify();return camera;
     }
-    function setRoute(route,mode){
+    function setRoute(route,mode,decision){
         const s=active;
         if(!s||s.last===route&&s.mode===mode)return;
         s.mode=mode;
         const coords=route?.analyzed?.coordinates;
         if(s.last && coords && s.last.durationSec===route.durationSec &&
+           s.last.passage?.durationSec===route.passage?.durationSec && s.last.passage?.spreadSec===route.passage?.spreadSec &&
+           s.last.passage?.lateSec===route.passage?.lateSec &&
            s.last.analyzed?.weatherRetrievedAt===route.analyzed.weatherRetrievedAt &&
            s.last.analyzed?.weatherMode===route.analyzed.weatherMode &&
            s.last.analysisTier===route.analysisTier && s.last.analyzed.avgGlareRisk===route.analyzed.avgGlareRisk && s.last.analyzed?.coordinates?.length===coords.length &&
            coords.every((p,i)=>s.last.analyzed.coordinates[i][0]===p[0]&&s.last.analyzed.coordinates[i][1]===p[1])){
-            s.last=route;trace('select',route,mode,s.index);return;
+            s.last=route;trace('select',route,mode,s.index,decision);return;
         }
         s.last=route;
         s.index=-1;s.cells=null;s.forecast=null;
-        if(!route){trace('select',route,mode,-1);return;}
+        if(!route){trace('select',route,mode,-1,decision);return;}
         const plan=E.plan(route,Date.now(),mode,maxPlans);
-        if(!plan){trace('select',route,mode,-1);return;}
+        if(!plan){trace('select',route,mode,-1,decision);return;}
         // The live snapshot has its own lifetime. An exhausted archive budget
         // must never disable new point comparisons, even after the 64th change.
         s.cells=E.freezeCells(route.analyzed.segments,plan.segments.length);
@@ -216,7 +218,7 @@
         s.remaining-=saved.cost;
         s.index=saved.index;
         if(saved.index<0||saved.partial)trace('add','plan-limit',{plan:saved.index,remaining:s.remaining});
-        trace('select',route,mode,s.index);
+        trace('select',route,mode,s.index,decision);
         if(s.index>=0)s.changed=true;
     }
     async function read(row){
@@ -227,7 +229,7 @@
         try{return await plugin()?.read({active:true,aim,impulses:!document.body.classList.contains('battery-saver-active'),
             camera:camera&&!document.body.classList.contains('battery-saver-active')&&powerSnapshot?.mode!=='reduced'});}catch{return null;}
     }
-    function begin(route,mode){
+    function begin(route,mode,decision){
         cancelPreview();
         if(!enabled)return;
         try{
@@ -237,7 +239,7 @@
                 requestedCamera:camera,vehicle:root.DriverProfile.get(),changed:true,marks:[]};
             s.powerAt=id;
             if(powerSnapshot)trace('add','power',{...powerSnapshot,source:'start',previous:null});
-            setRoute(route,mode);
+            setRoute(route,mode,decision);
             observe(s);
             checkpoint(s);
             write(async()=>{
@@ -501,7 +503,7 @@
     document.addEventListener('visibilitychange',pause);
     root.addEventListener('pagehide',()=>{cancelPreview();if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
-    root.FieldJournal={trace,power,select(route,mode){try{setRoute(route,mode);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
+    root.FieldJournal={trace,power,select(route,mode,decision){try{setRoute(route,mode,decision);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         displayed,spoken,setYaw,align,cancelPreview,setPreviewGuard(check){previewGuard=check;},

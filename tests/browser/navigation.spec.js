@@ -1,6 +1,70 @@
 const { test, expect } = require('@playwright/test');
 const { version: mapVersion } = require('maplibre-gl/package.json');
 
+test('device-first route survives reload and verified local planning never sends OSRM coordinates',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    const bytes=require('node:zlib').gunzipSync(require('node:fs').readFileSync(require.resolve('../fixtures/dc-20261216.osm.json.gz')));
+    await page.route('https://overpass.private.coffee/api/interpreter',r=>r.fulfill({body:bytes,contentType:'application/json'}));
+    await page.goto('./');
+    await page.evaluate(async()=>{await RoadPack.init();await RoadPack.save({lat:38.898,lng:-77.032},3);});
+    await page.reload();
+    const out=await page.evaluate(async()=>{
+        await RoadPack.init();
+        const a={lng:-77.02838425,lat:38.9037437}, b={lng:-77.0296245,lat:38.8958629};
+        const options={preferredRouteRole:'glareFree',viaRequestBudget:2,detourLimit:t=>DetourPolicy.limit('auto',t),
+            startHeading:90.39894,passageQuote:r=>({seconds:Math.round(r.durationSec+EtaProgress.departureReserve(r))}),
+            disableWeatherRefinement:true,disableLiveSceneFallback:true};
+        const events=[];
+        const d=await ShadowRouter.fetchAndAnalyzeRoutes(a,b,new Date(Date.UTC(2026,1,16,13,30)),false,
+            {...options,onProgress:x=>events.push(x.search?.source)});
+        const route=d.routes.fastest;
+        return {audit:d.search,source:route.raw.device,events,ends:route.routeSteps.map(x=>x.maneuver.type),
+            comparison:d.routes.all.length,seconds:route.passage.durationSec,scored:route.analyzed.segments.length};
+    });
+    expect(out.audit).toMatchObject({source:'device',network:0,device:'accepted'});
+    expect(out.events.length).toBeGreaterThanOrEqual(2);
+    expect(out.events.every(v=>v==='device')).toBe(true);
+    expect(out.source).toBe(true);expect(out.comparison).toBeGreaterThan(0);
+    expect(out.ends[0]).toBe('depart');expect(out.ends.at(-1)).toBe('arrive');
+    expect(out.seconds).toBeGreaterThan(0);expect(out.scored).toBeGreaterThan(1);
+    expect(state.routes).toEqual([]);
+    const server=await page.evaluate(async()=>{
+        const d=await ShadowRouter.fetchAndAnalyzeRoutes({lat:42.33,lng:-71.13},{lat:42.34,lng:-71.12},new Date(),false,
+            {viaRequestBudget:0,disableWeatherRefinement:true,disableLiveSceneFallback:true});
+        return d.search;
+    });
+    expect(server).toMatchObject({source:'osrm',device:'no-coverage',network:1});
+    expect(state.routes).toHaveLength(1);expect(state.errors).toEqual([]);
+});
+
+test('shared on-device choices leave one expandable ETA and a usable start on narrow phones',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await captureJourneyControls(page);
+    await page.setViewportSize({width:320,height:740});
+    await page.goto('./');
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.waitForFunction(()=>!journeyTestApi.state().busy);
+    await page.evaluate(()=>{
+        const r=structuredClone(journeyTestApi.state().route);r.raw.device=true;
+        NaviUI.preview(r,{routes:{fastest:r,glareFree:r,shade:r,all:[r]}},'fastest',5,
+            ()=>({seconds:400,scenario:{low:360,high:480}}));
+    });
+    const shared=page.locator('#quick-shared');
+    await expect(shared).toContainText('On device');
+    await expect(shared).toContainText('6–8 min');
+    await expect(page.locator('#quick-fastest')).toBeHidden();
+    await shared.click();
+    await expect(shared).toHaveAttribute('aria-expanded','true');
+    await expect(page.locator('#quick-glareFree')).toBeVisible();
+    await expect(page.locator('#quick-shade')).toBeVisible();
+    expect(await page.locator('#quick-routes').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+    await shared.click();
+    await expect(page.locator('#quick-fastest')).toBeHidden();
+    await expect(page.locator('#btn-map-start-nav')).toBeInViewport();
+    expect(state.errors).toEqual([]);
+});
+
 test('journey preparation saves bounded instructions and corridor roads across reload without broad downloads',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);let requests=[];
     await page.route('https://overpass.private.coffee/api/interpreter',route=>{requests.push(route.request().postData());return route.fulfill({json:{elements:optionalAreaElements}});});
@@ -441,6 +505,7 @@ async function installClosureFixture(page){
         const feeds=[{source:'test',newest:now,status:'fresh',events:[{id:1,name:'Fixture Road',names:['Fixture Road'],direction:'northbound',impact:'all-lanes-closed',closureVerified:true,verified:true,start:now-1000,end:now+300000,points:coords.slice(15,26)}]}];
         const move=p=>{const t=(p[1]-coords[0][1])/(coords.at(-1)[1]-coords[0][1]);return [p[0]-.003*Math.sin(Math.PI*Math.max(0,Math.min(1,t))),p[1]];};
         candidate.id='closure-detour';candidate.durationSec+=120;candidate.raw.duration=candidate.durationSec;
+        candidate.passage={durationSec:(s.displayedLegSeconds??300)+120};
         candidate.raw.geometry.coordinates=coords.map(move);
         for(const step of candidate.raw.legs.flatMap(l=>l.steps)){step.geometry.coordinates=step.geometry.coordinates.map(move);step.maneuver.location=move(step.maneuver.location);}
         candidate.analyzed=await ShadowRouter.analyzeRouteSegmentsAsync(candidate.raw.geometry.coordinates,new Date(),candidate.durationSec,candidate.raw.legs.flatMap(l=>l.steps));
@@ -1484,8 +1549,8 @@ test('easier driving selection explains verified tradeoffs and the fastest fallb
     await expect(page.locator('#route-preference-status')).toContainText('20%');
     await page.evaluate(()=>{
         const state=journeyTestApi.state(),base=structuredClone(state.route),alternative=structuredClone(base);
-        base.durationSec=600;base.raw.legs=[{steps:[{distance:100,maneuver:{type:'turn',modifier:'uturn'}}]}];
-        alternative.durationSec=660;alternative.raw.legs=[{steps:[{distance:100,maneuver:{type:'depart'}},{distance:0,maneuver:{type:'arrive'}}]}];
+        base.durationSec=570;base.passage={durationSec:600};base.raw.legs=[{steps:[{distance:100,maneuver:{type:'turn',modifier:'uturn'}}]}];
+        alternative.durationSec=600;alternative.passage={durationSec:660};alternative.raw.legs=[{steps:[{distance:100,maneuver:{type:'depart'}},{distance:0,maneuver:{type:'arrive'}}]}];
         const data=JourneyUpgrades.apply({routes:{fastest:base,all:[base,alternative]}},5);
         journeyTestApi.state=()=>({...state,data,route:data.routes.simple,mode:'simple',budget:5});journeyTestController.render();
     });
@@ -3393,7 +3458,7 @@ test('route choices group identical geometry and disclose unavailable comparison
     const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await page.evaluate(()=>{const r=journeyTestApi.state().route;window.presentationFixture=r;DriveExperience.routeSummary({routes:{fastest:r,glareFree:{...r},shade:{...r},all:[r]},preferenceBudgetMinutes:5});});
     await expect(page.locator('.route-choice-group')).toHaveCount(1);await expect(page.locator('.shared-route-role')).toHaveCount(2);await expect(page.locator('.route-choice-summary')).toContainText('Same route');
-    await page.evaluate(()=>{const a=presentationFixture,b={...a,id:'other',durationSec:a.durationSec+120,analysisMode:'unknown',analyzed:{...a.analyzed,coordinates:a.analyzed.coordinates.map(([x,y],i)=>[x+(i===1?.0001:0),y])}};DriveExperience.routeSummary({routes:{fastest:a,glareFree:b,shade:b,all:[a,b]},preferenceBudgetMinutes:5});});
+    await page.evaluate(()=>{const a=presentationFixture,b={...a,id:'other',durationSec:a.durationSec+120,passage:{durationSec:JourneyUpgrades.seconds(a)+120},analysisMode:'unknown',analyzed:{...a.analyzed,coordinates:a.analyzed.coordinates.map(([x,y],i)=>[x+(i===1?.0001:0),y])}};DriveExperience.routeSummary({routes:{fastest:a,glareFree:b,shade:b,all:[a,b]},preferenceBudgetMinutes:5});});
     await expect(page.locator('.route-choice-group')).toHaveCount(2);await expect(page.locator('.route-choice-summary').last()).toContainText('+2 min');await expect(page.locator('.route-choice-summary').last()).toContainText('Insufficient comparable sun data');
     await page.locator('#mobile-toggle-panel').click();await page.locator('.route-choice-group').last().scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath('grouped-routes.png')});expect(state.errors).toEqual([]);
 });
@@ -5187,6 +5252,9 @@ test('field validation reviews a full trace without revealing forecasts before a
     await page.locator('#field-prompt').click();
     expect(Number(await scrub.inputValue())).toBeGreaterThan(first);
     await page.locator('#field-no').click();
+    await expect(judgement).toContainText('Rate sunlight');
+    await expect(judgement).not.toContainText('At passage');
+    await page.locator('#field-unknown').click();
     await expect(judgement).toContainText('At passage');
     await page.locator('#field-next').click();
     await expect(judgement).toBeHidden();

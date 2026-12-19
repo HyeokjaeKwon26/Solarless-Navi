@@ -178,7 +178,11 @@
             const estimate=p=>!p?.evidence||!Number.isFinite(p.risk)?t('근거 부족','Insufficient data'):
                 p.risk>.45?t('눈부심 예상','Glare expected'):t('낮음','Low');
             note.textContent=t('저장됨 · ','Saved · ')+label+(r.sunLabel&&shadeKeys.includes(r.sunLabel)?' · '+field(r.sunLabel).textContent:'');
-            if(r.glare!=null){
+            // Avoid anchoring a second, independent daylight judgement on the forecast.
+            if(r.glare!=null && r.live?.sunAltitude>0 && !r.sunLabel){
+                note.textContent+='\n'+t('운전석 햇빛도 평가하면 예측을 보여 드립니다. 기억나지 않으면 모름을 누르세요.',
+                    'Rate sunlight on the driver’s seat to reveal the forecast. Choose Unsure if you don’t remember.');
+            }else if(r.glare!=null){
                 note.textContent+='\n'+t('경로 선택 시 · ','Route plan · ')+estimate(r.planned);
                 if(r.matched)note.textContent+='\n'+t('같은 지점의 예정 시각 · ','Planned at point · ')+estimate(r.matched);
                 note.textContent+='\n'+t('실제 통과 시각 · ','At passage · ')+estimate(r.live);
@@ -265,6 +269,16 @@
                 '\n경로 비교 '+n('candidates')+'회 · 재탐색 시작 '+n('reroute-start')+'회 · 음성 이벤트 '+n('voice')+'건'+(cut?' · 일부 기록 생략':''),
                 '\nComparisons '+n('candidates')+' · Reroutes '+n('reroute-start')+' · Voice events '+n('voice')+(cut?' · Partial log':''));
         }
+        const report=root.FieldEvidence.calibration(loaded.rows);
+        const ctrl=report.interval;
+        const compared=ctrl.hit+ctrl.miss+ctrl.falseAlarm+ctrl.correctNegative;
+        field('stats').textContent+=t(
+            '\n시간 간격 표본 · 눈부심 비교 '+compared+'건 · 누락 '+ctrl.miss+' · 오경보 '+ctrl.falseAlarm+
+            '\n운전석 직사광 평가 '+ctrl.seatRated+'건 · 실외 차폐와 비교 가능 '+(ctrl.matched+ctrl.mismatched)+'건'+
+            '\n별도 평가 · 주행 표시 '+report.driver.rated+' · 추가 표본 '+report.targeted.rated,
+            '\nTime samples · Glare compared '+compared+' · Missed '+ctrl.miss+' · False alarms '+ctrl.falseAlarm+
+            '\nSeat ratings '+ctrl.seatRated+' · Comparable outdoor shade '+(ctrl.matched+ctrl.mismatched)+
+            '\nSeparate ratings · Live '+report.driver.rated+' · Extra samples '+report.targeted.rated);
         if(s.groundSamples)field('stats').textContent+=t(
             '\n지형 고도 '+s.groundSamples+' · 경사 추정 '+s.gradeSamples,
             '\nElevation '+s.groundSamples+' · Grade '+s.gradeSamples);

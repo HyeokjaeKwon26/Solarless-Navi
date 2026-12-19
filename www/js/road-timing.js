@@ -176,6 +176,10 @@
             if(typical&&!learned){
                 out.typicalCoverage+=meters*h.coverage;
                 typicalDelta=clip(h.seconds-seconds*h.coverage,0,seconds*h.coverage*.55);
+                // This measured duration already includes time at the signals.
+                // Don't mark these approaches as candidates for a second
+                // unmeasured density reserve in the departure or solar clocks.
+                for(const {c} of signals)c.typical=true;
             }else if(!learned&&!local&&speed<80&&speed>10){
                 if(ex){
                     out.demandCoverage+=meters*d.coverage;

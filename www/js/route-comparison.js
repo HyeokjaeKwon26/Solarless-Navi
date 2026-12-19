@@ -8,7 +8,7 @@
         return shared/count;
     }
     function rows(routes,baseline,quality){
-        return (routes||[]).slice(0,12).map(route=>({id:route.id,durationSec:route.durationSec,distanceMeters:route.distanceMeters,
+        return (routes||[]).slice(0,12).map(route=>({id:route.id,durationSec:route.passage?.durationSec??route.durationSec,distanceMeters:route.distanceMeters,
             ...quality(route.raw||route),shared:overlap(route,baseline),solar:Journey.solarTradeoff(baseline,route)}));
     }
     function groups(routes){
@@ -31,5 +31,36 @@
             const last=sections.at(-1);if(last&&last.shared===shared)last.coordinates.push(...a.slice(i+1,end+1));else sections.push({shared,coordinates:a.slice(i,end+1)});
         }return sections;
     }
-    return {overlap,rows,groups,differences};
+    // Explain one specific forecast point, never an entire road. Judgement
+    // relies on complete polylines, not the simplified comparison thumbnail.
+    function avoidedPoint(base,alternative,presentation){
+        const path=alternative?.analyzed?.coordinates,segments=base?.analyzed?.segments;
+        if(!segments?.length||!path?.length||path.length<2||!presentation)return null;
+        let elapsed=0;
+        const points=[];
+        for(const s of segments){
+            const dt=Number(s.segmentDurationSec);
+            if(!(dt>0&&Number.isFinite(dt)))continue;
+            const risk=presentation.assessment(s).warningRisk;
+            if(risk>.45&&s.p1?.length>=2&&s.p2?.length>=2){
+                const p=[(s.p1[1]+s.p2[1])/2,(s.p1[0]+s.p2[0])/2];
+                if(p.every(Number.isFinite)&&Math.abs(s.p1[1]-s.p2[1])<180)
+                    points.push({p,seconds:elapsed+dt/2,priority:risk*dt});
+            }
+            elapsed+=dt;
+        }
+        // Bound work to three point queries, even for an intercity drive.
+        for(const {p,seconds} of points.sort((a,b)=>b.priority-a.priority).slice(0,3)){
+            if(path.some((q,i)=>i&&!(Roads.projection(p,path[i-1],q).distance>45)))continue;
+            const names=new Set();
+            for(const step of base.routeSteps||[]){
+                const line=step.geometry?.coordinates;
+                if(step.name&&line?.some((q,i)=>i&&Roads.projection(p,line[i-1],q).distance<12))
+                    names.add(step.name);
+            }
+            return {seconds,name:names.size===1?[...names][0]:null};
+        }
+        return null;
+    }
+    return {overlap,rows,groups,differences,avoidedPoint};
 });

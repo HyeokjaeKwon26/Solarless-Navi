@@ -228,7 +228,30 @@ window.NaviUI = (() => {
         choices.replaceChildren();
         if(!show)return;
         const labels={fastest:t('최단','Fastest'),glareFree:t('역광 회피','Less glare'),shade:t('그늘','Shade'),simple:t('편한 길','Fewer turns')};
-        for(const key of ['fastest','glareFree',mode==='simple'?'simple':'shade']){
+        const modes=['fastest','glareFree',mode==='simple'?'simple':'shade'];
+        const shared=modes.every(k=>data.routes[k]&&DriveExperience.same(data.routes[k],route));
+        choices.classList.toggle('shared',shared);
+        const estimate=explain(route,data,mode,budget);
+        const quoted=quote?.(route);
+        const eta=q=>q?.scenario||(q?.personal&&q.low<q.high?q:null);
+        if(shared){
+            const toggle=make('button','quick-shared',choices);
+            toggle.type='button';
+            const etaBand=eta(quoted);
+            const name=route.raw?.device?t('기기에서 계산','On device'):t('같은 경로','Same route');
+            const span=etaBand?Math.round(etaBand.low/60)+'–'+Math.round(etaBand.high/60):
+                Math.max(1,Math.round((quoted?.seconds??route.durationSec)/60));
+            toggle.textContent=name+' · '+span+t('분',' min')+' · '+NavigationUnits.distance(route.distanceMeters,{long:true});
+            const sub=make('small','quick-mode-toggle',toggle);
+            sub.textContent=t('세 가지 기준 모두 같은 길 · 기준 변경','All three use this route · Change preference');
+            toggle.setAttribute('aria-expanded','false');
+            toggle.onclick=()=>{
+                const open=choices.classList.toggle('expanded');
+                toggle.setAttribute('aria-expanded',String(open));
+                sub.textContent=open?t('접기','Collapse'):t('세 가지 기준 모두 같은 길 · 기준 변경','All three use this route · Change preference');
+            };
+        }
+        for(const key of modes){
             const item=data.routes[key];
             if(!item)continue;
             const b=make('button','quick-'+key,choices);
@@ -250,8 +273,16 @@ window.NaviUI = (() => {
                 select.dispatchEvent(new Event('change',{bubbles:true}));
             };
         }
-        const estimate=explain(route,data,mode,budget);
-        info.textContent=estimate?[t('눈부심 예상 ','Predicted glare ')+estimate.duration,estimate.why,estimate.uncertain].filter(Boolean).join(' · '):t('눈부심 분석 대기 중','Awaiting glare estimate');
+        const trade=route.tradeoff;
+        const timing=mode==='glareFree'?trade?.timingGlare:mode==='shade'?trade?.timingShade:null;
+        const extra=(quoted?.seconds??route.durationSec)-(quote?.(data.routes.fastest)?.seconds??data.routes.fastest.durationSec);
+        const speed=extra>0?t('우회 +','Detour +')+elapsed(extra):'';
+        const stability=extra>0&&timing&&!data.enrichmentPending?
+            (timing.stable?t('통과 시각이 달라도 이득 예상','Benefit holds at both tested times'):
+                t('통과 시각에 따라 이득 변동','Benefit varies with timing')):'';
+        const origin=route.raw?.device&&!shared?t('기기에서 계산','On device'):'';
+        info.textContent=estimate?[speed,estimate.why,t('눈부심 예상 ','Predicted glare ')+estimate.duration,stability,
+            estimate.uncertain,origin].filter(Boolean).join(' · '):t('눈부심 분석 대기 중','Awaiting glare estimate');
         info.setAttribute('aria-expanded','false');
         info.title=info.textContent;
     }

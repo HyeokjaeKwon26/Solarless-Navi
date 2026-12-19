@@ -1,6 +1,43 @@
 importScripts('road-network.js');
-self.onmessage = event => {
-    const {id,pack,start,end,options} = event.data;
-    try { self.postMessage({id,route:RoadGraph.build(pack).route(start,end,options)}); }
+let deviceGraph=null;
+
+// A saved pack may be 12 MB. Open it here, rather than serializing tens of
+// thousands of objects on the UI thread. Match the main thread's verified
+// content hash to avoid racing a replacement, deletion or expired download.
+async function readStored(key) {
+    const get=request=>new Promise((resolve,reject)=>{
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error);
+    });
+    const db=await get(indexedDB.open('solarless-road-pack',1));
+    let value;
+    try { value=await get(db.transaction('packs').objectStore('packs').get('local')); }
+    finally { db.close(); }
+    if (!value||value.savedAt!==key.savedAt||value.sha256!==key.sha256) throw Error('STALE_ROAD_PACK');
+    const payload=[value.bounds,value.elements];
+    if (value.boxes) payload.push(value.boxes);
+    const bytes=new TextEncoder().encode(JSON.stringify(payload));
+    if (bytes.length>12*1024*1024) throw Error('ROAD_PACK_TOO_LARGE');
+    const hash=await crypto.subtle.digest('SHA-256',bytes);
+    if ([...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('')!==key.sha256)
+        throw Error('CORRUPT_PACK');
+    return value;
+}
+
+self.onmessage = async event => {
+    const {id,pack,start,end,options,device,stored} = event.data;
+    try {
+        if (!device) {
+            self.postMessage({id,route:RoadGraph.build(pack).route(start,end,options)});
+            return;
+        }
+        if (!deviceGraph) {
+            importScripts('detour-policy.js','nrel-spa.js','solar-physics.js','sun-paths.js','device-routing.js');
+            deviceGraph=RoadGraph.build(stored?await readStored(stored):pack,Date.now(),{device:true});
+        }
+        let reason;
+        const plan=DeviceRouting.plan(deviceGraph,start,end,{...options,onDecision:r=>{reason=r;}});
+        self.postMessage({id,plan,reason});
+    }
     catch(e) { self.postMessage({id,error:e.message}); }
 };

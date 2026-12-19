@@ -72,7 +72,13 @@
     function safe(split,base,s){
         if(!split)return false;
         const ahead=split.at-Math.max(0,s.progress-base.progress);
-        return ahead>Math.max(220,Math.max(0,s.speed||0)*18/3.6)+Math.min(35,s.accuracy||0);
+        // A fix arriving late or one slow observation cannot make a fork
+        // safe again. Reserve time to notice, accept and hear the new turn.
+        const speed=Math.max(0,s.speed||0,base.speed||0)/3.6;
+        const age=Number.isFinite(s.fixAt)&&Number.isFinite(s.observedAt)?
+            Math.max(0,(s.observedAt-s.fixAt)/1000):0;
+        if(age>5||!Number.isFinite(ahead))return false;
+        return ahead>Math.max(220,speed*18)+speed*age+Math.min(35,Math.max(base.accuracy||0,s.accuracy||0));
     }
     function constrained(health){
         const low=health?.batteryPercent;

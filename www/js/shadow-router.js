@@ -1205,7 +1205,7 @@ window.ShadowRouter = (function () {
     }
 
     function routeDurationForSelection(route) {
-        const eta = Number(route?.durationSec);
+        const eta = Number(route?.passage?.durationSec??route?.durationSec);
         if (Number.isFinite(eta) && eta > 0) return eta;
         const profile = Number(route?.baseDurationSec);
         return Number.isFinite(profile) && profile > 0 ? profile : Infinity;
@@ -1425,7 +1425,7 @@ window.ShadowRouter = (function () {
                 calculateSegmentGlare(s.heading,sun,light,shade);
             const cabin=window.ShadeExposure?.cabin(vehicle,s.heading,sun,s.roadPitch||0);
             return {glare,direct:(1-(shade||0))*Math.min(1,light.dni/600)*(1-(cabin?.blocked||0))};
-        });
+        },route.passage);
         testedLight.set(a,check);
         return check;
     }
@@ -1474,7 +1474,10 @@ window.ShadowRouter = (function () {
     }
 
     function isMeaningfulGlareAlternative(tradeoff) {
-        if(tradeoff.extraDurationSec>0&&(tradeoff.timingGlare?.overcast||tradeoff.timingGlare?.reversed))return false;
+        if(tradeoff.extraDurationSec>0&&tradeoff.timingGlare){
+            const t=tradeoff.timingGlare;
+            if(t.overcast||t.reversed||t.worstDelta < -5)return false;
+        }
         return tradeoff.detourRatio <= MAX_ALTERNATIVE_DETOUR_RATIO &&
             // A small average gain must not buy a longer uninterrupted hazard.
             tradeoff.continuousGlareSecondsSaved >= -0.5 &&
@@ -1519,7 +1522,7 @@ window.ShadowRouter = (function () {
         if (available.every(r => routeDurationForSelection(r) > routeDurationForSelection(fastest) * MAX_ALTERNATIVE_DETOUR_RATIO)) return 'ratio';
         const alternatives = available.filter(r => r.analysisMode === fastest.analysisMode && r.weatherMode === fastest.weatherMode);
         const useful = alternatives.filter(r => isMeaningfulGlareAlternative(calculateRouteTradeoff(fastest, r)));
-        if (useful.length && useful.every(r => r.durationSec > fastest.durationSec + cap)) return 'budget';
+        if (useful.length && useful.every(r => routeDurationForSelection(r) > routeDurationForSelection(fastest) + cap)) return 'budget';
         if (available.every(r => routeDurationForSelection(r) > routeDurationForSelection(fastest) + cap + .001)) return 'over-limit';
         if (!alternatives.length) return 'incomparable';
         return 'no-improvement';
@@ -1568,7 +1571,8 @@ window.ShadowRouter = (function () {
     }
 
     function isMeaningfulShadeAlternative(tradeoff) {
-        if(tradeoff.extraDurationSec>0&&(tradeoff.timingShade?.overcast||tradeoff.timingShade?.reversed))return false;
+        if(tradeoff.extraDurationSec>0&&(tradeoff.timingShade?.overcast||tradeoff.timingShade?.reversed||
+            !tradeoff.timingShade?.recast&&tradeoff.timingShade?.worstDelta < -5))return false;
         if (tradeoff.detourRatio > MAX_ALTERNATIVE_DETOUR_RATIO) return false;
         if (tradeoff.sunlitTimeReductionSec >= MIN_SUNLIT_TIME_REDUCTION_SEC) return true;
         const sunlitTimeIsTied = Math.abs(tradeoff.sunlitTimeReductionSec) <= SUNLIT_TIME_TIE_TOLERANCE_SEC;
@@ -1619,7 +1623,8 @@ window.ShadowRouter = (function () {
             }
             const baseline=isMeaningfulShadeAlternative(t);
             if(!estimate||!allowed(route)||t.detourRatio>MAX_ALTERNATIVE_DETOUR_RATIO)return baseline;
-            if(t.extraDurationSec>0&&(t.timingShade?.overcast||t.timingShade?.reversed))return false;
+            if(t.extraDurationSec>0&&(t.timingShade?.overcast||t.timingShade?.reversed||
+                !t.timingShade?.recast&&t.timingShade?.worstDelta < -5))return false;
             const saved=estimate(fastest)-estimate(route);
             t.weightedSunSaved=saved;
             // Do not exchange a large rise in unshielded exposure for a tentative shadow.
@@ -1763,7 +1768,7 @@ window.ShadowRouter = (function () {
         return results;
     }
 
-    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null,precomputed=null,shadeContext=null) {
+    async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null,precomputed=null,shadeContext=null,quote=null) {
         if (signal?.aborted) throw createAbortError();
         const baseDuration = Number(rawRoute.duration) || 0;
         let liveDuration = Math.round((rawRoute.traffic?.duration || baseDuration) * timeOfDayAdjustment);
@@ -1809,15 +1814,24 @@ window.ShadowRouter = (function () {
             routeSteps=timing.steps;
             liveDuration+=Math.round(timing.extra);
         }
+        // The HUD applies its reserve once. All solar tiers share one
+        // passage clock for traffic, signals and opted-in personal timing.
+        const skeleton={raw:rawRoute,routeSteps,controls:timing?.controls||[],durationSec:liveDuration,
+            distanceMeters:Number(rawRoute.distance)||0,traffic:rawRoute.traffic,offline:!!rawRoute.offline,
+            timeBreakdown:timing?.breakdown,controlSeconds:Math.round(timing?.breakdown?.controlSec??timing?.extra??0),
+            analyzed:{coordinates:rawRoute.geometry.coordinates}};
+        const passage=quote && window.EtaProgress?.passage?.(skeleton,quote(skeleton)) ||
+            {durationSec:liveDuration,steps:routeSteps};
         // A second traffic evaluation can change per-step timing even when
         // total ETA stays equal. Only reuse the original, unchanged step list.
-        const reuse = initial && (initial.analyzed?.weatherProfile||null)===weatherProfile && initial.durationSec === liveDuration &&
+        const reuse = initial && (initial.analyzed?.weatherProfile||null)===weatherProfile && initial.durationSec === liveDuration && initial.passage?.durationSec===passage.durationSec &&
+            (initial.passage.steps===passage.steps||passage.steps===routeSteps&&initial.passage.steps===initial.routeSteps) &&
             (initial.routeSteps === routeSteps || (routeSteps && routeSteps.length === initial.routeSteps?.length &&
                 routeSteps.every((step, i) => step === initial.routeSteps[i])));
         const analyzed = reuse ? initial.analyzed :
-            await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, liveDuration, routeSteps, null, signal, {weatherProfile,shadeContext});
+            await analyzeRouteSegmentsAsync(rawRoute.geometry.coordinates, dateObj, passage.durationSec, passage.steps, null, signal, {weatherProfile,shadeContext});
         return {
-            id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute,
+            id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute, passage,
             distanceMeters: Number(rawRoute.distance) || 0, durationSec: liveDuration,
             baseDurationSec: baseDuration, controls:timing?.controls||[], timeBreakdown:timing?.breakdown, controlSeconds:Math.round(timing?.breakdown?.controlSec??timing?.extra??0), traffic: rawRoute.traffic || null, offline: !!rawRoute.offline, analyzed, maneuvers, routeSteps, arrivalAccess: rawRoute.arrivalAccess,
             analysisMode: 'heuristic', weatherMode: analyzed.weatherMode, sceneCoverage: analyzed.sceneCoverage, sceneSource: analyzed.sceneSource
@@ -1910,6 +1924,12 @@ window.ShadowRouter = (function () {
         };
         
         const routeCacheKey = osrmRouteCacheKey(start, end, isTollFreeOnly, options.startHeading);
+        // Bounded, location-free diagnostics travel with each stage. Decisions
+        // are persisted only by the user-enabled validation recorder.
+        const startedAt=Date.now();
+        const audit={source:'supplied',device:'not-requested',network:0,generated:0,
+            probePool:0,probed:0,accepted:0,results:[]};
+        const snapshot=()=>({...audit,results:audit.results.slice(),elapsedMs:Math.max(0,Date.now()-startedAt)});
         let progressEmitted = false;
         const initialByGeometry = new Map();
         const tollAllowed = route => !isTollFreeOnly || !routeContainsToll(route);
@@ -1919,7 +1939,7 @@ window.ShadowRouter = (function () {
         }
         async function commonAnalysis(routes,profile,prior){
             const analyze=p=>Promise.all(routes.map((r,i)=>analyzeRawRoute(r,i,dateObj,timeOfDayAdjustment,
-                options.signal,prior?.get(r.geometry.coordinates),p,costCache.get(r))));
+                options.signal,prior?.get(r.geometry.coordinates),p,costCache.get(r),null,options.passageQuote)));
             const batch=await analyze(profile);
             if(profile&&batch.some(r=>r.weatherMode!=='forecast'))return analyze(null);
             return batch;
@@ -1961,7 +1981,7 @@ window.ShadowRouter = (function () {
             const analyzed = await commonAnalysis(eligible,cachedWeather(eligible));
             for (const route of analyzed) initialByGeometry.set(route.raw.geometry.coordinates, route);
             const progress = buildHeuristicProgressResult(analyzed, timeOfDayAdjustment, dateObj, start, allowance(analyzed));
-            if (progress) { progress.exclusions=exclusions(candidates,eligible);await options.onProgress(progress); progressEmitted = true; }
+            if (progress) { progress.search=snapshot();progress.exclusions=exclusions(candidates,eligible);await options.onProgress(progress); progressEmitted = true; }
         };
         async function checkTraffic(candidates){
             // Load static cells in parallel with traffic. Never delay an urgent reroute.
@@ -1994,7 +2014,7 @@ window.ShadowRouter = (function () {
             const best=safe.slice().sort((a,b)=>projectedTime(a)-projectedTime(b))[0];
             const difficult=!best||grade(best).risk>=25||grade(best).repeat;
             let all=candidates.slice();
-            if(difficult&&!base.some(r=>r.offline)&&!options.signal?.aborted&&
+            if(difficult&&!base.some(r=>r.offline||r.device)&&!options.signal?.aborted&&
                (typeof navigator==='undefined'||navigator.onLine!==false)&&
                (!best||!constrained())){
                 const probe=ctx.probe(best||base[0],Date.now());
@@ -2005,6 +2025,7 @@ window.ShadowRouter = (function () {
                         Math.round(probe.heading)+',55;;'+(isTollFreeOnly?'&exclude=toll':'');
                     let added=0;
                     try{
+                        audit.network++;
                         const res=await fetchJsonWithTimeout(url,{signal:options.signal,timeoutMs:best?700:2200});
                         const wp=res?.waypoints;
                         if(wp?.length===3&&Number.isFinite(wp[1].distance)&&wp[1].distance<=18&&
@@ -2035,6 +2056,58 @@ window.ShadowRouter = (function () {
         let rawCandidates = Array.isArray(options.candidates) && options.candidates.length
             ? options.candidates.filter(route => route && route.geometry && Array.isArray(route.geometry.coordinates))
             : (options.reuseOsrmCache === true ? getCachedOsrmRoutes(routeCacheKey) : null);
+        let checkedDevice=false;
+        if(rawCandidates){
+            audit.source=options.candidates?.length?'supplied':'cache';
+            audit.generated=rawCandidates.length;
+        }else if(options.deviceFirst!==false&&window.RoadPack?.devicePlan){
+            // A complete road graph can serve a route without an OSRM request.
+            // Do not wait for a pack download or start one on an urgent diversion.
+            const pack=window.RoadPack;
+            const online=typeof navigator==='undefined'||navigator.onLine!==false;
+            if(options.signal?.aborted)throw createAbortError();
+            // Offline, preserve a matching prepared journey (including its
+            // remaining turns) before proposing a fresh route through the area.
+            const prepared=!online&&pack.savedRoute?.(start,end,{heading:options.startHeading,tollFree:isTollFreeOnly});
+            if(prepared){
+                assignRoadDestination(prepared,[{location:prepared.geometry.coordinates[0]},
+                    {location:prepared.geometry.coordinates.at(-1)}],end.source==='user-pin');
+                rawCandidates=[prepared];
+                audit.device='prepared';audit.source='offline';audit.generated=1;
+            }else if(online&&constrained())audit.device='resource-limit';
+            else if(pack.canPlanDevice&&!pack.canPlanDevice(start,end))audit.device='no-coverage';
+            else{
+                const before=Date.now();
+                audit.device='no-valid-plan';
+                try{
+                    const plan=await pack.devicePlan(start,end,{
+                        mode:options.preferredRouteRole,heading:Number.isFinite(options.startHeading)?options.startHeading:undefined,
+                        tollFree:isTollFreeOnly,dateMs:+dateObj,weight:window.GlareContext?.weight,
+                        detour:options.deviceDetour,maxExtraSec:options.maxExtraSeconds,signal:options.signal,
+                        onDecision:reason=>{audit.deviceReason=reason;},timeoutMs:options.moving?280:650
+                    });
+                    if(options.signal?.aborted)throw createAbortError();
+                    if(plan?.routes?.length&&plan.waypoints?.length===2){
+                        const routes=plan.routes.filter(r=>r.device&&r.geometry?.coordinates?.length>1&&r.legs?.[0]?.steps?.length&&
+                            r.duration>0&&tollAllowed(r)).map(r=>({...r,offline:!online}));
+                        audit.deviceGenerated=plan.routes.length;
+                        for(const r of routes)assignRoadDestination(r,plan.waypoints,end.source==='user-pin');
+                        const checked=routes.length?await checkTraffic(routes):[];
+                        const usable=checked.filter(r=>!r.traffic?.blocked&&
+                            (!options.moving||options.moving.check(r,Date.now()).allowed));
+                        if(usable.length){
+                            audit.source='device';audit.device='accepted';
+                            audit.generated=checked.length;
+                            rawCandidates=checked;checkedDevice=true;
+                        }else audit.device=routes.length?'blocked-or-missed':'invalid';
+                    }
+                }catch(e){
+                    if(options.signal?.aborted)throw createAbortError();
+                    audit.device='unavailable';
+                }
+                audit.deviceMs=Math.max(0,Date.now()-before);
+            }
+        }
         if (!rawCandidates) {
             // Direct OSRM is intentionally awaited before exploratory
             // via-point requests. The caller can render a usable first route
@@ -2058,6 +2131,7 @@ window.ShadowRouter = (function () {
                 if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
                 if (!options.signal?.aborted) window.PublicTraffic?.warm?.([[start.lng, start.lat], [end.lng, end.lat]]);
                 warmHistory([[start.lng,start.lat],[end.lng,end.lat]]);
+                audit.network++;
                 directResponse = await fetchJsonWithTimeout(directUrl, { signal: options.signal, timeoutMs: options.directTimeoutMs || 10000 });
             } catch (error) {
                 if (options.signal?.aborted || !window.RoadPack) throw error;
@@ -2070,6 +2144,8 @@ window.ShadowRouter = (function () {
                 directResponse = { routes: [offline], waypoints: [{ location: offline.geometry.coordinates[0] }, { location: offline.geometry.coordinates.at(-1) }] };
             }
             rawCandidates = directResponse && Array.isArray(directResponse.routes) ? directResponse.routes.slice() : [];
+            audit.source=rawCandidates[0]?.offline?'offline':'osrm';
+            audit.generated=rawCandidates.length;
             rawCandidates.forEach(route => assignRoadDestination(route, directResponse && directResponse.waypoints, end.source === 'user-pin'));
             if (window.DebugLogger && typeof window.DebugLogger.log === 'function') {
                 window.DebugLogger.log('osrm-direct-success', { elapsedMs: Date.now() - directStartedAt, routeCount: rawCandidates.length, http: 'ok' });
@@ -2091,7 +2167,7 @@ window.ShadowRouter = (function () {
             // Background refreshes have no preview callback. Reuse the analysis
             // in the ordinary candidate pass instead of sampling a second time.
             if (!segments && canExplore && (!liveProbe||solarProbe) && ['glareFree','shade'].includes(options.preferredRouteRole) && window.SolarExploration?.junctions) {
-                const preview = await analyzeRawRoute(fastestRaw, 0, dateObj, timeOfDayAdjustment, options.signal,null,cachedWeather([fastestRaw]));
+                const preview = await analyzeRawRoute(fastestRaw, 0, dateObj, timeOfDayAdjustment, options.signal,null,cachedWeather([fastestRaw]),null,null,options.passageQuote);
                 initialByGeometry.set(fastestRaw.geometry.coordinates, preview);
                 segments = preview.analyzed.segments;
             }
@@ -2124,9 +2200,10 @@ window.ShadowRouter = (function () {
                     const vehicle=mode==='shade'?window.DriverProfile?.get?.():null;
                     const canopy=window.ShadeExposure?.corridor?.(searchTiles,vehicle,dateObj);
                     const score=(e,t,p)=>{
-                        const key=Math.floor(t/60);
+                        const minute=Math.floor(t/60);
+                        const key=[minute,Math.round(p[0]*100),Math.round(p[1]*100)].join();
                         if(!memo.has(key)){
-                            const at=new Date(+dateObj+key*60000+30000),sun=SunCalc.getPosition(at,p[1],p[0]);
+                            const at=new Date(+dateObj+minute*60000+30000),sun=SunCalc.getPosition(at,p[1],p[0]);
                             const clear=window.SolarPhysics?.birdClearSky(sun,at,{})||{dni:1000};
                             const light=forecastIrradianceAt(profile,[p[1],p[0]],at,sun,clear)||clear;
                             memo.set(key,{sun,light});
@@ -2137,7 +2214,9 @@ window.ShadowRouter = (function () {
                         const cabin=vehicle?.on?window.ShadeExposure?.cabin(vehicle,e.heading,sun)?.blocked||0:0;
                         return {glare:calculateSegmentGlare(e.heading,sun,light,shade),direct:Math.min(1,light.dni/600)*(1-shade)*(1-cabin)};
                     };
-                    const searchOptions={heading:startHeading,tollFree:isTollFreeOnly,
+                    const clock=initialByGeometry.get(fastestRaw.geometry.coordinates)?.passage;
+                    const searchOptions={heading:startHeading,tollFree:isTollFreeOnly,robust:!constrained(),scoreBucketSec:60,
+                        passageSec:clock?buildStepTimeLookup(fastestRaw.geometry.coordinates,clock.steps,clock.durationSec):null,
                         interval:target,mode,weight:window.GlareContext?.weight,extra:options.detourLimit?.(projectedTime(fastestRaw))};
                     const local=target?window.SunPaths.probes(graph,fastestRaw,score,{...searchOptions,compact:true}):[];
                     paths.push(...(local.length?local:window.SunPaths.probes(graph,fastestRaw,score,searchOptions)));
@@ -2183,13 +2262,21 @@ window.ShadowRouter = (function () {
                 })
             ];
             const viaUrls = urls.slice(1);
+            audit.probePool=offsets.length;
+            audit.probed=Math.min(viaBudget,viaUrls.length);
+            audit.network+=audit.probed;
             const responses = await Promise.allSettled(viaUrls.slice(0, viaBudget).map(u => fetchJsonWithTimeout(u, {
                 signal: options.signal,
                 timeoutMs: options.viaTimeoutMs || 10000
             })));
             if (window.DebugLogger) window.DebugLogger.log('osrm-via-end', { requested: viaUrls.slice(0, viaBudget).length, fulfilled: responses.filter(result => result.status === 'fulfilled').length });
             responses.forEach((res,responseIndex) => {
+                const hint=offsets[responseIndex];
+                const entry={kind:hint?.sunPath?'solar':hint?.urban?'street':hint?.junction?'junction':'via',result:'unavailable'};
+                audit.results.push(entry);
                 if (res.status === 'fulfilled' && res.value && res.value.routes) {
+                    audit.generated+=res.value.routes.length;
+                    entry.result=res.value.routes.length?'snap-distance':'no-route';
                     if(offsets[responseIndex]?.connectedRoad&&(!Number.isFinite(res.value.waypoints?.[1]?.distance)||res.value.waypoints[1].distance>30))return;
                     const probe = offsets[responseIndex];
                     const verified = probe?.sunPath ? res.value.routes.filter(route =>
@@ -2200,6 +2287,8 @@ window.ShadowRouter = (function () {
                         if(probe?.sunPath)route.solarCorridor=true;
                         assignRoadDestination(route, res.value.waypoints, end.source === 'user-pin');
                     });
+                    entry.result=verified.length?'accepted':res.value.routes.length?'different-road':'no-route';
+                    audit.accepted+=verified.length;
                     rawCandidates.push(...verified);
                 }
             });
@@ -2214,13 +2303,13 @@ window.ShadowRouter = (function () {
             reference=checked.shift();
             if(reference.traffic?.blocked)return null;
             rawCandidates=checked;
-        }else rawCandidates = await checkTraffic(rawCandidates);
+        }else if(!checkedDevice)rawCandidates = await checkTraffic(rawCandidates);
         if (!progressEmitted && rawCandidates && rawCandidates.length && typeof options.onProgress === 'function') {
             rawCandidates = await movingCandidates(rawCandidates);
             await emitInitial(rawCandidates);
         }
 
-        if (!options.moving && !rawCandidates.some(route => route.offline)) cacheOsrmRoutes(routeCacheKey, rawCandidates);
+        if (!options.moving && !rawCandidates.some(route => route.offline||route.device)) cacheOsrmRoutes(routeCacheKey, rawCandidates);
         const considered=rawCandidates.slice();
         const closedCount = rawCandidates.filter(r => r.traffic?.blocked).length;
         rawCandidates = rawCandidates.filter(r => !r.traffic?.blocked);
@@ -2279,12 +2368,12 @@ window.ShadowRouter = (function () {
                 if(Object.keys(tiles).length)liveContext={tiles,profile:window.DriverProfile?.get?.(),batch:++shadeBatch};
             }
             const analyze=profile=>Promise.all(raws.map((r,i)=>analyzeRawRoute(r,i-1,dateObj,timeOfDayAdjustment,
-                options.signal,null,profile,null,liveContext)));
+                options.signal,null,profile,null,liveContext,options.passageQuote)));
             let batch=await analyze(weather);
             if(weather&&batch.some(r=>r.weatherMode!==batch[0].weatherMode))batch=await analyze(null);
             const baseline=batch.shift();
             const data=buildHeuristicProgressResult(batch,timeOfDayAdjustment,dateObj,start,allowance(batch));
-            return {baseline,data:{...data,exclusions:exclusions(considered,distinct,filteredCandidates,minDuration),enrichmentPending:false}};
+            return {baseline,data:{...data,search:snapshot(),exclusions:exclusions(considered,distinct,filteredCandidates,minDuration),enrichmentPending:false}};
         }
 
         // First analyse every candidate with the same lightweight model. Scene
@@ -2389,8 +2478,8 @@ window.ShadowRouter = (function () {
                 const sceneSignal = options.sceneSignal || options.signal;
                 const sceneOptions = {
                     dateObj,
-                    durationSec: route.durationSec,
-                    timeLookup: buildStepTimeLookup(precisionCoordinates, route.routeSteps, route.durationSec),
+                    durationSec: route.passage.durationSec,
+                    timeLookup: buildStepTimeLookup(precisionCoordinates, route.passage.steps, route.passage.durationSec),
                     signal: sceneSignal,
                     timeoutMs: 12000,
                     terrainTimeoutMs: 10000,
@@ -2474,11 +2563,11 @@ window.ShadowRouter = (function () {
                         lightInput={raw:rawCoordinates,axis,anchors:precisionSampling.distances,excluded,shadowOnly:!terrainTrial,compareTerrain,
                             maTiles,usTiles,usFineTiles,maLayout:extra?.maLayout,regionalTiles:sharedRegional,
                             elevationTiles:sharedTerrain,roadTiles:sharedRoads,worldTiles:sharedWorld,
-                            times:Array.from(buildStepTimeLookup(rawCoordinates,route.routeSteps,route.durationSec)),
+                            times:Array.from(buildStepTimeLookup(rawCoordinates,route.passage.steps,route.passage.durationSec)),
                             localGrid:rawCoordinates.some(([x,y])=>x>=-71.154&&x<=-71.118&&y>=42.332&&y<=42.346)};
                     }
                     const sampledAnalysis = await analyzeRouteSegmentsAsync(
-                        precisionCoordinates, dateObj, route.durationSec, route.routeSteps,
+                        precisionCoordinates, dateObj, route.passage.durationSec, route.passage.steps,
                         scene, sceneSignal, { weatherProfile, lightInput, shadeContext }
                     );
                     // Retain inputs only for a short, well-covered, user-requested comparison.
@@ -2486,8 +2575,8 @@ window.ShadowRouter = (function () {
                     if(!constrained()&&options.preferredRouteRole==='shade'&&!options.comparisonRoute&&sampledAnalysis.shadeEstimate?.coverage>=.70&&
                         precisionCoordinates.length<=2200&&route.distanceMeters<=16000&&review.size<5){
                         const snapshot=scene;
-                        review.set(route,shift=>analyzeRouteSegmentsAsync(precisionCoordinates,dateObj,route.durationSec,
-                            route.routeSteps,snapshot,sceneSignal,{weatherProfile,lightInput,shadeContext,shift}));
+                        review.set(route,shift=>analyzeRouteSegmentsAsync(precisionCoordinates,dateObj,route.passage.durationSec,
+                            route.passage.steps,snapshot,sceneSignal,{weatherProfile,lightInput,shadeContext,shift}));
                     }
                     refinedAnalyzed = mapPrecisionAnalysisToOriginalGeometry(
                         sampledAnalysis, route.analyzed, rawCoordinates, precisionSampling
@@ -2507,7 +2596,7 @@ window.ShadowRouter = (function () {
             if(observations)refinedAnalyzed=null;
             if (!refinedAnalyzed && weatherProfile) {
                 const weatherOnly = await analyzeRouteSegmentsAsync(
-                    precisionCoordinates, dateObj, route.durationSec, route.routeSteps,
+                    precisionCoordinates, dateObj, route.passage.durationSec, route.passage.steps,
                     null, options.sceneSignal || options.signal, { weatherProfile, shadeContext }
                 );
                 refinedAnalyzed = mapPrecisionAnalysisToOriginalGeometry(
@@ -2582,6 +2671,7 @@ window.ShadowRouter = (function () {
                     glareFree: roleMeta(glareFree),
                     shade: roleMeta(shade)
                 },
+                search:snapshot(),
                 exclusions:exclusions(considered,analyzedRoutes.map(r=>r.raw),filteredCandidates,minDuration),
                 comparisonIds:tier.comparable.map(r=>r.id),
                 routes: { fastest, glareFree, shade, all: tier.all }
@@ -2635,7 +2725,7 @@ window.ShadowRouter = (function () {
                 async route => {
                     const sampling = buildPrecisionAnalysisGeometry(route.raw, { steps: route.routeSteps });
                     const weatherOnly = await analyzeRouteSegmentsAsync(
-                        sampling.coordinates, dateObj, route.durationSec, route.routeSteps,
+                        sampling.coordinates, dateObj, route.passage.durationSec, route.passage.steps,
                         null, options.sceneSignal || options.signal, { weatherProfile, shadeContext }
                     );
                     const mapped = mapPrecisionAnalysisToOriginalGeometry(
@@ -2697,7 +2787,7 @@ window.ShadowRouter = (function () {
             const raw = solarReserve(allowedCandidates, filteredCandidates, selection.fastest.raw, maxExtraSeconds);
             if (raw) {
                 try {
-                    const candidate = await analyzeRawRoute(raw, analyzedRoutes.length, dateObj, timeOfDayAdjustment, options.signal);
+                    const candidate = await analyzeRawRoute(raw, analyzedRoutes.length, dateObj, timeOfDayAdjustment, options.signal,null,null,null,null,options.passageQuote);
                     const result = await refineRoute(candidate);
                     if (result.ready && result.refinedAnalyzed.analysisMode === baselineAnalysis.analysisMode &&
                         result.refinedAnalyzed.weatherMode === baselineAnalysis.weatherMode) {

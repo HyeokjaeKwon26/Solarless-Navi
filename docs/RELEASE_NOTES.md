@@ -1,7 +1,8 @@
-SolarLess Navi 1.3.103
+SolarLess Navi 1.3.104
 
-- 후면 카메라의 다음 측정이 늦어져도 같은 위치·방향에서 확보한 유효한 측정값을 보존합니다. 촬영 빈도와 시각 허용 범위는 유지했습니다.
-- 주차 후 개발자 검증에서 카메라 미리보기를 열고 차량 정면의 먼 곳을 눌러 각도를 맞추세요. 사진과 영상은 저장하지 않습니다.
-- 눈부심은 운전자 응답으로 평가합니다. 후면 카메라는 태양 방향을 비교하는 데 쓰고 휴대폰 조도는 실내 밝기 참고용으로 표시합니다.
+- 주변 도로를 저장하면 조건에 맞는 구간은 휴대폰에서 먼저 경로를 찾습니다. 저장 범위 밖이거나 회전 제한이 모호하면 기존 경로 서버를 이용합니다.
+- 도착 예상시간과 햇빛 계산에 같은 통과시각을 적용했습니다. 세 가지 기준이 같은 경로를 선택하면 출발 화면에 한 번만 보여 줍니다.
+- 갈림길을 연이어 놓친 경우 위치와 이동 방향이 확실하면 재탐색을 앞당깁니다.
+- 검증 모드에서 정차 후 눈부심과 운전석 햇빛을 각각 평가한 다음 예측을 확인할 수 있습니다. 카메라는 선택 사항입니다.
 
-Keep a valid rear-camera measurement when a later sample misses its deadline. Preview and align the camera while parked. Only driver ratings score glare. No photos or video are saved.
+Saved roads can now support on-device routing. Uncertain or unsupported trips fall back to the routing service. ETA and solar estimates use the same passage times. Review glare and sunlight separately after parking.

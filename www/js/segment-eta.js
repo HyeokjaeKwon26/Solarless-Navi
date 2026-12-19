@@ -23,7 +23,7 @@
                 adjusted>step.duration?(route.timeBreakdown?'road-v3|':'control-v1|'):'';
             let a=2166136261,b=5381;const identity=prefix+(step.name||'')+'|'+(step.ref||'')+'|'+coords.map(p=>p.slice(0,2).map(n=>n.toFixed(5)).join(',')).join(';');
             for(const c of identity){a=Math.imul(a^c.charCodeAt(0),16777619);b=Math.imul(b,33)^c.charCodeAt(0);}
-            out.push({key:`${coords.length}:${a>>>0}:${b>>>0}`,start,end,base});
+            out.push({key:`${coords.length}:${a>>>0}:${b>>>0}`,start,end,base,index:index-1});
         }
         cache.set(route,out);return out;
     }
@@ -68,8 +68,15 @@
         }
         const total=route?.analyzed?.coordinates?guidance.model(route).total||1:1;
         let adjustment = 0;
+        const starts=[];
+        let elapsed=0;
+        for(const step of route?.routeSteps||[]){
+            starts.push(elapsed);elapsed+=Math.max(0,Number(step.duration)||0);
+        }
         for(const s of segments(route)){
-            const pass=at+1000*((route?.durationSec||0)*s.start/total+adjustment);
+            const fraction=elapsed>0&&Number.isFinite(starts[s.index])?
+                starts[s.index]/elapsed:s.start/total;
+            const pass=at+1000*((route?.durationSec||0)*fraction+adjustment);
             const seen=new Set(),observations=(byKey.get(s.key)||[]).filter(r=>r.slot===slot(pass)).sort((a,b)=>b.at-a.at).filter(r=>{const day=Math.floor((r.at-new Date(r.at).getTimezoneOffset()*60000)/86400000);
                 if(seen.has(day)||seen.has('trip:'+r.trip))return false;
                 seen.add(day);seen.add('trip:'+r.trip);return true;});
@@ -93,7 +100,12 @@
             const delta=parts.reduce((sum,s)=>sum+s.base*(s[field]-1)*Math.max(0,Math.min(1,(s.end-progress)/(s.end-s.start))),0);
             return Math.max(.8,Math.min(1.5,1+delta/base));
         };
+        const stepDurations=parts.length&&route?.routeSteps?.map(s=>s.duration);
+        if(stepDurations)for(const s of parts){
+            if(stepDurations[s.index]>0)stepDurations[s.index]*=s.factor;
+        }
         return {factor:remaining(0,route?.durationSec),basis:parts.some(p=>p.basis==='weekdays')?'weekdays':'exact',count:parts.length?Math.min(...parts.map(s=>s.count)):0,applied:parts.length>0,segmentCount:parts.length,remainingFactor:remaining,
+            ...(stepDurations?{stepDurations}:{}),
             remainingRange:(p,b)=>parts.some(s=>s.end>p)?{lowFactor:remaining(p,b,'low'),highFactor:remaining(p,b,'high'),count:Math.min(...parts.filter(s=>s.end>p).map(s=>s.count)),segments:true}:null};
     }
     function create(storage,clock=()=>Date.now()){

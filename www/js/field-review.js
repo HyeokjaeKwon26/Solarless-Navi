@@ -133,6 +133,11 @@
             draw('quiet',r=>r.display?.kind==='none');
             draw('random',()=>true);
         }
+        // Boundary cases are useful for calibration, but remain separate
+        // from the time-stratified sample even when the camera is off.
+        draw('shade-edge',r=>r.live?.dni>=120&&(r.live?.obstacle?.edge||r.live?.boundary));
+        draw('shade-interior',r=>r.live?.dni>=120&&(r.live?.obstacle?.known===5||r.live?.obstacle?.known===true)&&!r.live.obstacle.edge&&
+            r.live.obstacle.estimate>=.8);
         return {picks:picks.sort((a,b)=>a-b),tags};
     }
     return {continuous,prompts,balanced,project,layout,nearest,paint};

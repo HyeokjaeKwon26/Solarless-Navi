@@ -10,7 +10,7 @@
         push(value){const a=this.items;let i=a.length;a.push(value);while(i){const p=(i-1)>>1;if(a[p].cost<=value.cost)break;a[i]=a[p];i=p;}a[i]=value;}
         pop(){const a=this.items,first=a[0],v=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1].cost<a[c].cost)c++;if(a[c].cost>=v.cost)break;a[i]=a[c];i=c;}a[i]=v;}return first;}
     }
-    function build(pack,now=Date.now()){
+    function build(pack,now=Date.now(),options={}){
         if(!pack||pack.version!==1||!Array.isArray(pack.elements)||pack.elements.length>80000||!Number.isFinite(pack.savedAt)||now-pack.savedAt>7*86400000||pack.savedAt>now+60000)throw Error('ROAD_PACK_EXPIRED_OR_INVALID');
         const nodes=new Map(),blocked=new Set(),ways=[],rules=[];
         const allowed=/^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(?:_link)?$/;
@@ -18,12 +18,47 @@
             if(e.type==='node'&&valid([e.lon,e.lat])){nodes.set(e.id,[e.lon,e.lat]);if(e.tags?.barrier&&!['no','entrance','cattle_grid','toll_booth'].includes(e.tags.barrier)||e.tags?.access&&e.tags.access!=='yes'||e.tags?.motorcar==='no'||e.tags?.motor_vehicle==='no')blocked.add(e.id);}
             if(e.type==='way')ways.push(e);
         }
-        const excludedWays=new Set();
+        const excludedWays=new Set(), barredEntries=new Set(), viaHandled=new Set();
+        const byWay=options.device?new Map(ways.map(w=>[w.id,w.nodes])):null;
         for(const e of pack.elements.filter(e=>e.type==='relation'&&String(e.tags?.type).startsWith('restriction'))){
             const from=(e.members||[]).filter(m=>m.role==='from'&&m.type==='way'),to=(e.members||[]).filter(m=>m.role==='to'&&m.type==='way'),via=(e.members||[]).filter(m=>m.role==='via');
-            const kind=e.tags['restriction:motorcar']||e.tags['restriction:motor_vehicle']||e.tags.restriction;
-            const conditional=Object.keys(e.tags).some(k=>k.includes('conditional'));
-            if(conditional||from.length!==1||to.length!==1||via.length!==1||via[0].type!=='node'||!String(kind).match(/^(no|only)_/)){
+            let kind=e.tags['restriction:motorcar']||e.tags['restriction:motor_vehicle']||e.tags.restriction;
+            let conditional=Object.keys(e.tags).some(k=>k.includes('conditional'));
+            if(options.device&&from.length===1&&to.length===1&&via.length&&e.members.length===via.length+2){
+                // A single timed prohibition can be enforced at *all* times.
+                // Preserve access to each street without relying on a timezone,
+                // a public-holiday calendar, or a guessed arrival time.
+                const timed=!kind&&Object.keys(e.tags).filter(k=>k.includes('conditional')).length===1&&
+                    /^(no_(?:left_turn|right_turn|u_turn|straight_on))\s*@\s*\([^@()]+\)$/.exec(e.tags['restriction:conditional']);
+                if(timed){kind=timed[1];conditional=false;}
+                const incoming=from[0].ref,exit=to[0].ref;
+                const chain=[incoming,...via.map(m=>m.ref),exit];
+                if(!conditional&&/^no_(left_turn|right_turn|u_turn|straight_on)$/.test(kind)&&
+                    via.every(m=>m.type==='way')&&chain.every((id,i)=>{
+                        const ns=byWay.get(id);
+                        return ns?.length>=2&&ns.every(n=>nodes.has(n))&&
+                            (!i||ns.some(n=>byWay.get(chain[i-1]).includes(n)));
+                    })){
+                    // Block entry into *any* via member from the restricted
+                    // approach. This can reject a legitimate early exit but
+                    // cannot complete the prohibited multi-edge movement.
+                    const starts=via.filter(m=>byWay.get(m.ref).some(n=>byWay.get(incoming).includes(n)));
+                    if(starts.length){
+                        for(const v of starts)barredEntries.add(incoming+'|'+v.ref);
+                        viaHandled.add(e);
+                        continue;
+                    }
+                }
+                if(!conditional&&kind==='no_u_turn'&&incoming===exit&&via.length===1&&via[0].type==='node'){
+                    const way=byWay.get(incoming),v=via[0].ref,i=way?.indexOf(v);
+                    // A simple two-sided way has just one through movement.
+                    // Direct reversal is already forbidden in permitted().
+                    if(i>0&&i+1<way.length&&i===way.lastIndexOf(v)&&way[i-1]!==way[i+1])continue;
+                }
+            }
+            const known=options.device?/^(no|only)_(left_turn|right_turn|straight_on|u_turn)$/:/^(no|only)_/;
+            if(conditional||from.length!==1||to.length!==1||via.length!==1||via[0].type!=='node'||
+                options.device&&e.members.length!==3||!known.test(kind)){
                 for(const m of e.members||[])if(m.type==='way')excludedWays.add(m.ref);
             }else rules.push({from:from[0].ref,to:to[0].ref,via:via[0].ref,kind});
         }
@@ -68,7 +103,8 @@
         const rulesAt=new Map();for(const r of rules){const key=r.via+'|'+r.from;if(!rulesAt.has(key))rulesAt.set(key,[]);rulesAt.get(key).push(r);}
         function permitted(prev,next){
             // Avoid implicit U-turns; a new route must find a forward connection.
-            if(prev.from===next.to)return false;
+            if(prev.from===next.to||options.device&&prev.to!==next.from)return false;
+            if(barredEntries.size&&barredEntries.has(prev.way+'|'+next.way))return false;
             return (rulesAt.get(prev.to+'|'+prev.way)||[]).every(r=>r.kind.startsWith('only_')?next.way===r.to:next.way!==r.to);
         }
         function route(start,end,options={}){
@@ -115,7 +151,8 @@
                 }
             return [...found];
         }
-        return {route,nearby,around,snap,conflictingRoad,permitted,outgoing:id=>adj.get(id)||[],edges,nodes,pack};
+        return {route,nearby,around,snap,conflictingRoad,permitted,outgoing:id=>adj.get(id)||[],edges,nodes,pack,
+            handlesVia:r=>viaHandled.has(r)};
     }
     return {build,distance,bearing,projection,Heap};
 });

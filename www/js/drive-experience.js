@@ -105,7 +105,7 @@
             const wrapper=root.document.createElement('section');wrapper.className='route-choice-group';
             const title=root.document.createElement('p');title.className='route-choice-summary';
             const trade=root.JourneyPolicy.solarTradeoff(routes.fastest,group.route);
-            const delta=group.route.durationSec-routes.fastest.durationSec;
+            const delta=root.JourneyUpgrades.seconds(group.route)-root.JourneyUpgrades.seconds(routes.fastest);
             const elapsed=seconds=>root.RoutePresentation.elapsedLabel(seconds,root.I18n.getLanguage());
             const time=Math.abs(delta)<.5?t('추가 시간 없음','No extra time'):(delta>=0?'+':'−')+elapsed(Math.abs(delta));
             const saved=group.route.tradeoff?.strongGlareSecondsSaved;

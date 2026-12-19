@@ -55,6 +55,7 @@
     }
 
     function routeDurationSeconds(route) {
+        if (finite(route?.passage?.durationSec)) return Math.max(0, Number(route.passage.durationSec));
         if (finite(route && route.durationSec)) return Math.max(0, Number(route.durationSec));
         const raw = route && route.raw ? route.raw : route;
         return finite(raw && raw.duration) ? Math.max(0, Number(raw.duration)) : 0;

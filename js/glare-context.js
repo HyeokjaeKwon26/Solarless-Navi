@@ -147,7 +147,7 @@
         const ref=measured(base.analyzed);
         const gain=r=>{
             const m=measured(r.analyzed);
-            const extra=Math.max(0,r.durationSec-base.durationSec);
+            const extra=Math.max(0,(r.passage?.durationSec??r.durationSec)-(base.passage?.durationSec??base.durationSec));
             const light=ref.burden-m.burden+ref.longestSeconds-m.longestSeconds;
             return light-extra*(100-w)/w;
         };

@@ -7,6 +7,7 @@
     'use strict';
     const num=v=>Number.isFinite(v)?Math.round(v*1000)/1000:null;
     const text=v=>String(v??'').slice(0,1200);
+    const seconds=r=>r?.passage?.durationSec??r?.durationSec;
     function decision(r,base,selected,roles,mode,budget,trade,comparable,recovery,override){
         if(r.traffic?.blocked)return 'closure';
         if(r===selected){
@@ -20,14 +21,14 @@
         if(override)return 'not-chosen-by-user';
         if(recovery==='forward-recovery'&&root.RecoveryPolicy?.profile(r)?.earlyUturns)return 'avoid-early-uturn';
         if(r===base)return mode==='simple'?'more-complex':mode==='shade'?'more-sun':'more-glare';
-        if(mode==='fastest')return r.durationSec===base.durationSec?'time-tie':'slower';
-        if(r.durationSec>base.durationSec+budget*60+.001)return 'over-time-budget';
+        if(mode==='fastest')return seconds(r)===seconds(base)?'time-tie':'slower';
+        if(seconds(r)>seconds(base)+budget*60+.001)return 'over-time-budget';
         if(mode==='simple')return root.JourneyUpgrades?.comfort(base,r,budget)?.eligible?'lower-comfort-rank':'comfort-threshold';
         if(trade?.detourRatio>1.35)return 'detour-ratio';
         if(roles?.includes(r))return recovery?'recovery-preference':'lower-benefit-rank';
         const timing=mode==='glareFree'?trade?.timingGlare:trade?.timingShade;
         if(timing?.overcast)return 'weak-direct-sun';
-        if(timing?.reversed)return 'solar-timing';
+        if(timing?.reversed||!timing?.recast&&timing?.worstDelta < -5)return 'solar-timing';
         if(mode==='glareFree'){
             if(trade?.continuousGlareSecondsSaved<-.5||trade?.strongGlareSecondsSaved<-.5)return 'worse-strong-glare';
             if(trade?.glareBurdenSaved<=0)return 'no-glare-reduction';
@@ -38,8 +39,17 @@
     function create(){
         const ids=new WeakMap(),drawn=new WeakMap(),shapes=new Map(),recent=new Map();
         let count=0,bytes=0,skipped=0,points=0,pending=[],view=null,activePath=null;
+        let activeDecision=null;
+        const decisions=new Map();
+        function bindDecision(id,request,stage){
+            if(!id||!request)return;
+            activeDecision={request,stage};
+            decisions.set(id,activeDecision);
+            if(decisions.size>128)decisions.delete(decisions.keys().next().value);
+        }
         function add(kind,fields={},detail,at=Date.now()){
-            const row={kind,at,...fields,...(detail?{detail}:{})};
+            const link=activeDecision&&['map','banner','voice','turn-lead','selected'].includes(kind);
+            const row={kind,at,...(link?{decision:activeDecision.request,phaseAtSelection:activeDecision.stage}:{}),...fields,...(detail?{detail}:{})};
             const size=JSON.stringify(row).length;
             if(count>=10000||size+bytes>2400000){skipped++;return false;}
             bytes+=size;pending.push({...row,seq:count++});return true;
@@ -85,29 +95,38 @@
                 id=path(coords);drawn.set(segments,id);
             }
             const alternate=path(alternative);
-            if(view?.engine!==engine||view?.path!==id||view?.held!==held||view?.alternate!==alternate)
+            if(view?.engine!==engine||view?.path!==id||view?.held!==held||view?.alternate!==alternate||
+                view?.request!==activeDecision?.request||view?.stage!==activeDecision?.stage)
                 add('map',{engine,path:id,alternate,index,held,selected:activePath,zoom:num(zoom),pitch:num(pitch)});
-            view={engine,path:id,index,held,alternate,zoom:num(zoom),pitch:num(pitch)};
+            view={engine,path:id,index,held,alternate,request:activeDecision?.request,stage:activeDecision?.stage,zoom:num(zoom),pitch:num(pitch)};
         }
-        function select(route,mode,plan){
+        function select(route,mode,plan,source){
             const id=path(route);
+            if(source?.request)bindDecision(id,source.request,source.stage);
             for(const entry of offers.values()){
                 const target=entry.decision==='accepted'?entry.suggested:entry.original;
                 if(id!==target)entry.changed=true;
             }
-            activePath=id;bind(route?.analyzed?.segments,route);
-            change('selected',{path:id,plan,mode,weather:route?.analyzed?.weatherMode,etaSec:num(route?.durationSec)});
+            activePath=id;activeDecision=decisions.get(id)||null;bind(route?.analyzed?.segments,route);
+            change('selected',{path:id,plan,mode,weather:route?.analyzed?.weatherMode,etaSec:num(seconds(route))});
+        }
+        function routingCount(data,base,mode,budget){
+            if(!['shade','glareFree'].includes(mode))return null;
+            const list=data.solarAlternatives?.[mode];
+            return Array.isArray(list)?list.filter(r=>r!==base&&!r.traffic?.blocked&&seconds(r)<=seconds(base)+budget*60+.001).length:null;
         }
         function candidates(data,mode,budget,selected,request,quote,override=false){
             const roles=data?.routes,base=roles?.fastest;
             if(!base)return;
+            if(request==='departure')bindDecision(path(selected),request,data.analysisPhase||'ready');
             const all=[...new Set([...(roles.all||[]),base,selected].filter(Boolean))];
             const rows=all.map(r=>{
                 const trade=r===base?null:root.ShadowRouter?.calculateRouteTradeoff(base,{...r});
                 const t=r.timeBreakdown||{};
                 const comparable=!data.comparisonIds||data.comparisonIds.includes(r.id);
                 const q=quote?.(r);
-                return {path:path(r),solarCorridor:!!r.raw?.solarCorridor,timingGlare:trade?.timingGlare,timingShade:trade?.timingShade,urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
+                return {path:path(r),device:!!r.raw?.device,passageSec:num(r.passage?.durationSec),lowSpreadSec:num(r.passage?.spreadSec),
+                    highSpreadSec:num(r.passage?.lateSec),solarCorridor:!!r.raw?.solarCorridor,timingGlare:trade?.timingGlare,timingShade:trade?.timingShade,urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
                     signalReserveSec:num(q?.signalSec),complexitySec:root.MovingRecovery?.complexity(r),
                     recoveryProbe:r.raw?.recoveryProbe,personalizedSec:num(q?.seconds),lowSec:num(q?.scenario?.low??q?.low),highSec:num(q?.scenario?.high??q?.high),
                     scenario:!!q?.scenario,volumeCoverage:num(t.volumeCoverage),pooledCoverage:num(t.pooledCoverage),
@@ -124,7 +143,8 @@
             });
             for(const item of data.exclusions||[])rows.push({path:path(item.raw),meters:num(item.raw.distance),
                 etaSec:num(item.raw.traffic?.duration||item.raw.duration),reason:item.reason,chosen:false,raw:true});
-            change('candidates',{request,stage:data.analysisPhase||'ready',mode,budgetMin:budget,
+            change('candidates',{request,stage:data.analysisPhase||'ready',search:data.search,compared:all.length,
+                eligible:routingCount(data,base,mode,budget),mode,budgetMin:budget,
                 suggested:path(selected),baseline:path(base),rows});
         }
         function rejected(items,request){
@@ -134,6 +154,7 @@
         }
         function applied(request,stage,selected,recommended,reason){
             const actual=path(selected),preferred=path(recommended);
+            if(actual===activePath&&actual===preferred&&selected===recommended)bindDecision(actual,request,stage);
             change('application',{request,stage,actual,preferred,reason:actual===preferred?'applied':reason});
         }
         const offers=new Map();
@@ -167,7 +188,7 @@
             const request='offer-'+at;
             if(best&&offers.size<128)offers.set(request,{at,original:activePath,suggested:path(best.route),
                 baselineSec:num(quote(baseline).seconds),suggestedSec:num(quote(best.route).seconds)});
-            add('candidates',{request,stage:'live-offer',trigger:s.trigger,slow:!!s.slow,sky:s.sky,gainSec:num(best?.saved),
+            add('candidates',{request,stage:'live-offer',search:data.search,trigger:s.trigger,slow:!!s.slow,sky:s.sky,gainSec:num(best?.saved),
                 glareSavedSec:num(best?.glare),sunSavedSec:num(best?.sun),congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
                 suggested:path(best?.route),baseline:path(baseline),rows});
         }

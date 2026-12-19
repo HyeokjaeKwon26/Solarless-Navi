@@ -143,6 +143,9 @@ body.route-ready:not(.live-driving) :is(#quick-routes,#quick-actions) {display:g
 body.route-ready:not(.live-driving) #quick-sun {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%;text-align:left;border:0;min-height:44px;padding:5px 8px;font-size:12px}
 #quick-routes button,#quick-actions button {padding:4px 2px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
 #quick-routes small {display:block;font-weight:500;margin-top:2px}
+#quick-routes.shared #quick-shared {grid-column:1/-1;min-height:48px;text-align:start;padding-inline:12px}
+#quick-routes.shared #quick-shared small {display:block;font-size:11px;line-height:1.35}
+#quick-routes.shared:not(.expanded) button:not(#quick-shared) {display:none!important}
 body.route-ready:not(.live-driving) #btn-map-start-nav {width:100%}
 body:not(.pip-mode) .map-controls-group {gap:2px;background:var(--paper);padding:4px;border-radius:22px;box-shadow:var(--elevation)}
 body:not(.pip-mode) .map-controls-group .map-floating-btn:not(.gps-unavailable) {border-radius:16px;color:var(--ink);border:0;background:var(--paper);box-shadow:none;width:46px;height:46px;min-width:44px;flex-shrink:0}

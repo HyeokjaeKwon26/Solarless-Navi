@@ -3,12 +3,16 @@
     'use strict';
     const modes=['fastest','simple','glareFree','shade'];
     const budget=value=>value!==null&&value!==''&&Number(value)>=0&&Number(value)<=25?Number(value):5;
+    // Rank on the clock the solar analysis used, including known queues and
+    // learned corrections. Keep the unadjusted duration for progress/learning.
+    const seconds=route=>route?.passage?.durationSec??route?.durationSec;
     function canChoose(base,road,minutes){
-        if(!base||!road||road.traffic?.blocked||!Number.isFinite(base.durationSec)||!(base.durationSec>0)||
-            !Number.isFinite(road.durationSec)||road.durationSec<base.durationSec||!road.analyzed?.coordinates?.length)return false;
+        const best=seconds(base),candidate=seconds(road);
+        if(!base||!road||road.traffic?.blocked||!Number.isFinite(best)||!(best>0)||
+            !Number.isFinite(candidate)||candidate<best||!road.analyzed?.coordinates?.length)return false;
         // One explicitly confirmed near miss, never a new default.
         const cap=budget(minutes)*60;
-        return road.durationSec<=Math.min(base.durationSec*1.35,base.durationSec+Math.min(Math.max(600,cap),cap+(cap?120:0)))+.001;
+        return candidate<=Math.min(best*1.35,best+Math.min(Math.max(600,cap),cap+(cap?120:0)))+.001;
     }
     function complexity(route){
         const steps=route?.raw?.legs?.flatMap(l=>l.steps||[])||route?.routeSteps||[];
@@ -35,10 +39,10 @@
             score:turns+uturns*8+branches*2+rapidTurns*2+sharpTurns};
     }
     function comfort(base,route,minutes){
-        const a=complexity(base),b=complexity(route),extraSeconds=route.durationSec-base.durationSec;
+        const a=complexity(base),b=complexity(route),extraSeconds=seconds(route)-seconds(base);
         const widthComparable=a.widthCoverage===1&&b.widthCoverage===1;
         const scoreSaved=a.score-b.score+(widthComparable?(a.narrowMeters-b.narrowMeters)/100:0);
-        const cap=Math.min(budget(minutes)*60,120,Math.max(0,base.durationSec*.2),Math.max(0,scoreSaved)*30);
+        const cap=Math.min(budget(minutes)*60,120,Math.max(0,seconds(base)*.2),Math.max(0,scoreSaved)*30);
         return {eligible:a.known&&b.known&&b.uturns<=a.uturns&&scoreSaved>=1&&extraSeconds<=cap+.001,
             scoreSaved,extraSeconds,turnsSaved:a.turns-b.turns,uturnsSaved:a.uturns-b.uturns,
             rapidTurnsSaved:a.rapidTurns-b.rapidTurns,sharpTurnsSaved:a.sharpTurns-b.sharpTurns,branchesSaved:a.branches-b.branches,
@@ -48,10 +52,10 @@
         if(!data?.routes?.fastest)return data;
         const routes=data.routes,base=routes.fastest,cap=budget(minutes)*60;
         data.unboundedRoles ||= {glareFree:routes.glareFree,shade:routes.shade};
-        const allowed=r=>r&&Number.isFinite(r.durationSec)&&r.durationSec>0&&!r.traffic?.blocked&&r.durationSec<=base.durationSec+cap+.001;
+        const allowed=r=>r&&Number.isFinite(seconds(r))&&seconds(r)>0&&!r.traffic?.blocked&&seconds(r)<=seconds(base)+cap+.001;
         const candidates=[base,...(routes.all||[])].filter(allowed);
         const choices=candidates.filter(r=>r!==base).map(route=>({route,comparison:comfort(base,route,minutes)})).filter(x=>x.comparison.eligible);
-        choices.sort((a,b)=>b.comparison.scoreSaved-a.comparison.scoreSaved||a.route.durationSec-b.route.durationSec);
+        choices.sort((a,b)=>b.comparison.scoreSaved-a.comparison.scoreSaved||seconds(a.route)-seconds(b.route));
         routes.simple=choices[0]?.route||base;
         data.comfortChoice=choices[0]?.comparison||{eligible:false,extraSeconds:0,turnsSaved:0,uturnsSaved:0,rapidTurnsSaved:0,sharpTurnsSaved:0,narrowMetersSaved:null};
         for (const mode of ['glareFree','shade']) {
@@ -89,5 +93,5 @@
         if(!isCurrent()||!await inspect(legs.map(l=>l.raw))||!isCurrent())throw Error('TRIP_UNVERIFIED');
         return {legs,dwell:legs.reduce((n,l)=>n+l.dwell,0),seconds:legs.reduce((n,l)=>n+l.raw.duration,0),meters:legs.reduce((n,l)=>n+l.raw.distance,0)};
     }
-    return {canChoose,modes,budget,complexity,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
+    return {seconds,canChoose,modes,budget,complexity,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
 });

@@ -70,6 +70,12 @@
                 if(session)segments.start(route,tripId);else segments.cancel();
             },
             sample(route,fix){
+                // A recognised fuel/parking stop invalidates the traverse.
+                // Never store its elapsed wall clock, even if GPS snaps it
+                // onto a nearby road again before the original leg ends.
+                if(fix.reason==='temporary-stop'||fix.temporaryStop===true){
+                    junctions?.cancel();session=null;segments.cancel();return;
+                }
                 if(state.enabled&&!route?.offline&&!(route?.traffic?.coverage>0)&&!(route?.remainingForecast?.traffic?.coverage>0))junctions?.sample(route,fix);
                 else junctions?.cancel();
                 if(state.enabled&&!route?.offline&&!(route?.traffic?.coverage>0)&&!(route?.remainingForecast?.traffic?.coverage>0))segments.sample(route,fix);else segments.cancel();
@@ -78,7 +84,15 @@
                 if(routeKey(route)!==session.key||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||now-session.last>60000||!Number.isFinite(fix.timestamp)||Math.abs(now-fix.timestamp)>10000){session=null;return;}
                 if(!fix.isSnapped)return;
                 session.last=now;session.samples++;
-                if(Number.isFinite(fix.speedKmh)&&fix.speedKmh<3){if(session.stoppedAt===null)session.stoppedAt=now;if(now-session.stoppedAt>300000)session=null;}
+                if(Number.isFinite(fix.speedKmh)&&fix.speedKmh<3){
+                    if(session.stoppedAt===null)session.stoppedAt=now;
+                    if(now-session.stoppedAt>90000){
+                        const position=fix.progressMeters;
+                        const approach=Number.isFinite(position)&&route.controls?.some(h=>
+                            ['signal','all','stop','rail'].includes(h.kind)&&h.at>=position-8&&h.at-position<=180);
+                        if(!approach||now-session.stoppedAt>300000)session=null;
+                    }
+                }
                 else session.stoppedAt=null;
             },
             cancel(){junctions?.cancel();session=null;segments.cancel();},

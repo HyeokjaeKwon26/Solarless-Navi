@@ -556,7 +556,11 @@
             ? Math.hypot(sample.lat-state.attemptLat,(sample.lng-state.attemptLng)*Math.cos(sample.lat*Math.PI/180))*111195 : Infinity;
         const sameSpot=moved<30&&now-lastAttempt<60000;
         const wait=sameSpot?Math.min(32000,8000*2**Math.min(2,state.repeats||0)):8000;
-        const shouldReroute = confirmed && sample.online !== false && !sample.pending && now - lastAttempt >= wait;
+        // A successful change of route can be followed immediately by a
+        // different missed fork. Only new, moving, high-quality fixes qualify.
+        const newFork=sample.forkConfirmed===true && accuracy<=12 && sample.speedKmh>=18 &&
+            Number.isFinite(moved)&&moved>=60 && !sameSpot && !sample.oppositeDirection;
+        const shouldReroute = confirmed && sample.online !== false && !sample.pending && now - lastAttempt >= (newFork?4000:wait);
         return { since, count, ...(anchor&&outside?{anchor}:{}), lastAt: now, lastAttempt: shouldReroute ? now : lastAttempt,
             attemptLat:shouldReroute?sample.lat:state.attemptLat,attemptLng:shouldReroute?sample.lng:state.attemptLng,
             repeats:shouldReroute?(sameSpot?(state.repeats||0)+1:0):state.repeats,

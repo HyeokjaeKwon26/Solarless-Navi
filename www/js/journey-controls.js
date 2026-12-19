@@ -284,7 +284,7 @@ window.JourneyControls={create(api){
         tripLayers.clearLayers();tripMap.invalidateSize();
         try{
             const points=[{coords:s.start,name:text('출발','Start')},...(p?[p.current,...p.pending]:[{coords:s.end,name:s.name}])];
-            const first={...s.route.raw,duration:s.route.durationSec,distance:s.route.distanceMeters,geometry:{coordinates:s.route.analyzed.coordinates}};
+            const first={...s.route.raw,duration:JourneyUpgrades.seconds(s.route),distance:s.route.distanceMeters,geometry:{coordinates:s.route.analyzed.coordinates}};
             const result=await JourneyUpgrades.itinerary(points,first,async(a,b)=>{
                 const key=legKey(a,b,s.toll);
                 if(fresh(key))return legsCache.get(key).route;
@@ -339,8 +339,9 @@ window.JourneyControls={create(api){
             if(JourneyUpgrades.closureKey(PublicTraffic.evaluate(remainingRaw,feeds))!==key)throw Error('CLOSURE_CHANGED');
             if(candidate.offline||PublicTraffic.evaluate(candidate.raw,feeds).blocked)throw Error('BLOCKED');
             proposal={...base,data,candidate,feeds,key,remainingRaw};
-            const extra=Math.ceil((candidate.durationSec-remaining.duration)/60),names=traffic.closures.map(c=>c.name).filter(Boolean).join(', ');
-            offer(text(`전면 통제: ${names||'현재 경로'}. 우회 약 ${Math.ceil(candidate.durationSec/60)}분 · 기존 남은 경로 대비 ${extra>=0?'+':''}${extra}분. 공개 피드 기준이며 정체 시간은 미반영입니다.`,`Full closure: ${names||'current route'}. Detour ~${Math.ceil(candidate.durationSec/60)} min · ${extra>=0?'+':''}${extra} min versus remaining route. Based on public feeds; congestion delay is not included.`),true);
+            const travel=JourneyUpgrades.seconds(candidate),before=s.displayedLegSeconds??remaining.duration;
+            const extra=Math.ceil((travel-before)/60),names=traffic.closures.map(c=>c.name).filter(Boolean).join(', ');
+            offer(text(`전면 통제: ${names||'현재 경로'}. 우회 약 ${Math.ceil(travel/60)}분 · 기존 남은 경로 대비 ${extra>=0?'+':''}${extra}분. 공개 피드 기준이며 정체 시간은 미반영입니다.`,`Full closure: ${names||'current route'}. Detour ~${Math.ceil(travel/60)} min · ${extra>=0?'+':''}${extra} min versus remaining route. Based on public feeds; congestion delay is not included.`),true);
         }catch{if(proposalController===controller){proposal=null;offer(text('확인된 전면 통제가 있습니다. 현재 위치에서 유효한 우회 후보를 확보하지 못했습니다. 현장 통제를 확인하세요.','Confirmed full closure ahead. No valid detour could be confirmed from your current position. Check local restrictions.'),false);}}
         finally{clearTimeout(timer);if(proposalController===controller)proposalController=null;}
     }

@@ -36,6 +36,7 @@
         const lastIndex=a.segments[count-1]?.geometryIndex;
         const points=Number.isInteger(lastIndex)?Math.min(lastIndex+2,count+1024):count+1;
         return {at,mode,baseSec:n(route.baseDurationSec,1),initialSec:n(route.durationSec,1),
+            passageSec:n(route.passage?.durationSec,1),passageEarlySec:n(route.passage?.spreadSec,1),passageLateSec:n(route.passage?.lateSec,1),
             ...(a.shadeEstimate?{shadeEstimate:a.shadeEstimate}:{}),
             timing:route.timeBreakdown?route.routeSteps?.slice(0,600).map(step=>({
                 group:step.timingGroup||'other',meters:n(step.distance,1),sec:n(step.duration,2),
@@ -43,7 +44,7 @@
                 ...(step.priorWaits?.length?{priorWaits:step.priorWaits.slice(0,100).map(w=>({at:n(w.at,1),seconds:n(w.seconds,2)}))}:{}),
                 ...(step.priorDelta||step.typicalDelta?{priorSec:n(step.priorDelta,2),typicalSec:n(step.typicalDelta,2)}:{})
             })):undefined,
-            timeBreakdown:route.timeBreakdown,controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,type:h.type,source:h.source,seconds:n(h.seconds,1),samples:h.samples||undefined})),
+            timeBreakdown:route.timeBreakdown,controlSec:n(route.controlSeconds,1),controls:route.controls?.slice(0,600).map(h=>({at:n(h.at,1),kind:h.kind,type:h.type,source:h.source,...(h.typical?{typical:true}:{}),seconds:n(h.seconds,1),samples:h.samples||undefined})),
             segments:a.segments.slice(0,count).map(s=>prediction(s,false)),
             coordinates:(a.coordinates||[]).slice(0,count?points:0).map(([lng,lat])=>[n(lng,6),n(lat,6)]),
             truncated:a.segments.length>count||(a.coordinates?.length||0)>points};
@@ -366,12 +367,47 @@
         return {glare,seat,camera,lightReadings:lightTimes.size,obstacles,boundaries,sky,requests};
     }
     // No free text, device identifiers, pixels, search history or destination names.
+    // Keep unprompted reports, model-directed reviews and fixed time
+    // samples apart. No lux or image is ever converted to a driver's rating.
+    function calibration(rows){
+        const make=()=>({rated:0,unknown:0,hit:0,miss:0,falseAlarm:0,correctNegative:0,unscored:0,
+            seatRated:0,seatUnknown:0,partial:0,matched:0,mismatched:0,unresolved:0});
+        const groups={interval:make(),targeted:make(),driver:make(),other:make()};
+        const group=tag=>tag==='interval'?groups.interval:
+            ['alert','quiet','random','shade-edge','shade-interior','rear-peak','rear-quiet'].includes(tag)?
+                groups.targeted:groups.other;
+        for(const r of rows){
+            const p=r.live;
+            if(Object.hasOwn(r,'glare')){
+                const out=r.reviewMethod==='live'?groups.driver:group(r.glareSample);
+                if(typeof r.glare!=='boolean')out.unknown++;
+                else{
+                    out.rated++;
+                    if(!r.valid||r.reviewMethod==='revised'||!p?.evidence||!Number.isFinite(p.risk))out.unscored++;
+                    else out[r.glare?(p.risk>.45?'hit':'miss'):(p.risk>.45?'falseAlarm':'correctNegative')]++;
+                }
+            }
+            if(!r.sunLabel)continue;
+            const out=group(r.sunSample);
+            if(!['sun','shadow','partial'].includes(r.sunLabel)){out.seatUnknown++;continue;}
+            out.seatRated++;
+            if(r.sunLabel==='partial'){out.partial++;continue;}
+            // The obstacle ray is an outdoor proxy; no seat claim in weak light,
+            // at transitions, or where there was no confident obstacle reading.
+            const hit=p?.obstacle;
+            if(!r.valid||!(p?.sunAltitude>0&&p.dni>=120)||p.weather!=='OPEN_METEO_FORECAST'||
+                (hit?.known!==true&&hit?.known!==5)||hit.edge||p.boundary||!Number.isFinite(hit.estimate)||
+                (hit.estimate>.2&&hit.estimate<.8))out.unresolved++;
+            else out[(hit.estimate>=.8)===(r.sunLabel==='shadow')?'matched':'mismatched']++;
+        }
+        return groups;
+    }
     function archive(trip,rows,precise){
         const session={schema,type,version:trip.version,code:trip.code,started:trip.started,ended:trip.ended,
             reason:trip.reason,precise:!!precise,
             marks:(trip.marks||[]).map(({at,seq,ageMs,reason})=>({at,seq,ageMs,reason})),
             requestedCamera:trip.camera,cameraYaw:trip.cameraYaw,alignment:trip.alignment,vehicle:trip.vehicle,
-            validation:validation(rows),
+            validation:validation(rows),calibration:calibration(rows),
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
             summary:summary(rows),exposureReview:review(rows,trip.marks),channels:channels(rows)};
@@ -401,5 +437,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,ambient,frame,channels,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
+    return {type,schema,n,ambient,frame,channels,calibration,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
 });

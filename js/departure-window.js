@@ -39,16 +39,17 @@
     // Compare only one start time and analysis tier. The driving detour cap
     // applies independently of the user's combined waiting + driving budget.
     function candidates(groups, fastest, detourMinutes) {
-        if (!fastest || fastest.traffic?.blocked || !Number.isFinite(fastest.durationSec) ||
-            fastest.durationSec<=0 || !Number.isFinite(fastest.analyzed?.startTimestamp)) return [];
-        const cap=Math.min(fastest.durationSec*.35,Math.max(0,detourMinutes)*60);
+        const best=fastest?.passage?.durationSec??fastest?.durationSec;
+        if (!fastest || fastest.traffic?.blocked || !Number.isFinite(best) ||
+            best<=0 || !Number.isFinite(fastest.analyzed?.startTimestamp)) return [];
+        const cap=Math.min(best*.35,Math.max(0,detourMinutes)*60);
         const tier=r=>r.analysisMode || r.analyzed?.analysisMode;
         const list=[];
         groups.forEach(({route,members},index)=>{
             const base=members.some(r=>r.id===fastest.id);
             if (base) route=fastest;
-            const extra=route.durationSec-fastest.durationSec;
-            if (!Number.isFinite(route.durationSec) || route.traffic?.blocked || extra<0 || extra>cap+.001 ||
+            const extra=(route.passage?.durationSec??route.durationSec)-best;
+            if (!Number.isFinite(extra) || route.traffic?.blocked || extra<0 || extra>cap+.001 ||
                 route.analyzed?.startTimestamp!==fastest.analyzed.startTimestamp || tier(route)!==tier(fastest) ||
                 !route.analyzed?.segments?.length) return;
             list.push({route,index,extra,base});

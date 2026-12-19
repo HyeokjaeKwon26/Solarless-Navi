@@ -1,8 +1,14 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.103](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SolarLessNavi-1.3.103.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.104](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.104/SolarLessNavi-1.3.104.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
+
+## 휴대폰에서 먼저 찾는 경로
+
+**[1.3.104 적용 범위와 검증 결과](docs/DEVICE_ROUTING_1.3.104.md)**　설정에서 주변 도로를 저장하면 다음 검색부터 지역 내 경로를 휴대폰에서 먼저 계산합니다. 출발·도착 도로나 회전 제한을 확인하기 어렵거나 범위를 벗어나면 기존 경로 서버를 이용합니다. 지도와 날씨 등은 별도로 통신할 수 있습니다.
+
+최단시간·역광·그늘이 같은 길을 가리키면 출발 화면에 한 번만 표시합니다. 카드에서 기준을 바꿀 수 있습니다. 정차 후 검증할 때는 눈부심과 운전석 햇빛을 각각 평가한 뒤 예측을 확인하세요. 카메라를 켤 필요가 없습니다.
 
 ## 앱 화면
 
@@ -42,7 +48,7 @@
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SolarLessNavi-1.3.103.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.104/SolarLessNavi-1.3.104.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
 2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui102/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
@@ -54,7 +60,7 @@ Android 16 에뮬레이터에서 1.3.101의 시작 알림을 통해 1.3.102 설�
 
 [설정 → 알림 → 차량과 눈부심 개인화](docs/screenshots/ui99/canopy-android.png)에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
 
-[1.3.103 거치 각도 설정](docs/VALIDATION_1.3.102.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.103) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[1.3.104 기기 내 경로 탐색](docs/DEVICE_ROUTING_1.3.104.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.104) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.104/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.104/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -652,7 +658,9 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.103](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SolarLessNavi-1.3.103.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.103) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.103/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.104](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.104/SolarLessNavi-1.3.104.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.104) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.104/SHA256SUMS.txt)
+
+[Device routing in 1.3.104](docs/DEVICE_ROUTING_1.3.104.md). Save local roads before travel. Within supported areas the phone can generate and check driving routes first. Unsupported, ambiguous or out-of-area trips still use the route server. Maps, weather and traffic can make separate network requests.
 
 [Rear camera alignment in 1.3.103](docs/screenshots/ui102/alignment-android.png). While parked, tap a distant point straight ahead in the rear preview. Only the angle persists across launches. Driver ratings score glare, the rear camera checks for a bright spot near the predicted sun, and phone light readings describe cabin brightness. No photos or video are stored.
 

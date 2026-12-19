@@ -345,29 +345,122 @@
         }
         return {observe,reset,state:()=>({signalBlocked:blocked,signalClusters:stops.filter(g=>g.dt>=15).length})};
     }
-    // A cluster of closely spaced signals has correlated waiting times. This
-    // is a reserve against missed cycles, not a claim about the current lights.
-    function junctionReserve(p){
+    // A corridor may begin several km after a quiet origin. Look ahead for
+    // connected groups of mapped approaches, not a count from the origin alone.
+    // Keep the larger allowance, never add two reserves for the same signals.
+    function junctionReserve(p,visit){
         const {controls,progress=0,base,meters}=p;
-        if(!controls?.length||!(meters>800&&base>240))return 0;
-        let last=-Infinity,weight=0,near=0;
+        if(!controls?.length||!(meters>800&&base>360)||!Number.isFinite(progress))return 0;
+        let last=-Infinity,weight=0,near=0,cluster=0,first=0,downstream=0;
         for(const h of controls){
-            if(h.kind!=='signal'||h.at<=progress||h.at-last<48||!(h.seconds>0)||h.samples>0)continue;
+            if(h.kind!=='signal'||!(h.at>progress)||!Number.isFinite(h.at)||h.at-last<48||
+               !(h.seconds>0)||!Number.isFinite(h.seconds)||h.samples>0||h.typical)continue;
             const proximity=clip92((450-(h.at-last))/300,0,1);
-            weight+=proximity*clip92(h.seconds/18,.25,1);
+            const contribution=proximity*clip92(h.seconds/18,.25,1);
+            weight+=contribution;
+            if(contribution>0)visit?.(h.at,contribution);
             near+=clip92((2400-h.at+progress)/900,0,1);
+            if(!proximity){first=h.at;cluster=0;}
+            // Require several interconnected approaches. Decrease confidence
+            // with distance to avoid projecting the first queue across town.
+            cluster+=contribution;
+            downstream=Math.max(downstream,clip92((cluster-1)/3,0,1)/(1+(first-progress)/6000));
             last=h.at;
         }
-        const dense=clip92((near-3)/3,0,1);
+        const dense=Math.max(clip92((near-3)/3,0,1),downstream);
         return Math.min(100,base*.12,weight*10)*dense*clip92((base-360)/300,0,1);
+    }
+    function departureReserve(route,progress=0){
+        if(!route||route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||
+            !(route.durationSec>0)||!Number.isFinite(route.durationSec))return 0;
+        const base=route.durationSec;
+        return Math.max(allowance(base,remainingCycles(route.routeSteps,progress)),
+            progress===0?junctionReserve({base,meters:route.distanceMeters,controls:route.controls}):0);
+    }
+    // The display reserve belongs to particular crossings. Apply it once to a
+    // separate solar clock. The unmodified step durations still drive learning,
+    // arrival countdown, and road matching. No user history enters route files.
+    function passage(route,quote){
+        const original=route?.routeSteps,base=route?.durationSec;
+        if(!(base>0)||!Number.isFinite(base))return null;
+        const observed=route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0;
+        const reserve=observed||quote?.personal?0:
+            Number.isFinite(quote?.signalSec)?Math.max(0,quote.signalSec):departureReserve(route);
+        const durationSec=observed?base:quote?.seconds>0&&Number.isFinite(quote.seconds)?quote.seconds:Math.round(base+reserve);
+        const band=observed?null:quote?.scenario||(!quote?.personal?scenario(route,durationSec):null);
+        const lower=band?.low??quote?.low,upper=band?.high??quote?.high;
+        const spreadSec=lower>0&&Number.isFinite(lower)?clip92(durationSec-lower,0,durationSec*.5):0;
+        const lateSec=Number.isFinite(upper)?clip92(upper-durationSec,0,durationSec*.5):0;
+        const result={durationSec,steps:original,spreadSec,lateSec};
+        if(observed||!Array.isArray(original)||!original.length)return result;
+        if(Array.isArray(quote?.stepDurations)&&quote.stepDurations.length===original.length){
+            // A learned segment can be on the far side of the next junction.
+            // Do not spread its entire delta over the approach to that junction.
+            result.steps=original.map((step,i)=>{
+                const t=quote.stepDurations[i];
+                if(!(t>0&&Number.isFinite(t))||!(step.duration>0)||t===step.duration)return step;
+                const waits=step.waits?.map(w=>({...w,seconds:w.seconds*t/step.duration}));
+                return {...step,duration:t,...(waits?{waits}:{})};
+            });
+            return result;
+        }
+        if(reserve<=0||durationSec<=base)return result;
+        const charges=[];
+        let weight=0;
+        const add=(at,w)=>{charges.push({at,w});weight+=w;};
+        const density=junctionReserve({base,meters:route.distanceMeters,controls:route.controls},add);
+        if(allowance(base,remainingCycles(original))>density){
+            charges.length=0;weight=0;
+            for(const [at,w] of cycles.get(original)||[])if(at>0)add(at,w);
+        }
+        if(!charges.length||!(weight>0))return result;
+        const sum=original.reduce((total,step)=>total+Math.max(0,Number(step.duration)||0),0);
+        // buildStepTimeLookup normalizes the sum of steps to durationSec.
+        const unit=(durationSec-base)*sum/(base*weight);
+        let from=0,k=0;
+        result.steps=original.map(step=>{
+            const start=from;
+            from+=Math.max(0,Number(step.distance)||0);
+            if(!(step.duration>0)||!(from>start)||!(charges[k]?.at<=from))return step;
+            const waits=[...(step.waits||[])];
+            let delta=0;
+            while(k<charges.length&&charges[k].at<=from){
+                const h=charges[k++],seconds=h.w*unit;
+                waits.push({at:Math.max(0,h.at-start),seconds});delta+=seconds;
+            }
+            return {...step,waits:waits.sort((a,b)=>a.at-b.at),duration:step.duration+delta};
+        });
+        return result;
+    }
+
+    // A refreshed light estimate starts from segments already priced with
+    // the departure quote. Scale only the untravelled portion to the live
+    // clock, never by the full base-to-HUD correction a second time.
+    const suffixes=new WeakMap();
+    function passageScale(segments,index,fraction,remainingSec){
+        if(!Array.isArray(segments)||!Number.isInteger(index)||index<0||index>=segments.length||
+            !Number.isFinite(remainingSec)||remainingSec<30)return 1;
+        let suffix=suffixes.get(segments);
+        if(!suffix){
+            suffix=new Float64Array(segments.length+1);
+            for(let i=segments.length-1;i>=0;i--){
+                const sec=segments[i]?.segmentDurationSec;
+                suffix[i]=suffix[i+1]+(sec>0&&Number.isFinite(sec)?sec:0);
+            }
+            suffixes.set(segments,suffix);
+        }
+        const t=Number.isFinite(fraction)?clip92(fraction,0,1):0;
+        const forecast=suffix[index]*(1-t)+suffix[index+1]*t;
+        // Ignore a stale display or the HUD's near-arrival minimum.
+        return forecast>=30?clip92(remainingSec/forecast,.5,2):1;
     }
 
     // Keep actual slow time, the remaining queue and future exposure separate.
     // Never add elapsed delay to a clock already measured from the current fix.
     function congestion(){
-        let last,approach,events,flow,release,slow,cache,output;
+        let last,approach,events,flow,release,slow,cache,output,clearStart,discharged;
         function reset(){
-            last=approach=null;events=[];flow=slow=0;release=false;cache={};output=0;
+            last=approach=clearStart=null;events=[];flow=slow=0;release=discharged=false;cache={};output=0;
         }
         reset();
         function observe(p){
@@ -383,20 +476,32 @@
             const continuous=dt>0&&dt<=4&&move>=-5&&p.accuracy<=20&&last.accuracy<=20;
             let next=null;
             for(const c of p.controls||[])if(c.kind==='signal'&&c.at>=p.progress-8){next=c;break;}
-            if(!continuous){flow=slow=0;approach=null;release=false;}
+            if(!continuous){flow=slow=0;approach=clearStart=null;release=discharged=false;}
             else{
                 flow=p.speed>=24&&move>=dt*4?flow+dt:0;
                 slow=p.speed<15?Math.min(180,slow+dt):Math.max(0,slow-2*dt);
                 if(flow>=9){release=true;slow=0;}
                 if(flow>=35)events.length=0;
-                if(slow>=10)release=false;
+                if(slow>=10){release=discharged=false;clearStart=null;}
                 if(approach&&approach.at!==next?.at){
                     if(p.progress>=approach.at&&approach.wait>0&&flow<35)
                         events.push({...approach,end:p.at});
+                    // Moderate urban motion may never sustain 24 km/h. Two
+                    // distinct, continuously tracked no-wait crossings can
+                    // retire a stale queue without waiting for highway speed.
+                    // No inference about the real signal phase is needed.
+                    if(p.progress>=approach.at&&approach.at-approach.start>=45&&
+                        approach.wait<3&&p.speed>=15&&move>=dt*3){
+                        clearStart??={m:approach.at,t:p.at};
+                        const span=approach.at-clearStart.m;
+                        if(span>=150&&p.at>clearStart.t&&span*3600/(p.at-clearStart.t)>=18){
+                            events.length=0;release=discharged=true;slow=0;
+                        }
+                    }else{clearStart=null;discharged=false;}
                     approach=null;
                 }
                 if(next&&next.at-p.progress<=220&&p.progress>=50){
-                    approach??={at:next.at,wait:0,expected:next.seconds||15};
+                    approach??={at:next.at,start:p.progress,wait:0,expected:next.seconds||15};
                     // Count only time in excess of rolling through at 15 km/h.
                     if(last.speed<15&&p.speed<15)
                         approach.wait+=dt*clip92(1-Math.max(0,move)/dt*3.6/15,0,1);
@@ -422,7 +527,7 @@
             // A local stop must not scale up the entire remaining trip. Hold
             // the excess down until independent slow fixes establish a new queue.
             const cap=Math.min(p.base*.18,Math.max(0,p.meters-60)*.035,Math.max(15,slow*1.4));
-            const free=release?clip92((flow-5)/10,.65,1):0;
+            const free=discharged?1:release?clip92((flow-5)/10,.65,1):0;
             const corridor=Math.max(0,Math.min(next||slow>0?cap:Infinity,original))*(1-free);
             const prior=Math.max(density,Math.min(p.reserve,allowance(p.base,remainingCycles(p.steps,p.progress)))*(1-free));
             const spillback=nearby?Math.min(p.base*.22,120,loss*1.5)*memory*fade:0;
@@ -431,7 +536,7 @@
             const gain=original<0&&slow<8&&!prior&&!junction?original:0;
             const goal=Math.max(0,Math.min(target,p.base*.25))*clip92((p.meters-50)/200,0,1)+gain;
             output=!last||p.meters<=50?goal:output+clip92(goal-output,-(release?14:5)*dt,3*dt);
-            cache={approach:next,wait:queued,local,downstream,spillback,density,flow,slow,release,
+            cache={approach:next,wait:queued,local,downstream,spillback,density,flow,slow,release,discharged,
                 signalCount:stops.length,prior,junction,corridor,gain,smoothing:output-goal,
                 applied:output,queueCost:Math.min(Math.max(0,output-prior),local*(1-free))};
             last=p;
@@ -452,5 +557,5 @@
             release:!!q.release,approachM:Number.isFinite(q.approach?.at)?round(q.approach.at):null,
             currentSec:round(q.local||0),downstreamSec:round(q.downstream||0),spillbackSec:round(q.spillback||0),densitySec:round(q.density||0)};
     }
-    return {tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,congestion,contributions};
+    return {tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
 });

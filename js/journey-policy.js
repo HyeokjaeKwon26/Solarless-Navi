@@ -68,11 +68,13 @@
     }
     function solarTradeoff(baseline, selected) {
         const a = baseline?.analyzed, b = selected?.analyzed;
-        if (!a || !b || ![a.sunlitTimeSeconds, b.sunlitTimeSeconds, baseline.durationSec, selected.durationSec].every(n => Number.isFinite(n) && n >= 0)) return null;
+        const best=baseline?.passage?.durationSec??baseline?.durationSec;
+        const chosen=selected?.passage?.durationSec??selected?.durationSec;
+        if (!a || !b || ![a.sunlitTimeSeconds, b.sunlitTimeSeconds, best, chosen].every(n => Number.isFinite(n) && n >= 0)) return null;
         const weather = baseline.weatherMode || a.weatherMode;
         const comparable = ['scene','hybrid-scene','heuristic'].includes(baseline.analysisMode) && baseline.analysisMode === selected.analysisMode &&
             !!weather && weather !== 'unknown' && weather === (selected.weatherMode || b.weatherMode);
-        return { predictionOnly: true, comparable, extraSeconds: selected.durationSec - baseline.durationSec,
+        return { predictionOnly: true, comparable, extraSeconds: chosen - best,
             sunlitSecondsSaved: comparable ? a.sunlitTimeSeconds - b.sunlitTimeSeconds : null,
             glareReductionPoints: comparable && [a.avgGlareRisk,b.avgGlareRisk].every(Number.isFinite) ? (a.avgGlareRisk-b.avgGlareRisk)*100 : null,
             uncertainRatio: [a.uncertainOcclusionTimeRatio,b.uncertainOcclusionTimeRatio].every(Number.isFinite) ? Math.max(a.uncertainOcclusionTimeRatio,b.uncertainOcclusionTimeRatio) : null,

@@ -3,6 +3,7 @@
     let modal, map, trigger, refresh, cancelComparison, observer;
     const t = (ko, en) => root.I18n.getLanguage().startsWith('ko') ? ko : en;
     const duration = seconds => root.RoutePresentation.elapsedLabel(seconds, root.I18n.getLanguage());
+    const travel = route => root.JourneyUpgrades.seconds(route);
 
     const timeLabel=date=>date.toLocaleTimeString(t('ko-KR','en-US'),{hour:'numeric',minute:'2-digit',hour12:true});
     function close() {
@@ -69,7 +70,7 @@
                 return child;
             };
             const {index,row,route,result}=option, start=result.startTimestamp;
-            const from=clock(start,row.minutes*60), to=clock(start,row.minutes*60+route.durationSec);
+            const from=clock(start,row.minutes*60), to=clock(start,row.minutes*60+travel(route));
             const routeName=option.base?t('최단시간','Fastest'):t('경로 ','Route ')+(index+1);
             add('strong','plan-label',label+' · '+routeName);
             add('span','plan-arrow','›').setAttribute('aria-hidden','true');
@@ -87,17 +88,17 @@
             const bar=add('span','plan-bar','');
             bar.style.setProperty('--exposure',(base.row.strong?100*row.strong/base.row.strong:0)+'%');
             bar.setAttribute('aria-hidden','true');
-            const details=[t('주행 ','Drive ')+duration(route.durationSec),t('최장 연속 ','Longest ')+duration(row.longest)];
+            const details=[t('주행 ','Drive ')+duration(travel(route)),t('최장 연속 ','Longest ')+duration(row.longest)];
             if (row.minutes) details.unshift(t('대기 ','Wait ')+duration(row.minutes*60));
             if (option!==base) details.push(t('도착 +','Arrival +')+duration(option.delay));
             add('span','plan-detail',details.join(' · '));
-            button.onclick=()=>leave({...option,reference:base.row.strong,deadline:start+(base.route.durationSec+allowance*60)*1000});
+            button.onclick=()=>leave({...option,reference:base.row.strong,deadline:start+(travel(base.route)+allowance*60)*1000});
             list.append(button);
         }
         function render() {
             const {baseline,groups,detourMinutes}=planner.context();
             const capLabel=duration(detourMinutes*60);
-            const deadline=clock(baseline.analyzed.startTimestamp,baseline.durationSec+allowance*60);
+            const deadline=clock(baseline.analyzed.startTimestamp,travel(baseline)+allowance*60);
             el('plan-deadline').textContent=t(deadline+'까지 도착 · 대기와 우회 포함 · 주행 우회 최대 '+capLabel,
                 'Arrive by '+deadline+' including wait · Driving detour up to '+capLabel);
             if (!finished) return;
@@ -484,7 +485,7 @@
                 return {coord,...map.latLngToContainerPoint(coord)};
             }));
             paths.forEach(({r,color},i)=>{
-                const minutes=Math.round((actions?.quote?.(r)?.seconds??r.durationSec)/60)+t('분',' min');
+                const minutes=Math.round((actions?.quote?.(r)?.seconds??travel(r))/60)+t('분',' min');
                 const text=minutes+' · '+root.NavigationUnits.distance(r.distanceMeters,{long:true});
                 const half=Math.max(57,text.length*4.8);
                 const candidates=samples[i].slice(3,-3).filter(p=>p.x>=half&&p.x+half<=size.x&&p.y>41&&p.y<size.y-24&&
@@ -581,13 +582,13 @@
             for(const b of el('compare-cards').children)b.setAttribute('aria-pressed',String(b.value===select.value));
             if (!route) return;
             deadline=choice?.deadline;
-            const baselineEta=actions?.quote?.(baseline) || {seconds:baseline.durationSec};
-            const selectedEta=actions?.quote?.(route) || {seconds:route.durationSec};
+            const baselineEta=actions?.quote?.(baseline) || {seconds:travel(baseline)};
+            const selectedEta=actions?.quote?.(route) || {seconds:travel(route)};
             const personal=baselineEta.personal || selectedEta.personal;
             const delta=selectedEta.seconds-baselineEta.seconds;
             el('comparison-action').hidden=!actions;
             if(actions){
-                const extra=Math.max(route.durationSec-baseline.durationSec,delta)-detourMinutes*60;
+                const extra=Math.max(travel(route)-travel(baseline),delta)-detourMinutes*60;
                 const eligible=root.JourneyUpgrades.canChoose(baseline,route,detourMinutes);
                 go.disabled=starting||!eligible;
                 go.textContent=t('이 경로로 지금 안내','Start this route now');
@@ -618,7 +619,7 @@
             el('route-compare-summary').textContent = (personal?t('내 기록 예상시간 · 기준 대비 ','Personal ETA vs baseline '):
                 t('최단시간 대비 ','Time vs baseline ')) + time;
             if(other&&route===fastest?.route){
-                const extra=(actions?.quote?.(other)?.seconds??other.durationSec)-selectedEta.seconds;
+                const extra=(actions?.quote?.(other)?.seconds??travel(other))-selectedEta.seconds;
                 el('route-compare-summary').textContent=(personal?t('내 기록 기준 · ','Personal ETA · '):'')+
                     (extra===0?t('두 경로의 예상 시간이 같습니다.','Both routes have the same ETA.'):
                     t('다른 경로는 ','Other route · ')+duration(Math.abs(extra))+
@@ -626,6 +627,7 @@
             }
             const ease = root.JourneyUpgrades.complexity(route);
             const details = [];
+            if(route.raw?.device)details.push(t('저장된 도로망에서 기기가 계산한 경로','Calculated on this device from local roads'));
             const clock=route.timeBreakdown;
             if(selectedEta.scenario){
                 const span=Math.round(selectedEta.scenario.low/60)+'–'+Math.round(selectedEta.scenario.high/60);
@@ -661,7 +663,15 @@
                     duration(previous.strongSeconds) + ' → ' + duration(alternative.strongSeconds) + net(previous.strongSeconds,alternative.strongSeconds));
                 details.push(t('최장 연속 역광 ', 'Longest stretch of glare ') +
                     duration(previous.longestSeconds) + ' → ' + duration(alternative.longestSeconds) + net(previous.longestSeconds,alternative.longestSeconds));
-                if(personal)details.push(t('역광은 기본 통과 시각 기준','Glare uses the routing model’s passage times'));
+                if(personal&&route.passage?.durationSec!==selectedEta.seconds)
+                    details.push(t('역광은 경로 계산 시점 기준','Glare uses the original passage estimate'));
+                const trade=route.tradeoff;
+                const margin=trade?.timingGlare;
+                if(margin&&!margin.overcast&&Number.isFinite(margin.worstDelta)){
+                    details.push(margin.stable?t('빠르게 도착해도 늦게 도착해도 역광 감소 예상',
+                        'Less glare in both early and late scenarios'):
+                        t('통과 시각에 따라 역광 감소 효과가 달라져요','Glare benefit varies with crossing time'));
+                }
             }
             if (route.id === baseline.id && Number.isFinite(route.analyzed.sunlitTimeSeconds)) {
                 details.push(t('직사광 노출 예상 시간 ','Predicted direct sun ') + duration(route.analyzed.sunlitTimeSeconds));
@@ -695,7 +705,7 @@
             el('compare-details').textContent = details.join(' · ');
 
             renderGlare(null,keep ? elapsed : 0);
-            departures.update(route.analyzed,keep,route.durationSec,route.departureTiles,choice);
+            departures.update(route.analyzed,keep,travel(route),route.departureTiles,choice);
             if (!keep) overviewActive=true;
             resize();
         }
@@ -722,6 +732,9 @@
                     // Match the difference between the two whole-second readouts above.
                     const saved = Math.round(root.ShadowRouter.glareMetrics(baseline.analyzed).strongSeconds) - Math.round(timeline.strongSeconds);
                     if (Math.abs(saved) >= .5) total += ' · ' + (saved > 0 ? '−' : '+') + duration(Math.abs(saved));
+                    const skipped=saved>0&&root.RouteComparison.avoidedPoint(baseline,route,root.RoutePresentation);
+                    if(skipped)total+='\n'+t('우회한 역광 예상 지점 · 최단 경로 출발 후 ','Bypasses a glare forecast point · fastest route at ')+
+                        duration(skipped.seconds)+(skipped.name?' · '+skipped.name:'');
                 }
                 if (!mask && timeline.uncertainSeconds > 0) total += '\n' + t('이 중 자료 제한 ', 'Limited data for ') + duration(timeline.uncertainSeconds);
                 const turns=!mask&&root.ShadowRouter.glareMetrics(route.analyzed).turnCount;
@@ -760,7 +773,7 @@
                 const offer=groups.map(({route:r},index)=>{
                     if(!root.JourneyUpgrades.canChoose(baseline,r,detourMinutes)||r.analysisMode!==baseline.analysisMode||
                         r.analyzed.startTimestamp!==baseline.analyzed.startTimestamp||r.weatherMode!==baseline.weatherMode)return null;
-                    const extra=r.durationSec-baseline.durationSec-detourMinutes*60;
+                    const extra=travel(r)-travel(baseline)-detourMinutes*60;
                     const grade=root.ShadowRouter.glareMetrics(r.analyzed), gain=initial.strongSeconds-grade.strongSeconds;
                     return extra>0&&gain>=30&&grade.longestSeconds<=initial.longestSeconds&&grade.burden<initial.burden?
                         {index,extra,gain}:null;
@@ -779,7 +792,7 @@
                 const isFastest = group.members.some(r => r.id === fastest.id);
                 const label=isFastest?t('최단시간','Fastest'):groups.length===2?t('다른 경로','Alternative'):t('경로 ','Route ')+(i+1);
                 const eta=actions?.quote?.(group.route);
-                const minutes=Math.round((eta?.seconds??group.route.durationSec)/60)+t('분',' min');
+                const minutes=Math.round((eta?.seconds??travel(group.route))/60)+t('분',' min');
                 option.textContent = [label, minutes,
                     root.NavigationUnits.distance(group.route.distanceMeters,{long:true})].join(' · ');
                 select.append(option);

@@ -4,6 +4,7 @@
     else root.LiveAlternatives=factory(root.RouteWatch);
 })(typeof window!=='undefined'?window:globalThis,function(watch){
     'use strict';
+    const travel=r=>r.passage?.durationSec??r.durationSec;
     function eligible(s,now){
         const urban=s.congested&&s.accuracy<=20&&s.delay>=30&&Number.isFinite(s.speed)&&s.speed>=0;
         const buffer=urban?Math.max(275,s.speed/3.6*20):500;
@@ -84,11 +85,13 @@
         if(!base||!r||base.traffic?.blocked||r.traffic?.blocked||r.offline||!r.analyzed||
             r.weatherMode!==base.weatherMode||!(r.durationSec>0)||!(base.durationSec>0))return reject('incompatible-data');
         if(base.analysisMode!==r.analysisMode || base.analyzed.analysisMode!==r.analyzed.analysisMode)return reject('different-analysis');
-        const current=times?.current??base.durationSec, alternative=times?.alternative??r.durationSec;
-        const quickest=times?.fastest??fastest.durationSec;
+        const current=times?.current??travel(base), alternative=times?.alternative??travel(r);
+        const quickest=times?.fastest??travel(fastest);
         if(![current,alternative,quickest].every(n=>Number.isFinite(n)&&n>0) ||
             alternative>Math.min(current,quickest)+60*s.budget || alternative>current*1.35)return reject('quoted-detour');
         const saved=current-alternative;
+        // A transient queue or an optimistic personal correction must not
+        // buy an otherwise excessive diversion during active guidance.
         if(!(r.durationSec<=Math.min(base.durationSec,fastest.durationSec)+60*s.budget)||
             r.durationSec>base.durationSec*1.35)return reject('profile-detour');
         const a=metrics(base.analyzed),b=metrics(r.analyzed);
@@ -143,7 +146,7 @@
             if(!offer)return false;
             const s=api.state();
             return api.now()<offer.until&&valid(s,offer.base)&&api.aligned(offer.route,s,offer.base)&&
-                (!offer.split||watch.safe(offer.split,offer.base,s));
+                (!offer.split||watch.safe(offer.split,offer.base,{...s,observedAt:api.now()}));
         }
         function listen(){
             if(!current())return null;
@@ -207,7 +210,7 @@
                 const quotes=new Map();
                 const quote=r=>{
                     if(!quotes.has(r)){
-                        let q=api.quote?.(r,base,r===baseline)||{seconds:r.durationSec};
+                        let q=api.quote?.(r,base,r===baseline)||{seconds:travel(r)};
                         if(r!==baseline&&s.congested&&s.delay>0&&!q.personal&&!(r.traffic?.coverage>0)){
                             const common=sharedDelay(s,baseline,r,q.signalSec);
                             q={...q,seconds:q.seconds+common,high:(q.high??q.seconds)+common,sharedDelay:common};
@@ -218,20 +221,21 @@
                 };
                 const current=quote(baseline),fastest=quote(data.routes.fastest);
                 const reasons=new Map();
-                const seconds=api.availableSeconds?.(data.routes.fastest.durationSec);
+                const seconds=api.availableSeconds?.(travel(data.routes.fastest));
                 const limits=Number.isFinite(seconds)?{...s,budget:Math.min(s.budget,seconds/60)}:s;
                 const shapes=new Map();
                 const best=data.routes.all.filter(r=>{
                     // Two bypasses may share their last ten turns. Prefer the branch fingerprint.
                     if(!remaining.coordinates?.length&&seen.has(api.key(r)))reasons.set(r,'already-offered');
                     else if(!api.aligned(r,fresh,base))reasons.set(r,'origin-moved');
-                    else if(['shade','glareFree'].includes(s.mode)&&r.durationSec>baseline.durationSec&&api.timing?.(baseline,r,s.mode)===false)
+                    else if(['shade','glareFree'].includes(s.mode)&&
+                        (travel(r)>travel(baseline)||quote(r).seconds>current.seconds)&&api.timing?.(baseline,r,s.mode)===false)
                         reasons.set(r,'solar-timing');
                     else if(s.mode==='simple'&&!api.simple(baseline,r))reasons.set(r,'comfort-threshold');
                     if(!reasons.has(r)&&remaining.coordinates?.length){
                         const split=watch.separate(remaining.coordinates,r.analyzed?.coordinates);
                         if(!split)reasons.set(r,'same-road');
-                        else if(!watch.safe(split,base,fresh))reasons.set(r,'late-fork');
+                        else if(!watch.safe(split,base,{...fresh,observedAt:api.now()}))reasons.set(r,'late-fork');
                         else if(seen.has(split.key))reasons.set(r,'same-bypass');
                         else shapes.set(r,split);
                     }

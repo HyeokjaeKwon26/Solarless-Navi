@@ -1,4 +1,4 @@
-/* Search only. A local label can propose a corridor but never supplies guidance. */
+/* Search only. Every local label needs a separate road and maneuver check. */
 (function(root,factory){
     if(typeof module==='object'&&module.exports)module.exports=factory(require('./road-network.js'));
     else root.SunPaths=factory(root.RoadGraph);
@@ -11,15 +11,25 @@
     const keys=['time','glare','direct','longest','difficulty','run'];
     const covers=(a,b)=>keys.every(k=>a[k]<=b[k]+1e-6);
     const dominates=(a,b)=>covers(a,b)&&!covers(b,a);
+    // RoadGraph builds a fresh edge array for each pack. Cache only topology.
+    // Travel times, pack bounds and toll policies are read again on every query.
+    const reverseIndex=new WeakMap();
+    function incomingEdges(edges){
+        const old=reverseIndex.get(edges);
+        if(old&&old.size===edges.length&&old.first===edges[0]&&old.last===edges.at(-1))return old.index;
+        const index=new Map();
+        for(const e of edges){
+            if(!index.has(e.to))index.set(e.to,[]);
+            index.get(e.to).push(e);
+        }
+        reverseIndex.set(edges,{size:edges.length,first:edges[0],last:edges.at(-1),index});
+        return index;
+    }
     // Reverse travel-time bounds omit turn costs and restrictions. They can
     // eliminate unreachable cul-de-sacs, never authorize a maneuver.
     function lowerBounds(graph,ends,ok,limit){
         if(!graph.edges?.length||graph.edges.length>16000)return null;
-        const incoming=new Map(),times=new Map(),heap=new Heap();
-        for(const e of graph.edges)if(ok(e)){
-            if(!incoming.has(e.to))incoming.set(e.to,[]);
-            incoming.get(e.to).push(e);
-        }
+        const incoming=incomingEdges(graph.edges),times=new Map(),heap=new Heap();
         function add(node,cost){
             if(!(cost<=limit)||cost>=(times.get(node)??Infinity))return;
             times.set(node,cost);heap.push({node,cost});
@@ -28,11 +38,77 @@
         while(heap.items.length){
             const {node,cost}=heap.pop();
             if(cost!==times.get(node))continue;
-            for(const e of incoming.get(node)||[])add(e.from,cost+e.seconds);
+            for(const e of incoming.get(node)||[])if(ok(e))add(e.from,cost+e.seconds);
         }
         return times;
     }
     const strength=(l,mode,w)=>l.time+.8*l.difficulty+(mode==='shade'?l.direct*1.7+l.glare*.32+l.longest*.18:(l.glare*2+l.longest*.7)*w/75);
+    // A bucket is safe only if the caller quantizes its solar/forecast clock
+    // the same way. Never share scores across queries, partial edges or lanes.
+    function lighting(score,bucket,offset){
+        const memo=Number.isFinite(bucket)&&bucket>0?new Map():null;
+        return (e,a,b,elapsed,travel)=>{
+            if(travel<=0||e.tunnel)return {};
+            const t=offset+elapsed+travel/2;
+            if(!memo||a!==0||b!==1)return score(e,t,mix(e.a,e.b,(a+b)/2));
+            const bin=Math.floor(t/bucket),item=memo.get(e);
+            if(item?.bin===bin)return item.light;
+            const light=score(e,t,mix(e.a,e.b,.5));
+            memo.set(e,{bin,light});
+            return light;
+        };
+    }
+    // Recheck only the surviving local labels, never expand the network again.
+    // Walk backwards: the longest uninterrupted run is direction-invariant.
+    function shifted(label,delta,light){
+        let glare=0,direct=0,strong=0,run=0,longest=0;
+        for(let p=label;p;p=p.prev){
+            const dt=(p.b-p.a)*p.edge.seconds;
+            const value=light(p.edge,p.a,p.b,(p.prev?.time||0)+delta,dt);
+            const risk=bounds(value.glare);
+            glare+=risk*dt;
+            direct+=bounds(value.direct)*dt;
+            if(risk>.45){strong+=dt;run+=dt;}else run=0;
+            longest=Math.max(longest,run);
+        }
+        return {glare,direct,strong,longest};
+    }
+    // Screen the first probe against the fastest surviving legal local path.
+    // Paid time and hard turns count, even on the lowest exposure candidate.
+    // This is exploration priority only. The whole-route comparison remains
+    // responsible for measured shade, detour limits and the driving decision.
+    function promote(labels,light,mode,weight,opt){
+        if(labels.length<2||!opt.robust||mode!=='shade'&&(mode!=='glareFree'||!weight))return;
+        const base=labels.reduce((p,q)=>q.time<p.time?q:p),shade=mode==='shade';
+        const budget=Number.isFinite(opt.extra)?Math.max(0,opt.extra):Infinity;
+        const margin=Number.isFinite(opt.shiftSec)?Math.max(60,Math.min(600,opt.shiftSec)):300;
+        const value=(a,b)=>{
+            const continuous=a.glare-b.glare,streak=a.longest-b.longest,strong=a.strong-b.strong;
+            if(streak<-.5||strong<-.5||continuous<-.01)return 0;
+            if(shade)return a.direct-b.direct;
+            // Crossing .45 by a fraction of a point must not turn a tiny
+            // physical difference into a large apparent benefit.
+            if(continuous<1)return 0;
+            return continuous+Math.min(continuous*2,strong*.5+streak*.25);
+        };
+        if(shade?base.direct<1:base.glare<1)return;
+        const candidates=labels.filter(p=>p!==base&&p.time<=base.time+budget&&value(base,p)>0);
+        if(!candidates.length)return;
+        let work=0;
+        for(const l of [base,...candidates])for(let p=l;p;p=p.prev)if(++work>600)return;
+        const early=shifted(base,-margin,light),late=shifted(base,margin,light);
+        let best=0,winner;
+        for(const candidate of candidates){
+            const left=value(early,shifted(candidate,-margin,light));
+            if(left<=0)continue;
+            const right=value(late,shifted(candidate,margin,light));
+            const saving=Math.min(left,right,value(base,candidate));
+            const extra=candidate.time-base.time+.8*Math.max(0,candidate.difficulty-base.difficulty);
+            const merit=saving*(shade?1:weight/75)-extra*.15;
+            if(merit>best){best=merit;winner=candidate;}
+        }
+        if(winner&&labels[0]!==winner)labels.unshift(...labels.splice(labels.indexOf(winner),1));
+    }
     function search(graph,start,end,score,opt={}){
         const {heading,tollFree,mode='glareFree',maxSeconds=Infinity}=opt;
         let starts,ends;
@@ -42,6 +118,7 @@
         const reverse=lowerBounds(graph,ends,ok,maxSeconds);
         const weight=Number.isFinite(opt.weight)?Math.min(100,Math.max(0,opt.weight)):75;
         const order=(a,b)=>strength(a,mode,weight)-strength(b,mode,weight);
+        const lightAt=lighting(score,opt.scoreBucketSec,opt.offsetSec||0);
         function visit(prev,e,a,b,goal){
             if(!ok(e)||b<a)return;
             const angle=prev?Math.abs((e.heading-prev.edge.heading+540)%360-180):0;
@@ -49,9 +126,10 @@
             const time=elapsed+travel+(turn?3:0);
             const remaining=goal?0:reverse?reverse.get(e.to):distance(e.b,end)/31;
             if(remaining===undefined||time>maxSeconds||reverse&&time+remaining>maxSeconds+1e-6)return;
-            const light=travel>0&&!e.tunnel?score(e,elapsed+travel/2,mix(e.a,e.b,(a+b)/2)):{};
+            const light=lightAt(e,a,b,elapsed,travel);
             const risk=bounds(light.glare),run=risk>.45?(prev?.run||0)+travel:0;
             const l={prev,edge:e,a,b,time,run,longest:Math.max(prev?.longest||0,run),
+                strong:(prev?.strong||0)+(risk>.45?travel:0),
                 glare:(prev?.glare||0)+risk*travel,direct:(prev?.direct||0)+bounds(light.direct)*travel,
                 difficulty:(prev?.difficulty||0)+(turn?3:0)+(e.constrained?travel*.25:0)};
             const bucket=goal?results:labels.get(e.id)||[];
@@ -112,11 +190,18 @@
             }
         }
         const selected=recovering?results.sort((a,b)=>a.time-b.time).slice(0,1):results.sort(order);
+        promote(selected,lightAt,mode,weight,opt);
         return selected.map(label=>{
-            const points=[];let it=label;
-            while(it){points.push(mix(it.edge.a,it.edge.b,it.b));if(!it.prev)points.push(mix(it.edge.a,it.edge.b,it.a));it=it.prev;}
+            const points=[],edgeIds=opt.includeEdgeIds?[]:null;
+            for(let it=label;it;it=it.prev){
+                points.push(mix(it.edge.a,it.edge.b,it.b));
+                if(edgeIds)edgeIds.push(it.edge.id);
+                if(!it.prev)points.push(mix(it.edge.a,it.edge.b,it.a));
+            }
             const {time,glare,direct,longest,difficulty}=label;
-            return {time,glare,direct,longest,difficulty,points:points.reverse()};
+            const path={time,glare,direct,longest,difficulty,points:points.reverse()};
+            if(edgeIds)path.edgeIds=edgeIds.reverse();
+            return path;
         });
     }
     function windows(segments,mode){
@@ -144,10 +229,23 @@
         const center=i<=0?coords[0]:mix(coords[i-1],coords[i],(hot-dist[i-1])/(dist[i]-dist[i-1]||1));
         return {dist,d,hot,center};
     }
-    function clearance(p,line){
-        let m=Infinity;
-        for(let i=1;i<line.length;i++)m=Math.min(m,projection(p,line[i-1],line[i]).distance);
-        return m;
+    function clearanceTest(line,threshold){
+        const maxLat=line.reduce((v,p)=>Math.max(v,Math.abs(p[1])),0);
+        // Distance to an enclosing box is a lower bound on the projected
+        // distance. The longitude scale uses the most poleward possible
+        // latitude. Near the route only the threshold matters.
+        return p=>{
+            const lonScale=Math.cos(Math.max(maxLat,Math.abs(p[1]))*Math.PI/180);
+            let best=Infinity;
+            for(let i=1;i<line.length;i++){
+                const a=line[i-1],b=line[i],radius=best/111195;
+                if(p[1]-Math.max(a[1],b[1])>radius||Math.min(a[1],b[1])-p[1]>radius||
+                    (p[0]-Math.max(a[0],b[0]))*lonScale>radius||(Math.min(a[0],b[0])-p[0])*lonScale>radius)continue;
+                best=Math.min(best,projection(p,a,b).distance);
+                if(best<=threshold)break;
+            }
+            return best;
+        };
     }
     function probes(graph,raw,score,opt={}){
         const coords=raw?.geometry?.coordinates;
@@ -169,10 +267,26 @@
         for(let attempt=0;attempt<2;attempt++){
             const a=i+attempt,b=j-attempt;
             if(a>=b||dist[b]-dist[a]<180||dist[a]>=hot||dist[b]<=hot)break;
-            labels=search(graph,coords[a],coords[b],(e,t,p)=>score(e,t+seconds*dist[a],p),
-                {...opt,heading:a>0?roads.bearing(coords[a],coords[a+1]):opt.heading,
-                    maxSeconds:Math.max((dist[b]-dist[a])/6,seconds*(dist[b]-dist[a]))+Math.min(300,opt.extra??300)});
-            if(labels.length)break;
+            const clock=opt.passageSec;
+            const timed=clock?.length===coords.length&&Number.isFinite(clock[a])&&Number.isFinite(clock[b])&&
+                clock[a]>=0&&clock[b]>clock[a];
+            const offsetSec=timed?clock[a]:seconds*dist[a];
+            const spanSec=timed?clock[b]-clock[a]:seconds*(dist[b]-dist[a]);
+            const limit=Math.max((dist[b]-dist[a])/6,spanSec)+Math.min(300,opt.extra??300);
+            labels=search(graph,coords[a],coords[b],score,
+                {...opt,robust:opt.robust!==false,offsetSec,heading:a>0?roads.bearing(coords[a],coords[a+1]):opt.heading,
+                    maxSeconds:Math.min(limit,opt.maxSeconds??Infinity)});
+            if(labels.length){
+                // The loose /6 search bound helps find a connected path even
+                // when the route and local graph have different speed priors.
+                // Don't spend a via slot on a path exceeding the detour cap
+                // relative to *both* that route and the fastest local label.
+                if(Number.isFinite(opt.extra)){
+                    const base=Math.max(spanSec,Math.min(...labels.map(p=>p.time)));
+                    labels=labels.filter(p=>p.time<=base+Math.max(0,opt.extra)+1e-6);
+                }
+                break;
+            }
         }
         // Preserve a low-exposure extreme instead of consuming both via
         // slots on variations of the same arterial. OSRM must verify the whole path.
@@ -181,12 +295,12 @@
             const low=labels.reduce((best,p)=>p[key]<best[key]?p:best);
             labels=[...new Set([labels[0],low,...labels])];
         }
-        const out=[];
+        const out=[],clearance=clearanceTest(span,32);
         for(const l of labels){
             const path=l.points;
             if(path.length>300)continue;
             const samples=path.slice(1).map((p,k)=>mix(path[k],p,.5));
-            const rank=samples.map((p,k)=>({p,k,d:clearance(p,span)})).filter(a=>a.d>32).sort((a,b)=>b.d-a.d);
+            const rank=samples.map((p,k)=>({p,k,d:clearance(p)})).filter(a=>a.d>32).sort((a,b)=>b.d-a.d);
             const a=rank[0];
             if(!a||out.some(v=>distance([v.lng,v.lat],a.p)<60))continue;
             const other=rank.find(z=>distance(z.p,a.p)>130);
@@ -272,13 +386,16 @@
     }
     // Paired scenarios, not statistical intervals. Equal time slices give
     // queues and long approaches their fair share of the sampled exposure.
-    function sensitivity(analysis,estimate){
+    function sensitivity(analysis,estimate,passage){
         const segments=analysis?.segments;
         if(!segments?.length)return null;
         const total=segments.reduce((t,s)=>t+Math.max(0,s.segmentDurationSec||0),0);
         if(!(total>0))return null;
         const n=Math.min(48,segments.length),size=total/n;
         const early=[0,0],late=[0,0];
+        // Passage bounds describe the arrival at the end of this route.
+        // Leave departure fixed and accumulate uncertainty along the drive.
+        const offset=(seconds,t)=>Math.min(600,Number.isFinite(seconds)&&seconds>0?seconds*t/total:.15*t);
         let seen=0,cloud=0,uncertain=0,forecast=0,i=0,until=segments[0].segmentDurationSec||0;
         for(let k=0;k<n;k++){
             const t=(k+.5)*size;
@@ -291,20 +408,22 @@
             }
             if(s.occlusionRatio==null||s.shadeState==='uncertain')uncertain++;
             for(const sign of [-1,1]){
-                const shift=sign*Math.min(600,.15*t),light=estimate(s,shift);
+                const shift=sign*offset(sign<0?passage?.spreadSec:passage?.lateSec,t),light=estimate(s,shift);
                 if(!light)return null;
                 const pair=sign===1?late:early;
                 pair[0]+=bounds(light.glare)*size;pair[1]+=bounds(light.direct)*size;
             }
         }
-        return {early,late,shiftSec:Math.round(Math.min(600,.15*total)),overcast:cloud===seen,
+        const shiftSec=Math.round(Math.max(offset(passage?.spreadSec,total),offset(passage?.lateSec,total)));
+        return {early,late,shiftSec,overcast:cloud===seen,
             weather:forecast===seen,uncertain:uncertain/seen};
     }
     function compare(a,b,key){
         if(!a||!b)return null;
         const i=key==='shade'?1:0;
         const diff=['early','late'].map(s=>a[s][i]-b[s][i]);
-        return {reversed:Math.max(...diff)<-10,stable:Math.min(...diff)>0,overcast:a.overcast&&b.overcast};
+        const worstDelta=Math.min(...diff),bestDelta=Math.max(...diff);
+        return {reversed:bestDelta<-10,stable:worstDelta>0,worstDelta,bestDelta,overcast:a.overcast&&b.overcast};
     }
     return {search,windows,probes,verify,dominates,section,obstacles,sensitivity,compare};
 });

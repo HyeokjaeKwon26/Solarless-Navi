@@ -1,0 +1,442 @@
+{
+  "replay": {
+    "baseline": "7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3",
+    "cases": 90,
+    "matched": 209,
+    "pairedShade": 69,
+    "changed": {
+      "eta": 4,
+      "solar": 179,
+      "strong": 66,
+      "sun": 179,
+      "shade": 69,
+      "scene": 0
+    },
+    "passageMismatch": [
+      179,
+      0
+    ],
+    "passageGapSec": [
+      10663,
+      0
+    ],
+    "largestPassageGapSec": [
+      100,
+      0
+    ],
+    "multipleCandidates": 66,
+    "changedChoices": {
+      "fast": 0,
+      "choice": 0,
+      "shade": 0
+    },
+    "alternatives": {
+      "choice": [
+        7,
+        7
+      ],
+      "shade": [
+        2,
+        2
+      ]
+    },
+    "overBudget": [
+      0,
+      0
+    ],
+    "rows": [],
+    "meanPassageGapSec": [
+      51.02,
+      0
+    ]
+  },
+  "device": {
+    "pairs": 200,
+    "legacyOfflineRoutes": 114,
+    "deviceFirst": 51,
+    "misses": {
+      "unsupported-road": 53,
+      "ambiguous-road": 44,
+      "no-coverage": 30,
+      "no-connected-path": 10,
+      "turn-ambiguity": 10,
+      "distance-limit": 2
+    },
+    "glareAlternatives": 29,
+    "shadeAlternatives": 28,
+    "certifiedGeometries": 98,
+    "transitions": 5217,
+    "commonOffline": {
+      "n": 34,
+      "meanMetersOldNewSecondsOldNew": [
+        1420.46,
+        1182.39,
+        148.49,
+        114.55
+      ],
+      "quicker": 20,
+      "slower": 0
+    },
+    "cpuMs": {
+      "all": {
+        "n": 200,
+        "p50": 0.75,
+        "p95": 18.1
+      },
+      "acceptedBuildAndSearch": {
+        "n": 51,
+        "p50": 38.32,
+        "p95": 63.98
+      },
+      "acceptedRepeat": {
+        "n": 51,
+        "p50": 8.64,
+        "p95": 25.22
+      }
+    }
+  },
+  "sensorModel": {
+    "synthetic": 12750,
+    "roofLower": {
+      "n": 6375,
+      "creditChanged": 256,
+      "attenuationChanged": 256,
+      "withheld": 396
+    },
+    "roofTaller": {
+      "n": 6375,
+      "creditChanged": 256,
+      "attenuationChanged": 256,
+      "withheld": 524
+    },
+    "winter": {
+      "n": 6375,
+      "creditChanged": 1712,
+      "attenuationChanged": 1712,
+      "withheld": 428
+    },
+    "lowSeat": {
+      "n": 12750,
+      "creditChanged": 576,
+      "attenuationChanged": 576,
+      "withheld": 900
+    },
+    "highSeat": {
+      "n": 12750,
+      "creditChanged": 880,
+      "attenuationChanged": 880,
+      "withheld": 852
+    },
+    "poorAccuracy": {
+      "n": 12750,
+      "creditChanged": 3552,
+      "attenuationChanged": 3552,
+      "withheld": 12750
+    },
+    "east3m": {
+      "n": 12750,
+      "creditChanged": 1524,
+      "attenuationChanged": 1524,
+      "withheld": 1332
+    },
+    "north3m": {
+      "n": 12750,
+      "creditChanged": 1110,
+      "attenuationChanged": 1110,
+      "withheld": 666
+    },
+    "cloud": {
+      "n": 12750,
+      "creditChanged": 0,
+      "attenuationChanged": 3552,
+      "withheld": 888
+    }
+  },
+  "passage": {
+    "files": 12,
+    "empty": 1,
+    "departure": {
+      "before": {
+        "n": 6,
+        "mae": 280.7,
+        "bias": -274.1,
+        "p90": 684.8
+      },
+      "after": {
+        "n": 6,
+        "mae": 276.3,
+        "bias": -269.7,
+        "p90": 664.8
+      }
+    },
+    "signals": {
+      "before": {
+        "n": 104,
+        "mae": 135.2,
+        "bias": -116.4,
+        "p90": 422.2
+      },
+      "after": {
+        "n": 104,
+        "mae": 121.2,
+        "bias": -96.6,
+        "p90": 421.2
+      }
+    },
+    "live": {
+      "before": {
+        "n": 651,
+        "mae": 97.2,
+        "bias": -59.8,
+        "p90": 240.1
+      },
+      "after": {
+        "n": 651,
+        "mae": 96.9,
+        "bias": -58.9,
+        "p90": 240
+      }
+    },
+    "liveTrips": 5
+  },
+  "probes": {
+    "10": {
+      "edges": 5140,
+      "clockSec": 10,
+      "pairs": 100,
+      "cases": 2400,
+      "eligible": 172,
+      "comparable": 1380,
+      "newlyFound": 10,
+      "lost": 0,
+      "before": {
+        "calls": 5118983,
+        "probes": 1514,
+        "overLimit": 236,
+        "stable5": 36,
+        "stable10": 30,
+        "weighted5": 33,
+        "weighted10": 27,
+        "nominal": 48,
+        "extra": 790.9682806471701,
+        "weightedSaved": 164.96052395495852,
+        "distinct": 9,
+        "p50ms": 23.871900000000096,
+        "p95ms": 66.98589999999967,
+        "totalMs": 68129.02680000034
+      },
+      "after": {
+        "calls": 5362466,
+        "probes": 1380,
+        "overLimit": 15,
+        "stable5": 46,
+        "stable10": 39,
+        "weighted5": 43,
+        "weighted10": 36,
+        "nominal": 62,
+        "extra": 1203.167661363546,
+        "weightedSaved": 269.71365694347753,
+        "distinct": 9,
+        "p50ms": 23.383899999998903,
+        "p95ms": 68.4484000000084,
+        "totalMs": 68207.20679999996
+      }
+    },
+    "60": {
+      "edges": 5140,
+      "clockSec": 60,
+      "pairs": 100,
+      "cases": 2400,
+      "eligible": 170,
+      "comparable": 1379,
+      "newlyFound": 10,
+      "lost": 0,
+      "before": {
+        "calls": 5115752,
+        "probes": 1511,
+        "overLimit": 236,
+        "stable5": 34,
+        "stable10": 28,
+        "weighted5": 32,
+        "weighted10": 26,
+        "nominal": 46,
+        "extra": 732.0354531270091,
+        "weightedSaved": 163.07880139143958,
+        "distinct": 9,
+        "p50ms": 20.237699999997858,
+        "p95ms": 62.296800000003714,
+        "totalMs": 58941.796499999866
+      },
+      "after": {
+        "calls": 3297779,
+        "probes": 1379,
+        "overLimit": 15,
+        "stable5": 44,
+        "stable10": 38,
+        "weighted5": 42,
+        "weighted10": 36,
+        "nominal": 60,
+        "extra": 1143.5647716477615,
+        "weightedSaved": 267.6674946296151,
+        "distinct": 9,
+        "p50ms": 15.434300000000803,
+        "p95ms": 43.248200000001816,
+        "totalMs": 43329.32489999991
+      }
+    },
+    "holdout": {
+      "edges": 5140,
+      "clockSec": 60,
+      "holdout": true,
+      "clipped": 1,
+      "pairs": 100,
+      "cases": 2400,
+      "eligible": 419,
+      "comparable": 1333,
+      "newlyFound": 18,
+      "lost": 0,
+      "before": {
+        "calls": 5087785,
+        "probes": 1441,
+        "overLimit": 205,
+        "stable5": 63,
+        "stable10": 52,
+        "weighted5": 56,
+        "weighted10": 45,
+        "nominal": 93,
+        "extra": 1532.7829212790548,
+        "weightedSaved": 370.9885655107744,
+        "distinct": 27,
+        "p50ms": 20.310099999995145,
+        "p95ms": 58.66869999999835,
+        "totalMs": 56655.94989999991
+      },
+      "after": {
+        "calls": 3229227,
+        "probes": 1333,
+        "overLimit": 0,
+        "stable5": 81,
+        "stable10": 66,
+        "weighted5": 74,
+        "weighted10": 59,
+        "nominal": 108,
+        "extra": 2258.779688392596,
+        "weightedSaved": 551.1040602562915,
+        "distinct": 32,
+        "p50ms": 15.130600000004051,
+        "p95ms": 40.70999999999185,
+        "totalMs": 40768.64230000019
+      }
+    },
+    "reference": {
+      "edges": 5140,
+      "clockSec": 60,
+      "holdout": false,
+      "clipped": 0,
+      "pairs": 20,
+      "cases": 480,
+      "eligible": 33,
+      "comparable": 280,
+      "newlyFound": 0,
+      "lost": 0,
+      "before": {
+        "calls": 1030121,
+        "probes": 289,
+        "overLimit": 24,
+        "stable5": 14,
+        "stable10": 10,
+        "weighted5": 10,
+        "weighted10": 8,
+        "nominal": 17,
+        "extra": 421.35285275295826,
+        "weightedSaved": 39.00036767351477,
+        "distinct": 3,
+        "p50ms": 17.39179999999942,
+        "p95ms": 35.786700000000565,
+        "totalMs": 8406.93130000001
+      },
+      "after": {
+        "calls": 677480,
+        "probes": 280,
+        "overLimit": 0,
+        "stable5": 14,
+        "stable10": 9,
+        "weighted5": 10,
+        "weighted10": 7,
+        "nominal": 17,
+        "extra": 359.1784475366785,
+        "weightedSaved": 36.953650536028945,
+        "distinct": 3,
+        "p50ms": 13.263600000000224,
+        "p95ms": 25.08640000000014,
+        "totalMs": 6234.425599999995
+      },
+      "reference": {
+        "seed": 846071,
+        "paths": 247,
+        "pairsWithAlternatives": 17,
+        "independent": 14,
+        "beforeHits": 14,
+        "afterHits": 14,
+        "pooled": 14,
+        "beforeMissed": 0,
+        "afterMissed": 0
+      }
+    },
+    "reference-holdout": {
+      "edges": 5140,
+      "clockSec": 60,
+      "holdout": true,
+      "clipped": 0,
+      "pairs": 20,
+      "cases": 480,
+      "eligible": 61,
+      "comparable": 233,
+      "newlyFound": 3,
+      "lost": 0,
+      "before": {
+        "calls": 882417,
+        "probes": 257,
+        "overLimit": 57,
+        "stable5": 12,
+        "stable10": 7,
+        "weighted5": 12,
+        "weighted10": 7,
+        "nominal": 16,
+        "extra": 338.06548527700784,
+        "weightedSaved": 71.40698495513882,
+        "distinct": 7,
+        "p50ms": 13.834200000000237,
+        "p95ms": 31.424600000000282,
+        "totalMs": 6975.292900000014
+      },
+      "after": {
+        "calls": 615638,
+        "probes": 233,
+        "overLimit": 0,
+        "stable5": 15,
+        "stable10": 7,
+        "weighted5": 14,
+        "weighted10": 7,
+        "nominal": 20,
+        "extra": 462.99222186656334,
+        "weightedSaved": 86.61257529260334,
+        "distinct": 8,
+        "p50ms": 10.65809999999999,
+        "p95ms": 22.89890000000014,
+        "totalMs": 5318.053600000003
+      },
+      "reference": {
+        "seed": 846071,
+        "paths": 179,
+        "pairsWithAlternatives": 19,
+        "independent": 16,
+        "beforeHits": 12,
+        "afterHits": 15,
+        "pooled": 16,
+        "beforeMissed": 4,
+        "afterMissed": 1
+      }
+    }
+  }
+}
