@@ -2091,6 +2091,7 @@ window.ShadowRouter = (function () {
                         const routes=plan.routes.filter(r=>r.device&&r.geometry?.coordinates?.length>1&&r.legs?.[0]?.steps?.length&&
                             r.duration>0&&tollAllowed(r)).map(r=>({...r,offline:!online}));
                         audit.deviceGenerated=plan.routes.length;
+                        if (plan.corridorRetry) audit.corridorRetry = plan.corridorRetry;
                         for(const r of routes)assignRoadDestination(r,plan.waypoints,end.source==='user-pin');
                         const checked=routes.length?await checkTraffic(routes):[];
                         const usable=checked.filter(r=>!r.traffic?.blocked&&

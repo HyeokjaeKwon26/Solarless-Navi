@@ -1,2 +1,2 @@
 /* Checked against app-release.json before release. Available offline in both web bundles. */
-(function(root){root.BuildInfo=Object.freeze({versionName:'1.3.105',versionCode:109});})(typeof window!=='undefined'?window:globalThis);
+(function(root){root.BuildInfo=Object.freeze({versionName:'1.3.106',versionCode:110});})(typeof window!=='undefined'?window:globalThis);

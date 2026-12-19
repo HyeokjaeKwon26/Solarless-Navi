@@ -106,6 +106,79 @@ test('same-name split with a tiny straight way near an endpoint still attaches t
     assert.ok(base(g,[.00099,0],east));
 });
 
+// The chord is shortest. A shallow triangular bypass adds about 4.5%.
+function corridorCase({boxes=true,gap=false,unsupported=false,height=.0005,scale=1,tags={},extra=[],planner=D}={}){
+    const point=(id,x,y=0)=>node(id,x*scale,y*scale);
+    const street=(id,path,attributes)=>way(id,path,{maxspeed:scale>1?'5':'25',oneway:'yes',...attributes});
+    const bounds=[-.02,-.02,.02,.02];
+    const pack={bounds,elements:[point(1,-.002),point(2,-.0015),point(3,.0015),point(4,.002),point(5,0,height),
+        street(10,[1,2]),street(20,[2,3],unsupported?{highway:'service'}:{}),
+        street(30,[2,5,3],tags),street(40,[3,4]),...extra]};
+    if(boxes)pack.boxes=gap?[[-.003,-.004,.004,.00029],[-.003,-.00029,.004,.004],[.00004,-.004,.004,.004]]:[bounds];
+    const g=graph([],pack);
+    return opts=>planner.plan(g,[-.0018*scale,0],[.0018*scale,0],opts);
+}
+
+test('bounded corridor retry repairs a clipping gap or unsupported chord, keeping regular plans unchanged',()=>{
+    for (const why of ['route-coverage','unsupported-road']){
+        const call=corridorCase({gap:why==='route-coverage',unsupported:why==='unsupported-road'});
+        const decisions=[];
+        const out=call({onDecision:r=>decisions.push(r)});
+        assert.deepEqual(decisions,['ready']);
+        const retry=out.corridorRetry;
+        assert.equal(retry.reason,why);
+        assert.ok(retry.extraSec/retry.referenceSec>.04&&retry.extraSec/retry.referenceSec<.05);
+        assert.equal(retry.limitSec,retry.referenceSec*.1);
+        assert.ok(out.routes[0].geometry.coordinates.some(p=>p[1]===.0005));
+        assert.equal(call({detour:0}),null);
+        assert.equal(call({detour:'0'}),null);
+        assert.equal(call({maxExtraSec:0}),null);
+        assert.equal(call({maxExtraSec:2}),null);
+        assert.ok(call({maxExtraSec:3}));
+    }
+    assert.equal(corridorCase({boxes:false,unsupported:true})(),null);
+    assert.equal(corridorCase()().corridorRetry,undefined);
+    assert.equal(corridorCase({boxes:false})().corridorRetry,undefined);
+    assert.equal(corridorCase({unsupported:true,scale:5})(),null); // >60 s
+    assert.equal(corridorCase({unsupported:true,height:.0007})(),null); // >10%
+});
+
+test('corridor retry keeps original branch geometry, access, connectivity, toll and turn restrictions',()=>{
+    for(const change of [
+        {tags:{toll:'yes'}},{tags:{motorcar:'private'}},{tags:{oneway:'-1'}},
+        {tags:{highway:'motorway_link'}},{extra:[rule('no_left_turn',[2],{},30)]},
+        {extra:[rule('only_straight_on',[2],{},20)]},
+        {extra:[node(6,0,.0006),way(50,[2,6])]} // ambiguous branch still visible to final certification
+    ])assert.equal(corridorCase({unsupported:true,...change})({tollFree:true}),null);
+    const reasons=[];
+    const call=corridorCase({height:.0002});
+    assert.equal(call({onDecision:r=>reasons.push(r)}),null);
+    assert.deepEqual(reasons,['turn-ambiguity']);
+});
+
+test('retry and solar alternatives share one allowance, including a final guard against an over-budget label',()=>{
+    let ceiling;
+    const context={RoadGraph:G,DetourPolicy:require('../js/detour-policy'),
+        SolarPhysics:{spaPosition:()=>({altitude:20}),birdClearSky:()=>({dni:500})},
+        SunPaths:{obstacles:()=>()=>0,search(g,a,b,score,opt){
+            ceiling=opt.maxSeconds;
+            const edges=[10,60,40].flatMap(id=>g.edges.filter(e=>e.way===id));
+            const time=edges.reduce((s,e)=>s+e.seconds*(e.way===60?1:.6),0);
+            return [{edgeIds:edges.map(e=>e.id),time}];
+        }}};
+    vm.runInNewContext(readFileSync('js/device-routing.js','utf8'),context);
+    const run=corridorCase({unsupported:true,planner:context.DeviceRouting,
+        extra:[node(6,0,-.00054),way(60,[2,6,3],{oneway:'yes'})]});
+    const request={mode:'glareFree',dateMs:Date.now()};
+    const strict=run({...request,maxExtraSec:2.8});
+    assert.equal(ceiling,strict.corridorRetry.referenceSec+2.8);
+    assert.equal(strict.routes.length,1);
+    const relaxed=run({...request,maxExtraSec:4});
+    assert.equal(ceiling,relaxed.corridorRetry.referenceSec+4);
+    assert.equal(relaxed.routes.length,2);
+    assert.ok(relaxed.routes[1].duration>relaxed.corridorRetry.referenceSec+2.8);
+});
+
 test('device planner caps time, retires on abort or supersession, reuses a graph and never downloads a new area',async()=>{
     const workers=[],reasons=[];
     class Worker {

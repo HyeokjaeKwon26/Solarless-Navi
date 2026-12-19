@@ -76,6 +76,7 @@
                 HASH_MISMATCH: text('파일 검증에 실패했습니다. 다시 다운로드해 주세요.', 'File verification failed. Download again.'),
                 VERSION_MISMATCH: text('APK 버전이 일치하지 않아 설치를 중단했습니다.', 'The APK version did not match; installation was stopped.'),
                 INVALID_UPDATE: text('업데이트 정보가 올바르지 않습니다.', 'Invalid update information.'),
+                UPDATE_LIMIT: text('GitHub에서 버전 조회를 제한하고 있습니다. 잠시 후 다시 확인하세요.', 'GitHub has limited update checks. Try again later.'),
                 TIMEOUT: text('업데이트 확인 시간이 초과되었습니다. 연결을 확인한 뒤 다시 시도해 주세요.', 'Update check timed out. Check your connection and try again.'),
                 VERSION_READ_FAILED: text('설치된 앱 버전을 확인하지 못했습니다.', 'Could not read the installed app version.')
             };
@@ -125,6 +126,50 @@
             modal.classList.add('hidden');
             if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
         }
+        async function latestAppRelease() {
+            // Skip scene catalogs. The app's tagged releases contain the update manifest.
+            const api = `https://api.github.com/repos/${utils.repository}`;
+            const refs = await json(`${api}/git/matching-refs/tags/app-v`);
+            if (!Array.isArray(refs)) throw new Error('INVALID_UPDATE');
+            const tags = [...new Set(refs.map(item => String(item?.ref || ''))
+                .filter(ref => /^refs\/tags\/app-v\d+\.\d+\.\d+$/.test(ref))
+                .map(ref => ref.slice('refs/tags/'.length)))]
+                .sort((a, b) => utils.compareSemver(b, a));
+            for (const tag of tags.slice(0, 20)) {
+                let release;
+                try { release = await json(`${api}/releases/tags/${tag}`); }
+                catch (error) {
+                    if (error.message === 'HTTP_404') continue;
+                    throw error;
+                }
+                if (release?.tag_name !== tag) throw new Error('INVALID_UPDATE');
+                if (utils.updateReleases([release]).length) return release;
+            }
+        }
+        async function updateSource() {
+            let release;
+            try { release = await latestAppRelease(); }
+            catch (error) {
+                if (!['HTTP_403', 'HTTP_429'].includes(error.message)) throw error;
+                // Independent public download endpoint. If 'latest' is a data release
+                // without an app manifest, do not claim that this device is up to date.
+                const url = `https://github.com/${utils.repository}/releases/latest/download/update.json`;
+                let manifest;
+                try { manifest = await json(url); }
+                catch (failure) {
+                    if (failure instanceof SyntaxError || failure.message === 'INVALID_UPDATE') throw new Error('INVALID_UPDATE');
+                    throw new Error('UPDATE_LIMIT');
+                }
+                const tag = /\/releases\/download\/(app-v\d+\.\d+\.\d+)\//.exec(manifest?.apkUrl)?.[1];
+                if (!tag) throw new Error('INVALID_UPDATE');
+                return { manifest, tag };
+            }
+            if (!release) return null;
+            const asset = release.assets.find(item => item.name === 'update.json' &&
+                item.browser_download_url === `https://github.com/${utils.repository}/releases/download/${release.tag_name}/update.json`);
+            if (!asset) throw new Error('INVALID_UPDATE');
+            return { manifest: await json(asset.browser_download_url), tag: release.tag_name };
+        }
         async function check(manual = false) {
             if (manual && busy) { dismissed = false; show(true); return; }
             if (busy) return;
@@ -146,33 +191,13 @@
                 const installed = await bounded(plugin.getInstalledInfo());
                 installedVersion = installed.versionName;
                 if (byId('about-app-version')) byId('about-app-version').textContent = `${installed.versionName} (${installed.versionCode})`;
-                // Scene releases contain thousands of assets. Discover only app tags,
-                // then read an individual published release; never download the full catalog.
-                const api = `https://api.github.com/repos/${utils.repository}`;
-                const refs = await json(`${api}/git/matching-refs/tags/app-v`);
-                if (!Array.isArray(refs)) throw new Error('INVALID_UPDATE');
-                const tags = [...new Set(refs.map(item => String(item?.ref || ''))
-                    .filter(ref => /^refs\/tags\/app-v\d+\.\d+\.\d+$/.test(ref))
-                    .map(ref => ref.slice('refs/tags/'.length)))]
-                    .sort((a, b) => utils.compareSemver(b, a));
-                let latest;
-                for (const tag of tags.slice(0, 20)) {
-                    let release;
-                    try { release = await json(`${api}/releases/tags/${tag}`); }
-                    catch (error) {
-                        if (error.message === 'HTTP_404') continue; // Tag exists before publication finishes.
-                        throw error;
-                    }
-                    if (release?.tag_name !== tag) throw new Error('INVALID_UPDATE');
-                    if (utils.updateReleases([release]).length) { latest = release; break; }
-                }
+                const latest = await updateSource();
                 if (!latest) {
                     setPhase('idle');
                     message(text('게시된 앱 업데이트가 없습니다.', 'No app update has been published.'));
                 } else {
-                    const asset = latest.assets.find(item => item.name === 'update.json');
-                    const manifest = await json(asset.browser_download_url);
-                    const result = utils.validateUpdate(manifest, installed, latest.tag_name);
+                    const { manifest, tag } = latest;
+                    const result = utils.validateUpdate(manifest, installed, tag);
                     if (result.available) { candidate = manifest; setPhase('available'); message(text('새 버전을 다운로드할 수 있습니다.', 'A new version is ready to download.')); show(manualDisplay); }
                     else { setPhase('idle'); message(text(`최신 버전입니다 (${installed.versionName}).`, `Up to date (${installed.versionName}).`)); }
                 }

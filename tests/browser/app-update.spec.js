@@ -8,6 +8,8 @@ async function updater(page, options = {}) {
         releaseNotes: '<img src=x onerror="window.injected=true">Test release', ...options.manifest };
     await page.route('https://api.github.com/**', route => {
         const path = new URL(route.request().url()).pathname;
+        if (options.limit && (!options.limitAfterRefs || path.includes('/releases/tags/')))
+            return route.fulfill({ status: options.limit, json: {message: 'rate limit exceeded'} });
         if (path.endsWith('/git/matching-refs/tags/app-v')) return route.fulfill({ json: options.refs || [
             { ref: 'refs/tags/app-v9.0.0' }, { ref: 'refs/tags/app-v1.0.0' }
         ] });
@@ -19,6 +21,9 @@ async function updater(page, options = {}) {
         // Any regression to broad release discovery must fail instead of passing a tiny mock.
         return route.fulfill({ json: [{ tag_name: 'scene-2099', body: 'x'.repeat(6 * 1024 * 1024) }] });
     });
+    await page.route('https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/latest/download/update.json', route =>
+        options.noLatest ? route.fulfill({status:404,body:'no manifest'}) :
+            route.fulfill({contentType:'application/octet-stream',body:JSON.stringify(manifest)}));
     await page.route(`${prefix}**`, route => options.networkError ? route.fulfill({ status: 503, body: 'offline' })
         : route.fulfill({ contentType: 'application/octet-stream', body: JSON.stringify(manifest) }));
     await page.addInitScript(({ config, options }) => {
@@ -70,6 +75,32 @@ test('verified download requires explicit installation and permission retry; not
     await page.locator('#btn-download-update').click();
     await expect(page.locator('#update-status')).toContainText('Android installer');
     expect(await page.evaluate(() => window.calls)).toEqual({ download: 1, install: 2, cancel: 0, removed: 1 });
+});
+for (const limit of [403,429]) test(`API ${limit} uses a single public manifest and retains user confirmation`, async ({ page }) => {
+    const assets=[];
+    page.on('request',r=>{if(r.url().startsWith('https://github.com/')) assets.push(r.url());});
+    await updater(page,{autoCheck:true,limit,limitAfterRefs:limit===429});
+    await expect(page.locator('#update-modal')).toHaveAttribute('data-update-state','available');
+    expect(assets).toEqual(['https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/latest/download/update.json']);
+    expect(await page.evaluate(()=>window.calls.install+window.calls.download)).toBe(0);
+    await page.locator('#btn-download-update').click();
+    await expect(page.locator('#update-modal')).toHaveAttribute('data-update-state','ready');
+});
+test('a data release without a manifest during an API limit remains retryable', async ({page})=>{
+    await updater(page,{limit:403,noLatest:true});
+    await expect(page.locator('#update-check-status')).toContainText('limited update checks');
+    await expect(page.locator('#btn-retry-update')).toBeEnabled();
+    await expect(page.locator('#btn-download-update')).toBeHidden();
+});
+test('public manifest still requires the installed certificate', async ({page})=>{
+    await updater(page,{limit:403,manifest:{certificateSha256:'b'.repeat(64)}});
+    await expect(page.locator('#update-status')).toContainText('signing certificates differ');
+    await expect(page.locator('#btn-download-update')).toBeHidden();
+});
+test('public manifest rejects an APK URL on a different host', async ({page})=>{
+    await updater(page,{limit:403,manifest:{apkUrl:'https://example.org/releases/download/app-v9.0.0/SolarLessNavi-9.0.0.apk'}});
+    await expect(page.locator('#update-status')).toContainText('Invalid update information');
+    await expect(page.locator('#btn-download-update')).toBeHidden();
 });
 test('mismatched signing key prevents download', async ({ page }) => {
     await updater(page, { manifest: { certificateSha256: 'b'.repeat(64) } });
