@@ -12,7 +12,7 @@
 
 경로를 골랐다면 출발 전에 **이 경로의 통신 끊김 대비 → 이 경로 주변 도로 저장**으로 진행 방향을 따라 자료를 저장할 수 있습니다. 첫 후보가 저장 경계를 넘거나 지원하지 않는 도로를 포함하면 범위 안에서 한 번 더 찾습니다. 저장해도 모든 길이 기기에서 계산되지는 않습니다.
 
-저장한 도로망을 재구성한 PC 시험에서 출발 경로는 0/12건에서 **12/12건**, 500m 간격의 재탐색은 25/185곳에서 **184/185곳**으로 늘었습니다. 워싱턴 DC의 별도 표본에서는 64/200건을 처리했습니다. 미리 저장한 범위에서 경로를 계산할 수 있는지 평가한 결과입니다.
+**주행 기록 12건의 GPS 위치로 다시 계산했습니다.** 1.3.106에서 1.3.108로 바꾸자 첫 유효 위치에서 경로를 찾은 기록은 0건에서 9건으로 늘었습니다. 이동 중에는 432곳 중 49곳에서 **270곳**으로 늘었고, 이탈 재탐색 직전에는 26곳 중 8곳에서 길을 찾았습니다. 최초 계획선 위에서는 출발 12건 모두와 중간 185곳 중 184곳에서 성공했습니다. 모두 경로 주변 도로를 미리 준비한 시험입니다. 워싱턴 DC의 별도 표본에서는 200쌍 중 64쌍을 처리했습니다.
 
 ## 앱 화면
 
@@ -664,7 +664,7 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 **[Download the signed Android APK · 1.3.108](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.108/SolarLessNavi-1.3.108.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.108) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.108/SHA256SUMS.txt)
 
-[Device routing in 1.3.108](docs/DEVICE_ROUTING_1.3.107.md). Save local roads before travel. New packs are compressed on supported devices. During active foreground guidance the phone can keep one verified road graph ready for the next reroute. With preloaded corridor data, the planner produced a route for all 12 recorded starts and 184 of 185 intermediate queries in a desktop replay. In a separate DC sample it handled 64 of 200 pairs. Within supported areas the phone can generate and check driving routes first. Unsupported, ambiguous or out-of-area trips still use the route server. Maps, weather and traffic can make separate network requests.
+[Device routing in 1.3.108](docs/DEVICE_ROUTING_1.3.107.md). Save local roads before travel. Supported devices compress new packs and can keep one road graph ready during foreground guidance. The planner returned a route from 9 of 12 initial GPS positions and 270 of 432 moving samples, up from 0 and 49 in 1.3.106. It handled 8 of 26 positions just before an off-route recalculation. Using points on the original planned lines gave higher counts, 12 of 12 starts and 184 of 185 intermediate points. These replays used preloaded roads. A separate Washington, DC sample yielded 64 routes for 200 pairs. Unsupported, ambiguous or out-of-area trips still use the route server. Maps, weather and traffic can make separate network requests.
 
 [Rear camera alignment in 1.3.103](docs/screenshots/ui102/alignment-android.png). While parked, tap a distant point straight ahead in the rear preview. Only the angle persists across launches. Driver ratings score glare, the rear camera checks for a bright spot near the predicted sun, and phone light readings describe cabin brightness. No photos or video are stored.
 

@@ -11,7 +11,7 @@ const config = require('../app-release.json');
     try {
         const source = fs.readFileSync(process.env.UPDATE_CHECK_SOURCE || 'js/app-updater.js', 'utf8');
         const ids = [...new Set([...source.matchAll(/byId\('([^']+)'\)/g)].map(match => match[1]))];
-        for (const [versionCode, expected] of [[config.versionCode, 'idle'], [1, 'available']]) {
+        for (const [versionCode, expected] of [[config.versionCode, 'idle'], [config.versionCode - 1, 'available']]) {
             const page = await browser.newPage();
             page.on('console', message => { if (message.type() === 'error') console.error(message.text()); });
             const requests = [];
@@ -35,7 +35,11 @@ const config = require('../app-release.json');
             await page.addScriptTag({ path: 'js/app-version.js' });
             await page.addScriptTag({ content: source });
             await page.evaluate(async () => {
-                const updater = SolarlessUpdater.create({ language: () => 'en', isDriving: () => false });
+                const updater = SolarlessUpdater.create({
+                    language: () => 'en',
+                    isMoving: () => false,
+                    session: () => null
+                });
                 await updater.check(true);
             });
             const result = await page.evaluate(() => ({
