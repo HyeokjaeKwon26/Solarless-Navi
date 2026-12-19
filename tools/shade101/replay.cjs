@@ -38,7 +38,10 @@ const results={trips:0,empty:0,rows:0,valid:0,paired:0,unpaired:0,directional:0,
     observedLabels:0,dayFrames:0,marks:0,cues:[0,0],warnings:[0,0],sampleWarnings:[0,0],byTrip:[]};
 const median=a=>{a.sort((a,b)=>a-b);return (a[(a.length-1)>>1]+a[a.length>>1])/2;};
 const methods=['baseline','position','direction','combined'];
-const pairs=[],files=process.argv.slice(2);
+const sensitivity=process.argv.includes('--sensitivity');
+const files=process.argv.slice(2).filter(s=>s!=='--sensitivity');
+const windows=[0,1000,2000,3000,4000].map(offset=>[5000,offset,3]).concat([[3000,0,2],[10000,0,5]]);
+const audits=windows.slice(0,sensitivity?windows.length:1).map(([width,offset,min])=>({width,offset,min,pairs:[],byTrip:[]}));
 assert.ok(files.length,'Pass private validation ZIP files as arguments');
 function stats(a){
     const up=a.filter(p=>p.lux>0),big=a.filter(p=>p.big);
@@ -47,13 +50,35 @@ function stats(a){
     for(const key of methods)out[key]=[count(a,key),count(up,key),count(big,key)];
     return out;
 }
+function evaluate(samples,{width,offset,min,pairs,byTrip}){
+    const bins=new Map();
+    for(const sample of samples){
+        const k=Math.floor((sample.elapsed-offset)/width);
+        if(!bins.has(k))bins.set(k,[]);
+        bins.get(k).push(sample);
+    }
+    const trip=[];
+    let prev;
+    for(const [k,bin] of bins){
+        if(bin.length<min)continue;
+        const q={k};for(const key of ['lux',...methods])q[key]=median(bin.map(x=>x[key]));
+        if(prev?.k===k-1&&prev.lux!==q.lux){
+            const diff={big:Math.max(q.lux,prev.lux)>=1.5*Math.min(q.lux,prev.lux)};
+            for(const key of ['lux',...methods])diff[key]=q[key]-prev[key];
+            trip.push(diff);
+        }
+        prev=q;
+    }
+    if(trip.length)byTrip.push(stats(trip));
+    pairs.push(...trip);
+}
 for(const file of files.sort()){
     const zip=fs.readFileSync(file);
     if(!zip.length){results.empty++;continue;}
     const {rows,session}=decode(zip);
     results.trips++;results.rows+=rows.length;
     const projected=[replay(rows,motion),replay(rows)];
-    const bins=new Map();
+    const samples=[];
     for(const [i,r] of rows.entries()){
         const p=r.live;
         if(r.glare===true)results.marks++;
@@ -78,26 +103,16 @@ for(const file of files.sort()){
         if(b.sky)results.directional++;
         if(b.boundary)results.edges++;
         const direct=p.occlusion===1?0:p.dni*Math.sin(p.sunAltitude*Math.PI/180);
-        const k=Math.floor((r.at-session.started)/5000);
-        if(!bins.has(k))bins.set(k,[]);
-        bins.get(k).push({lux:r.sensor.light.lux,baseline:direct*(1-a.blocked),position:direct*(1-b.estimate),
+        samples.push({elapsed:r.at-session.started,lux:r.sensor.light.lux,
+            baseline:direct*(1-a.blocked),position:direct*(1-b.estimate),
             direction:E.ambient(p,a.blocked),combined:E.ambient(p,b.estimate)});
     }
-    const trip=[];
-    let prev;
-    for(const [k,bin] of bins){
-        if(bin.length<3)continue;
-        const q={k};for(const key of ['lux',...methods])q[key]=median(bin.map(x=>x[key]));
-        if(prev?.k===k-1&&prev.lux!==q.lux){
-            const diff={big:Math.max(q.lux,prev.lux)>=1.5*Math.min(q.lux,prev.lux)};
-            for(const key of ['lux',...methods])diff[key]=q[key]-prev[key];
-            trip.push(diff);
-        }
-        prev=q;
-    }
-    if(trip.length)results.byTrip.push(stats(trip));
-    pairs.push(...trip);
+    for(const config of audits)evaluate(samples,config);
 }
-results.total=stats(pairs);
+results.byTrip=audits[0].byTrip;
+results.total=stats(audits[0].pairs);
+if(sensitivity)results.windows=audits.map(({width,offset,min,pairs,byTrip})=>({
+    widthMs:width,offsetMs:offset,minSamples:min,total:stats(pairs),byTrip
+}));
 results.definition='Each array counts correct directions for all pairs, rising pairs and large (1.5x) pairs. Ties receive 0.5.';
 console.log(JSON.stringify(results,null,2));

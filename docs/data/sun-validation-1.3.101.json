@@ -104,6 +104,582 @@
         57
       ]
     },
+    "windows": [
+      {
+        "widthMs": 5000,
+        "offsetMs": 0,
+        "minSamples": 3,
+        "total": {
+          "pairs": 317,
+          "up": 157,
+          "big": 78,
+          "baseline": [
+            166,
+            33,
+            40
+          ],
+          "position": [
+            183,
+            73,
+            49
+          ],
+          "direction": [
+            198,
+            83,
+            57
+          ],
+          "combined": [
+            206,
+            92,
+            57
+          ]
+        },
+        "byTrip": [
+          {
+            "pairs": 157,
+            "up": 82,
+            "big": 43,
+            "baseline": [
+              81,
+              19,
+              23
+            ],
+            "position": [
+              90,
+              33,
+              26
+            ],
+            "direction": [
+              92,
+              35,
+              33
+            ],
+            "combined": [
+              101,
+              44,
+              33
+            ]
+          },
+          {
+            "pairs": 160,
+            "up": 75,
+            "big": 35,
+            "baseline": [
+              85,
+              14,
+              17
+            ],
+            "position": [
+              93,
+              40,
+              23
+            ],
+            "direction": [
+              106,
+              48,
+              24
+            ],
+            "combined": [
+              105,
+              48,
+              24
+            ]
+          }
+        ]
+      },
+      {
+        "widthMs": 5000,
+        "offsetMs": 1000,
+        "minSamples": 3,
+        "total": {
+          "pairs": 316,
+          "up": 158,
+          "big": 84,
+          "baseline": [
+            169,
+            38,
+            52
+          ],
+          "position": [
+            179,
+            73,
+            58
+          ],
+          "direction": [
+            195,
+            83,
+            67
+          ],
+          "combined": [
+            190,
+            84,
+            63
+          ]
+        },
+        "byTrip": [
+          {
+            "pairs": 157,
+            "up": 82,
+            "big": 49,
+            "baseline": [
+              81,
+              20,
+              33
+            ],
+            "position": [
+              86,
+              32,
+              34
+            ],
+            "direction": [
+              98,
+              38,
+              40
+            ],
+            "combined": [
+              98,
+              41,
+              37
+            ]
+          },
+          {
+            "pairs": 159,
+            "up": 76,
+            "big": 35,
+            "baseline": [
+              88,
+              18,
+              19
+            ],
+            "position": [
+              93,
+              41,
+              24
+            ],
+            "direction": [
+              97,
+              45,
+              27
+            ],
+            "combined": [
+              92,
+              43,
+              26
+            ]
+          }
+        ]
+      },
+      {
+        "widthMs": 5000,
+        "offsetMs": 2000,
+        "minSamples": 3,
+        "total": {
+          "pairs": 318,
+          "up": 158,
+          "big": 88,
+          "baseline": [
+            170,
+            37,
+            50
+          ],
+          "position": [
+            177,
+            67,
+            57
+          ],
+          "direction": [
+            178,
+            73,
+            59
+          ],
+          "combined": [
+            178,
+            78,
+            64
+          ]
+        },
+        "byTrip": [
+          {
+            "pairs": 157,
+            "up": 78,
+            "big": 50,
+            "baseline": [
+              83,
+              18,
+              27
+            ],
+            "position": [
+              87,
+              29,
+              31
+            ],
+            "direction": [
+              87,
+              32,
+              32
+            ],
+            "combined": [
+              92,
+              36,
+              38
+            ]
+          },
+          {
+            "pairs": 161,
+            "up": 80,
+            "big": 38,
+            "baseline": [
+              87,
+              19,
+              23
+            ],
+            "position": [
+              90,
+              38,
+              26
+            ],
+            "direction": [
+              91,
+              41,
+              27
+            ],
+            "combined": [
+              86,
+              42,
+              26
+            ]
+          }
+        ]
+      },
+      {
+        "widthMs": 5000,
+        "offsetMs": 3000,
+        "minSamples": 3,
+        "total": {
+          "pairs": 317,
+          "up": 153,
+          "big": 91,
+          "baseline": [
+            172,
+            34,
+            50
+          ],
+          "position": [
+            180,
+            65,
+            56
+          ],
+          "direction": [
+            186,
+            74,
+            58
+          ],
+          "combined": [
+            186,
+            76,
+            61
+          ]
+        },
+        "byTrip": [
+          {
+            "pairs": 161,
+            "up": 75,
+            "big": 49,
+            "baseline": [
+              94,
+              20,
+              27
+            ],
+            "position": [
+              90,
+              28,
+              33
+            ],
+            "direction": [
+              95,
+              33,
+              30
+            ],
+            "combined": [
+              92,
+              32,
+              35
+            ]
+          },
+          {
+            "pairs": 156,
+            "up": 78,
+            "big": 42,
+            "baseline": [
+              78,
+              14,
+              23
+            ],
+            "position": [
+              90,
+              37,
+              23
+            ],
+            "direction": [
+              91,
+              41,
+              28
+            ],
+            "combined": [
+              94,
+              44,
+              26
+            ]
+          }
+        ]
+      },
+      {
+        "widthMs": 5000,
+        "offsetMs": 4000,
+        "minSamples": 3,
+        "total": {
+          "pairs": 319,
+          "up": 162,
+          "big": 85,
+          "baseline": [
+            164,
+            35,
+            46
+          ],
+          "position": [
+            185,
+            77,
+            54
+          ],
+          "direction": [
+            186,
+            81,
+            56
+          ],
+          "combined": [
+            194,
+            94,
+            59
+          ]
+        },
+        "byTrip": [
+          {
+            "pairs": 158,
+            "up": 81,
+            "big": 46,
+            "baseline": [
+              85,
+              20,
+              24
+            ],
+            "position": [
+              90,
+              33,
+              29
+            ],
+            "direction": [
+              89,
+              35,
+              29
+            ],
+            "combined": [
+              95,
+              43,
+              34
+            ]
+          },
+          {
+            "pairs": 161,
+            "up": 81,
+            "big": 39,
+            "baseline": [
+              79,
+              15,
+              22
+            ],
+            "position": [
+              95,
+              44,
+              25
+            ],
+            "direction": [
+              97,
+              46,
+              27
+            ],
+            "combined": [
+              99,
+              51,
+              25
+            ]
+          }
+        ]
+      },
+      {
+        "widthMs": 3000,
+        "offsetMs": 0,
+        "minSamples": 2,
+        "total": {
+          "pairs": 511,
+          "up": 249,
+          "big": 103,
+          "baseline": [
+            269,
+            49,
+            53
+          ],
+          "position": [
+            290,
+            115,
+            68
+          ],
+          "direction": [
+            295,
+            118,
+            69
+          ],
+          "combined": [
+            296,
+            127,
+            71
+          ]
+        },
+        "byTrip": [
+          {
+            "pairs": 250,
+            "up": 125,
+            "big": 60,
+            "baseline": [
+              126,
+              22,
+              30
+            ],
+            "position": [
+              137,
+              48,
+              40
+            ],
+            "direction": [
+              140,
+              53,
+              38
+            ],
+            "combined": [
+              140,
+              58,
+              41
+            ]
+          },
+          {
+            "pairs": 261,
+            "up": 124,
+            "big": 43,
+            "baseline": [
+              143,
+              27,
+              23
+            ],
+            "position": [
+              153,
+              67,
+              28
+            ],
+            "direction": [
+              155,
+              65,
+              31
+            ],
+            "combined": [
+              156,
+              69,
+              30
+            ]
+          }
+        ]
+      },
+      {
+        "widthMs": 10000,
+        "offsetMs": 0,
+        "minSamples": 5,
+        "total": {
+          "pairs": 185,
+          "up": 91,
+          "big": 59,
+          "baseline": [
+            100,
+            24,
+            29
+          ],
+          "position": [
+            106,
+            35,
+            37
+          ],
+          "direction": [
+            109,
+            38,
+            39
+          ],
+          "combined": [
+            108,
+            42,
+            41
+          ]
+        },
+        "byTrip": [
+          {
+            "pairs": 103,
+            "up": 53,
+            "big": 31,
+            "baseline": [
+              56,
+              13,
+              14
+            ],
+            "position": [
+              55,
+              15,
+              17
+            ],
+            "direction": [
+              62,
+              20,
+              22
+            ],
+            "combined": [
+              62,
+              23,
+              23
+            ]
+          },
+          {
+            "pairs": 82,
+            "up": 38,
+            "big": 28,
+            "baseline": [
+              44,
+              11,
+              15
+            ],
+            "position": [
+              51,
+              20,
+              20
+            ],
+            "direction": [
+              47,
+              18,
+              17
+            ],
+            "combined": [
+              46,
+              19,
+              18
+            ]
+          }
+        ]
+      }
+    ],
     "definition": "Each array counts correct directions for all pairs, rising pairs and large (1.5x) pairs. Ties receive 0.5."
   },
   "road": {
