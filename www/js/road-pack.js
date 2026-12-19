@@ -145,6 +145,7 @@
         if(token!==generation||!isCurrent()||root.StorageBudget?.protected())throw Error('DOWNLOAD_CANCELLED');
         await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(stored,'local');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
         if(token!==generation)throw Error('DOWNLOAD_CANCELLED');
+        guidanceArea=null;
         retirePlanner();
         pack=next;graph=built;catalog=nextCatalog;show();warmForSearch();return graph;
     }
@@ -222,30 +223,61 @@
         if(valid()&&complete(pack)&&fits(pack))return pack;
         return windows.find(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000&&fits(g.pack))?.pack||null;
     }
-    let planner=null,planId=0;
+    let planner=null,planId=0,guidanceArea=null;
     function warmForSearch(){
         if(valid())primePlanner(pack,decodedSizes.get(pack)??Infinity,true);
     }
-    function primePlanner(area,size,requested=false){
+    function canPrepare(area,size,requested){
         const memory=root.navigator?.deviceMemory;
         const larger=requested&&memory>=4;
         const maxBytes=memory===2?1572864:(larger?3:2)*1048576;
-        if(planner||typeof Worker!=='function'||size>maxBytes||!Array.isArray(area.elements)||
+        if(typeof Worker!=='function'||size>maxBytes||!Array.isArray(area.elements)||
             area.elements.length>(larger?30000:18000)||!Number.isFinite(area.savedAt)||Date.now()<area.savedAt||
-            Date.now()-area.savedAt>7*86400000||!complete(area))return;
+            Date.now()-area.savedAt>7*86400000||!complete(area))return false;
         const doc=root.document,nav=root.navigator,classes=doc?.body?.classList;
         if(doc?.visibilityState!=='visible'||doc.hidden||doc.pictureInPictureElement||
             classes?.contains('battery-saver-active')||classes?.contains('thermal-reduced')||
             classes?.contains('pip-mode')||nav?.connection?.saveData||
-            (memory>0&&memory<2))return;
+            (memory>0&&memory<2))return false;
+        try{return root.localStorage?.getItem('solarless_battery_saver')!=='true';}
+        catch{return false;}
+    }
+    // No periodic work. Only hold the single verified graph of the current
+    // foreground journey. Ordinary searches keep their 45-second lifetime.
+    function hold(area){
+        return area===guidanceArea&&area===pack&&valid()&&canPrepare(area,decodedSizes.get(area)??Infinity,true);
+    }
+    function scheduleIdle(active){
+        clearTimeout(active.idle);
+        const keep=hold(active.area);
+        if(!keep&&active.held){retirePlanner('guidance-ended');return;}
+        active.held=!!keep;
+        const untilExpiry=active.area.savedAt+7*86400000-Date.now();
+        active.idle=setTimeout(()=>{if(planner===active&&!active.finish)retirePlanner();},
+            keep?Math.max(1,untilExpiry):45000);
+    }
+    function guidance(start,end){
+        const area=valid()&&start&&end&&eligibleArea(start,end)===pack?pack:null;
+        if(area===guidanceArea)return;
+        guidanceArea=area;
+        refreshGuidance();
+    }
+    function refreshGuidance(){
+        if(planner?.finish)return;
+        if(planner?.held&&!hold(planner.area))retirePlanner('guidance-ended');
+        if(!guidanceArea||!hold(guidanceArea))return;
+        if(!planner)warmForSearch();
+        else if(planner.area===guidanceArea&&!planner.held)scheduleIdle(planner);
+    }
+    function primePlanner(area,size,requested=false){
+        if(planner||!canPrepare(area,size,requested))return;
         try{
-            if(root.localStorage?.getItem('solarless_battery_saver')==='true')return;
             const active={area,worker:new Worker('js/road-network-worker.js'),primed:true};
             planner=active;
             const stop=()=>{if(planner===active&&active.primed)retirePlanner();};
             active.worker.onerror=active.worker.onmessageerror=stop;
             active.worker.onmessage=e=>{if(e.data?.error)stop();};
-            active.idle=setTimeout(stop,45000);
+            scheduleIdle(active);
             active.worker.postMessage({device:true,prime:true,id:0,stored:{savedAt:area.savedAt,sha256:area.sha256}});
         }catch{if(planner?.area===area)retirePlanner();}
     }
@@ -284,7 +316,7 @@
                 clearTimeout(timer);
                 signal?.removeEventListener('abort',abort);
                 active.worker.onmessage=active.worker.onerror=active.worker.onmessageerror=null;
-                if(planner===active)active.idle=setTimeout(()=>{if(planner===active)retirePlanner();},45000);
+                if(planner===active)scheduleIdle(active);
                 decision(reason);resolve(value);
             };
             const timer=setTimeout(()=>stop('time-limit'),limit);
@@ -309,13 +341,16 @@
         });
     }
     root.addEventListener?.('pagehide',()=>retirePlanner('page-hidden'));
+    root.addEventListener?.('pageshow',()=>refreshGuidance());
     root.document?.addEventListener?.('visibilitychange',()=>{
-        if(planner?.primed&&root.document.visibilityState!=='visible')retirePlanner('page-hidden');
+        if(root.document.visibilityState!=='visible'){
+            if(planner&&!planner.finish)retirePlanner('page-hidden');
+        }else refreshGuidance();
     });
-    root.RoadPack={canPlanDevice,devicePlan,warmForSearch,get glareGraphs(){
+    root.RoadPack={canPlanDevice,devicePlan,warmForSearch,guidance,refreshGuidance,get glareGraphs(){
         const now=Date.now();
         return [valid()?graph:null,...windows.filter(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)].filter(Boolean);
-    },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false)journey=null;return result;},
+    },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{guidanceArea=null;retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false)journey=null;return result;},
         savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,{...options,graph:valid()?graph:null}),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
         storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:placeBytes+(saved?saved.gzip?.byteLength||bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(placeBytes?1:0)+(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
     // Start the existing local read while the remaining scripts load. The app

@@ -271,8 +271,56 @@ async function storedSession(options={}) {
     const api=window.RoadPack;
     await Promise.all([api.init(),api.init()]);await api.init();
     assert.equal(calls.opened,1);
-    return {api,calls,timers,release:()=>release(),hide:()=>{doc.visibilityState='hidden';listeners.visibilitychange();}};
+    return {api,calls,timers,release:()=>release(),hide:()=>{doc.visibilityState='hidden';listeners.visibilitychange();},
+        show:()=>{doc.visibilityState='visible';listeners.visibilitychange();}};
 }
+
+test('foreground guidance keeps one verified graph beyond the search idle window, releasing it on heat, hide or arrival',async()=>{
+    const resource={memory:4,large:2200000,dense:true};
+    const {api,calls,timers,release,hide,show}=await storedSession(resource);
+    const a={lng:start[0],lat:0},b={lng:end[0],lat:end[1]};
+    api.guidance(a,{lng:2,lat:2});
+    assert.equal(calls.created,0);
+    api.guidance(a,b);
+    assert.equal(calls.created,1);
+    assert.ok([...timers.values()][0]>45000);
+    const first=api.devicePlan(a,b,{timeoutMs:280});
+    await new Promise(resolve=>setImmediate(resolve));
+    release();
+    assert.equal((await first).source,'device');
+    assert.equal((await api.devicePlan(a,b,{timeoutMs:280})).source,'device');
+    assert.equal(calls.builds,1);assert.equal(calls.reads,1);
+    assert.equal(timers.size,1);assert.ok([...timers.values()][0]>45000);
+    hide();assert.equal(calls.terminated,1);
+    show();assert.equal(calls.created,2);
+    resource.style='thermal-reduced';api.refreshGuidance();
+    assert.equal(calls.terminated,2);
+    resource.style='battery-saver-active';api.refreshGuidance();
+    assert.equal(calls.created,2);
+    resource.style=null;api.refreshGuidance();assert.equal(calls.created,3);
+    api.guidance(null,null);assert.equal(calls.terminated,3);
+    assert.equal(timers.size,0);
+    api.warmForSearch();assert.deepEqual([...timers.values()],[45000]);
+    api.guidance(a,b);assert.equal(calls.created,4);
+    assert.ok([...timers.values()][0]>45000);
+    await api.clear();assert.equal(calls.terminated,4);
+});
+
+test('guidance does not reserve memory on constrained phones or interrupt a running route on stop',async()=>{
+    const a={lng:start[0],lat:0},b={lng:end[0],lat:end[1]};
+    for(const options of [{memory:1},{memory:2,large:1700000},{memory:4,large:3300000},{saveData:true},{style:'pip-mode'}]){
+        const s=await storedSession(options);s.api.guidance(a,b);
+        assert.equal(s.calls.created,0);
+    }
+    const s=await storedSession({memory:4});
+    s.api.guidance(a,b);
+    const flight=s.api.devicePlan(a,b);
+    s.api.guidance(null,null);
+    assert.equal(s.calls.terminated,0);
+    s.release();
+    assert.equal((await flight).source,'device');
+    assert.equal(s.calls.terminated,1);
+});
 
 test('small verified pack warms once, immediate request joins the pending build and idle worker retires',async()=>{
     const {api,calls,timers,release}=await storedSession({memory:2,large:1200000,early:true});

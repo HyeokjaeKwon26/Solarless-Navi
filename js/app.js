@@ -2722,6 +2722,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.FieldJournal?.power?.(runtimeHealth,powerState,source,manualBatterySaver,automaticBatterySaverSuppressed);
         document.body.classList.toggle('thermal-reduced',powerState.mode==='reduced');
         document.body.classList.toggle('battery-saver-active', isBatterySaverActive);
+        if(before?.mode!==powerState.mode)window.RoadPack?.refreshGuidance?.();
         const button = document.getElementById('btn-toggle-battery-saver');
         if (button) {
             button.classList.toggle('active', isBatterySaverActive);
@@ -3637,6 +3638,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('solarless:pipmode', event => {
             isPipMode = !!(event && event.detail && event.detail.inPip);
             document.body.classList.toggle('pip-mode',isPipMode);
+            window.RoadPack?.refreshGuidance?.();
             if(!isPipMode)PipRoute.render(null);
             else drawMiniRoute();
             syncDrivingView();
@@ -4456,6 +4458,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const enabled = !!active;
         const isKo = I18n.getLanguage().startsWith('ko');
         document.body.classList.toggle('free-drive-active', enabled);
+        window.RoadPack?.guidance?.(isLiveNavActive&&!enabled?currentStart:null,currentEnd);
         if (!enabled) {
             completedStop = null;
             document.getElementById('arrival-modal').classList.add('hidden');
