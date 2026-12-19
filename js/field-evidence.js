@@ -136,6 +136,8 @@
         const night=r=>Number.isFinite(r?.live?.sunAltitude)&&r.live.sunAltitude<=0;
         if(night(row))return imageFresh&&image.centerBright>=.08&&image.brightFraction<.92
             ?'night-bright-center':lightFresh||imageFresh?'night-observed':'unknown';
+        const camera=rearSignal(row);
+        if(camera)return 'rear-'+camera;
         if(lightFresh && earlier?.lightFresh && previous.valid && !night(previous) && !row.resumed && row.route===previous.route && row.at-previous.at<=4000 &&
            row.at>previous.at && light.at>earlier.light.at && light.at-earlier.light.at<=4000 && Number.isFinite(light.lux) && light.lux>=0 &&
            Number.isFinite(earlier.light.lux) && earlier.light.lux>=0 && Math.max(light.lux,earlier.light.lux)>=200){
@@ -156,7 +158,7 @@
     }
     // A bright patch can be glare, reflection or a cloud. It is never a driver label.
     function frame(image,row,previous){
-        if(!row?.valid||!(row.live?.sunAltitude>0)||image.target!=='projected'||
+        if(!row?.valid||!(row.live?.sunAltitude>0)||image?.target!=='projected'||
             ![image.aimAt,image.at,image.sunContrast,image.sunClip,image.ringClip].every(Number.isFinite)||
             Math.abs(image.aimAt-image.at)>1200||Math.abs(row.at-image.at)>1500)return;
         const aimed=previous?.at===image.aimAt&&!row.resumed&&previous.route===row.route?previous:row;
@@ -165,6 +167,52 @@
         return {offsetMs:image.at-row.at,clock:image.clock,exposureMatched:Number.isFinite(image.relativeY),
             signal:image.ringClip>.3?'diffuse':image.sunClip>.03&&image.sunContrast>=20?'localized':
                 image.sunClip>.03?'ambiguous':'no-peak'};
+    }
+    // Only driver judgements can score a prediction. A projected camera patch
+    // can corroborate forward brightness, never decide glare or shade at the seat.
+    function rearSignal(row){
+        const f=row?.sensor?.image;
+        if(!row?.valid||!row.sensor?.imageFresh||!(row.live?.sunAltitude>0)||!row.solarFrame||
+            f?.target!=='projected'||!Number.isFinite(f.at)||!Number.isFinite(row.at)||
+            Math.abs(f.at-row.at)>1500||!Number.isFinite(f.aimAt)||Math.abs(f.aimAt-f.at)>1200||
+            !Number.isFinite(f.sunContrast)||![f.sunClip,f.ringClip].every(v=>Number.isFinite(v)&&v>=0&&v<=1))return null;
+        return ['localized','no-peak','diffuse','ambiguous'].includes(row.solarFrame.signal)?row.solarFrame.signal:null;
+    }
+    function validation(rows){
+        const rear={localized:0,'no-peak':0,diffuse:0,ambiguous:0,unique:0,usable:0,
+            outside:0,unaligned:0,stale:0,other:0};
+        const driver={glare:0,noGlare:0,unsure:0,unrated:0,paired:0,withPeak:0,withoutPeak:0,
+            seatRatings:0,reviewed:0,liveMarks:0};
+        const frames=new Set();
+        for(const r of rows){
+            if(!r.valid)continue;
+            const rated=typeof r.glare==='boolean';
+            if(rated){
+                driver[r.glare?'glare':'noGlare']++;
+                driver[r.reviewMethod==='live'?'liveMarks':'reviewed']++;
+            }else driver[r.glare===null?'unsure':'unrated']++;
+            if(['sun','partial','shadow'].includes(r.sunLabel))driver.seatRatings++;
+            const f=r.sensor?.image;
+            if(!Number.isFinite(f?.at)||frames.has(f.at)||!(r.live?.sunAltitude>0))continue;
+            frames.add(f.at);rear.unique++;
+            const result=rearSignal(r);
+            if(!result){
+                if(!r.sensor.imageFresh||f.target==='stale'||Math.abs(f.at-r.at)>1500||Math.abs(f.at-f.aimAt)>1200)rear.stale++;
+                else if(f.target==='outside-or-unknown')rear.outside++;
+                else if(f.target==='unaligned')rear.unaligned++;
+                else rear.other++;
+                continue;
+            }
+            rear[result]++;
+            if(result==='diffuse'||result==='ambiguous')continue;
+            rear.usable++;
+            if(rated){
+                driver.paired++;
+                if(r.glare)driver[result==='localized'?'withPeak':'withoutPeak']++;
+            }
+        }
+        return {reference:'driver',support:'rear-sun-window',ambient:'context-only',
+            driver,rear,passage:metrics(rows,'live')};
     }
     function metrics(rows,kind){
         const m={hit:0,miss:0,falseAlarm:0,correctNegative:0,excluded:0};
@@ -306,7 +354,8 @@
         const session={schema,type,version:trip.version,code:trip.code,started:trip.started,ended:trip.ended,
             reason:trip.reason,precise:!!precise,
             marks:(trip.marks||[]).map(({at,seq,ageMs,reason})=>({at,seq,ageMs,reason})),
-            requestedCamera:trip.camera,cameraYaw:trip.cameraYaw,vehicle:trip.vehicle,
+            requestedCamera:trip.camera,cameraYaw:trip.cameraYaw,alignment:trip.alignment,vehicle:trip.vehicle,
+            validation:validation(rows),
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
             summary:summary(rows),exposureReview:review(rows,trip.marks),channels:channels(rows)};
@@ -327,12 +376,14 @@
         });
         const json=value=>zip.strToU8(JSON.stringify(value));
         const csv=[['time_ms','route','segment','valid','speed_kmh','accuracy_m','planned_risk','pass_risk','shown_risk',
-            'planned_at','pass_occlusion','lux','center_bright','signal','driver_glare']];
+            'planned_at','pass_occlusion','lux','center_bright','signal','driver_glare','driver_seat','rear_sun','rear_time_ms']];
         for(const r of samples)csv.push([r.at,r.route,r.segment,r.valid,r.speed,r.accuracy,r.planned?.risk,r.live?.risk,r.screenRisk,
             r.planned?.passAt,r.live?.occlusion,r.sensor.lightFresh?r.sensor.light.lux:null,
-            r.sensor.imageFresh?r.sensor.image.centerBright:null,r.signal,r.glare]);
+            r.sensor.imageFresh?r.sensor.image.centerBright:null,r.signal,r.glare,
+            ['sun','shadow','partial','unknown'].includes(r.sunLabel)?r.sunLabel:null,rearSignal(r),
+            rearSignal(r)?r.sensor.image.at:null]);
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,ambient,frame,channels,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
+    return {type,schema,n,ambient,frame,channels,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
 });

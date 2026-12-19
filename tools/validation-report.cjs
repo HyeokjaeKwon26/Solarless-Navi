@@ -2,6 +2,7 @@
    Standalone offline report. Only relative times and whitelisted numeric data reach the HTML. */
 'use strict';
 const fs = require('node:fs');
+const E = require('../js/field-evidence');
 const {decode, analyze} = require('./analyze-validation.cjs');
 
 function series(trip) {
@@ -37,6 +38,9 @@ function series(trip) {
         live: r.valid ? number(r.live?.risk) : null,
         screen: r.valid ? number(r.screenRisk) : null,
         delta: r.valid && Number.isFinite(r.planned?.passAt) ? Math.round((r.at - r.planned.passAt)/1000) : null,
+        seat: ['sun','shadow','partial','unknown'].includes(r.sunLabel)?r.sunLabel:null,
+        rear: E.rearSignal(r),
+        clipped: E.rearSignal(r)?number(r.sensor.image.sunClip):null,
         lux: r.sensor.lightFresh ? number(r.sensor.light?.lux) : null,
         center: r.sensor.imageFresh ? number(r.sensor.image?.centerBright) : null,
         shade: r.valid ? number(r.live?.occlusion) : null,
@@ -44,7 +48,7 @@ function series(trip) {
         scored: r.valid && r.live?.evidence === true && Number.isFinite(r.live?.risk),
         edge: number(edges.get(r.seq))
     }));
-    return {points, liveCount:summary.liveMarkCount,
+    return {points,validation:summary.validation,liveCount:summary.liveMarkCount,
         unlinked:summary.liveMarks.filter(m=>m.seq==null).map(m=>m.elapsedMs),
         common:summary.comparison.pointVsPassage,
         paired: summary.paired, miss: summary.live.miss, falseAlarm: summary.live.falseAlarm,
@@ -150,7 +154,10 @@ function display(data) {
         $('shown').textContent = value(r.screen);
         $('offset').textContent = diff(r.delta,'초');
         $('lux').textContent = r.lux == null ? '—' : Math.round(r.lux).toLocaleString('ko-KR') + ' lx';
-        $('camera').textContent = pct(r.center);
+        const names={localized:'밝은 점',diffuse:'넓은 빛',ambiguous:'불확실','no-peak':'밝은 점 미검출'};
+        $('camera').textContent = r.rear?names[r.rear]+' · '+pct(r.clipped):'비교 자료 없음';
+        $('seat').textContent = ({sun:'직사광',partial:'부분 그늘',shadow:'그늘',unknown:'모름'})[r.seat]||'미평가';
+        $('camera-summary').textContent = data.validation.driver.paired+' / '+data.validation.rear.usable;
         $('shade').textContent = pct(r.shade);
         $('label').textContent = !r.valid ? '위치 불확실' : r.label == null ? '평가 없음' :
             (r.label ? '눈부셨음' : '없었음') + (r.scored ? '' : ' · 제외');
@@ -173,8 +180,8 @@ function display(data) {
         g.setLineDash([3,4]);line(0,115-.45*104,width,115-.45*104,'#93a6b4');g.setLineDash([]);
         g.font='12px system-ui';
         g.fillStyle='#506175';
-        g.fillText('주변 조도 · 로그 눈금',0,139);
-        g.fillText('카메라 중앙의 밝은 면적',0,213);
+        g.fillText('후면 카메라 · 태양 방향 포화 면적',0,139);
+        g.fillText('실내 조도 · 참고용 로그 눈금',0,213);
         function curve(field,y,h,color,transform=v=>v) {
             g.strokeStyle=color;g.fillStyle=color;g.lineWidth=2;
             let prev=null;
@@ -196,8 +203,8 @@ function display(data) {
             g.fillStyle='#ffc34d';g.strokeStyle='#8d4d00';g.lineWidth=1.5;
             g.beginPath();g.arc(x(p),23,6,0,Math.PI*2);g.fill();g.stroke();
         }
-        curve('lux',200,54,'#b66700',v=>Math.log10(1+Math.max(0,v))/luxScale);
-        curve('center',248,32,'#2b69a6');
+        curve('clipped',200,54,'#2b69a6');
+        curve('lux',248,32,'#788591',v=>Math.log10(1+Math.max(0,v))/luxScale);
         for (const p of subset) if(p.label != null) {
             g.fillStyle=p.label?'#bb3920':'#425063';
             g.beginPath();g.arc(x(p),p.label?10:113,4,0,Math.PI*2);g.fill();
@@ -253,11 +260,12 @@ small,p{display:block;color:#496073;font-size:13px;margin:12px 0 0}span{font-wei
 <div class="bar"><strong id="elapsed"></strong><select id="events" aria-label="검토 구간"></select><label><input id="zoom" type="checkbox"> 2분 확대</label></div>
 <p><span style="color:#5954bd">┄ 경로 선택 시 예측</span>　<span id="lineLabel" style="color:#874400">┈ 같은 지점의 예정 시각</span>　<span style="color:#00796a">━ 통과 시각 재계산</span>　<span style="color:#ad3b24">● 눈부셨음</span>　● 없었음</p>
 <p id="tap" hidden></p>
-<canvas id="plot" aria-label="눈부심 지수와 조도, 카메라 밝기 추이"></canvas>
+<p>눈부심은 운전자 평가로 채점합니다. 태양 방향의 밝은 점은 전방 빛의 단서이며, 미검출만으로 그늘을 확정하지 않습니다.</p>\n<canvas id="plot" aria-label="눈부심 지수와 후면 카메라, 실내 조도 추이"></canvas>
 <input type="range" min="0" id="position" aria-label="표본 선택">
 <div class="grid"><div>경로 선택 시 지수<b id="plan"></b></div><div>통과 시각 지수<b id="live"></b></div>
 <div>화면용 지수<b id="shown"></b></div><div>구간 중간점 대비 시차<b id="offset"></b></div>
-<div>주변 조도<b id="lux"></b></div><div>카메라 중앙 밝은 면적<b id="camera"></b></div>
+<div>운전석 햇빛 평가<b id="seat"></b></div><div>후면 카메라 · 태양 방향<b id="camera"></b></div>
+<div>평가와 같은 시점 / 비교 가능한 카메라 표본<b id="camera-summary"></b></div><div>실내 조도 · 참고용<b id="lux"></b></div>
 <div>차광 추정 비율<b id="shade"></b></div><div>내 평가<b id="label"></b></div></div>
 <div id="details"><div class="grid"><div>같은 지점 예정 지수<b id="aligned"></b></div><div>통과 시각만 적용<b id="only-time"></b></div>
 <div>평지로 가정<b id="no-pitch"></b></div><div>차광이 없다고 가정<b id="no-shade"></b></div></div>

@@ -87,12 +87,24 @@
         set('enable',enabled?'검증 끄기':'동의하고 검증 켜기',enabled?'Turn off validation':'Agree and enable');
         field('enable').setAttribute('aria-pressed',String(enabled));
         field('camera').checked=camera;
-        field('camera').disabled=!enabled||running;
+        const mount=J.status();
+        field('camera').disabled=!enabled||running||mount.preview;
         field('aim').hidden=!camera;
-        field('yaw').disabled=running;
-        field('yaw').value=String(J.status().yaw||0);
+        field('yaw').disabled=running||mount.preview;
+        field('preview').disabled=running||mount.preview;
+        set('preview',running?'기록 종료 후 미리보기':'카메라 미리보기 · 각도 맞추기',
+            running?'Preview after recording':'Preview camera & align');
+        const select=field('yaw');
+        if(![...select.options].some(o=>Number(o.value)===mount.yaw)){
+            select.querySelector('[data-custom]')?.remove();
+            const option=new Option((mount.yaw>0?'+':'')+mount.yaw+'°',mount.yaw);
+            option.dataset.custom='1';select.add(option);
+        }
+        select.value=String(mount.yaw);
+        set('detail-title','기록 상세 · 조도는 참고용','Recording details · ambient light is context only');
         set('mount','후면 렌즈 방향','Rear camera angle');
-        set('alignment','렌즈가 도로 정면을 향하면 0°입니다. 왼쪽은 −, 오른쪽은 +로 맞추세요.','Use 0° for straight ahead, − for left or + for right. Adjust while parked.');
+        set('alignment','주차 후 앞유리 너머 도로가 보이는지 확인하세요. 렌즈가 정면이면 0°, 왼쪽이면 −, 오른쪽이면 +입니다.',
+            'While parked, check that you can see the road through the windshield. Set 0° for straight ahead, − for left or + for right.');
         field('camera').nextElementSibling.textContent=t('후면 카메라 밝기 측정','Measure rear camera brightness');
         set('camera-info','선택 사항입니다. 영상은 저장하지 않습니다. 앱을 다시 실행하면 카메라는 꺼집니다. 발열·절전 시 측정이 제한됩니다.',
             'Optional. No images saved. Camera permission is requested separately. Resets at app restart. Heat or low power can pause capture.');
@@ -114,7 +126,7 @@
         set('export','다른 이름으로 저장…','Save as…');
         set('delete','이 기록 삭제','Delete this trip');
         set('hide','검증 끄고 메뉴 숨기기','Disable and hide validation');
-        if(loaded)point();
+        if(loaded){eventList();stats();}
     }
     function message(a,b){set('message',a,b);}
     const failure=()=>message('처리하지 못했습니다. 저장 공간을 확인해 주세요.','Operation failed. Check device storage.');
@@ -171,6 +183,12 @@
                 if(r.matched)note.textContent+='\n'+t('같은 지점의 예정 시각 · ','Planned at point · ')+estimate(r.matched);
                 note.textContent+='\n'+t('실제 통과 시각 · ','At passage · ')+estimate(r.live);
             }
+            if(r.sunLabel&&loaded.trip.camera){
+                const signal=root.FieldEvidence.rearSignal(r);
+                const names={localized:t('국소 밝은 빛','Local bright spot'),'no-peak':t('밝은 점 미검출','No peak detected'),
+                    diffuse:t('넓게 밝음','Broad light'),ambiguous:t('판단 보류','Uncertain')};
+                note.textContent+='\n'+t('후면 카메라 · ','Rear camera · ')+(names[signal]||t('비교할 표본 없음','No matched sample'));
+            }
         }else note.textContent='';
         if(!loaded.raf)loaded.raf=requestAnimationFrame(()=>{if(loaded){loaded.raf=null;draw();}});
     }
@@ -215,7 +233,25 @@
     }
     function stats(){
         const s=root.FieldEvidence.summary(loaded.rows);
+        const {driver:d,rear:a}=root.FieldEvidence.validation(loaded.rows);
+        const block=(title,detail)=>{
+            const card=document.createElement('div'),name=document.createElement('b'),info=document.createElement('span');
+            name.textContent=title;info.textContent=detail;card.append(name,info);return card;
+        };
+        field('summary').replaceChildren(
+            block(t('내 평가 '+(d.glare+d.noGlare)+'건','Driver ratings · '+(d.glare+d.noGlare)),
+                t('눈부심 '+d.glare+' · 없음 '+d.noGlare+' · 운전석 햇빛 '+d.seatRatings,
+                    'Glare '+d.glare+' · No glare '+d.noGlare+' · Seat ratings '+d.seatRatings)),
+            block(t('후면 카메라','Rear camera'),a.unique?
+                t('태양 방향 비교 '+a.usable+'/'+a.unique+' · 평가와 일치 시각 '+d.paired,
+                    'Usable sun samples '+a.usable+'/'+a.unique+' · With a rating '+d.paired):
+                loaded.trip.camera?t('비교할 주간 표본 없음','No daytime samples'):t('측정 꺼짐','Off')));
         field('stats').textContent=t(
+            '태양 방향 밝은 점 '+a.localized+' · 밝은 점 미검출 '+a['no-peak']+' · 불확실 '+(a.diffuse+a.ambiguous)+
+            '\n화각 밖 또는 위치 불명 '+a.outside+' · 방향 미확인 '+a.unaligned+' · 시각 오류 등 '+(a.stale+a.other)+'\n',
+            'Bright spot '+a.localized+' · No peak '+a['no-peak']+' · Uncertain '+(a.diffuse+a.ambiguous)+
+            '\nOutside or unknown '+a.outside+' · Not aimed '+a.unaligned+' · Stale or unmatched '+(a.stale+a.other)+'\n');
+        field('stats').textContent+=t(
             '위치 확인 '+s.valid+'/'+s.samples+' · 예측 비교 '+s.paired+'\n조도 '+s.luxReadings+' · 카메라 '+s.cameraFrames+' · 내 평가 '+s.labels,
             'Valid fixes '+s.valid+'/'+s.samples+' · Paired '+s.paired+'\nLux '+s.luxReadings+' · Camera '+s.cameraFrames+' · Labels '+s.labels);
         field('stats').textContent+=t('\n운전석 햇빛 평가 '+s.sunLabels+' · 태양 방향 측정 '+s.sunFrames,
@@ -336,6 +372,7 @@
         refresh().catch(failure);
     }
     function close(){
+        J.cancelPreview();field('preview-result').hidden=true;
         epoch++;loaded=null;
         field('panel').hidden=true;card.classList.remove('field-visible');
         field('trips').replaceChildren();field('mark-select').replaceChildren();
@@ -363,8 +400,32 @@
         if(on&&!confirm(t('주행 중 앱이 화면에 표시될 때 정밀 위치, 센서값과 노면 충격 후보, 경로 후보, 화면 및 음성 안내 문장과 재생 상태를 이 기기에 저장할까요? 지형 조회 시 GitHub, AWS 또는 일본 국토지리원에 주변 타일 번호를 보냅니다.','Save precise location, sensor readings and possible road impacts during foreground drives, plus routes, guidance text and voice playback status on this device? Terrain requests send area tile IDs to GitHub, AWS or Japan’s GSI.')))return;
         J.setEnabled(on);refresh().catch(failure);
     };
-    field('yaw').onchange=e=>J.setYaw(Number(e.target.value));
+    field('yaw').onchange=e=>{
+        field('preview-result').hidden=true;
+        J.setYaw(Number(e.target.value));
+    };
+    field('preview').onclick=async()=>{
+        if(!confirm(t('안전하게 주차한 상태인가요? 45초 동안만 후면 카메라를 표시합니다. 영상은 저장하지 않습니다.',
+            'Are you safely parked? The rear preview closes after 45 seconds. No images are saved.')))return;
+        const message=field('preview-result');
+        message.hidden=true;
+        const status=await J.align(!!ko());
+        if(field('panel').hidden||status==='cancel')return;
+        const text={
+            applied:t('✓ 적용했습니다. 거치대를 옮기면 다시 맞춰 주세요.','✓ Angle saved. Recheck if you move the mount.'),
+            temporary:t('이번 실행에만 적용했습니다.','Angle applied for this session only.'),
+            timeout:t('시간이 지나 미리보기를 닫았습니다.','Preview timed out.'),
+            paused:t('미리보기를 중단했습니다. 주차 중에 다시 열 수 있습니다.','Preview paused. Reopen it while parked.'),
+            blocked:t('안내와 절전 모드를 끄고 주차 후 다시 시도하세요.','End guidance, exit power saving and park before trying again.'),
+            power:t('발열 또는 절전으로 카메라를 중지했습니다.','Camera paused for heat or power saving.')
+        }[status];
+        message.textContent=text||t('카메라를 열지 못했습니다. 권한과 다른 앱의 사용 여부를 확인하세요.',
+            'Camera unavailable. Check permission or close other camera apps.');
+        message.hidden=false;
+        render();
+    };
     field('camera').onchange=async e=>{
+        field('preview-result').hidden=true;
         const wanted=e.target.checked;
         e.target.disabled=true;
         const ok=await J.setCamera(wanted);

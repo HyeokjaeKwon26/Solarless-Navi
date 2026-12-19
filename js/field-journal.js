@@ -9,8 +9,53 @@
     const pref='solarless_field_optin_v1';
     let enabled=false,camera=false,active=null,db,queue=Promise.resolve(),error='',pip=false;
     try{enabled=localStorage.getItem(pref)==='on';}catch{}
-    let yaw=0;
-    function status(){return {enabled,camera,yaw,error,running:!!active,count:active?.count||0,marks:active?.marks.length||0,
+    const mountKey='solarless_rear_mount_v1';
+    let yaw=0,alignment='default',previewGuard=()=>true,preview=null,cameraGeneration=0;
+    const validAngle=v=>Number.isInteger(v)&&Math.abs(v)<=45;
+    try{
+        const saved=JSON.parse(localStorage.getItem(mountKey));
+        if(validAngle(saved?.yaw)&&['preview','manual'].includes(saved.method)){
+            yaw=saved.yaw;alignment=saved.method;
+        }
+    }catch{}
+    function setYaw(v,method='manual'){
+        if(active||preview||!validAngle(v))return false;
+        yaw=v;alignment=method;
+        try{localStorage.setItem(mountKey,JSON.stringify({yaw,method}));}catch{return false;}
+        return true;
+    }
+    function previewBlocked(){
+        return !enabled||!camera||active||hidden()||previewGuard()||
+            document.body.classList.contains('battery-saver-active')||powerSnapshot?.mode==='reduced';
+    }
+    function cancelPreview(){
+        if(!preview)return;
+        const token=preview;preview=null;clearInterval(token.guard);
+        try{plugin()?.cancelPreview?.()?.catch(()=>{});}catch{}
+        notify();
+    }
+    async function align(ko){
+        if(preview||previewBlocked())return 'blocked';
+        const token=preview={};
+        token.guard=setInterval(()=>{if(preview===token&&previewBlocked())cancelPreview();},350);
+        notify();
+        let result;
+        try{
+            result=await plugin().previewRear({parked:true,ko,yaw});
+        }catch(e){result={reason:e.message==='POWER'?'power':'unavailable'};}
+        finally{clearInterval(token.guard);}
+        if(preview!==token)return 'cancel';
+        preview=null;
+        let reason=result?.reason||'unavailable';
+        if(previewBlocked())reason='blocked';
+        else if(reason==='applied'){
+            if(!validAngle(result.yaw))reason='unavailable';
+            else if(!setYaw(result.yaw,'preview'))reason='temporary';
+        }
+        notify();
+        return reason;
+    }
+    function status(){return {enabled,camera,yaw,alignment,preview:!!preview,error,running:!!active,count:active?.count||0,marks:active?.marks.length||0,
         sensor:active?.sensor,paused:hidden(),started:active?.id,keep,limit};}
     function notify(){root.dispatchEvent(new Event('field-status'));}
     function hidden(){return pip||document.hidden||document.body.classList.contains('pip-mode');}
@@ -115,7 +160,7 @@
         s.changed=false;
         const meta={started:s.id,ended:s.ended||null,reason:s.reason||'interrupted',code:root.BuildInfo.versionCode,
             version:root.BuildInfo.versionName,vehicle:s.vehicle,count:s.count,camera:s.requestedCamera,
-            cameraYaw:s.requestedCamera?yaw:undefined,marks:s.marks.slice()};
+            cameraYaw:s.requestedCamera?yaw:undefined,alignment:s.requestedCamera?alignment:undefined,marks:s.marks.slice()};
         const events=s.trace?.flush(),chunk=s.chunk++;
         if(s.trace)meta.guidance={...s.trace.stats(),errors:s.traceErrors||0};
         const routes=savePlans?s.plans.slice():null;
@@ -129,14 +174,20 @@
     function setEnabled(on){
         try{localStorage.setItem(pref,on?'on':'off');}catch{report();return;}
         enabled=on;
-        if(!on){camera=false;finish('disabled');}
+        if(!on){cameraGeneration++;camera=false;cancelPreview();finish('disabled');}
         else error='';
         notify();
     }
     async function setCamera(on){
+        const generation=++cameraGeneration;
+        cancelPreview();
         camera=false;
         if(on && enabled && !active){
-            try{camera=(await plugin().enableRear()).granted===true && enabled && !active;}catch{}
+            try{
+                const allowed=await plugin().enableRear();
+                if(generation!==cameraGeneration)return false;
+                camera=allowed.granted===true && enabled && !active;
+            }catch{}
         }
         notify();return camera;
     }
@@ -177,6 +228,7 @@
             camera:camera&&!document.body.classList.contains('battery-saver-active')&&powerSnapshot?.mode!=='reduced'});}catch{return null;}
     }
     function begin(route,mode){
+        cancelPreview();
         if(!enabled)return;
         try{
             if(active)finish('replaced');
@@ -439,6 +491,7 @@
         return {verified:true,bytes:copy.length};
     }
     function pause(){
+        if(hidden())cancelPreview();
         if(!active)return;
         trace('change','visibility',{hidden:hidden()});
         if(!hidden())active.refresh?.();
@@ -446,12 +499,12 @@
         notify();
     }
     document.addEventListener('visibilitychange',pause);
-    root.addEventListener('pagehide',()=>{if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
+    root.addEventListener('pagehide',()=>{cancelPreview();if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
     root.FieldJournal={trace,power,select(route,mode){try{setRoute(route,mode);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
-        displayed,spoken,setYaw(v){if(!active&&[-30,-15,0,15,30].includes(v))yaw=v;},
+        displayed,spoken,setYaw,align,cancelPreview,setPreviewGuard(check){previewGuard=check;},
         label:async(row,value,method,group)=>{
             const patch=typeof value==='string'?{sunLabel:value,sunSample:group}:
                 {glare:value,reviewMethod:method,glareSample:group};

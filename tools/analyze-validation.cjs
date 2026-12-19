@@ -101,7 +101,9 @@ function analyze(trip){
             changes.push({row:r,direction:b.occlusion?'darker':'brighter'});
         const night=Number.isFinite(b?.sunAltitude)&&b.sunAltitude<=0;
         if(!night&&['darker','brighter'].includes(r.signal))events.push(r);
-        if(!night&&r.signal==='bright-center'&&b?.occlusion===1)notes.push('bright-center-in-predicted-shade');
+        const rear=E.rearSignal(r);
+        if(rear==='localized'&&b?.occlusion===1)notes.push('rear-peak-in-predicted-shade');
+        if(!rear&&!night&&r.signal==='bright-center'&&b?.occlusion===1)notes.push('bright-center-in-predicted-shade');
         if(notes.length)candidates.push({seq:r.seq,at:r.at,route:r.route,segment:r.segment,notes,
             predicted:a?.risk,atPassage:b?.risk,observed:r.glare??null,
             timingSec:Number.isFinite(a?.passAt)?Math.round((r.at-a.passAt)/1000):null});
@@ -110,12 +112,12 @@ function analyze(trip){
     const boundaries=edges(rows,changes,events);
     const liveMarks=(session.marks||[]).map(m=>({elapsedMs:m.at-session.started,seq:m.seq,ageMs:m.ageMs,
         reason:m.reason,confirmed:m.seq==null?null:rows[m.seq].glare??null,prior3s:inspectMark(rows,m)}));
-    return {channels:E.channels(rows),exposureReview:E.review(rows,session.marks),guidanceLog:guidanceLog(session.guidance),version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
+    return {validation:E.validation(rows),channels:E.channels(rows),exposureReview:E.review(rows,session.marks),guidanceLog:guidanceLog(session.guidance),version:session.version,started:session.started,reason:session.reason,includesCoordinates:session.precise,
         liveMarkCount:liveMarks.length,timeOnlyCount:liveMarks.filter(m=>m.seq==null).length,liveMarks,
         motionWindows:require('./replay-glare-motion.cjs').windows(rows,session.marks||[]),
         geometryTruncated:routes.some(r=>r.truncated),...E.summary(rows),warningChanges,comparison:compareEvidence(rows),
         sensorStates:[...new Set(rows.map(r=>r.sensor.status))],gaps:gaps.slice(0,50),
-        boundaryCandidates:boundaries.slice(0,50),reviewCount:candidates.length,
+        boundarySource:'ambient-context-only',boundaryCandidates:boundaries.slice(0,50),reviewCount:candidates.length,
         review:candidates.sort((a,b)=>Number(b.observed!==null)-Number(a.observed!==null)).slice(0,60)};
 }
 function compare(trips){

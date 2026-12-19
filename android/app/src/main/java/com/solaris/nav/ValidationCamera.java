@@ -14,7 +14,7 @@ import android.util.Size;
 import com.getcapacitor.JSObject;
 import java.util.Collections;
 
-/** Selected rear camera only, with a single YUV output and no preview, codec, or file. */
+/** Selected rear camera only, with a single YUV output. The optional alignment view is process-local. */
 final class ValidationCamera {
     private final HandlerThread thread = new HandlerThread("ValidationPhotometry");
     private final Handler handler;
@@ -39,9 +39,15 @@ final class ValidationCamera {
     private Integer iso;
     private long measuredAt;
     private final int interval;
+    private final MountPreview preview;
 
     ValidationCamera(Context context, boolean charging) {
-        interval = charging ? 500 : 1000;
+        this(context,charging,null);
+    }
+
+    ValidationCamera(Context context, boolean charging, MountPreview preview) {
+        this.preview=preview;
+        interval = preview!=null ? 125 : charging ? 500 : 1000;
         thread.start();
         handler = new Handler(thread.getLooper());
         handler.post(() -> open(context));
@@ -132,6 +138,13 @@ final class ValidationCamera {
         try (Image image = source.acquireLatestImage()) {
             if (image == null) return;
             Image.Plane y = image.getPlanes()[0];
+            if(preview!=null){
+                final int w=image.getWidth(),h=image.getHeight();
+                double scale=sensorW>0&&sensorH>0 ? Math.max(w/sensorW,h/sensorH)*focal : 0;
+                preview.frame(y.getBuffer(),w,h,y.getRowStride(),y.getPixelStride(),rotation,scale);
+                status="active";
+                return;
+            }
             lastFrame = image.getTimestamp();
             measuredAt = System.currentTimeMillis() - (realtime ?
                 (SystemClock.elapsedRealtimeNanos()-lastFrame)/1000000L : 0);

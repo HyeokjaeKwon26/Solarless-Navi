@@ -123,6 +123,11 @@
             }
             if(chosen>=0){picks.push(chosen);tags.set(chosen,type);}
         }
+        // Ask about contrasting, time-aligned camera samples without revealing
+        // the signal. Leave interval controls untouched even when camera is off.
+        const rear=typeof module==='object'&&module.exports?require('./field-evidence.js'):globalThis.FieldEvidence;
+        draw('rear-peak',r=>rear?.rearSignal(r)==='localized');
+        draw('rear-quiet',r=>rear?.rearSignal(r)==='no-peak');
         for(let i=0;i<2;i++){
             draw('alert',r=>r.display?.kind==='warning');
             draw('quiet',r=>r.display?.kind==='none');

@@ -4877,6 +4877,52 @@ async function unlockValidation(page) {
     await page.locator('#field-enable').click();
     await expect(page.locator('#field-enable')).toHaveAttribute('aria-pressed','true');
 }
+test('field validation previews only with consent, stores an angle without restoring camera access and cancels on PiP',async({page},testInfo)=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    await page.goto('./');
+    await page.evaluate(()=>{
+        window.cameraTest={calls:[],cancel:0};
+        window.Capacitor={Plugins:{FieldValidation:{
+            enableRear:async()=>({granted:true}),
+            previewRear:async p=>{
+                cameraTest.calls.push(p);
+                if(cameraTest.calls.length===1)return {reason:'applied',yaw:-7};
+                if(cameraTest.calls.length===2)return {reason:'paused'};
+                return new Promise(resolve=>cameraTest.finish=resolve);
+            },
+            cancelPreview:async()=>{cameraTest.cancel++;cameraTest.finish({reason:'applied',yaw:12});}
+        }}};
+    });
+    await unlockValidation(page);
+    const button=page.locator('#field-preview');
+    await expect(button).toBeHidden();
+    await page.locator('#field-camera').check();
+    await expect(button).toBeVisible();
+    expect(await page.evaluate(()=>cameraTest.calls)).toEqual([]);
+    await button.click();
+    await expect(page.locator('#field-yaw')).toHaveValue('-7');
+    await expect(page.locator('#field-preview-result')).toContainText('Angle saved');
+    expect(await page.evaluate(()=>cameraTest.calls[0])).toMatchObject({parked:true,yaw:0,ko:false});
+    for(const [w,h] of [[320,684],[740,340]]){
+        await page.setViewportSize({width:w,height:h});
+        await button.scrollIntoViewIfNeeded();
+        expect(await page.locator('#field-panel').evaluate(p=>p.scrollWidth-p.clientWidth)).toBeLessThanOrEqual(1);
+        expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('#field-aim').screenshot({path:testInfo.outputPath('alignment.png')});
+    await button.click();
+    await expect(page.locator('#field-preview-result')).toContainText('Preview paused');
+    await expect(page.locator('#field-yaw')).toHaveValue('-7');
+    await button.click();
+    await expect(button).toBeDisabled();
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('solarless:pipmode',{detail:{inPip:true}})));
+    await expect.poll(()=>page.evaluate(()=>cameraTest.cancel)).toBe(1);
+    expect(await page.evaluate(()=>FieldJournal.status().yaw)).toBe(-7);
+    await page.reload();
+    expect(await page.evaluate(()=>FieldJournal.status())).toMatchObject({yaw:-7,camera:false,preview:false});
+    expect(state.errors).toEqual([]);
+});
 test('field validation records a real navigation session, labels and exports only opted-in GPS',async({page})=>{
     test.setTimeout(60000);
     const state=await fixtures(page,{brokenMap:true,initialSpeed:0});

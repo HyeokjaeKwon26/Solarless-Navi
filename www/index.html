@@ -246,14 +246,20 @@
                                     <option value="0" selected>0°</option>
                                     <option value="15">+15°</option><option value="30">+30°</option>
                                 </select>
+                                <button type="button" id="field-preview"></button>
                                 <p id="field-alignment"></p>
+                                <p id="field-preview-result" role="status" hidden></p>
                             </div>
                         </div>
                         <div class="field-box">
                             <h3 id="field-recent"></h3>
                             <select id="field-trips" aria-labelledby="field-recent"></select>
                             <div id="field-result" hidden>
-                                <div id="field-stats"></div>
+                                <div id="field-summary"></div>
+                                <details id="field-details">
+                                    <summary id="field-detail-title"></summary>
+                                    <div id="field-stats"></div>
+                                </details>
                                 <div id="field-marks" hidden>
                                     <label for="field-mark-select" id="field-mark-title"></label>
                                     <select id="field-mark-select"></select>

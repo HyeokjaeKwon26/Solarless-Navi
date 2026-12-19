@@ -42,6 +42,63 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
     private SensorManager sensors;
     private ValidationCamera camera;
     private boolean running, luxAvailable, charging;
+    private MountPreview preview;
+    private ValidationCamera previewCamera;
+    private long previewStart;
+    private final Runnable supervise=new Runnable(){
+        @Override public void run(){
+            if(preview==null)return;
+            long now=SystemClock.elapsedRealtime();
+            try{
+                if(!visible()||getPermissionState("rear")!=PermissionState.GRANTED)endPreview("paused");
+                else if(now-previewStart>=45000)endPreview("timeout");
+                else if(previewCamera==null||"unavailable".equals(previewCamera.status())||
+                        (preview.lastFrame==0?now-previewStart>8000:now-preview.lastFrame>2500))endPreview("unavailable");
+                else if(now-powerCheck>=3000&&!powerAllowsCamera())endPreview("power");
+                else main.postDelayed(this,500);
+            }catch(RuntimeException e){endPreview("unavailable");}
+        }
+    };
+    private void endPreview(String reason){
+        if(preview==null)return;
+        preview.result=null;preview.reason=reason;
+        releasePreview();
+        MountPreview old=preview;preview=null;
+        old.dismiss();
+    }
+    private void releasePreview(){
+        main.removeCallbacks(supervise);
+        if(previewCamera!=null)previewCamera.close();
+        previewCamera=null;
+    }
+    @PluginMethod public void cancelPreview(PluginCall call){
+        main.post(()->{endPreview("cancel");call.resolve();});
+    }
+    @PluginMethod public void previewRear(PluginCall call){
+        main.post(()->{
+            try{
+                if(!visible()||running||preview!=null||!Boolean.TRUE.equals(call.getBoolean("parked"))||
+                        getPermissionState("rear")!=PermissionState.GRANTED){call.reject("NOT_READY");return;}
+                if(!powerAllowsCamera()){call.reject("POWER");return;}
+                int current=call.getInt("yaw",0);
+                MountPreview panel=new MountPreview(getActivity(),Boolean.TRUE.equals(call.getBoolean("ko")),current);
+                panel.setOnDismissListener(dialog->{
+                    if(preview==panel){releasePreview();preview=null;}
+                    JSObject answer=new JSObject();
+                    answer.put("reason",panel.reason);
+                    if(panel.result!=null)answer.put("yaw",panel.result.intValue());
+                    call.resolve(answer);
+                });
+                panel.show();
+                preview=panel;previewStart=SystemClock.elapsedRealtime();
+                previewCamera=new ValidationCamera(getContext().getApplicationContext(),charging,panel);
+                main.postDelayed(supervise,500);
+            }catch(RuntimeException e){
+                if(preview!=null)endPreview("unavailable");
+                else call.reject("UNAVAILABLE");
+            }
+        });
+    }
     private String cameraStatus;
     private long powerCheck;
     private JSObject light, pose, pressure;
@@ -75,7 +132,7 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
     private boolean visible() {
         return MainActivity.foreground && (Build.VERSION.SDK_INT<24 || !getActivity().isInPictureInPictureMode());
     }
-    private void checkPower() {
+    private boolean powerAllowsCamera() {
         powerCheck=SystemClock.elapsedRealtime();
         Intent battery=getContext().registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         int percent=-1;
@@ -86,7 +143,10 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
         }
         PowerManager power=(PowerManager)getContext().getSystemService(Context.POWER_SERVICE);
         int thermal=Build.VERSION.SDK_INT>=29 ? power.getCurrentThermalStatus() : 0;
-        if (!LightMetrics.allowCamera(percent,charging,power.isPowerSaveMode(),thermal)) {
+        return LightMetrics.allowCamera(percent,charging,power.isPowerSaveMode(),thermal);
+    }
+    private void checkPower() {
+        if (!powerAllowsCamera()) {
             if(camera!=null)camera.close();
             camera=null;
             cameraStatus="power";
@@ -97,6 +157,7 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
     // Every read needs an active, visible navigation heartbeat from the WebView.
     @PluginMethod public void read(PluginCall call) {
         main.post(() -> {
+            endPreview("paused");
             JSObject result=new JSObject();
             if (!visible() || !Boolean.TRUE.equals(call.getBoolean("active"))) {
                 stopSensors(); result.put("paused",true); call.resolve(result); return;
@@ -185,6 +246,7 @@ public class FieldValidationPlugin extends Plugin implements SensorEventListener
         main.post(() -> {stopSensors();call.resolve();});
     }
     private void stopSensors() {
+        endPreview("paused");
         running=false;
         main.removeCallbacks(timeout);
         if(sensors!=null)sensors.unregisterListener(this);

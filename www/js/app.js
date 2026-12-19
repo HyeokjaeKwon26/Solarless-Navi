@@ -7815,6 +7815,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
     journeyControls.render();
+    FieldJournal.setPreviewGuard(()=>isLiveNavActive||updateMotionBlocked());
     const updateSession = () => isLiveNavActive ? (isFreeDriveMode ? 'free' : 'route') : null;
     const appUpdater = SolarlessUpdater.create({
         language: () => I18n.getLanguage(),
