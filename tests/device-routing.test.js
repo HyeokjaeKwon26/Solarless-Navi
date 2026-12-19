@@ -138,3 +138,97 @@ test('device planner caps time, retires on abort or supersession, reuses a graph
     assert.deepEqual(reasons,['no-coverage','turn-ambiguity','superseded','cancelled','time-limit']);
     assert.equal(downloads,1);
 });
+
+async function storedSession(options={}) {
+    const {createHash,webcrypto}=require('node:crypto');
+    const r=1500/111195, saved={...graph().pack,bounds:[-r,-r,r,r]};
+    if(options.large)saved.padding='x'.repeat(options.large);
+    if(options.dense)while(saved.elements.length<=18000)saved.elements.push({type:'note'});
+    if(options.expired)saved.savedAt-=8*86400000;
+    saved.sha256=createHash('sha256').update(JSON.stringify([saved.bounds,saved.elements])).digest('hex');
+    if(options.corrupt)saved.elements[0].lon=0.005;
+    const calls={opened:0,created:0,builds:0,reads:0,messages:[],terminated:0,deadlines:[],events:[]};
+    const timers=new Map(),listeners={};
+    function request(result){
+        const req={result};queueMicrotask(()=>req.onsuccess?.());return req;
+    }
+    let release;
+    function database(worker){
+        return {open:()=>request({session:worker?0:++calls.opened,close(){},transaction(){
+            const tx={objectStore:()=>({delete(){},clear(){},get:key=>{
+                if(key!=='local')return request(null);
+                if(!worker)return request(saved);
+                calls.reads++;
+                // Hold the worker's IndexedDB read until after the first route
+                // request to force a race with the foreground warm-up.
+                const req={result:saved};
+                release=()=>req.onsuccess();
+                return req;
+            }})};
+            queueMicrotask(()=>tx.oncomplete?.());
+            return tx;
+        }})};
+    }
+    class Worker {
+        constructor(){
+            calls.created++;
+            this.self={postMessage:data=>this.onmessage?.({data})};
+            vm.runInNewContext(readFileSync('js/road-network-worker.js','utf8'),{
+                self:this.self,importScripts(){},indexedDB:database(true),TextEncoder,crypto:webcrypto,
+                RoadGraph:{build(...args){calls.builds++;return G.build(...args);}},DeviceRouting:D
+            });
+        }
+        postMessage(data){calls.messages.push(data);calls.events.push(data.prime?'prime':'route');this.self.onmessage({data});}
+        terminate(){calls.terminated++;}
+    }
+    const doc={readyState:options.early?'loading':'interactive',visibilityState:options.hidden?'hidden':'visible',body:{classList:{contains:k=>options.style===k}},
+        addEventListener:(k,f)=>{listeners[k]=f;},getElementById:()=>null};
+    const window={document:doc,navigator:{deviceMemory:options.memory,connection:{saveData:options.saveData}},
+        localStorage:{getItem:()=>options.manual?'true':null}};
+    const context={window,document:doc,RoadGraph:G,Worker,indexedDB:database(false),crypto:webcrypto,TextEncoder,
+        OfflineCatalog:{build(){calls.events.push('catalog');return [];}},
+        setTimeout:(f,ms)=>{calls.deadlines.push(ms);timers.set(f,ms);return f;},clearTimeout:id=>timers.delete(id)};
+    if(options.early)Object.assign(window,{RoadGraph:G,PlaceLibrary:{},OfflineCatalog:context.OfflineCatalog});
+    vm.runInNewContext(readFileSync('js/road-pack.js','utf8'),context);
+    assert.equal(calls.opened,options.early?1:0);
+    const api=window.RoadPack;
+    await Promise.all([api.init(),api.init()]);await api.init();
+    assert.equal(calls.opened,1);
+    return {api,calls,timers,release:()=>release(),hide:()=>{doc.visibilityState='hidden';listeners.visibilitychange();}};
+}
+
+test('small verified pack warms once, immediate request joins the pending build and idle worker retires',async()=>{
+    const {api,calls,timers,release}=await storedSession({memory:2,large:1200000,early:true});
+    assert.deepEqual(calls.events,['prime','catalog']);
+    const a={lng:start[0],lat:0},b={lng:end[0],lat:end[1]};
+    const route=api.devicePlan(a,b,{timeoutMs:280});
+    assert.equal(calls.created,1);
+    assert.equal(calls.reads,1);
+    assert.ok(calls.messages[0].stored);
+    assert.equal(calls.messages[1].stored,undefined);
+    release();
+    assert.equal((await route).source,'device');
+    assert.equal((await api.devicePlan(a,b)).source,'device');
+    assert.equal(calls.builds,1);
+    assert.equal(calls.reads,1);
+    assert.deepEqual(calls.deadlines,[45000,280,45000,650,45000]);
+    assert.deepEqual([...timers.values()],[45000]);
+    [...timers.keys()][0]();
+    assert.equal(calls.terminated,1);
+});
+
+test('warm-up skips constrained launches, oversized and invalid packs; hide and delete cancel it',async()=>{
+    for(const options of [{hidden:true},{large:2*1048576},{expired:true},{corrupt:true},{memory:1},
+        {memory:2,large:1572864},{dense:true},{style:'thermal-reduced'},
+        {style:'battery-saver-active'},{manual:true},{saveData:true},{style:'pip-mode'}]){
+        const {calls}=await storedSession(options);
+        assert.equal(calls.created,0,JSON.stringify(options));
+    }
+    const first=await storedSession();
+    first.hide();
+    assert.equal(first.calls.terminated,1);
+    const second=await storedSession();
+    await second.api.clear();
+    assert.equal(second.calls.terminated,1);
+    assert.equal(second.api.pack,null);
+});

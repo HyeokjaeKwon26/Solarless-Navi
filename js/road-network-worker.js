@@ -1,5 +1,5 @@
 importScripts('road-network.js');
-let deviceGraph=null;
+let graphReady=null;
 
 // A saved pack may be 12 MB. Open it here, rather than serializing tens of
 // thousands of objects on the UI thread. Match the main thread's verified
@@ -25,16 +25,20 @@ async function readStored(key) {
 }
 
 self.onmessage = async event => {
-    const {id,pack,start,end,options,device,stored} = event.data;
+    const {id,pack,start,end,options,device,stored,prime} = event.data;
     try {
         if (!device) {
             self.postMessage({id,route:RoadGraph.build(pack).route(start,end,options)});
             return;
         }
-        if (!deviceGraph) {
+        // One worker owns one immutable road area. A route can arrive while
+        // the startup read is awaiting IndexedDB; both await the same build.
+        if (!graphReady) graphReady=(async()=>{
             importScripts('detour-policy.js','nrel-spa.js','solar-physics.js','sun-paths.js','device-routing.js');
-            deviceGraph=RoadGraph.build(stored?await readStored(stored):pack,Date.now(),{device:true});
-        }
+            return RoadGraph.build(stored?await readStored(stored):pack,Date.now(),{device:true});
+        })();
+        const deviceGraph=await graphReady;
+        if(prime)return;
         let reason;
         const plan=DeviceRouting.plan(deviceGraph,start,end,{...options,onDecision:r=>{reason=r;}});
         self.postMessage({id,plan,reason});
