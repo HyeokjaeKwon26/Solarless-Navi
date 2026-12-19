@@ -39,6 +39,8 @@ jobs:
         run: npm run test:drive-regression
       - name: Verify junction connectivity and detour budgets
         run: node tools/route-gate.cjs
+      - name: Verify device routes against directed segments and turn restrictions
+        run: node tools/device-route-gate.cjs
       - run: npm run check:mirrors
       - uses: actions/setup-java@v5
         with:

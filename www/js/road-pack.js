@@ -4,6 +4,7 @@
     const MAX_BYTES=12*1024*1024;
     const bytes=value=>new TextEncoder().encode(JSON.stringify(value));
     const verifiedSizes=new WeakMap();
+    const decodedSizes=new WeakMap();
     async function digest(value){
         const payload=[value.bounds,value.elements];
         if(value.boxes)payload.push(value.boxes);
@@ -25,7 +26,7 @@
         const r=indexedDB.open('solarless-road-pack',1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');db=await req(r);
         // Read one consistent snapshot, without an extra event loop round trip per key.
         const store=db.transaction('packs').objectStore('packs');
-        const [places,saved,trip]=await Promise.all(['places','local','journey'].map(key=>req(store.get(key))));
+        const [places,stored,trip]=await Promise.all(['places','local','journey'].map(key=>req(store.get(key))));
         if(places && window.PlaceLibrary) {
             try{
                 const length=bytes(places).length;
@@ -35,14 +36,17 @@
             }catch{}
         }
         try{if(trip&&bytes(trip).length<=1048576&&trip.sha256===await digest({bounds:[trip.destination,trip.at,trip.avoidTolls],elements:trip.raw}))journey=trip;}catch{journey=null;}
-        if(saved){
+        if(stored){
+            let saved=stored;
             try{
+                if(stored.codec)saved=await RoadGraph.decodePack(stored);
                 const size=bytes(saved).length;
                 if(size>MAX_BYTES||saved.sha256&&saved.sha256!==await digest(saved))throw Error('CORRUPT_PACK');
                 if(epoch!==windowEpoch||pack)return;
                 // Overlap worker startup with the main graph and place index.
                 // Neither the first route nor init() waits for this warm-up.
-                verifiedSizes.set(saved,size);
+                verifiedSizes.set(saved,stored.gzip?.byteLength||size);
+                decodedSizes.set(saved,size);
                 primePlanner(saved,size);
                 graph=RoadGraph.build(saved);catalog=OfflineCatalog.build(saved);pack=saved;
             }catch(e){
@@ -133,12 +137,16 @@
         if(corridor)next.boxes=corridor.boxes;
         const built=RoadGraph.build(next);
         const nextCatalog=OfflineCatalog.build(next);next.sha256=await digest(next);
-        if(placeBytes+bytes(next).length+(journey?bytes(journey).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
+        const raw=bytes(next);
+        if(placeBytes+raw.length+(journey?bytes(journey).length:0)>MAX_BYTES)throw Error('ROAD_PACK_TOO_LARGE');
+        const stored=RoadGraph.encodePack?await RoadGraph.encodePack(next,raw):next;
+        verifiedSizes.set(next,stored.gzip?.byteLength||raw.length);
+        decodedSizes.set(next,raw.length);
         if(token!==generation||!isCurrent()||root.StorageBudget?.protected())throw Error('DOWNLOAD_CANCELLED');
-        await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(next,'local');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
+        await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');tx.objectStore('packs').put(stored,'local');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
         if(token!==generation)throw Error('DOWNLOAD_CANCELLED');
         retirePlanner();
-        pack=next;graph=built;catalog=nextCatalog;show();return graph;
+        pack=next;graph=built;catalog=nextCatalog;show();warmForSearch();return graph;
     }
     async function clear(all=true){if(root.StorageBudget?.protected())return false;generation++;if(db)await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');const store=tx.objectStore('packs');if(all)store.clear();else{store.delete('local');store.delete('journey');}tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});if(all){placeBytes=0;root.PlaceLibrary?.attach(null);}pack=graph=null;catalog=[];if(layer){layer.remove();layer=null;}show();}
     function route(start,end,options={}){
@@ -215,11 +223,15 @@
         return windows.find(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000&&fits(g.pack))?.pack||null;
     }
     let planner=null,planId=0;
-    function primePlanner(area,size){
+    function warmForSearch(){
+        if(valid())primePlanner(pack,decodedSizes.get(pack)??Infinity,true);
+    }
+    function primePlanner(area,size,requested=false){
         const memory=root.navigator?.deviceMemory;
-        const maxBytes=memory===2?1572864:2*1048576;
+        const larger=requested&&memory>=4;
+        const maxBytes=memory===2?1572864:(larger?3:2)*1048576;
         if(planner||typeof Worker!=='function'||size>maxBytes||!Array.isArray(area.elements)||
-            area.elements.length>18000||!Number.isFinite(area.savedAt)||Date.now()<area.savedAt||
+            area.elements.length>(larger?30000:18000)||!Number.isFinite(area.savedAt)||Date.now()<area.savedAt||
             Date.now()-area.savedAt>7*86400000||!complete(area))return;
         const doc=root.document,nav=root.navigator,classes=doc?.body?.classList;
         if(doc?.visibilityState!=='visible'||doc.hidden||doc.pictureInPictureElement||
@@ -250,6 +262,7 @@
         const {signal,heading,tollFree,detour,maxExtraSec,weight,mode,dateMs}=options;
         const decision=reason=>{try{options.onDecision?.(reason);}catch{}};
         if(signal?.aborted||!canPlanDevice(start,end)){decision(signal?.aborted?'cancelled':'no-coverage');return null;}
+        if(options.observation&&planner?.finish){decision('busy');return null;}
         const area=eligibleArea(start,end),id=++planId;
         if(!area)return null;
         if(planner?.area!==area||planner?.finish)retirePlanner();
@@ -286,7 +299,8 @@
                 finish(result?.packSavedAt===area.savedAt&&result.routes?.length?result:null,event.data.reason);
             };
             const request={device:true,id,start:[start.lng,start.lat],end:[end.lng,end.lat],
-                options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs}};
+                options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs,
+                    solarDeadline:Date.now()+Math.max(0,limit-65)}};
             if(first){
                 if(area===pack)request.stored={savedAt:area.savedAt,sha256:area.sha256};
                 else request.pack=area;
@@ -298,12 +312,12 @@
     root.document?.addEventListener?.('visibilitychange',()=>{
         if(planner?.primed&&root.document.visibilityState!=='visible')retirePlanner('page-hidden');
     });
-    root.RoadPack={canPlanDevice,devicePlan,get glareGraphs(){
+    root.RoadPack={canPlanDevice,devicePlan,warmForSearch,get glareGraphs(){
         const now=Date.now();
         return [valid()?graph:null,...windows.filter(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)].filter(Boolean);
     },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false)journey=null;return result;},
         savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,{...options,graph:valid()?graph:null}),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
-        storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:placeBytes+(saved?bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(placeBytes?1:0)+(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
+        storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:placeBytes+(saved?saved.gzip?.byteLength||bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(placeBytes?1:0)+(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
     // Start the existing local read while the remaining scripts load. The app
     // awaits this same promise on DOMContentLoaded and handles storage errors.
     if(root.document?.readyState==='loading'&&root.OfflineCatalog&&root.RoadGraph&&root.PlaceLibrary&&

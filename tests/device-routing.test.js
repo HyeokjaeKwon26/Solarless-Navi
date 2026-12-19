@@ -200,6 +200,10 @@ test('device planner caps time, retires on abort or supersession, reuses a graph
     await r.corridor([0,0],true);
     assert.ok(r.canPlanDevice(a,b));assert.equal(r.canPlanDevice({...a,accuracy:45},b),false);
     const first=r.devicePlan(a,b,options);
+    let busy;
+    assert.equal(await r.devicePlan(a,b,{observation:true,onDecision:k=>{busy=k;}}),null);
+    assert.equal(busy,'busy');
+    assert.equal(workers[0].closed,undefined);
     workers[0].answer();assert.equal(await first,null);
     const second=r.devicePlan(a,b,options);
     assert.equal(workers.length,1);assert.ok(workers[0].sent[0].pack);assert.ok(!workers[0].sent[1].pack);
@@ -291,6 +295,12 @@ test('small verified pack warms once, immediate request joins the pending build 
 });
 
 test('warm-up skips constrained launches, oversized and invalid packs; hide and delete cancel it',async()=>{
+    const large=await storedSession({memory:4,large:2200000,dense:true});
+    assert.equal(large.calls.created,0);
+    large.api.warmForSearch();large.api.warmForSearch();
+    assert.equal(large.calls.created,1);
+    large.hide();
+    assert.equal(large.calls.terminated,1);
     for(const options of [{hidden:true},{large:2*1048576},{expired:true},{corrupt:true},{memory:1},
         {memory:2,large:1572864},{dense:true},{style:'thermal-reduced'},
         {style:'battery-saver-active'},{manual:true},{saveData:true},{style:'pip-mode'}]){

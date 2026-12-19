@@ -14,6 +14,7 @@ async function readStored(key) {
     try { value=await get(db.transaction('packs').objectStore('packs').get('local')); }
     finally { db.close(); }
     if (!value||value.savedAt!==key.savedAt||value.sha256!==key.sha256) throw Error('STALE_ROAD_PACK');
+    if(value.codec)value=await RoadGraph.decodePack(value);
     const payload=[value.bounds,value.elements];
     if (value.boxes) payload.push(value.boxes);
     const bytes=new TextEncoder().encode(JSON.stringify(payload));
@@ -38,7 +39,7 @@ self.onmessage = async event => {
             return RoadGraph.build(stored?await readStored(stored):pack,Date.now(),{device:true});
         })();
         const deviceGraph=await graphReady;
-        if(prime)return;
+        if(prime){DeviceRouting.prime?.(deviceGraph);return;}
         let reason;
         const plan=DeviceRouting.plan(deviceGraph,start,end,{...options,onDecision:r=>{reason=r;}});
         self.postMessage({id,plan,reason});

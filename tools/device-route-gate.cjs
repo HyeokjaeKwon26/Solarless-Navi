@@ -69,7 +69,7 @@ function verify(route,a,b){
     assert.equal(steps[0].maneuver.type,'depart');assert.equal(steps.at(-1).maneuver.type,'arrive');
     assert.deepEqual(steps.flatMap(s=>s.geometry.coordinates.slice(0,-1)),line);
     assert(Math.abs(steps.reduce((sum,s)=>sum+s.duration,0)-route.duration)<.001);
-    let distance=0,duration=0,last=null;
+    let distance=0,duration=0,last=null,approach=null;
     for(let i=1;i<line.length;i++){
         const p=line[i-1],q=line[i];
         const hits=(last?g.outgoing(last.to):g.nearby(a).map(h=>h.edge))
@@ -81,6 +81,13 @@ function verify(route,a,b){
         if(last){
             assert.equal(last.to,edge.from);assert.notEqual(last.from,edge.to);
             for(const rule of restrictions){
+                // Independently inspect the complete from -> via -> to
+                // movement, including any number of vertices on the median.
+                if(rule.kind==='no_u_turn'&&rule.via.length===1&&rule.via[0].type==='way'){
+                    if(approach===rule.from&&last.way===rule.via[0].ref&&last.way!==edge.way)
+                        assert.notEqual(edge.way,rule.to);
+                    continue;
+                }
                 if(rule.from!==last.way)continue;
                 if(rule.via[0].type==='way'){
                     assert(!rule.via.some(v=>v.ref===edge.way));
@@ -92,6 +99,7 @@ function verify(route,a,b){
             }
             transitions++;duration+=turn(last,edge);
         }
+        if(last&&last.way!==edge.way)approach=last.way;
         last=edge;
     }
     assert(Math.abs(duration-route.duration)<.01);

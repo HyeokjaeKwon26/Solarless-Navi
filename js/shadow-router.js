@@ -2126,6 +2126,31 @@ window.ShadowRouter = (function () {
             if (isTollFreeOnly) directUrl += `&exclude=toll`;
 
             const directStartedAt = Date.now();
+            // An explicit request for more alternatives already goes to OSRM.
+            // In validation mode sample the same OD locally, without issuing
+            // extra requests, delaying the preview or replacing its results.
+            let serverSample,localSample;
+            const compare=()=>{
+                if(!serverSample||!localSample||options.signal?.aborted)return;
+                audit.paired={...serverSample,...localSample};
+                window.FieldJournal?.trace?.('add','route-comparison',audit.paired);
+            };
+            if(options.deviceFirst===false&&!options.moving&&options.allowCorridor&&
+                window.FieldJournal?.status?.().enabled&&!constrained()&&
+                window.RoadPack?.canPlanDevice?.(start,end)&&!options.signal?.aborted){
+                let result='unavailable';
+                Promise.resolve().then(()=>window.RoadPack.devicePlan(start,end,{
+                    observation:true,mode:options.preferredRouteRole,heading:Number.isFinite(startHeading)?startHeading:undefined,
+                    tollFree:isTollFreeOnly,dateMs:+dateObj,detour:options.deviceDetour,maxExtraSec:options.maxExtraSeconds,
+                    weight:window.GlareContext?.weight,signal:options.signal,timeoutMs:650,onDecision:r=>{result=r;}
+                })).then(plan=>{
+                    const best=plan?.routes?.[0];
+                    localSample={result,deviceMs:Date.now()-directStartedAt,deviceCount:plan?.routes?.length||0,
+                        ...(best?{deviceMeters:Math.round(best.distance),deviceProfileSec:Math.round(best.duration),
+                            deviceSteps:best.legs[0].steps.length}:{})};
+                    compare();
+                }).catch(()=>{});
+            }
             if (window.DebugLogger) window.DebugLogger.log('osrm-direct-start', { tollFree: isTollFreeOnly });
             let directResponse;
             try {
@@ -2146,6 +2171,13 @@ window.ShadowRouter = (function () {
             }
             rawCandidates = directResponse && Array.isArray(directResponse.routes) ? directResponse.routes.slice() : [];
             audit.source=rawCandidates[0]?.offline?'offline':'osrm';
+            if(audit.source==='osrm'&&rawCandidates.length&&options.deviceFirst===false){
+                const first=rawCandidates[0];
+                serverSample={serverMs:Date.now()-directStartedAt,serverCount:rawCandidates.length,
+                    serverMeters:Math.round(first.distance),serverProfileSec:Math.round(first.duration),
+                    serverSteps:first.legs?.[0]?.steps?.length};
+                compare();
+            }
             audit.generated=rawCandidates.length;
             rawCandidates.forEach(route => assignRoadDestination(route, directResponse && directResponse.waypoints, end.source === 'user-pin'));
             if (window.DebugLogger && typeof window.DebugLogger.log === 'function') {

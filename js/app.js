@@ -6181,6 +6181,7 @@ document.addEventListener('DOMContentLoaded', () => {
         input.addEventListener('pointerdown', markRecentRouteEditing,{passive:true});
         input.addEventListener('focus',()=>{
             markRecentRouteEditing();
+            if(isDestination&&!isLiveNavActive)window.RoadPack?.warmForSearch?.();
             if (!input.value.trim()) paint('',local(''));
         });
         input.addEventListener('compositionstart',()=>{composing=true;cancel();});

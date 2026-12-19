@@ -37,6 +37,36 @@ test('device-first route survives reload and verified local planning never sends
     expect(state.routes).toHaveLength(1);expect(state.errors).toEqual([]);
 });
 
+test('requested alternatives compare profiles only during validation and never create an extra server request',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.goto('./');
+    const sample=await page.evaluate(async()=>{
+        let enabled=false,calls=0;
+        const events=[];
+        FieldJournal.status=()=>({enabled});
+        FieldJournal.trace=(op,name,data)=>{if(name==='route-comparison')events.push(data);};
+        RoadPack.canPlanDevice=()=>true;
+        RoadPack.devicePlan=async(a,b,opt)=>{
+            calls++;
+            if(!opt.observation)throw Error('Expected observation');
+            opt.onDecision('ready');
+            return {routes:[{duration:74,distance:421,legs:[{steps:[{},{}]}]}]};
+        };
+        const run=()=>ShadowRouter.fetchAndAnalyzeRoutes({lat:42.33,lng:-71.13},{lat:42.34,lng:-71.12},new Date(),false,
+            {deviceFirst:false,allowCorridor:true,viaRequestBudget:0,reuseOsrmCache:false,disableWeatherRefinement:true,disableLiveSceneFallback:true});
+        await run();
+        const before=calls;
+        enabled=true;
+        const result=await run();
+        return {before,calls,events,source:result.search.source};
+    });
+    expect(sample).toMatchObject({before:0,calls:1,source:'osrm'});
+    expect(sample.events).toHaveLength(1);
+    expect(sample.events[0]).toMatchObject({result:'ready',deviceMeters:421,deviceProfileSec:74});
+    expect(Object.values(sample.events[0]).every(x=>typeof x==='number'||x==='ready')).toBeTruthy();
+    expect(state.routes).toHaveLength(2);expect(state.errors).toEqual([]);
+});
+
 test('shared on-device choices leave one expandable ETA and a usable start on narrow phones',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});
     await captureJourneyControls(page);

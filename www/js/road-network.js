@@ -18,12 +18,56 @@
             if(e.type==='node'&&valid([e.lon,e.lat])){nodes.set(e.id,[e.lon,e.lat]);if(e.tags?.barrier&&!['no','entrance','cattle_grid','toll_booth'].includes(e.tags.barrier)||e.tags?.access&&e.tags.access!=='yes'||e.tags?.motorcar==='no'||e.tags?.motor_vehicle==='no')blocked.add(e.id);}
             if(e.type==='way')ways.push(e);
         }
-        const excludedWays=new Set(), barredEntries=new Set(), viaHandled=new Set();
+        const excludedWays=new Set(), barredEntries=new Set(), viaHandled=new Set(), unknownVia=new Map();
         const byWay=options.device?new Map(ways.map(w=>[w.id,w.nodes])):null;
+        const straightIn=new Map(),straightOut=new Map(),viaTurns=new Map();
         for(const e of pack.elements.filter(e=>e.type==='relation'&&String(e.tags?.type).startsWith('restriction'))){
+            const keys=Object.keys(e.tags).filter(k=>k==='restriction'||k.startsWith('restriction:'));
+            if(options.device&&e.tags.type==='restriction'&&keys.length&&
+                keys.every(k=>k==='restriction:hgv'||k==='restriction:hgv:conditional')){
+                viaHandled.add(e);
+                continue;
+            }
             const from=(e.members||[]).filter(m=>m.role==='from'&&m.type==='way'),to=(e.members||[]).filter(m=>m.role==='to'&&m.type==='way'),via=(e.members||[]).filter(m=>m.role==='via');
             let kind=e.tags['restriction:motorcar']||e.tags['restriction:motor_vehicle']||e.tags.restriction;
             let conditional=Object.keys(e.tags).some(k=>k.includes('conditional'));
+            // Some extracts have just the approach OR the exit of a side-turn
+            // ban. Treat a timed ban as permanent. Never infer a missing arm:
+            // require continuity in road name, class, level and bearing.
+            if(options.device&&from.length+to.length===1&&via.length<=1&&e.members.length===1+via.length){
+                const timed=!kind&&Object.keys(e.tags).filter(k=>k.includes('conditional')).length===1&&
+                    /^no_(left|right)_turn\s*@\s*\([^@()]+\)$/.test(e.tags['restriction:conditional']);
+                const way=(from[0]||to[0]).ref,ns=byWay.get(way),at=via[0]?.ref;
+                if((!conditional&&/^no_(left|right)_turn$/.test(kind)||timed)&&
+                    ns?.length>=2&&ns.every(n=>nodes.has(n))&&(!via.length||via[0].type==='node'&&ns.includes(at))){
+                    const table=from.length?straightOut:straightIn;
+                    if(!table.has(way))table.set(way,new Set());
+                    table.get(way).add(at??null);
+                    viaHandled.add(e);
+                    continue;
+                }
+            }
+            // A divided road may carry a no_u_turn relation without a via.
+            // Deny the destination carriageway for the rest of this journey,
+            // including movements across connectors of unknown length.
+            // A stale via node can be detached from both fully specified
+            // roads after a junction rebuild. Do not guess a replacement
+            // node. Forbid the pair globally, even through other roads.
+            const stale=options.device&&from.length===1&&to.length===1&&via.length===1&&via[0].type==='node'&&
+                e.members.length===3&&nodes.has(via[0].ref)&&/^no_(left_turn|right_turn|u_turn|straight_on)$/.test(kind)&&
+                [from[0],to[0]].every(m=>!byWay.get(m.ref)?.includes(via[0].ref));
+            if(options.device&&!conditional&&(kind==='no_u_turn'&&e.members.length===2||stale)&&
+                from.length===1&&to.length===1&&from[0].ref!==to[0].ref&&[from[0],to[0]].every(m=>{
+                    const ns=byWay.get(m.ref);
+                    return ns?.length>=2&&ns.every(n=>nodes.has(n));
+                })){
+                const a=from[0].ref,b=to[0].ref;
+                if(!unknownVia.has(a))unknownVia.set(a,new Set());
+                unknownVia.get(a).add(b);
+                barredEntries.add(a+'|'+b);
+                viaHandled.add(e);
+                continue;
+            }
             if(options.device&&from.length===1&&to.length===1&&via.length&&e.members.length===via.length+2){
                 // A single timed prohibition can be enforced at *all* times.
                 // Preserve access to each street without relying on a timezone,
@@ -39,6 +83,16 @@
                         return ns?.length>=2&&ns.every(n=>nodes.has(n))&&
                             (!i||ns.some(n=>byWay.get(chain[i-1]).includes(n)));
                     })){
+                    // A left turn across a median can share its first link
+                    // with a prohibited U-turn. Remember the approach for
+                    // the entire connector instead of deleting the left turn.
+                    if(via.length===1&&kind==='no_u_turn'&&via[0].ref!==incoming&&via[0].ref!==exit){
+                        const key=incoming+'|'+via[0].ref;
+                        if(!viaTurns.has(key))viaTurns.set(key,new Set());
+                        viaTurns.get(key).add(exit);
+                        viaHandled.add(e);
+                        continue;
+                    }
                     // Block entry into *any* via member from the restricted
                     // approach. This can reject a legitimate early exit but
                     // cannot complete the prohibited multi-edge movement.
@@ -105,7 +159,29 @@
             // Avoid implicit U-turns; a new route must find a forward connection.
             if(prev.from===next.to||options.device&&prev.to!==next.from)return false;
             if(barredEntries.size&&barredEntries.has(prev.way+'|'+next.way))return false;
+            if(straightIn.size||straightOut.size){
+                const inbound=straightIn.get(next.way),outbound=straightOut.get(prev.way);
+                if(inbound?.has(null)||inbound?.has(prev.to)||outbound?.has(null)||outbound?.has(prev.to)){
+                    if(!prev.name||prev.name!==next.name||prev.highway!==next.highway||
+                        prev.layer!==next.layer||Math.abs((prev.heading-next.heading+540)%360-180)>25)return false;
+                }
+            }
             return (rulesAt.get(prev.to+'|'+prev.way)||[]).every(r=>r.kind.startsWith('only_')?next.way===r.to:next.way!==r.to);
+        }
+        // No state is shared by separate searches. Pending exits expire only
+        // on leaving the via way. A missing-via ban lasts for the whole path.
+        function advance(state,prev,next){
+            if(prev&&prev.way===next.way)return state;
+            if(state?.pending?.has(next.way)||state?.banned?.has(next.way))return false;
+            let banned=state?.banned;
+            if(unknownVia.has(next.way)){
+                banned=new Set(banned);
+                for(const id of unknownVia.get(next.way))banned.add(id);
+            }
+            const pending=prev&&viaTurns.size?viaTurns.get(prev.way+'|'+next.way):null;
+            if(!banned&&!pending)return null;
+            if(banned===state?.banned&&!pending&&!state.pending)return state;
+            return {banned,pending,key:(banned?[...banned].sort().join(','):'')+'|'+(pending?[...pending].sort().join(','):'')};
         }
         function route(start,end,options={}){
             const inside=p=>!pack.bounds||p[1]>=pack.bounds[0]&&p[1]<=pack.bounds[2]&&p[0]>=pack.bounds[1]&&p[0]<=pack.bounds[3];
@@ -127,6 +203,14 @@
             if(!winner)throw Error('NO_CONNECTED_OFFLINE_ROUTE');
             const parts=[];for(let c=winner;c;c=c.previous)if(c.part.length>0.1)parts.push(c.part);parts.reverse();
             if(!parts.length)throw Error('OFFLINE_ROUTE_TOO_SHORT');
+            if(viaTurns.size||unknownVia.size){
+                let before=null,state=null;
+                for(const p of parts){
+                    state=advance(state,before,p);
+                    if(state===false)throw Error('NO_CONNECTED_OFFLINE_ROUTE');
+                    before=p;
+                }
+            }
             const coordinates=[parts[0].a,...parts.map(p=>p.b)],steps=[];let previous=null;
             for(const p of parts){const diff=previous?((p.heading-previous.heading+540)%360-180):0;
                 const turn=!previous||previous.way!==p.way||Math.abs(diff)>35;
@@ -152,7 +236,38 @@
             return [...found];
         }
         return {route,nearby,around,snap,conflictingRoad,permitted,outgoing:id=>adj.get(id)||[],edges,nodes,pack,
-            handlesVia:r=>viaHandled.has(r)};
+            handlesVia:r=>viaHandled.has(r),advance:unknownVia.size||viaTurns.size?advance:null};
     }
-    return {build,distance,bearing,projection,Heap};
+    // Enforce the original memory cap on decoded bytes, independent of gzip.
+    const maxBytes=12*1024*1024;
+    async function encodePack(pack,bytes){
+        if(!bytes||bytes.byteLength>maxBytes)throw Error('ROAD_PACK_TOO_LARGE');
+        if(bytes.byteLength<32768||typeof CompressionStream!=='function'||typeof DecompressionStream!=='function')return pack;
+        try{
+            const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+            const gzip=await new Response(stream).arrayBuffer();
+            if(gzip.byteLength+256<bytes.byteLength)
+                return {codec:'osm-gzip-1',gzip,size:bytes.byteLength,savedAt:pack.savedAt,sha256:pack.sha256};
+        }catch{} // Old WebViews can keep using the plain representation.
+        return pack;
+    }
+    async function decodePack(value){
+        if(!value?.codec)return value;
+        if(value.codec!=='osm-gzip-1'||!Number.isInteger(value.size)||value.size<=0||value.size>maxBytes||
+            !(value.gzip instanceof ArrayBuffer)||value.gzip.byteLength>maxBytes||!value.sha256)throw Error('CORRUPT_PACK');
+        const stream=new Blob([value.gzip]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const reader=stream.getReader(),data=new Uint8Array(value.size);
+        let pos=0;
+        for(;;){
+            const {done,value:chunk}=await reader.read();
+            if(done)break;
+            if(pos+chunk.length>data.length){await reader.cancel();throw Error('CORRUPT_PACK');}
+            data.set(chunk,pos);pos+=chunk.length;
+        }
+        if(pos!==data.length)throw Error('CORRUPT_PACK');
+        const result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
+        if(result.savedAt!==value.savedAt||result.sha256!==value.sha256||result.codec)throw Error('CORRUPT_PACK');
+        return result;
+    }
+    return {build,distance,bearing,projection,Heap,encodePack,decodePack};
 });

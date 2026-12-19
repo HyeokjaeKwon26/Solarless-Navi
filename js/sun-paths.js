@@ -8,8 +8,8 @@
     const inside=(p,b)=>!b||p[1]>=b[0]&&p[0]>=b[1]&&p[1]<=b[2]&&p[0]<=b[3];
     const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
     const bounds=v=>Math.min(1,Math.max(0,Number(v)||0));
-    const keys=['time','glare','direct','longest','difficulty','run'];
-    const covers=(a,b)=>keys.every(k=>a[k]<=b[k]+1e-6);
+    const keys=['time','glare','direct','longest','difficulty','run','sharedLight'];
+    const covers=(a,b)=>keys.every(k=>(a[k]??0)<=(b[k]??0)+1e-6);
     const dominates=(a,b)=>covers(a,b)&&!covers(b,a);
     // RoadGraph builds a fresh edge array for each pack. Cache only topology.
     // Travel times, pack bounds and toll policies are read again on every query.
@@ -28,7 +28,7 @@
     // Reverse travel-time bounds omit turn costs and restrictions. They can
     // eliminate unreachable cul-de-sacs, never authorize a maneuver.
     function lowerBounds(graph,ends,ok,limit){
-        if(!graph.edges?.length||graph.edges.length>16000)return null;
+        if(!graph.edges?.length||graph.edges.length>(graph.solarAllowed?20000:16000))return null;
         const incoming=incomingEdges(graph.edges),times=new Map(),heap=new Heap();
         function add(node,cost){
             if(!(cost<=limit)||cost>=(times.get(node)??Infinity))return;
@@ -42,7 +42,7 @@
         }
         return times;
     }
-    const strength=(l,mode,w)=>l.time+.8*l.difficulty+(mode==='shade'?l.direct*1.7+l.glare*.32+l.longest*.18:(l.glare*2+l.longest*.7)*w/75);
+    const strength=(l,mode,w)=>l.time+.8*l.difficulty+.4*l.sharedLight+(mode==='shade'?l.direct*1.7+l.glare*.32+l.longest*.18:(l.glare*2+l.longest*.7)*w/75);
     // A bucket is safe only if the caller quantizes its solar/forecast clock
     // the same way. Never share scores across queries, partial edges or lanes.
     function lighting(score,bucket,offset){
@@ -114,13 +114,18 @@
         let starts,ends;
         try{starts=graph.snap(start,heading,tollFree);ends=graph.snap(end,undefined,tollFree);}catch{return [];}
         const finish=new Map(ends.map(p=>[p.edge.id,p.t])),deck=new Heap(),labels=new Map(),results=[];
-        const ok=e=>!e.service&&!(tollFree&&e.toll)&&inside(e.a,graph.pack.bounds)&&inside(e.b,graph.pack.bounds);
+        const ok=e=>(graph.solarAllowed?graph.solarAllowed(e):!e.service)&&!(tollFree&&e.toll)&&inside(e.a,graph.pack.bounds)&&inside(e.b,graph.pack.bounds);
         const reverse=lowerBounds(graph,ends,ok,maxSeconds);
+        // Only re-order exploration of optional alternatives. The exact
+        // time bound above and the certified fastest route are unchanged.
+        const focus=opt.focus||1;
         const weight=Number.isFinite(opt.weight)?Math.min(100,Math.max(0,opt.weight)):75;
         const order=(a,b)=>strength(a,mode,weight)-strength(b,mode,weight);
         const lightAt=lighting(score,opt.scoreBucketSec,opt.offsetSec||0);
         function visit(prev,e,a,b,goal){
             if(!ok(e)||b<a)return;
+            const restriction=graph.advance?.(prev?.restriction,prev?.edge,e);
+            if(restriction===false)return;
             const angle=prev?Math.abs((e.heading-prev.edge.heading+540)%360-180):0;
             const turn=angle>40,travel=(b-a)*e.seconds,elapsed=prev?.time||0;
             const time=elapsed+travel+(turn?3:0);
@@ -128,11 +133,18 @@
             if(remaining===undefined||time>maxSeconds||reverse&&time+remaining>maxSeconds+1e-6)return;
             const light=lightAt(e,a,b,elapsed,travel);
             const risk=bounds(light.glare),run=risk>.45?(prev?.run||0)+travel:0;
-            const l={prev,edge:e,a,b,time,run,longest:Math.max(prev?.longest||0,run),
+            // Keep a candidate that leaves the exposed part of the fastest
+            // route. Never bill diversification as travel time or shade.
+            const sharedLight=(prev?.sharedLight||0)+(opt.baseline?.has(e.id)?
+                travel*(mode==='shade'?bounds(light.direct):risk*weight/75):0);
+            const l={prev,edge:e,a,b,time,run,restriction,longest:Math.max(prev?.longest||0,run),
+                sharedLight,
                 strong:(prev?.strong||0)+(risk>.45?travel:0),
                 glare:(prev?.glare||0)+risk*travel,direct:(prev?.direct||0)+bounds(light.direct)*travel,
                 difficulty:(prev?.difficulty||0)+(turn?3:0)+(e.constrained?travel*.25:0)};
-            const bucket=goal?results:labels.get(e.id)||[];
+            const key=restriction?e.id+'|'+restriction.key:e.id;
+            l.key=key;
+            const bucket=goal?results:labels.get(key)||[];
             if(recovering){
                 if(bucket.length&&bucket[0].time<=time)return;
                 bucket.length=0;
@@ -152,8 +164,8 @@
                 bucket.splice(drop,1);
             }
             if(goal||!bucket.includes(l))return;
-            labels.set(e.id,bucket);
-            l.cost=(recovering?time:strength(l,mode,weight))+remaining;
+            labels.set(key,bucket);
+            l.cost=recovering?time+remaining:strength(l,mode,weight)+focus*remaining;
             deck.push(l);
         }
         function step(prev,e,t){
@@ -167,6 +179,7 @@
         // approach fails. Never add a loop to a viable route to buy shade.
         let junctionReturn=false;
         for(let n=0;n<3500;n++){
+            if((n&63)===0&&Date.now()>=opt.solarDeadline)break;
             if(!deck.items.length||n===2000&&!results.length&&junctionReturn&&!recovering){
                 if(results.length||!junctionReturn||recovering)break;
                 // Restart with time-only edge dominance. This also permits
@@ -177,7 +190,7 @@
                 if(!deck.items.length)break;
             }
             const p=deck.pop();
-            if(!labels.get(p.edge.id)?.includes(p))continue;
+            if(!labels.get(p.key)?.includes(p))continue;
             if(recovering&&results.length&&reverse&&p.cost>=results[0].time)break;
             for(const e of graph.outgoing(p.edge.to)){
                 if(!graph.permitted(p.edge,e))continue;
@@ -190,7 +203,7 @@
             }
         }
         const selected=recovering?results.sort((a,b)=>a.time-b.time).slice(0,1):results.sort(order);
-        promote(selected,lightAt,mode,weight,opt);
+        if(!(Date.now()>=opt.solarDeadline))promote(selected,lightAt,mode,weight,opt);
         return selected.map(label=>{
             const points=[],edgeIds=opt.includeEdgeIds?[]:null;
             for(let it=label;it;it=it.prev){
