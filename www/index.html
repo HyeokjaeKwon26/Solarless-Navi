@@ -748,6 +748,9 @@
                             </section>
                             <section class="settings-section" aria-labelledby="offline-section-title">
                                 <h4 id="offline-section-title">오프라인 도로</h4>
+                                <label class="arrival-check"><input type="checkbox" id="auto-route-roads" checked aria-describedby="auto-road-help"><span id="auto-road-label">경로 주변 도로 자동 저장</span></label>
+                                <small id="auto-road-help">경로 주변 구역을 Overpass에 요청합니다. 24시간에 최대 16MB · 7일 보관</small>
+                                <small id="auto-road-status" role="status"></small>
                                 <label for="offline-area-size" id="offline-area-label">저장 영역</label>
                                 <select id="offline-area-size"><option value="3">3 × 3 km</option><option value="6">6 × 6 km</option></select>
                                 <label class="arrival-check"><input type="checkbox" id="offline-simpler"><span id="offline-simpler-label">오프라인에서 단순한 경로 선호</span></label>
@@ -1106,6 +1109,7 @@
     <script src="js/journey-preparation.js"></script>
     <script src="js/parking-memory.js"></script>
     <script src="js/journey-continuity-ui.js"></script>
+    <script src="js/auto-roads.js"></script>
     <script src="js/road-pack.js"></script>
     <script src="js/recovery-preference.js"></script>
     <script src="js/native-navigation.js"></script>

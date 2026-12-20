@@ -1,7 +1,7 @@
-SolarLess Navi 1.3.110
+SolarLess Navi 1.3.111
 
-- 경로를 벗어나면 회전 제한과 우회 설정을 지키면서 다른 연결로를 한 번 더 찾습니다.
-- 출발지와 큰 굽이 주변의 도로를 더 저장합니다. 새 범위를 쓰려면 경로 선택 후 ‘이 경로 주변 도로 저장’을 다시 눌러 주세요. 기존 저장본도 계속 사용할 수 있습니다.
-- 신호가 이어지는 혼잡 구간의 예상시간을 조정합니다. 이미 반영한 대기시간을 중복해서 더하지 않고, 차가 잘 흐르면 추가 시간을 줄입니다.
+경로를 검색하면 선택된 경로 주변의 도로가 자동으로 저장됩니다. 이탈 후 새 경로가 정해지거나 목적지가 바뀌면 저장 범위에서 빠진 구역을 받습니다. 직접 저장한 지역은 유지됩니다.
 
-Save the route corridor again to cover more connecting streets. Recovery can try a second verified path within your detour setting. Departure estimates account for queues at successive traffic lights and scale back as traffic clears.
+자동 저장은 기본으로 켜집니다. 공개 도로 서버에 경로 주변의 대략적인 구역이 전달됩니다. 설정에서 끄면 자동 저장분만 삭제됩니다. 절전·발열 보호 중에는 쉬고, 서버 연결이 안 되면 기존 자료를 유지합니다.
+
+The app prepares nearby roads after a route search and requests missing areas when the route changes. Automatic saving sends approximate route areas to public OpenStreetMap data servers. Turn it off in Settings to remove only automatic downloads.

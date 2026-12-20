@@ -1,0 +1,339 @@
+// Bounded, foreground-only route preparation. Only the accepted route enters
+// this cache. The worker uses road rectangles, never a GPX trace or place text.
+(function(root,factory){
+    if(typeof module==='object'&&module.exports)module.exports=factory(require('./road-network'),require('./journey-preparation'));
+    else root.AutoRoads=factory(root.RoadGraph,root.JourneyPreparation);
+})(typeof self!=='undefined'?self:globalThis,function(G,P){
+    'use strict';
+    const MiB=1048576,life=7*86400000;
+    const validBox=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&
+        b[0]>=-76&&b[2]<=76&&b[1]>=-180&&b[3]<180&&b[2]>b[0]&&b[3]>b[1];
+    const known=p=>p?.boxes||[p?.bounds];
+    const fresh=(p,now)=>!!p?.sha256&&Number.isFinite(p.savedAt)&&p.savedAt<=now&&now-p.savedAt<=life&&
+        Array.isArray(known(p))&&known(p).length>0&&known(p).length<=32&&known(p).every(validBox);
+    const contains=([s,w,n,e],[a,b,c,d])=>s<=a&&w<=b&&n>=c&&e>=d;
+    const overlaps=([s,w,n,e],[a,b,c,d])=>s<c&&w<d&&n>a&&e>b;
+    const inside=([s,w,n,e],x,y)=>y>=s&&x>=w&&y<=n&&x<=e;
+    const bounds=boxes=>[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),
+        Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))];
+    // Subtract complete, verified rectangles. A bounding hull would incorrectly
+    // claim that the unsaved inside of a curved trip had been downloaded.
+    function subtract(r,old){
+        if(!overlaps(r,old))return [r];
+        const [s,w,n,e]=r,[a,b,c,d]=old,u=Math.max(s,a),v=Math.min(n,c);
+        const out=[];
+        if(s<u)out.push([s,w,u,e]);
+        if(n>v)out.push([v,w,n,e]);
+        if(w<b)out.push([u,w,v,b]);
+        if(e>d)out.push([u,d,v,e]);
+        return out;
+    }
+    function missing(boxes,have){
+        let rest=boxes;
+        for(const box of have)rest=rest.flatMap(r=>subtract(r,box));
+        return rest.filter((b,i)=>!rest.some((c,j)=>j!==i&&contains(c,b)&&(j<i||!contains(b,c))));
+    }
+    // Keep the window anchored to progress along the accepted line. Long
+    // journeys advance at discrete milestones, without a new GPS subscription.
+    function windowAt(line,progress=0){
+        if(!Array.isArray(line)||line.length<2||line.length>50000||!Number.isFinite(progress)||progress<0)throw Error('INVALID_ROUTE');
+        const start=Math.floor(progress/500)*500,stop=start+11800,part=[];
+        let walked=0;
+        for(let i=1;i<line.length;i++){
+            const a=line[i-1],b=line[i],len=G.distance(a,b);
+            if(!Number.isFinite(len)||len>10000)throw Error('INVALID_ROUTE');
+            if(len>0&&walked+len>start){
+                const point=m=>a.map((v,k)=>v+(b[k]-v)*((m-walked)/len));
+                if(!part.length)part.push(start>walked?point(start):a);
+                part.push(walked+len>stop?point(stop):b);
+            }
+            walked+=len;
+            if(walked>=stop)break;
+        }
+        if(part.length<2)return null;
+        const area=P.corridor(part);
+        if(area.total<80)return null;
+        // Round outwards on a coarse geographic grid. No raw origin, pin,
+        // bearing, address or device identifier is included in the request.
+        if(start>0){
+            // The original departure padding is useful once. Do not grow
+            // new side strips at each artificial start of a moving window.
+            const {points}=P.samples(part,500);
+            for(let i=0;i<Math.min(3,points.length);i++){
+                const [x,y]=points[i],h=350/111195,d=h/Math.cos(y*Math.PI/180);
+                area.boxes[i]=[y-h,x-d,y+h,x+d];
+            }
+        }
+        const boxes=area.boxes.map(b=>b.map((v,i)=>(i<2?Math.floor:Math.ceil)(v*2000)/2000));
+        if(!boxes.every(validBox))return null;
+        return {boxes,part,next:walked>=stop?start+7000:Infinity};
+    }
+    function plan(line,progress,areas,now=Date.now()){
+        const w=windowAt(line,progress);
+        if(!w)return null;
+        let best=null;
+        const valid=areas.filter(p=>fresh(p,now));
+        const {points}=P.samples(w.part,100);
+        for(const src of valid){
+            const old=known(src);
+            // Avoid repeated slivers after a new snap, ETA refinement or
+            // reroute which stays well inside the existing corridor.
+            if(points.every(([x,y])=>{
+                const h=175/111195,d=h/Math.cos(y*Math.PI/180);
+                return old.some(b=>contains(b,[y-h,x-d,y+h,x+d]));
+            }))return {next:w.next,boxes:old,need:[],src};
+            const need=missing(w.boxes,old);
+            const cost=need.reduce((sum,[s,l,n,r])=>sum+(n-s)*(r-l),0);
+            if(!best||cost<best.cost)best={need,src,cost};
+        }
+        const need=best?.need??w.boxes;
+        if(need.length>128)return null;
+        const boxes=w.boxes.slice();
+        const src=best&&known(best.src).some(b=>boxes.some(t=>overlaps(t,b)))?best.src:null;
+        if(src)for(const b of known(src)){
+            if(boxes.length>=32)break;
+            if(boxes.some(c=>overlaps(c,b))&&!boxes.some(c=>contains(c,b)))boxes.push(b);
+        }
+        return {next:w.next,boxes,need,src};
+    }
+    function query(need){
+        if(!need.length||need.length>128||!need.every(validBox))throw Error('INVALID_BOXES');
+        // Same motor classes as RoadGraph.build. Include *all* associated
+        // turn restrictions, their members and nodes (including barriers).
+        const ways=need.map(b=>'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"]('+b.join(',')+');');
+        return '[out:json][timeout:15];('+ways.join('')+')->.roads;(.roads;rel(bw.roads)[type~"^restriction"];);(._;>;);out body;';
+    }
+    // Process old and new OSM elements in the worker. A conflicting snapshot
+    // must not invent connectivity or silently drop a restriction.
+    function merge(previous,data,boxes,now=Date.now()){
+        if(!Array.isArray(data?.elements)||!data.elements.length||data.remark||data.elements.length>80000||
+           !boxes.length||boxes.length>32||!boxes.every(validBox))throw Error('INCOMPLETE_ROAD_PACK');
+        if(previous&&!fresh(previous,now))throw Error('STALE_ROAD_PACK');
+        const nodes=new Map(),ways=new Map(),rels=new Map();
+        const add=e=>{
+            const dest=e.type==='node'?nodes:e.type==='way'?ways:e.type==='relation'?rels:null;
+            if(!dest||!Number.isSafeInteger(e.id)||e.id<=0)throw Error('INVALID_ELEMENT');
+            const old=dest.get(e.id);
+            if(old){
+                if(e.type==='node'&&(old.lat!==e.lat||old.lon!==e.lon)||
+                    e.type==='way'&&JSON.stringify(old.nodes)!==JSON.stringify(e.nodes)||
+                    e.type==='relation'&&JSON.stringify(old.members)!==JSON.stringify(e.members)||
+                    Object.keys(old.tags||{}).length!==Object.keys(e.tags||{}).length||
+                    Object.keys(old.tags||{}).some(k=>old.tags[k]!==e.tags?.[k]))throw Error('CONFLICTING_ROAD_PACK');
+            }
+            dest.set(e.id,e);
+        };
+        for(const e of previous?.elements||[])add(e);
+        for(const e of data.elements)add(e);
+        let road=false;
+        for(const e of data.elements)if(e.type==='way'){
+            if(!Array.isArray(e.nodes)||e.nodes.length<2||e.nodes.some(id=>!nodes.has(id)))throw Error('INCOMPLETE_ROAD_PACK');
+            if(e.tags?.highway)road=true;
+        }
+        if(!road)throw Error('EMPTY_ROAD_PACK');
+        const used=new Set(),selected=new Set(),relations=[];
+        for(const e of ways.values())if(e.nodes.some(id=>{
+            const p=nodes.get(id);
+            return p&&boxes.some(b=>inside(b,p.lon,p.lat));
+        }))selected.add(e.id);
+        for(const r of rels.values())if(r.members.some(m=>m.type==='way'&&selected.has(m.ref))){
+            relations.push(r);
+            for(const m of r.members){
+                if(m.type==='way')selected.add(m.ref);
+                if(m.type==='node')used.add(m.ref);
+            }
+        }
+        const list=[];
+        for(const id of selected){
+            const w=ways.get(id);
+            // A restriction can refer to a way outside a prior extract.
+            // Preserve the relation even then; RoadGraph withholds the turn.
+            if(!w)continue;
+            if(!Array.isArray(w.nodes)||w.nodes.length<2)throw Error('INCOMPLETE_ROAD_PACK');
+            for(const n of w.nodes)used.add(n);
+            list.push(w);
+        }
+        const vertices=[];
+        for(const id of used){
+            const v=nodes.get(id);
+            if(!v||!Number.isFinite(v.lat)||!Number.isFinite(v.lon))throw Error('INCOMPLETE_ROAD_PACK');
+            vertices.push(v);
+        }
+        const elements=P.compactCorridor(vertices.concat(list,relations));
+        if(elements.length>30000)throw Error('ROAD_PACK_TOO_LARGE');
+        const result={version:1,source:'© OpenStreetMap contributors · ODbL',savedAt:previous?.savedAt??now,
+            boxes,bounds:bounds(boxes),elements};
+        if(!G.build(result,now,{device:true}).edges.length)throw Error('EMPTY_ROAD_PACK');
+        return result;
+    }
+
+    // Continental extracts are not global. Only use a regional mirror for
+    // windows safely inside one region. Mixed/border areas use global data.
+    function providers(need){
+        const world='https://overpass.private.coffee/api/interpreter';
+        const areas=[
+            ['-na',[25,-129,68,-53]],['-na',[53,-165,69,-129]],
+            ['-as',[8,73,47,147]],['',[38,-11,61,26]],
+            ['-oc',[-47,112,-11,179]],['-sa',[-56,-81,5,-35]],
+            ['-af',[-35,-18,29,43]]
+        ];
+        const region=areas.find(([,b])=>need.every(box=>contains(b,box)));
+        return region?['https://ovp.dresel.systems/api'+region[0]+'/interpreter',world]:[world];
+    }
+    // Limit the decoded response stream as well as advertised length.
+    // Charge the full reservation on a failed or interrupted request.
+    async function receive(need,limit,transport=fetch,attempts=2){
+        const body=new URLSearchParams({data:query(need)});
+        const hosts=providers(need);
+        let length=0;
+        for(let i=0;i<Math.min(attempts,hosts.length);i++){
+            const controller=new AbortController();
+            const timer=setTimeout(()=>controller.abort(),i?14500:11000);
+            try{
+                const response=await transport(hosts[i],{
+                    method:'POST',body,credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+                const reader=response.body?.getReader();
+                if(!reader)throw Error('NO_STREAM_LIMIT');
+                if(!response.ok||Number(response.headers.get('content-length'))>limit-length){
+                    await reader.cancel();
+                    if(response.status===429||response.headers.get('retry-after'))throw Error('ROAD_PROVIDER_BUSY');
+                    if(response.status>=500)continue;
+                    throw Error('ROAD_DOWNLOAD_FAILED');
+                }
+                const chunks=[];
+                for(;;){
+                    const {value,done}=await reader.read();
+                    if(done)break;
+                    length+=value.byteLength;
+                    if(length>limit){await reader.cancel();throw Error('ROAD_PACK_TOO_LARGE');}
+                    chunks.push(value);
+                }
+                const text=await new Blob(chunks).text();
+                if(text.trimStart().startsWith('<')){
+                    if(/rate.limit|too many requests/i.test(text))throw Error('ROAD_PROVIDER_BUSY');
+                    continue;
+                }
+                const data=JSON.parse(text);
+                if(data.remark||!Array.isArray(data.elements))throw Error('INCOMPLETE_ROAD_PACK');
+                return {data,length,attempts:i+1};
+            }catch(error){
+                if(error.name!=='AbortError'&&error.name!=='TypeError')throw error;
+            }finally{clearTimeout(timer);}
+        }
+        throw Error('ROAD_DOWNLOAD_FAILED');
+    }
+    async function prepare(job,previous){
+        const {data,length,attempts}=await receive(job.need,job.limit,fetch,job.attempts);
+        const pack=merge(previous,data,job.boxes);
+        const encode=x=>new TextEncoder().encode(JSON.stringify(x));
+        const hash=await crypto.subtle.digest('SHA-256',encode([pack.bounds,pack.elements,pack.boxes]));
+        pack.sha256=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+        const raw=encode(pack);
+        if(raw.byteLength>job.room||raw.byteLength>3*MiB)throw Error('ROAD_PACK_TOO_LARGE');
+        const stored=await G.encodePack(pack,raw);
+        const {elements,...meta}=pack;
+        return {stored,length,attempts,meta:{...meta,entryCount:elements.length,size:raw.byteLength,
+            disk:stored.gzip?.byteLength||raw.byteLength}};
+    }
+    function allowance(ledger,now){
+        const rows=ledger.filter(r=>Number.isFinite(r.at)&&Number.isFinite(r.bytes)&&r.bytes>=0&&now-r.at<86400000);
+        const room=16*MiB-rows.reduce((v,row)=>v+row.bytes,0);
+        const next=Math.max(0,...rows.map(r=>r.at+(r.failed?300000:45000)));
+        const attempts=Math.min(2,12-rows.reduce((v,r)=>v+(r.attempts===2?2:1),0));
+        return {rows,delay:Math.max(0,next-now),attempts,limit:attempts<=0||room<256*1024?0:Math.min(4*MiB,room)};
+    }
+    // No interval, polling, or additional location watch. Work runs after a
+    // committed selection, a foreground resume or a long-route milestone.
+    function create(env){
+        let task,timer,active,tx,epoch=0,state='idle',enabled=true;
+        const pref='solarless_auto_roads',meter='solarless_road_transfers';
+        try{enabled=env.storage.getItem(pref)!=='false';}catch{enabled=false;}
+        const update=x=>{state=x;env.notify?.(x);};
+        function stop(drop=false){
+            epoch++;
+            clearTimeout(timer);timer=null;
+            if(active){active.terminate();active=null;}
+            if(tx){try{tx.abort();}catch{}tx=null;}
+            if(drop)task=null;
+        }
+        function schedule(ms){
+            clearTimeout(timer);
+            if(!enabled||!task)return;
+            if(!env.allowed()){update('paused');return;}
+            const id=epoch;
+            timer=setTimeout(()=>{timer=null;run(id).catch(()=>{if(id===epoch)update('failed');});},ms);
+        }
+        async function run(id){
+            await env.ready();
+            if(id!==epoch||!task||!enabled||!env.allowed())return;
+            const planArea=plan(task.line,task.progress,env.areas(),env.now());
+            if(!planArea){update('unavailable');return;}
+            task.next=planArea.next;
+            if(!planArea.need.length){update('covered');return;}
+            const room=env.room();
+            if(room<256*1024){update('limit');return;}
+            const now=env.now();
+            const {rows,limit,delay,attempts}=allowance(JSON.parse(env.storage.getItem(meter)||'[]'),now);
+            if(!limit||delay>300000){update('limit');return;}
+            if(delay){update('waiting');schedule(delay+10);return;}
+            const row={at:now,bytes:limit,attempts};
+            const write=()=>env.storage.setItem(meter,JSON.stringify(rows));
+            rows.push(row);write();
+            const worker=active=env.worker();
+            update('loading');
+            const current=()=>epoch===id&&active===worker;
+            const done=async msg=>{
+                if(!current())return;
+                clearTimeout(timer);timer=null;
+                worker.terminate();active=null;
+                if(!msg?.meta||!msg.stored||msg.length>limit||!(msg.length>0)){
+                    row.failed=true;write();update('failed');return;
+                }
+                row.bytes=msg.length;row.attempts=msg.attempts;write();
+                if(!env.allowed()||msg.meta.size>env.room()){update('paused');return;}
+                try{
+                    const result=env.commit(msg);
+                    tx=result.tx;
+                    await result.done;
+                    if(id!==epoch)return;
+                    tx=null;env.accept(msg.meta);update('covered');
+                }catch{if(id===epoch){tx=null;update('failed');}}
+            };
+            const finish=msg=>done(msg).catch(()=>{if(id===epoch)update('failed');});
+            worker.onmessage=event=>finish(event.data);
+            worker.onerror=worker.onmessageerror=()=>finish(null);
+            timer=setTimeout(()=>finish(null),29000);
+            try{
+                worker.postMessage({prepare:{need:planArea.need,boxes:planArea.boxes,limit,room,attempts},
+                    stored:planArea.src?env.key(planArea.src):null});
+            }catch{finish(null);}
+        }
+        function select(line,progress=0){
+            if(!line){stop(true);update('idle');return;}
+            if(task?.line===line)return;
+            // Refinement can recreate the exact geometry while a fetch runs.
+            const old=task?.line;
+            if(old?.length===line.length&&old.every((p,i)=>p[0]===line[i][0]&&p[1]===line[i][1]))return;
+            stop(true);task={line,progress,next:Infinity};
+            update('idle');schedule(3200);
+        }
+        function advance(progress){
+            if(!enabled||!task||!Number.isFinite(progress)||progress<task.next||active||tx)return;
+            task.progress=progress;task.next=Infinity;
+            schedule(1200);
+        }
+        function refresh(){
+            if(!enabled||!task)return;
+            if(!env.allowed()){
+                stop();update('paused');
+            }else if(state==='paused'&&!active&&!timer&&!tx)schedule(1800);
+        }
+        function toggle(on){
+            env.storage.setItem(pref,String(!!on));
+            enabled=!!on;stop();update('idle');if(enabled)schedule(800);
+        }
+        return {select,advance,refresh,toggle,reset(){stop(true);update('idle');},
+            get enabled(){return enabled;},get state(){return state;}};
+    }
+    return {fresh,missing,windowAt,plan,query,merge,receive,prepare,allowance,create};
+});

@@ -350,13 +350,13 @@ window.I18n = (function () {
         const settingsText = currentLang.startsWith('ko') ? {
             'junction-auto-label': '교차로 자동 확대', 'app-update-section-title': '앱 업데이트', 'check-update-label': '업데이트 확인',
             'offline-section-title': '오프라인 도로', 'road-save-label': '주변 도로 저장', 'road-delete-label': '저장 도로 삭제',
-            'road-pack-help': '선택 다운로드 · 최대 12MB · 7일 유효 · 저장 도로·주소·장소만 사용 · 지도 타일 미포함',
+            'road-pack-help': '도로·장소 저장 합계 최대 12MB · 7일 유효 · 지도 타일 미포함',
             'diagnostics-section-title': '주행 진단', 'drive-export-label': '기록 내보내기', 'drive-delete-label': '저장 기록 삭제',
             'drive-record-help': '선택 시 위치·시간을 기기에만 기록합니다. 외부 업로드는 없습니다.', 'btn-cancel-update': '다운로드 취소'
         } : {
             'junction-auto-label': 'Junction auto zoom', 'app-update-section-title': 'App update', 'check-update-label': 'Check for updates',
             'offline-section-title': 'Offline roads', 'road-save-label': 'Save nearby roads', 'road-delete-label': 'Delete road pack',
-            'road-pack-help': 'Optional download, max 12 MB, valid 7 days. Saved roads/addresses/places only; no map tiles.',
+            'road-pack-help': 'Roads and places share 12 MB. Roads expire after 7 days. Map tiles excluded.',
             'diagnostics-section-title': 'Drive diagnostics', 'drive-export-label': 'Export recording', 'drive-delete-label': 'Delete recordings',
             'drive-record-help': 'Opt-in location and time recording on this device. No upload.', 'btn-cancel-update': 'Cancel download'
         };

@@ -11,7 +11,7 @@ async function readStored(key) {
     });
     const db=await get(indexedDB.open('solarless-road-pack',1));
     let value;
-    try { value=await get(db.transaction('packs').objectStore('packs').get('local')); }
+    try { value=await get(db.transaction('packs').objectStore('packs').get(key.auto?'automatic':'local')); }
     finally { db.close(); }
     if (!value||value.savedAt!==key.savedAt||value.sha256!==key.sha256) throw Error('STALE_ROAD_PACK');
     if(value.codec)value=await RoadGraph.decodePack(value);
@@ -28,6 +28,13 @@ async function readStored(key) {
 self.onmessage = async event => {
     const {id,pack,start,end,options,device,stored,prime} = event.data;
     try {
+        if(event.data.prepare){
+            importScripts('journey-preparation.js','auto-roads.js');
+            const previous=stored?await readStored(stored):null;
+            const result=await AutoRoads.prepare(event.data.prepare,previous);
+            self.postMessage(result,result.stored.gzip?[result.stored.gzip]:[]);
+            return;
+        }
         if (!device) {
             self.postMessage({id,route:RoadGraph.build(pack).route(start,end,options)});
             return;

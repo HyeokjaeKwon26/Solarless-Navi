@@ -441,6 +441,14 @@ document.addEventListener('DOMContentLoaded', () => {
         }finally{button.disabled=false;}
     });
     window.addEventListener('offline',()=>RoadPack.draw(map));
+    const autoRoadSwitch=document.getElementById('auto-route-roads');
+    autoRoadSwitch.checked=!!RoadPack.auto?.enabled;
+    autoRoadSwitch.addEventListener('change',async()=>{
+        autoRoadSwitch.disabled=true;
+        try{await RoadPack.setAuto(autoRoadSwitch.checked);}
+        catch{showApiNotice(I18n.getLanguage().startsWith('ko')?'자동 저장 설정을 확인하세요.':'Check automatic road storage.');}
+        finally{autoRoadSwitch.checked=!!RoadPack.auto?.enabled;autoRoadSwitch.disabled=false;}
+    });
     document.getElementById('offline-simpler').checked=localStorage.getItem('solarless_offline_simpler')==='true';
     document.getElementById('offline-simpler').addEventListener('change',event=>localStorage.setItem('solarless_offline_simpler',String(event.target.checked)));
     const savedVoiceLanguage=localStorage.getItem('solarless_voice_input_language');
@@ -577,7 +585,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const gpsUnavailable = syncGpsControl();
         let message = '';
         if (isLiveNavActive && !navigationSessionArrived) {
-            if (navigator.onLine === false) message = RoadPack.graph ? (isKo ? '오프라인 · 저장 지역 안에서 도로 재탐색 가능' : 'Offline · rerouting within saved roads') : isKo ? '오프라인 · 기존 경로 유지, 새 경로 탐색 대기' : 'Offline · keeping existing route; rerouting unavailable';
+            if (navigator.onLine === false) message = RoadPack.hasRoads ? (isKo ? '오프라인 · 저장 지역 안에서 도로 재탐색 가능' : 'Offline · rerouting within saved roads') : isKo ? '오프라인 · 기존 경로 유지, 새 경로 탐색 대기' : 'Offline · keeping existing route; rerouting unavailable';
             else if (routingUnavailable) message = isKo ? '경로 서버 연결 대기 · 기존 경로 유지' : 'Routing service unavailable · keeping existing route';
             else if (offRouteEvidence.confirmed&&!arrivalZone.holding(Date.now())) message = isKo ? '경로 이탈 · 새 경로 확인 중' : 'Off route · waiting for a verified route';
             if (gpsUnavailable && !temporaryStop.status().held && !isFreeDriveMode && !liveDestinationBackup && !offRouteRecoveryController && !offRouteEvidence.confirmed) {
@@ -601,7 +609,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Retry only a still-confirmed deviation with a fresh accepted GPS fix.
         // An online event alone does not prove the routing service recovered.
         if (isLiveNavActive && !navigationSessionArrived && (offRouteEvidence.confirmed || navigationRouteNeedsReliableOrigin) &&
-            (navigator.onLine !== false || !!RoadPack.graph) && Date.now() - lastReliableFixAt <= 10000 &&
+            (navigator.onLine !== false || RoadPack.hasRoads) && Date.now() - lastReliableFixAt <= 10000 &&
             !drivingFixRejected && !pendingRouteRequestKey && !arrivalZone.holding(Date.now()) && Date.now() - lastRerouteTime >= 8000) {
             lastRerouteTime = Date.now();
             offRouteEvidence.lastAttempt = lastRerouteTime;
@@ -1870,6 +1878,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-compare-routes').textContent=ko?'대안 경로 비교':'Compare alternatives';
         document.getElementById('btn-more-routes').textContent=ko?'대안 경로 더 찾기 · 주변 도로 최대 2 MB':'Find more routes · nearby roads up to 2 MB';
         document.getElementById('offline-area-label').textContent=ko?'선택 저장 영역 · APK에 미포함':'Optional saved area · not bundled in APK';
+        document.getElementById('auto-road-label').textContent=ko?'경로 주변 도로 자동 저장':'Save roads along my route automatically';
+        document.getElementById('auto-road-help').textContent=ko?
+            '경로 주변 구역을 Overpass(Dresel, Private.coffee)에 요청합니다. 24시간 최대 16MB · 7일 보관 · 끄면 자동 저장분만 삭제합니다.':
+            'Sends areas along your route to Overpass (Dresel, Private.coffee). Up to 16 MB per 24 h, kept for 7 days. Switching off clears only automatic saves.';
+        RoadPack.updateAutomatic?.();
         document.getElementById('offline-simpler-label').textContent=ko?'오프라인에서 회전·연결도로가 적은 경로 선호':'Prefer fewer turns and service roads offline';
         document.getElementById('btn-close-journey-detail').textContent = ko ? '닫기' : 'Close';
         document.getElementById('btn-preview-voice').textContent = ko ? '한영 혼합 안내 미리 듣기' : 'Preview mixed-language guidance';
@@ -4456,6 +4469,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setFreeDriveUi(active) {
         const enabled = !!active;
+        if(enabled)RoadPack.auto?.reset();
         const isKo = I18n.getLanguage().startsWith('ko');
         document.body.classList.toggle('free-drive-active', enabled);
         window.RoadPack?.guidance?.(isLiveNavActive&&!enabled?currentStart:null,currentEnd);
@@ -5003,7 +5017,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return choice.route||preferred;
         };
         const destinationBackup = isMidDrive && rerouteReason === 'destination-change' ? liveDestinationBackup : null;
-        if (isMidDrive && navigator.onLine === false && !RoadPack.graph) {
+        if (isMidDrive && navigator.onLine === false && !RoadPack.hasRoads) {
             FieldJournal.trace('add','reroute-unavailable',{reason:rerouteReason,offline:true});
             JourneyUI.requestState('failed');
             if (destinationBackup) restoreLiveDestinationBackup(destinationBackup);
@@ -5815,6 +5829,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // only when the active route still follows the same ordered geometry.
         const previous = navigationRouteProgress.coordinates;
         const coordinates = selectedRouteObj.analyzed.coordinates;
+        if(!selectedRouteObj.offline&&currentEnd&&(!isFreeDriveMode||!isLiveDrive)){
+            RoadPack.auto?.select(coordinates);
+            if(isLiveNavActive&&isLiveDrive)RoadPack.guidance?.(currentStart,currentEnd);
+        }
         const sameDrive = isLiveDrive && isLiveNavActive &&
             navigationRouteProgress.routeId === getRouteGeometryIdentity(selectedRouteObj) &&
             (previous === coordinates || (previous?.length === coordinates.length &&
@@ -5898,6 +5916,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* CLEAR ALL MAP POLYLINES, DESTINATION MARKERS, & BANNER WHEN GUIDANCE ENDS */
     function clearRouteFromMap(keepDestination = false) {
+        RoadPack.auto?.reset();
         drivingSceneSegments=null;
         clearCachedPreview();
         if (!keepDestination) cachedPreview = null;
@@ -7208,7 +7227,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const accuracy = Number(coords.accuracy);
             const activeGeometry = selectedRouteObj && selectedRouteObj.analyzed && selectedRouteObj.analyzed.coordinates;
             if (driveRecorder.active) driveRecorder.add({ lat, lng, timestamp, receivedAt: Date.now(), accuracy,
-                reportedSpeedKmh: getPositionSpeedKmh(position), online: navigator.onLine !== false || !!RoadPack.graph,
+                reportedSpeedKmh: getPositionSpeedKmh(position), online: navigator.onLine !== false || RoadPack.hasRoads,
                 heading: coords.heading,
                 batteryPercent: runtimeHealth?.batteryPercent, batteryTemperatureC: runtimeHealth?.batteryTemperatureC,
                 thermalStatus: runtimeHealth?.thermalStatus, batterySaver: isBatterySaverActive,
@@ -7464,11 +7483,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     uncertain: holding,
                     // A verified route can still have optional analysis in flight.
                     // Only an uncommitted replacement must block a new recovery.
-                    online: navigator.onLine !== false || !!RoadPack.graph, pending: !!pendingRouteRequestKey||arrivalZone.holding(now)
+                    online: navigator.onLine !== false || RoadPack.hasRoads, pending: !!pendingRouteRequestKey||arrivalZone.holding(now)
                 });
                 if(arrivalZone.near(now))FieldJournal.trace('change','arrival-zone',{
                     holding:arrivalZone.holding(now)&&!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 FieldJournal.trace('change','route-match',{confirmed:!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
+                if(!holding&&navigationSnap?.isSnapped&&!offRouteEvidence.confirmed&&incomingAccuracy<=20)
+                    RoadPack.auto?.advance(navigationSnap.progressMeters);
                 if (offRouteEvidence.confirmed) navigationRouteProgress.reference=null;
                 if (offRouteEvidence.shouldReroute) {
                     const cause=departureConflict?'departure-direction':branch?.confirmed?'side-branch':navigationRouteProgress.fork?.confirmed?'fork':

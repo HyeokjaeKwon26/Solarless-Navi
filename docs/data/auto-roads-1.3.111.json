@@ -1,0 +1,25 @@
+{
+  "first": {
+    "trips": 12,
+    "requests": 12,
+    "repeatRequests": 0,
+    "maxBody": 1516856,
+    "maxDisk": 247024,
+    "raw": 15578909,
+    "gzip": 2543396,
+    "off": 26,
+    "returned": 16
+  },
+  "edits": {
+    "considered": 83,
+    "incomplete": 3,
+    "reuse": 52,
+    "partial": 31,
+    "replace": 0,
+    "failed": 0,
+    "deltaBytes": 7420659,
+    "fullBytes": 81010865,
+    "partialBytes": 7420659,
+    "partialFullBytes": 35711012
+  }
+}

@@ -95,7 +95,78 @@ test('shared on-device choices leave one expandable ETA and a usable start on na
     expect(state.errors).toEqual([]);
 });
 
+test('accepted route saves automatically, survives restart, works offline and respects the switch',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    const calls=[];
+    await page.route('https://ovp.dresel.systems/api-na/interpreter',async r=>{
+        const text=new URLSearchParams(r.request().postData()).get('data');
+        if(!text?.includes('(_link)?'))return r.fulfill({json:{elements:[]}});
+        calls.push(text);
+        await r.fulfill({json:{elements:optionalAreaElements}});
+    });
+    await page.goto('./');
+    await expect(page.locator('#auto-route-roads')).toBeChecked();
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await expect.poll(()=>page.evaluate(()=>RoadPack.auto.state),{timeout:12000}).toBe('covered');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('restriction');
+    expect(calls[0]).not.toContain('Alpha');
+    expect(await page.evaluate(()=>!!RoadPack.pack)).toBe(false);
+    await page.reload();
+    const restored=await page.evaluate(async()=>{
+        await RoadPack.init();
+        Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+        const start={lng:-71.07,lat:42.36},end={lng:-71.065,lat:42.37};
+        const plan=await RoadPack.devicePlan(start,end,{mode:'fastest',timeoutMs:1500});
+        const stats=await RoadPack.storageStats();
+        return {ready:!!plan?.routes?.[0]?.device,bytes:stats.bytes,count:stats.count};
+    });
+    expect(restored.ready).toBe(true);
+    expect(restored.bytes).toBeGreaterThan(0);
+    expect(restored.count).toBe(1);
+    await page.locator('#auto-route-roads').evaluate(el=>el.click());
+    await expect.poll(()=>page.evaluate(async()=>(await RoadPack.storageStats()).count)).toBe(0);
+    await page.reload();
+    await expect(page.locator('#auto-route-roads')).not.toBeChecked();
+    expect(calls).toHaveLength(1);
+    expect(state.errors).toEqual([]);
+});
+
+test('automatic extension reuses old roads when a new destination is selected',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0});
+    const calls=[];
+    await page.route('https://ovp.dresel.systems/api-na/interpreter',async r=>{
+        const text=new URLSearchParams(r.request().postData()).get('data');
+        if(!text?.includes('(_link)?'))return r.fulfill({json:{elements:[]}});
+        calls.push(text);
+        const extra=[optionalAreaElements[2],{type:'node',id:4,lat:42.38,lon:-71.06},
+            {type:'way',id:11,nodes:[3,4],tags:{highway:'residential',name:'New Street'}}];
+        await r.fulfill({json:{elements:calls.length===1?optionalAreaElements:extra}});
+    });
+    await page.goto('./');
+    await selectDestination(page,'Alpha');
+    const prepared=()=>expect.poll(()=>page.evaluate(()=>RoadPack.auto.state),{timeout:12000}).toBe('covered');
+    await prepared();
+    await page.evaluate(()=>{
+        const rows=JSON.parse(localStorage.solarless_road_transfers);
+        rows[0].at-=50000;
+        localStorage.solarless_road_transfers=JSON.stringify(rows);
+        RoadPack.auto.select([[-71.0675,42.365],[-71.065,42.37],[-71.06,42.38]]);
+    });
+    await prepared();
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).not.toEqual(calls[1]);
+    expect(await page.evaluate(async()=>{
+        const result=await RoadPack.devicePlan({lng:-71.0675,lat:42.365},{lng:-71.06,lat:42.38},
+            {mode:'fastest',timeoutMs:1500});
+        return !!result?.routes?.[0]?.device;
+    })).toBe(true);
+    expect(state.errors).toEqual([]);
+});
+
 test('journey preparation saves bounded instructions and corridor roads across reload without broad downloads',async({page})=>{
+    await page.addInitScript(()=>localStorage.setItem('solarless_auto_roads','false'));
     const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);let requests=[];
     await page.route('https://overpass.private.coffee/api/interpreter',route=>{requests.push(route.request().postData());return route.fulfill({json:{elements:optionalAreaElements}});});
     await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#mobile-toggle-panel').click();
