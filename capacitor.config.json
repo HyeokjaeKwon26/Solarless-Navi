@@ -2,6 +2,9 @@
   "appId": "com.solaris.nav",
   "appName": "SolarLess Navi",
   "webDir": "www",
+  "android": {
+    "backgroundColor": "#073440"
+  },
   "plugins": {
     "CapacitorHttp": {
       "enabled": true

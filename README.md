@@ -1,8 +1,38 @@
-# SolarLess Navi
+# <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="" width="58" align="middle"> SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.111](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.111/SolarLessNavi-1.3.111.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.112](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.112/SolarLessNavi-1.3.112.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
+
+## 앱 화면
+
+| 목적지 검색 | 예상 역광 비교 | 연속 회전 안내 |
+|:--:|:--:|:--:|
+| [<img src="docs/screenshots/ui112/home-ko.png" width="248" alt="태양과 화살표 로고가 표시된 코플리 광장 출발 화면">](docs/screenshots/ui112/home-ko.png) | [<img src="docs/screenshots/ui112/compare-ko.png" width="248" alt="하버드 광장까지 두 경로의 시간과 역광 비교">](docs/screenshots/ui112/compare-ko.png) | [<img src="docs/screenshots/ui112/drive-ko.png" width="248" alt="클래런던 스트리트 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui112/drive-ko.png) |
+
+1.3.112에 포함된 웹 화면에서 보스턴 코플리 광장부터 케임브리지 하버드 광장까지의 저장된 OSRM 경로와 모의 GPS를 재생했습니다. 다른 길은 2분 25초 더 걸리고 강한 역광 예상 시간은 22초에서 0초로 줄었습니다. 22초 모두 차광 자료가 제한된 구간의 추정치입니다.
+
+지도 자료는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)에서 제공합니다.
+
+### 1.3.112에서 달라진 아이콘
+
+홈 화면에서 청록색 바탕에 황금빛 태양과 흰 화살표가 있는 아이콘을 찾으세요. 안드로이드에서 테마 아이콘을 사용하면 배경화면에 맞춘 단색으로 보일 수 있습니다.
+
+| 업데이트 전 · 1.3.111 | 업데이트 후 · 1.3.112 | 앱을 켰을 때 |
+|:--:|:--:|:--:|
+| [<img src="docs/screenshots/ui112/launcher-before.png" width="248" alt="기존 파란색 격자 아이콘">](docs/screenshots/ui112/launcher-before.png) | [<img src="docs/screenshots/ui112/launcher-android.png" width="248" alt="같은 위치에 바뀐 SolarLess Navi 아이콘">](docs/screenshots/ui112/launcher-android.png) | [<img src="docs/screenshots/ui112/splash-android.png" width="248" alt="청록색 시작 화면의 태양과 화살표">](docs/screenshots/ui112/splash-android.png) |
+
+Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 쓰던 바로가기 위치와 최초 설치 시각이 그대로 유지됐습니다.
+
+## 설치와 업데이트
+
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.112/SolarLessNavi-1.3.112.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+2. 앱을 열면 새 버전을 확인합니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
+3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
+
+[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.112) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.112/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.112/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+
+오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
 ## 휴대폰에서 먼저 찾는 경로
 
@@ -16,7 +46,8 @@
 
 **[1.3.108 → 1.3.109 워싱턴 DC 비교](docs/DEVICE_CONDITIONS_1.3.109.md)**　휴대폰용 탐색 코드가 경로를 반환한 경우는 673쌍에서 809쌍으로 늘었습니다. 양쪽 모두 계산한 673쌍에서 24개 출발 시각을 시험했습니다. 맑은 날 직사광을 30초 이상 줄일 수 있는 후보를 찾은 경우가 331건에서 725건으로 늘었습니다. [최종 추천과 모의 노출 시간](docs/DEVICE_ROUTING_1.3.109.md)은 따로 비교했습니다. 실제 눈부심 감소량은 주행 검증이 필요합니다.
 
-## 앱 화면
+<details>
+<summary>이전 버전의 주행 안내와 검증 화면 보기</summary>
 
 **[1.3.103 후면 카메라 맞추기](docs/VALIDATION_1.3.102.md)**　주차 중에 앞유리 너머로 차량 정면을 눌러 거치 각도를 맞춥니다. 눈부심은 운전자 응답으로 평가하고, 후면 카메라로 태양이 예상되는 위치의 밝기를 비교합니다. 휴대폰 조도는 실내 밝기를 확인할 때만 참고합니다. 1.3.103부터 같은 GPS 시점에 두 번 측정한 경우, 두 번째 값이 늦게 들어와도 처음 얻은 유효한 수치를 보존합니다.
 
@@ -44,31 +75,9 @@
 
 위 두 화면은 같은 모의 교차로를 앱에서 재생한 예시입니다.
 
-| 목적지 검색 | 경로별 예상 역광 | 연속 회전 안내 |
-|:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui97/home.png" width="245" alt="목적지를 입력하거나 검색창 오른쪽 마이크로 말하기">](docs/screenshots/ui97/home.png) | [<img src="docs/screenshots/ui97/compare.png" width="245" alt="두 경로의 주행시간과 예상 역광을 비교하는 지도와 시간 막대">](docs/screenshots/ui97/compare.png) | [<img src="docs/screenshots/ui97/drive.png" width="245" alt="Clarendon Street 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui97/drive.png) |
-
-보스턴 코플리 광장에서 케임브리지 하버드 광장까지의 예시입니다. 두 번째 경로는 2분 25초 더 걸리지만 강한 역광 예상 시간이 22초에서 0초로 줄어듭니다. 이 22초는 전부 차광 자료가 제한된 구간에서 계산됐습니다. 실제로 눈이 부셨는지는 이 화면만으로 알 수 없습니다.
-
-1.3.97의 앱용 웹 화면에 저장된 OSRM 경로와 모의 GPS를 적용했습니다. 지도는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) 자료를 사용합니다.
-
-## 설치와 업데이트
-
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.111/SolarLessNavi-1.3.111.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
-2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui102/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
-3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
-
-| 1.3.101에서 본 시작 알림 | 서명과 다운로드 확인 | 1.3.102 설치 후 재확인 |
-|:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui102/startup-android.png" width="225" alt="1.3.101에서 1.3.102로 업데이트 안내">](docs/screenshots/ui102/startup-android.png) | [<img src="docs/screenshots/ui102/download-android.png" width="225" alt="다운로드한 파일의 서명 확인과 설치 버튼">](docs/screenshots/ui102/download-android.png) | [<img src="docs/screenshots/ui102/installed-android.png" width="225" alt="설치한 버전 1.3.102가 최신임을 확인한 화면">](docs/screenshots/ui102/installed-android.png) |
-
-Android 16 에뮬레이터에서 1.3.101의 시작 알림을 통해 1.3.102 설치 파일을 내려받았습니다. [Android 설치 화면](docs/screenshots/ui102/confirm-android.png)에서 업데이트한 후 최초 설치 시각이 유지됐고, 설치된 APK의 SHA-256이 공개 파일과 일치했습니다. 업데이트 후에도 카메라 권한은 꺼져 있었습니다.
-
 [설정 → 알림 → 차량과 눈부심 개인화](docs/screenshots/ui99/canopy-android.png)에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
 
-[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.111) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.111/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.111/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
-
-오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
+</details>
 
 ## 경로 비교 결과
 
@@ -664,7 +673,15 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.111](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.111/SolarLessNavi-1.3.111.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.111) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.111/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.112](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.112/SolarLessNavi-1.3.112.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.112) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.112/SHA256SUMS.txt)
+
+SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
+
+| Destination search | Glare comparison | Turn guidance |
+|:--:|:--:|:--:|
+| [<img src="docs/screenshots/ui112/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui112/home-en.png) | [<img src="docs/screenshots/ui112/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui112/compare-en.png) | [<img src="docs/screenshots/ui112/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui112/drive-en.png) |
+
+Version 1.3.112 uses a white arrow over a golden sun. [See the Android launcher and startup screens](#13112에서-달라진-아이콘). The route example uses recorded OSRM routes and simulated GPS. All 22 seconds of predicted strong glare fall on roads with limited shade data.
 
 [Automatic road downloads in 1.3.111](docs/AUTO_ROADS_1.3.111.md). Search for a route to prepare nearby roads. When the route changes, the app requests missing areas from public Overpass servers using approximate rectangles. Automatic saving is on by default. Turn it off in Settings to clear only automatic saves. The app limits automatic road responses to 16 MiB per 24 hours and looks roughly 12 km ahead on long trips. Uncovered or ambiguous trips may still use the route server. Map tiles and weather are separate. [Previous device routing results](docs/RECOVERY_1.3.110.md).
 
@@ -673,8 +690,6 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 [Version 1.3.101 results](docs/LIGHT_1.3.101.md) · [English review screen](docs/screenshots/ui101/sun-review-en.png). After parking, rate glare and sunlight on the driver’s seat separately. Camera measurements are optional and limited to validation mode. In a replay of two drives, the direction of phone brightness changes matched in 206 of 317 pairs, up from 166. Dimming predictions declined. These figures do not measure driver glare accuracy.
 
 [Version 1.3.100 verification](docs/ADAPTIVE_1.3.100.md) covers the moving approach marker, directional sunlight markings and the offline routing benchmark.
-
-SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 Open the APK on Android and approve installation. To update an existing signed release, use the startup prompt or **Settings → Updates → Check for updates** while parked. After the download, tap **Install update** and confirm in Android. If Android asks for permission, return to the app and tap **Install update** again.
 

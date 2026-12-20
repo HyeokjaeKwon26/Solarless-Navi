@@ -211,7 +211,6 @@ body.live-driving:not(.pip-mode) #field-actions {
     }
     body:not(.live-driving) .app-header #btn-header-home {border-radius:30px;max-width:46vw;width:auto;padding-right:16px}
     body:not(.live-driving) .app-header #btn-header-home h1 span {color:var(--blue)}
-    body:not(.live-driving) .app-header .logo-icon {border-radius:50%;background:var(--action);box-shadow:none;color:#ffda76}
     body:not(.live-driving) .app-header button:not(.logo-group) {border-radius:50%}
 }
 @media (max-height:735px){#start-search-modal #home-solar:not([hidden]){visibility:hidden}}

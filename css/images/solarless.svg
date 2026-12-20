@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="a_bg" cx="50%" cy="32%" r="78%" fx="50%" fy="28%">
+      <stop offset="0%" stop-color="#0E5A68"></stop>
+      <stop offset="55%" stop-color="#073440"></stop>
+      <stop offset="100%" stop-color="#031C24"></stop>
+    </radialGradient>
+    <radialGradient id="a_sun_halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD966" stop-opacity="0.45"></stop>
+      <stop offset="55%" stop-color="#F59E0B" stop-opacity="0.16"></stop>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"></stop>
+    </radialGradient>
+    <linearGradient id="a_sun" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#FFF2B2"></stop>
+      <stop offset="40%" stop-color="#FFD147"></stop>
+      <stop offset="100%" stop-color="#E67E00"></stop>
+    </linearGradient>
+    <linearGradient id="a_sun_shade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#042630" stop-opacity="0.72"></stop>
+      <stop offset="100%" stop-color="#073B48" stop-opacity="0.15"></stop>
+    </linearGradient>
+    <linearGradient id="a_arrow_left" x1="20%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"></stop>
+      <stop offset="65%" stop-color="#F0F9FA"></stop>
+      <stop offset="100%" stop-color="#D2ECEF"></stop>
+    </linearGradient>
+    <linearGradient id="a_arrow_right" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CBE6EB"></stop>
+      <stop offset="55%" stop-color="#89B9C4"></stop>
+      <stop offset="100%" stop-color="#5B92A1"></stop>
+    </linearGradient>
+    <linearGradient id="a_arrow_shadow" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#02141A" stop-opacity="0.52"></stop>
+      <stop offset="100%" stop-color="#02141A" stop-opacity="0"></stop>
+    </linearGradient>
+    <clipPath id="a_sun_clip">
+      <circle cx="512" cy="442" r="248"></circle>
+    </clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#a_bg)"></rect>
+  <circle cx="512" cy="442" r="390" fill="url(#a_sun_halo)"></circle>
+  <circle cx="512" cy="442" r="248" fill="url(#a_sun)"></circle>
+  <g clip-path="url(#a_sun_clip)">
+    <path d="M 512 184 L 780 780 L 440 780 L 290 610 Z" fill="url(#a_sun_shade)"></path>
+  </g>
+  <path d="M 512 720 L 246 842 C 232 848 224 834 232 820 L 512 640 L 792 820 C 800 834 792 848 778 842 Z" fill="url(#a_arrow_shadow)"></path>
+  <path d="M 512 140 C 512 140 500 140 492 158 L 222 778 C 212 802 234 824 258 814 L 512 702 Z" fill="url(#a_arrow_left)"></path>
+  <path d="M 512 140 C 512 140 524 140 532 158 L 802 778 C 812 802 790 824 766 814 L 512 702 Z" fill="url(#a_arrow_right)"></path>
+  <path d="M 512 144 L 504 700 L 512 702 L 516 144 Z" fill="#FFFFFF" opacity="0.65"></path>
+</svg>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1536" android:viewportHeight="1536">
+    <!-- The cutouts separate the solar disk and pointer when the launcher applies a single tint. -->
+    <group android:translateX="256" android:translateY="256">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M435,206 A248,248 0,0 0,309,585 Z M589,206 A248,248 0,0 1,715,585 Z"/>
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M512,140 C512,140 500,140 492,158 L222,778 C212,802 234,824 258,814 L512,702 L766,814 C790,824 812,802 802,778 L532,158 C524,140 512,140 512,140 Z"/>
+    </group>
+</vector>
