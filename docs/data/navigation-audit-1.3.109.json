@@ -1,0 +1,321 @@
+{
+  "selection": {
+    "tag": "app-v1.3.108",
+    "count": 2000,
+    "shade": {
+      "pairs": 673,
+      "key": "direct",
+      "before": {
+        "candidates": 1722,
+        "compared": 1598,
+        "selectedAlt": 195,
+        "meetsTarget": 31,
+        "anyComparedMeetsTarget": 31,
+        "selectedExposureSec": 38211,
+        "estimatedSec": 86662
+      },
+      "candidate": {
+        "candidates": 2473,
+        "compared": 2227,
+        "selectedAlt": 247,
+        "meetsTarget": 60,
+        "anyComparedMeetsTarget": 60,
+        "selectedExposureSec": 36334,
+        "estimatedSec": 89283
+      },
+      "newExclusions": {
+        "similar-geometry": 120
+      },
+      "changed": 153,
+      "newlySelected": 133,
+      "newCompared": 631,
+      "lostCompared": 2,
+      "changedFastest": 0,
+      "improvedByMoreThanOneSecond": 129,
+      "worseByMoreThanOneSecond": 20,
+      "unchangedWithinOneSecond": 524
+    },
+    "glare": {
+      "pairs": 673,
+      "key": "strong",
+      "before": {
+        "candidates": 1505,
+        "compared": 1420,
+        "selectedAlt": 96,
+        "meetsTarget": 84,
+        "anyComparedMeetsTarget": 97,
+        "selectedExposureSec": 8375,
+        "estimatedSec": 86515
+      },
+      "candidate": {
+        "candidates": 2175,
+        "compared": 1985,
+        "selectedAlt": 109,
+        "meetsTarget": 96,
+        "anyComparedMeetsTarget": 114,
+        "selectedExposureSec": 8065,
+        "estimatedSec": 86968
+      },
+      "newExclusions": {
+        "similar-geometry": 101
+      },
+      "changed": 34,
+      "newlySelected": 30,
+      "newCompared": 569,
+      "lostCompared": 4,
+      "changedFastest": 0,
+      "improvedByMoreThanOneSecond": 23,
+      "worseByMoreThanOneSecond": 8,
+      "unchangedWithinOneSecond": 642
+    }
+  },
+  "worker": {
+    "chromium": "156.0.8078.4",
+    "source": "app-v1.3.108",
+    "variant": "working tree",
+    "conditions": "DC 02/16 08:30 ET, 200 pairs, stored corridor box, shade",
+    "baseline": {
+      "bytes": 0,
+      "deviceMemory": 32,
+      "visibility": "visible",
+      "first": {
+        "reason": "ready",
+        "ms": 226.3,
+        "routes": 3
+      },
+      "initMs": 159,
+      "fixtureMs": 0,
+      "departure": {
+        "requested": 200,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77,
+          "no-connected-path": 15,
+          "unsupported-road": 48,
+          "partial-circle": 3,
+          "no-coverage": 30,
+          "turn-ambiguity": 12,
+          "distance-limit": 4,
+          "ambiguous-road": 5,
+          "route-coverage": 5,
+          "route-loop": 1
+        },
+        "medianP95maxMs": [
+          4.5,
+          18.1,
+          20.4
+        ],
+        "prior": 0,
+        "withAdditional": 0,
+        "additional": 0,
+        "routes": 186
+      },
+      "recovery": {
+        "requested": 200,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77,
+          "no-connected-path": 15,
+          "unsupported-road": 48,
+          "partial-circle": 3,
+          "no-coverage": 30,
+          "turn-ambiguity": 12,
+          "distance-limit": 4,
+          "ambiguous-road": 5,
+          "route-coverage": 5,
+          "route-loop": 1
+        },
+        "medianP95maxMs": [
+          4.5,
+          16.8,
+          19
+        ],
+        "prior": 0,
+        "withAdditional": 0,
+        "additional": 0,
+        "routes": 186
+      }
+    },
+    "candidate": {
+      "bytes": 175388,
+      "deviceMemory": 32,
+      "visibility": "visible",
+      "first": {
+        "reason": "ready",
+        "ms": 138.3,
+        "routes": 3
+      },
+      "initMs": 86,
+      "fixtureMs": 18,
+      "departure": {
+        "requested": 200,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77,
+          "no-connected-path": 15,
+          "unsupported-road": 48,
+          "partial-circle": 3,
+          "no-coverage": 30,
+          "turn-ambiguity": 12,
+          "distance-limit": 4,
+          "ambiguous-road": 5,
+          "route-coverage": 5,
+          "route-loop": 1
+        },
+        "medianP95maxMs": [
+          12.4,
+          54.3,
+          109
+        ],
+        "prior": 77,
+        "withAdditional": 42,
+        "additional": 78,
+        "routes": 264
+      },
+      "recovery": {
+        "requested": 200,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77,
+          "no-connected-path": 15,
+          "unsupported-road": 48,
+          "partial-circle": 3,
+          "no-coverage": 30,
+          "turn-ambiguity": 12,
+          "distance-limit": 4,
+          "ambiguous-road": 5,
+          "route-coverage": 5,
+          "route-loop": 1
+        },
+        "medianP95maxMs": [
+          6.2,
+          27.3,
+          69.5
+        ],
+        "prior": 0,
+        "withAdditional": 0,
+        "additional": 0,
+        "routes": 186
+      }
+    },
+    "departureCommon": [
+      {
+        "requested": 77,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77
+        },
+        "medianP95maxMs": [
+          4.5,
+          18.1,
+          20.4
+        ],
+        "prior": 0,
+        "withAdditional": 0,
+        "additional": 0,
+        "routes": 186
+      },
+      {
+        "requested": 77,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77
+        },
+        "medianP95maxMs": [
+          12.4,
+          54.3,
+          109
+        ],
+        "prior": 77,
+        "withAdditional": 42,
+        "additional": 78,
+        "routes": 264
+      }
+    ],
+    "recoveryCommon": [
+      {
+        "requested": 77,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77
+        },
+        "medianP95maxMs": [
+          4.5,
+          16.8,
+          19
+        ],
+        "prior": 0,
+        "withAdditional": 0,
+        "additional": 0,
+        "routes": 186
+      },
+      {
+        "requested": 77,
+        "accepted": 77,
+        "reasons": {
+          "ready": 77
+        },
+        "medianP95maxMs": [
+          6.2,
+          27.3,
+          69.5
+        ],
+        "prior": 0,
+        "withAdditional": 0,
+        "additional": 0,
+        "routes": 186
+      }
+    ]
+  },
+  "fixed": {
+    "baseline": "app-v1.3.108",
+    "cases": 90,
+    "matched": 209,
+    "pairedShade": 69,
+    "changed": {
+      "eta": 25,
+      "solar": 25,
+      "strong": 27,
+      "sun": 39,
+      "shade": 64,
+      "scene": 0
+    },
+    "passageMismatch": [
+      0,
+      0
+    ],
+    "passageGapSec": [
+      0,
+      0
+    ],
+    "largestPassageGapSec": [
+      0,
+      0
+    ],
+    "multipleCandidates": 66,
+    "changedChoices": {
+      "fast": 0,
+      "choice": 0,
+      "shade": 0
+    },
+    "alternatives": {
+      "choice": [
+        7,
+        7
+      ],
+      "shade": [
+        2,
+        2
+      ]
+    },
+    "overBudget": [
+      0,
+      0
+    ],
+    "rows": [],
+    "meanPassageGapSec": [
+      0,
+      0
+    ]
+  }
+}

@@ -140,5 +140,16 @@
             r.live.obstacle.estimate>=.8);
         return {picks:picks.sort((a,b)=>a-b),tags};
     }
-    return {continuous,prompts,balanced,project,layout,nearest,paint};
+    // Never reveal the prediction while either of the blind questions
+    // is outstanding. Only confirmed, paired mismatches may be navigated.
+    function disagreements(rows){
+        const result=[];
+        for(const [i,r] of rows.entries()){
+            if(!r.valid||!r.sunLabel||typeof r.glare!=='boolean')continue;
+            const l=r.live;
+            if(l?.evidence&&Number.isFinite(l.risk)&&(l.risk>.45)!==r.glare)result.push(i);
+        }
+        return result;
+    }
+    return {continuous,prompts,balanced,project,layout,nearest,paint,disagreements};
 });

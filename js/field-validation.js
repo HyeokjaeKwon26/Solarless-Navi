@@ -119,6 +119,7 @@
         set('prev','−10초','−10 sec');
         set('next','+10초','+10 sec');
         set('yes','눈부셨음','Glare');
+        set('mild','약한 눈부심','Mild glare');set('strong','강한 눈부심','Strong glare');
         set('no','없었음','No glare');
         set('skip','모름','Unsure');
         field('precise').nextElementSibling.textContent=t('ZIP에 정밀 위치·후보 경로·화면과 음성 안내 문구 포함','Include precise GPS, candidate routes, screen and speech text in ZIP');
@@ -165,10 +166,15 @@
         field('next').disabled=index===loaded.valid.length-1;
         const pending=loaded.prompts.filter(i=>pendingReview(loaded.valid[i])).length;
         field('prompt').hidden=!pending;
+        const differences=loaded.differences?.length||0;
+        field('disagreement').hidden=!differences;
+        if(differences)set('disagreement','평가와 예측이 다른 곳 보기 · '+differences+'곳','Review prediction mismatches · '+differences);
         set('prompt','다음 평가 지점 · '+pending+'곳 남음','Next review point · '+pending+' left');
         for(const [k,value] of [['yes',true],['no',false],['skip',null]]){
             field(k).setAttribute('aria-pressed',String(r.glare===value));
         }
+        field('strength').hidden=r.glare!==true;
+        for(const k of ['mild','strong'])field(k).setAttribute('aria-pressed',String(r.glare===true&&r.glareStrength===k));
         for(const k of shadeKeys)field(k).setAttribute('aria-pressed',String(r.sunLabel===k));
         const saved=Object.hasOwn(r,'glare');
         const note=field('judgement');
@@ -186,6 +192,22 @@
                 note.textContent+='\n'+t('경로 선택 시 · ','Route plan · ')+estimate(r.planned);
                 if(r.matched)note.textContent+='\n'+t('같은 지점의 예정 시각 · ','Planned at point · ')+estimate(r.matched);
                 note.textContent+='\n'+t('실제 통과 시각 · ','At passage · ')+estimate(r.live);
+                if(Number.isFinite(r.matched?.passAt)&&Number.isFinite(r.at)){
+                    const seconds=Math.round((r.at-r.matched.passAt)/1000);
+                    note.textContent+='\n'+t('예정 대비 ','Timing error ')+(seconds>0?'+':'')+seconds+t('초',' s');
+                }
+            }
+            if(r.glare!=null&&r.sunLabel&&r.live){
+                const l=r.live,details=[];
+                if(l.evidence&&Number.isFinite(l.risk))details.push((l.risk>.45)===r.glare?t('평가와 일치','Matches rating'):
+                    r.glare?t('예측 누락','Missed glare'):t('눈부심 과대 예측','Overpredicted glare'));
+                if(l.obstacle?.edge||l.boundary)details.push(t('그늘 경계','Shade boundary'));
+                if(Number.isFinite(l.obstacle?.support))details.push(t('차폐 지지율 ','Obstruction support ')+Math.round(l.obstacle.support*100)+'%');
+                if(l.building||l.terrain||l.obstacle?.kind==='tree')details.push(l.building?t('건물','Building'):l.terrain?t('지형','Terrain'):t('수목','Trees'));
+                if(l.beam?.volatile)details.push(t('일사량 변동','Variable sunlight'));
+                if(l.cabin?.blocked>0)details.push(t('차내 가림 추정','Cabin shading estimated'));
+                if(Number.isFinite(r.accuracy))details.push('GPS ±'+Math.round(r.accuracy)+' m');
+                if(details.length)note.textContent+='\n'+details.join(' · ');
             }
             if(r.sunLabel&&loaded.trip.camera){
                 const signal=root.FieldEvidence.rearSignal(r);
@@ -236,6 +258,7 @@
         highlightMark();
     }
     function stats(){
+        loaded.differences=R.disagreements(loaded.valid);
         const s=root.FieldEvidence.summary(loaded.rows);
         const {driver:d,rear:a}=root.FieldEvidence.validation(loaded.rows);
         const block=(title,detail)=>{
@@ -279,6 +302,10 @@
             '\nTime samples · Glare compared '+compared+' · Missed '+ctrl.miss+' · False alarms '+ctrl.falseAlarm+
             '\nSeat ratings '+ctrl.seatRated+' · Comparable outdoor shade '+(ctrl.matched+ctrl.mismatched)+
             '\nSeparate ratings · Live '+report.driver.rated+' · Extra samples '+report.targeted.rated);
+        const errors=root.FieldEvidence.reviewErrors(loaded.rows.filter(r=>r.sunLabel||!(r.live?.sunAltitude>0)));
+        if(errors.strong+errors.mild+errors.missed+errors.excess)field('stats').textContent+=t(
+            '\n강한 눈부심 '+errors.strong+' · 약한 눈부심 '+errors.mild+' · 예측과 다른 지점 중 그늘 경계 '+errors.edges,
+            '\nStrong glare '+errors.strong+' · Mild glare '+errors.mild+' · Mismatches near shade edges '+errors.edges);
         if(s.groundSamples)field('stats').textContent+=t(
             '\n지형 고도 '+s.groundSamples+' · 경사 추정 '+s.gradeSamples,
             '\nElevation '+s.groundSamples+' · Grade '+s.gradeSamples);
@@ -334,7 +361,7 @@
         slider.disabled=loaded.valid.length<=1;
         field('export').disabled=exporting||(!rows.length&&!marks.length);
         field('delete').disabled=exporting;
-        for(const k of ['yes','no','skip',...shadeKeys])field(k).disabled=false;
+        for(const k of ['yes','no','skip','mild','strong',...shadeKeys])field(k).disabled=false;
         field('result').hidden=false;
         stats();
         if(marks.length){
@@ -472,6 +499,11 @@
     }
     field('prev').onclick=()=>step(-10);
     field('next').onclick=()=>step(10);
+    field('disagreement').onclick=()=>{
+        if(!loaded?.differences?.length||loaded.busy)return;
+        const target=loaded.differences.find(i=>i>Number(slider.value))??loaded.differences[0];
+        seek(target);
+    };
     field('prompt').onclick=()=>{
         if(!loaded)return;
         const choices=loaded.prompts.filter(i=>pendingReview(loaded.valid[i]));
@@ -488,7 +520,7 @@
     else root.addEventListener('resize',draw);
     const shadeKeys=['sun','partial','shadow','unknown'];
     const pendingReview=r=>!Object.hasOwn(r,'glare')||(r.live?.sunAltitude>0&&!r.sunLabel);
-    for(const [name,value] of [['yes',true],['no',false],['skip',null],...shadeKeys.map(k=>[k,k])]){
+    for(const [name,value] of [['yes',true],['no',false],['skip',null],['mild',true],['strong',true],...shadeKeys.map(k=>[k,k])]){
         field(name).onclick=async()=>{
             if(!loaded)return;
             const current=loaded;
@@ -496,17 +528,18 @@
             if(!r||current.busy||exporting)return;
             const method=typeof r.glare==='boolean'&&r.glare!==value?'revised':r.reviewMethod||current.method;
             current.busy=true;
-            for(const k of ['yes','no','skip',...shadeKeys])field(k).disabled=true;
+            for(const k of ['yes','no','skip','mild','strong',...shadeKeys])field(k).disabled=true;
             field('export').disabled=true;field('delete').disabled=true;
             try{
-                await J.label(r,value,method,current.tags.get(+slider.value)||'manual');
+                const level=['mild','strong'].includes(name)?name:undefined;
+                await J.label(r,value,method,level&&r.glareSample||current.tags.get(+slider.value)||'manual',level);
                 if(current===loaded){eventList();stats();point();message('평가를 저장했습니다.','Observation saved.');}
             }catch{failure();}
             finally{
                 current.busy=false;
                 if(current===loaded){
                     field('export').disabled=false;field('delete').disabled=false;
-                    for(const k of ['yes','no','skip',...shadeKeys])field(k).disabled=false;
+                    for(const k of ['yes','no','skip','mild','strong',...shadeKeys])field(k).disabled=false;
                 }
             }
         };
@@ -522,7 +555,7 @@
         const precise=field('precise').checked;
         if(precise&&!confirm(t('이 ZIP에 출발지와 목적지를 포함한 정밀 좌표, 경로 후보, 도로명과 음성 안내 문장이 들어갑니다. 계속할까요?','Include precise locations, route endpoints, alternate routes, road names and spoken instructions in this ZIP?')))return;
         exporting=true;
-        const controls=['export','precise','trips','delete','yes','no','skip',...shadeKeys];
+        const controls=['export','precise','trips','delete','yes','no','skip','mild','strong',...shadeKeys];
         for(const k of controls)field(k).disabled=true;
         message('','');
         receipt.hidden=false;

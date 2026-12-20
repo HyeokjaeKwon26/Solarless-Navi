@@ -369,6 +369,22 @@
     // No free text, device identifiers, pixels, search history or destination names.
     // Keep unprompted reports, model-directed reviews and fixed time
     // samples apart. No lux or image is ever converted to a driver's rating.
+    // Descriptive only. Do not use event-triggered reports to infer a false alarm rate.
+    function reviewErrors(rows){
+        const out={strong:0,mild:0,missed:0,excess:0,edges:0,weather:0,gps:0,unknown:0};
+        for(const r of rows){
+            if(!r.valid||typeof r.glare!=='boolean')continue;
+            if(r.glare&&['strong','mild'].includes(r.glareStrength))out[r.glareStrength]++;
+            const p=r.live;
+            if(!p?.evidence||!Number.isFinite(p.risk)){out.unknown++;continue;}
+            if((p.risk>.45)===r.glare)continue;
+            out[r.glare?'missed':'excess']++;
+            if(p.obstacle?.edge||p.boundary)out.edges++;
+            if(p.beam?.volatile)out.weather++;
+            if(r.accuracy>10)out.gps++;
+        }
+        return out;
+    }
     function calibration(rows){
         const make=()=>({rated:0,unknown:0,hit:0,miss:0,falseAlarm:0,correctNegative:0,unscored:0,
             seatRated:0,seatUnknown:0,partial:0,matched:0,mismatched:0,unresolved:0});
@@ -407,7 +423,7 @@
             reason:trip.reason,precise:!!precise,
             marks:(trip.marks||[]).map(({at,seq,ageMs,reason})=>({at,seq,ageMs,reason})),
             requestedCamera:trip.camera,cameraYaw:trip.cameraYaw,alignment:trip.alignment,vehicle:trip.vehicle,
-            validation:validation(rows),calibration:calibration(rows),
+            validation:validation(rows),calibration:calibration(rows),reviewErrors:reviewErrors(rows),
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
             summary:summary(rows),exposureReview:review(rows,trip.marks),channels:channels(rows)};
@@ -437,5 +453,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {type,schema,n,ambient,frame,channels,calibration,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
+    return {reviewErrors,type,schema,n,ambient,frame,channels,calibration,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
 });

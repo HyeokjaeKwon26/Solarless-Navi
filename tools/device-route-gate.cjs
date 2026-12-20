@@ -110,7 +110,7 @@ function verify(route,a,b){
 let seed=1138;
 const pick=()=>edges[(seed=Math.imul(seed,1664525)+1013904223>>>0)%edges.length];
 const pairs=new Set(),miss={},matched=[],times=[],cold=[],warm=[];
-let legacyRoutes=0,deviceRoutes=0,glareAlternatives=0,shadeAlternatives=0;
+let legacyRoutes=0,deviceRoutes=0,glareAlternatives=0,shadeAlternatives=0,retries=0;
 for(let attempts=0;pairs.size<200&&attempts<10000;attempts++){
     const start=pick(),end=pick(),a=mid(start),b=mid(end),meters=G.distance(a,b);
     const key=start.id+'-'+end.id;
@@ -126,7 +126,14 @@ for(let attempts=0;pairs.size<200&&attempts<10000;attempts++){
     if(!out){miss[reason]=(miss[reason]||0)+1;continue;}
     const best=out.routes[0];
     deviceRoutes++;
-    assert(Math.abs(reference(a,b,start.heading)-best.duration)<.001);
+    const ref=reference(a,b,start.heading),retry=out.corridorRetry;
+    assert(Math.abs(ref-(retry?.referenceSec??best.duration))<.001);
+    if(retry){
+        retries++;
+        assert(['unsupported-road','route-coverage'].includes(retry.reason));
+        assert(Math.abs(retry.extraSec-(best.duration-ref))<.001);
+        assert(retry.extraSec>=-.001&&retry.extraSec<=Math.min(60,.1*ref,B.limit('auto',ref))+.001);
+    }
     if(old)matched.push([old.distance,best.distance,commonSeconds(old),best.duration]);
     if(out.routes.length>1)glareAlternatives++;
     const shade=D.plan(g,a,b,{...opts,mode:'shade'});
@@ -140,6 +147,7 @@ for(let attempts=0;pairs.size<200&&attempts<10000;attempts++){
         if(seen.has(id))continue;
         seen.add(id);
         assert(route.duration>=best.duration-.001&&route.duration<=best.duration+B.limit('auto',best.duration)+.001);
+        if(retry)assert(route.duration<=ref+Math.min(60,.1*ref,B.limit('auto',ref))+.001);
         verify(route,a,b);
     }
     const t0=performance.now(),graph=current();
@@ -154,7 +162,7 @@ const latency=values=>{
     return {n:a.length,p50:rounded(a[Math.floor(a.length*.5)]),p95:rounded(a[Math.floor(a.length*.95)])};
 };
 assert.equal(pairs.size,200);assert(deviceRoutes>=45&&glareAlternatives>0&&shadeAlternatives>0);
-console.log(JSON.stringify({pairs:pairs.size,legacyOfflineRoutes:legacyRoutes,deviceFirst:deviceRoutes,
+console.log(JSON.stringify({pairs:pairs.size,legacyOfflineRoutes:legacyRoutes,deviceFirst:deviceRoutes,retries,
     misses:miss,glareAlternatives,shadeAlternatives,certifiedGeometries:completed,transitions,
     commonOffline:{n:matched.length,meanMetersOldNewSecondsOldNew:[0,1,2,3].map(i=>
         rounded(matched.reduce((sum,row)=>sum+row[i],0)/matched.length)),

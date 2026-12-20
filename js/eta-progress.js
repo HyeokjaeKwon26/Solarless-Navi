@@ -351,11 +351,33 @@
     function junctionReserve(p,visit){
         const {controls,progress=0,base,meters}=p;
         if(!controls?.length||!(meters>800&&base>360)||!Number.isFinite(progress))return 0;
-        let last=-Infinity,weight=0,near=0,cluster=0,first=0,downstream=0;
+        let last=-Infinity,weight=0,near=0,cluster=0,first=0,downstream=0,previousLoad=0;
+        // A string of heavily loaded junctions can span more than 450 m
+        // per block. Use only their unlearned, pre-cycle queue component.
+        // priorWaits are local distances within each step. Convert them once
+        // via the same weak cache that the passage clock uses.
+        const steps=p.steps;
+        if(Array.isArray(steps)&&!cycles.has(steps))remainingCycles(steps);
+        const priced=cycles.get(steps)||[];
+        let idx=0,previousExtra=0;
         for(const h of controls){
-            if(h.kind!=='signal'||!(h.at>progress)||!Number.isFinite(h.at)||h.at-last<48||
-               !(h.seconds>0)||!Number.isFinite(h.seconds)||h.samples>0||h.typical)continue;
-            const proximity=clip92((450-(h.at-last))/300,0,1);
+            if(h.kind!=='signal'||!(h.at>progress)||!Number.isFinite(h.at)||h.at-last<48)continue;
+            if(!(h.seconds>0)||!Number.isFinite(h.seconds)||h.samples>0||h.typical){previousLoad=0;continue;}
+            while(idx<priced.length&&priced[idx][0]<h.at-2)idx++;
+            const extra=idx<priced.length&&Math.abs(priced[idx][0]-h.at)<=2?priced[idx][1]:0;
+            // A typical uncongested red-light allowance is about 15 s.
+            // Both adjacent approaches must carry excess. Fade the linkage
+            // over roughly one minute of travel at 30–45 km/h. Keep just
+            // the stronger spacing estimate and the existing 100 s cap.
+            const load=clip92((h.seconds-extra-15)/10,0,1);
+            const gap=h.at-last;
+            // Subtract the larger existing missed-cycle cost from the
+            // possible new (at most 10 s) pair allowance. Once moving,
+            // require new evidence before extrapolating longer queues.
+            const linked=p.suspendLink?0:Math.max(0,Math.sqrt(load*previousLoad)*clip92((750-gap)/500,0,1)
+                -Math.max(extra,previousExtra)/10);
+            previousLoad=load;previousExtra=extra;
+            const proximity=Math.max(clip92((450-gap)/300,0,1),linked);
             const contribution=proximity*clip92(h.seconds/18,.25,1);
             weight+=contribution;
             if(contribution>0)visit?.(h.at,contribution);
@@ -375,7 +397,7 @@
             !(route.durationSec>0)||!Number.isFinite(route.durationSec))return 0;
         const base=route.durationSec;
         return Math.max(allowance(base,remainingCycles(route.routeSteps,progress)),
-            progress===0?junctionReserve({base,meters:route.distanceMeters,controls:route.controls}):0);
+            progress===0?junctionReserve({base,meters:route.distanceMeters,controls:route.controls,steps:route.routeSteps}):0);
     }
     // The display reserve belongs to particular crossings. Apply it once to a
     // separate solar clock. The unmodified step durations still drive learning,
@@ -408,7 +430,7 @@
         const charges=[];
         let weight=0;
         const add=(at,w)=>{charges.push({at,w});weight+=w;};
-        const density=junctionReserve({base,meters:route.distanceMeters,controls:route.controls},add);
+        const density=junctionReserve({base,meters:route.distanceMeters,controls:route.controls,steps:original},add);
         if(allowance(base,remainingCycles(original))>density){
             charges.length=0;weight=0;
             for(const [at,w] of cycles.get(original)||[])if(at>0)add(at,w);
@@ -458,9 +480,9 @@
     // Keep actual slow time, the remaining queue and future exposure separate.
     // Never add elapsed delay to a clock already measured from the current fix.
     function congestion(){
-        let last,approach,events,flow,release,slow,cache,output,clearStart,discharged;
+        let last,approach,events,flow,steady,release,slow,cache,output,clearStart,discharged;
         function reset(){
-            last=approach=clearStart=null;events=[];flow=slow=0;release=discharged=false;cache={};output=0;
+            last=approach=clearStart=null;events=[];flow=steady=slow=0;release=discharged=false;cache={};output=0;
         }
         reset();
         function observe(p){
@@ -476,11 +498,16 @@
             const continuous=dt>0&&dt<=4&&move>=-5&&p.accuracy<=20&&last.accuracy<=20;
             let next=null;
             for(const c of p.controls||[])if(c.kind==='signal'&&c.at>=p.progress-8){next=c;break;}
-            if(!continuous){flow=slow=0;approach=clearStart=null;release=discharged=false;}
+            if(!continuous){flow=steady=slow=0;approach=clearStart=null;release=discharged=false;}
             else{
                 flow=p.speed>=24&&move>=dt*4?flow+dt:0;
+                steady=p.speed>=18&&move>=dt*4?steady+dt:0;
                 slow=p.speed<15?Math.min(180,slow+dt):Math.max(0,slow-2*dt);
                 if(flow>=9){release=true;slow=0;}
+                // One reliably crossed light plus sustained urban motion is
+                // enough to clear residual queues on a long block. A gap,
+                // idle fix or mere GPS speed spike cannot qualify.
+                if(steady>=45&&clearStart){release=discharged=true;events.length=0;}
                 if(flow>=35)events.length=0;
                 if(slow>=10){release=discharged=false;clearStart=null;}
                 if(approach&&approach.at!==next?.at){
@@ -511,7 +538,7 @@
             const stops=events.filter(e=>e.wait>=10);
             const queued=approach?.wait||0;
             const local=queued>12&&slow>8?Math.min(45,Math.max(0,queued-approach.expected)*.5):0;
-            const density=junctionReserve(p);
+            const density=junctionReserve({...p,suspendLink:release||stops.length<2||slow<10});
             const loss=stops.reduce((sum,e)=>sum+clip92(e.wait-e.expected,0,60),0);
             const fade=clip92((p.base-90)/300,0,1);
             // A short burst of speed between two lights is not the end of a
@@ -529,6 +556,8 @@
             const cap=Math.min(p.base*.18,Math.max(0,p.meters-60)*.035,Math.max(15,slow*1.4));
             const free=discharged?1:release?clip92((flow-5)/10,.65,1):0;
             const corridor=Math.max(0,Math.min(next||slow>0?cap:Infinity,original))*(1-free);
+            // Clearing an observed queue does not guarantee green lights
+            // downstream. Keep the ordinary spacing prior in place.
             const prior=Math.max(density,Math.min(p.reserve,allowance(p.base,remainingCycles(p.steps,p.progress)))*(1-free));
             const spillback=nearby?Math.min(p.base*.22,120,loss*1.5)*memory*fade:0;
             const junction=Math.max(local*(1-free),downstream*(1-free),spillback);

@@ -28,6 +28,10 @@
         if(roles?.includes(r))return recovery?'recovery-preference':'lower-benefit-rank';
         const timing=mode==='glareFree'?trade?.timingGlare:trade?.timingShade;
         if(timing?.overcast)return 'weak-direct-sun';
+        if(trade?.extraDurationSec>0&&timing?.queueDelta < -5)return 'signal-timing';
+        if(trade?.extraDurationSec>0&&timing?.cloudDelta < -5)return 'variable-sunlight';
+        if(mode==='glareFree'&&trade?.frictionSec>0&&
+            trade.glareBurdenSaved+trade.continuousGlareSecondsSaved<=trade.frictionSec)return 'driving-complexity';
         if(timing?.reversed||!timing?.recast&&timing?.worstDelta < -5)return 'solar-timing';
         if(mode==='glareFree'){
             if(trade?.continuousGlareSecondsSaved<-.5||trade?.strongGlareSecondsSaved<-.5)return 'worse-strong-glare';
@@ -127,7 +131,7 @@
                 const q=quote?.(r);
                 return {path:path(r),device:!!r.raw?.device,passageSec:num(r.passage?.durationSec),lowSpreadSec:num(r.passage?.spreadSec),
                     highSpreadSec:num(r.passage?.lateSec),solarCorridor:!!r.raw?.solarCorridor,timingGlare:trade?.timingGlare,timingShade:trade?.timingShade,urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
-                    signalReserveSec:num(q?.signalSec),complexitySec:root.MovingRecovery?.complexity(r),
+                    signalReserveSec:num(q?.signalSec),solarFrictionSec:num(trade?.frictionSec),complexitySec:root.MovingRecovery?.complexity(r),
                     recoveryProbe:r.raw?.recoveryProbe,personalizedSec:num(q?.seconds),lowSec:num(q?.scenario?.low??q?.low),highSec:num(q?.scenario?.high??q?.high),
                     scenario:!!q?.scenario,volumeCoverage:num(t.volumeCoverage),pooledCoverage:num(t.pooledCoverage),
                     priorSec:num(t.priorSec),cycleSec:num(t.cycleSec),typicalSec:num(t.typicalSec),

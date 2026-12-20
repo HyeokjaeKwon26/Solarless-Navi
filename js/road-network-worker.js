@@ -40,6 +40,13 @@ self.onmessage = async event => {
         })();
         const deviceGraph=await graphReady;
         if(prime){DeviceRouting.prime?.(deviceGraph);return;}
+        if(options?.shadeTiles&&Date.now()+120<options.solarDeadline)try{
+            if(!self.ShadeExposure)importScripts('fflate.js','shade-index.js','shade-exposure.js');
+            const read=self.ShadeExposure.reader(options.shadeTiles,self.ShadeIndex);
+            const month=new Date(options.dateMs).getUTCMonth()+1;
+            options.rasterShade=(p,heading,sun,eye)=>self.ShadeExposure.ray(
+                read,self.ShadeIndex,p[0],p[1],heading,sun,eye,null,month)?.blocked||0;
+        }catch{/* the certified road graph and compact scene are independent */}
         let reason;
         const plan=DeviceRouting.plan(deviceGraph,start,end,{...options,onDecision:r=>{reason=r;}});
         self.postMessage({id,plan,reason});

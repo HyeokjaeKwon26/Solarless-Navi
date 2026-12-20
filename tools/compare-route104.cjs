@@ -7,8 +7,10 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
-const regions=['NE','SO','MW','WE','KR'],out='dist-release/audit104-90';
-const baseline='7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
+// --against108 uses the same offline fixtures and unchanged per-release clock API.
+const compare108=process.argv.includes('--against108');
+const regions=['NE','SO','MW','WE','KR'],out=compare108?'dist-release/audit109-90':'dist-release/audit104-90';
+const baseline=compare108?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
 
 function run(){
     const args=process.argv.slice(2),before=args.includes('--before');
@@ -24,7 +26,7 @@ function run(){
         code=code.replace(anchor,()=>body);
     }
     edit("const out=current?'dist-release/audit101'", "const out=current?'"+out+"'");
-    edit("base?'100':'101'","base?'103':'104'");
+    edit("base?'100':'101'",compare108?"base?'108':'109'":"base?'103':'104'");
     edit("'app-v1.3.'+parseInt(prefix,10)+':js/'","'"+baseline+":js/'");
     edit("current&&!base?['canopy-light','shade-horizon']", "current?['canopy-light','shade-horizon']");
     edit("'road-timing','road-network'", "'road-timing','eta-progress','road-network'");
@@ -35,7 +37,7 @@ function run(){
     edit(priorMetrics,`
 function quote(r){
     const t=r.durationSec;
-    const signalSec=base?Math.max(EtaProgress.allowance(t,EtaProgress.remainingCycles(r.routeSteps)),
+    const signalSec=base&&!${compare108}?Math.max(EtaProgress.allowance(t,EtaProgress.remainingCycles(r.routeSteps)),
         EtaProgress.junctionReserve({base:t,meters:r.distanceMeters,controls:r.controls})):
         EtaProgress.departureReserve(r);
     const seconds=Math.round(t+signalSec);
@@ -63,7 +65,7 @@ function summary(){
         changedChoices:{fast:0,choice:0,shade:0},alternatives:{choice:[0,0],shade:[0,0]},overBudget:[0,0],rows:[]};
     const D=require('../js/detour-policy.js');
     for(const region of regions){
-        const [a,b]=[103,104].map(k=>JSON.parse(fs.readFileSync(out+'/'+k+'-'+region+'.json')));
+        const [a,b]=(compare108?[108,109]:[103,104]).map(k=>JSON.parse(fs.readFileSync(out+'/'+k+'-'+region+'.json')));
         assert.equal(a.length,18);assert.equal(b.length,a.length);
         for(const [i,v] of a.entries()){
             const w=b[i];
@@ -116,7 +118,7 @@ async function all(){
         while(jobs.length){
             const [region,prior]=jobs.shift();
             await new Promise((resolve,reject)=>{
-                const p=spawn(process.execPath,[__filename,'--region='+region,...(prior?['--before']:[])],{stdio:'inherit',windowsHide:true});
+                const p=spawn(process.execPath,[__filename,'--region='+region,...(compare108?['--against108']:[]),...(prior?['--before']:[])],{stdio:'inherit',windowsHide:true});
                 p.once('error',reject);p.once('exit',n=>n?reject(Error(region+' failed '+n)):resolve());
             });
         }

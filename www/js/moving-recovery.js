@@ -113,11 +113,21 @@
         return reason?{...report,allowed:false,reason}:report;
     }
     function create(){
-        let last=null,misses=[],latency=1,departure=null,probeAt=-Infinity;
-        function reset(){last=departure=null;misses=[];latency=1;probeAt=-Infinity;}
+        let last=null,misses=[],latency=1,departure=null,probeAt=-Infinity,history=[];
+        function reset(){last=departure=null;misses=[];latency=1;probeAt=-Infinity;history=[];}
         function observe(fix){
-            if(!valid(fix)){last=null;return;}
-            if(!last||fix.at>=last.at)last={...fix};
+            if(!valid(fix)){last=null;history=[];return;}
+            if(last&&fix.at<last.at)return;
+            last={...fix};
+            // A short in-memory course, never extrapolated. A bad fix, gap
+            // or stop breaks the evidence rather than spanning two roads.
+            if(fix.speed<7||fix.accuracy>10||!finite(fix.heading)){history=[];return;}
+            if(history.length&&fix.at-history.at(-1).at>2500)history=[];
+            while(history.length&&history[0].at<fix.at-8000)history.shift();
+            if(history.at(-1)?.at===fix.at)history.pop();
+            const {at,lng,lat,heading,accuracy,speed}=fix;
+            history.push({at,lng,lat,heading,accuracy,speed});
+            if(history.length>20)history.shift();
         }
         function missed(r,progress,now){
             if(!finite(progress)||!geometry(r)?.length)return;
@@ -164,7 +174,7 @@
                 probeAt=time;
                 return {hint,type,heading:last.heading,start:ll(last),radius:round(radius)};
             }
-            return {origin,check,ready,probe};
+            return {origin,check,ready,probe,track:history.length>=3?history.slice():undefined};
         }
         function departureConflict(line,now){
             if(!last||last.accuracy>12||!finite(last.heading)||!line?.length||now-last.at>2500)return false;

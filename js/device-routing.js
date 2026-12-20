@@ -172,6 +172,25 @@
             return origin&&heading!=null&&angle>40&&angle<140&&
                 Math.abs((heading-best.edge.heading+540)%360-180)<12&&G.distance(node,h.point)<2;
         }
+        function sameBend(h) {
+            // An unbranched one-way may curve past the origin. A competing
+            // projection clamped to the next link's start is the very same
+            // road ahead. Keep the nearest projection and the entire bend.
+            const a=best.edge,b=h.edge,node=a.to;
+            if(!origin||heading!=null||a.way!==b.way||b.from!==node||h.t!==0||
+                best.distance>5||best.t<=0||best.t>=1||h.distance<best.distance+1.5||
+                G.distance(best.point,h.point)>10||Math.abs(turn(a,b))>45)return false;
+            const p=prepare(g);
+            if(!directed(p.ways.get(a.way).tags)||p.flags[a.id]&1||p.flags[b.id]&1||
+                p.circle.has(a.id)||!g.permitted(a,b))return false;
+            // Also reject incomplete/filtered arms and restrictions which
+            // cannot be inferred from outgoing routable edges alone.
+            if(g.pack.elements.some(x=>x.type==='way'&&x.id!==a.way&&x.tags?.highway&&x.nodes?.includes(node)||
+                x.type==='relation'&&x.members?.some(m=>m.type==='way'&&m.ref===a.way||
+                    m.type==='node'&&m.ref===node)))return false;
+            const incident=g.nearby(h.point).filter(q=>q.edge.from===node||q.edge.to===node);
+            return incident.length===2&&incident.every(q=>q.edge===a||q.edge===b);
+        }
         function continuation(h) {
             const a=best.edge,b=h.edge;
             if (!a.name||a.name!==b.name||a.highway!==b.highway||a.toll!==b.toll) return false;
@@ -182,11 +201,83 @@
             return Math.abs((G.bearing(left,middle)-G.bearing(middle,right)+540)%360-180)<15;
         }
         if (hits.some(h=>!same(h)&&h.distance<best.distance+4&&
-                (h.edge.way!==best.edge.way||G.distance(h.point,best.point)>5)&&!continuation(h)&&!atNode(h)&&!adjacent(h)&&
+                (h.edge.way!==best.edge.way||G.distance(h.point,best.point)>5)&&!continuation(h)&&!sameBend(h)&&!atNode(h)&&!adjacent(h)&&
                 !(shared(h)!==undefined&&best.distance<.8&&h.distance>best.distance+1.5))) return reject('ambiguous-road');
         const matches=hits.filter(h=>(same(h)||atNode(h))&&usable(h));
         if(origin&&matches.some(h=>h.edge.way!==best.edge.way)&&new Set(matches.map(h=>h.edge.to)).size>1)return reject('ambiguous-road');
         return matches.length?matches:reject('no-forward-snap');
+    }
+
+    // Only resolve an ambiguous approach at a connected, at-grade junction.
+    // A heading alone never authorizes changing streets. A recent straight
+    // trace must agree with one legal segment or a verified continuation.
+    function trackedApproach(g,point,heading,track,prepared){
+        if(!Array.isArray(track)||track.length<3||track.length>20||!Number.isFinite(heading))return null;
+        const end=track.at(-1);
+        if(end?.lng!==point[0]||end?.lat!==point[1])return null;
+        const angle=(a,b)=>Math.abs((a-b+540)%360-180);
+        const active=x=>x&&valid([x.lng,x.lat])&&Number.isFinite(x.at)&&Number.isFinite(x.speed)&&
+            x.speed>=7&&x.speed<160&&Number.isFinite(x.accuracy)&&x.accuracy>0&&x.accuracy<=10&&
+            Number.isFinite(x.heading)&&x.heading>=0&&x.heading<360&&angle(x.heading,heading)<=22;
+        if(!active(end))return null;
+        let prior,seconds=0,expected=0;
+        for(let i=track.length-2;i>=0;i--){
+            const x=track[i],y=track[i+1];
+            if(!active(x)||x.at>=y.at||y.at-x.at>2500||end.at-x.at>8000)break;
+            const a=[x.lng,x.lat],b=[y.lng,y.lat],delta=(y.at-x.at)/1000;
+            const meters=delta*(x.speed+y.speed)/7.2;
+            if(G.distance(a,b)>1.5*meters+6)return null;
+            seconds+=delta;expected+=meters;
+            const d=G.distance(a,point);
+            if(i>track.length-3||seconds<.6||d<Math.max(8,end.accuracy+x.accuracy))continue;
+            if(d>1.4*expected+4||d<.55*expected-2||angle(G.bearing(a,point),heading)>18)return null;
+            prior=a;
+            break;
+        }
+        if(!prior||!prepared.covered(prior))return null;
+        const hits=g.nearby(point),first=hits[0];
+        if(!first||first.distance>5)return null;
+        const best=hits.find(h=>h.distance<=Math.min(5,first.distance+1.5)&&
+            angle(h.edge.heading,heading)<=20&&(1-h.t)*h.edge.length>.1);
+        if(!best)return null;
+        const e=best.edge;
+        const unsuitable=x=>x.service||x.ramp||express(x)||prepared.circle.has(x.id)||prepared.flags[x.id]&1;
+        if(unsuitable(e))return null;
+        const same=x=>x.way===e.way&&(x.from===e.from&&x.to===e.to||x.from===e.to&&x.to===e.from);
+        const linked=x=>x.from===e.from||x.to===e.from||x.from===e.to||x.to===e.to;
+        // Parallel streets, shallow forks, and unconnected overpasses remain
+        // unresolved, even if the latest reported bearing appears definitive.
+        let upstream,downstream;
+        for(const h of hits){
+            const x=h.edge;
+            if(h.distance>=best.distance+4||same(x))continue;
+            if(!linked(x)||x.layer!==e.layer||x.ramp||express(x)||prepared.circle.has(x.id))return null;
+            const sep=Math.abs(turn(e,x));
+            if(sep<42||sep>138){
+                const left=x.from===e.from?x.b:x.to===e.from?x.a:null;
+                const right=x.from===e.to?x.b:x.to===e.to?x.a:null;
+                if(left&&angle(G.bearing(left,e.a),e.heading)<=20){
+                    if(upstream&&upstream!==left)return null;
+                    upstream=left;
+                }else if(right&&angle(G.bearing(e.b,right),e.heading)<=20){
+                    if(downstream&&downstream!==right)return null;
+                    downstream=right;
+                }else return null;
+            }
+        }
+        const behind=g.nearby(prior);
+        const approach=behind.find(h=>angle(h.edge.heading,e.heading)<=20);
+        if(!approach||approach.distance>5||unsuitable(approach.edge))return null;
+        const prev=approach.edge;
+        if(behind.some(h=>h.distance<approach.distance+3&&h.edge.from!==prev.from&&
+            h.edge.to!==prev.from&&h.edge.from!==prev.to&&h.edge.to!==prev.to))return null;
+        if(prev===e){
+            if(approach.t>=best.t)return null;
+        }else{
+            if(prev.to!==e.from||!g.permitted(prev,e)||g.advance?.(null,null,prev)!=null||
+                g.advance?.(null,prev,e)!=null)return null;
+        }
+        return [best];
     }
 
     // Directed A*. State includes the incoming edge so reaching the same
@@ -371,7 +462,7 @@
             Number.isFinite(options.maxExtraSec)?options.maxExtraSec:Infinity);
     }
 
-    function alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest) {
+    function alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest,report) {
         const {mode,weight,heading,tollFree,dateMs}=options;
         if (Date.now()+35>=options.solarDeadline)return [];
         if (!['glareFree','shade'].includes(mode)||mode==='glareFree'&&weight===0||
@@ -388,7 +479,8 @@
             }
             return bins.get(k);
         }
-        if ([0,base.duration/2,base.duration].every(t=>sky(t).sun.altitude<=0||sky(t).light.dni<80)) return [];
+        const probes=[0,base.duration/2,base.duration].map(sky);
+        if (probes.every(v=>v.sun.altitude<=0||v.light.dni<80)) return [];
         const shadow=S.obstacles(g,date);
         const score=(e,t,p)=>{
             const {sun,light}=sky(t);
@@ -405,10 +497,51 @@
             if(!memo[e.id])memo[e.id]=prepared.covered.segment(e.a,e.b)?1:2;
             return memo[e.id]===1;
         }};
-        return S.search(scoped,start,end,score,{mode,heading,tollFree,weight,maxSeconds:base.duration+extra,
+        const parameters={mode,heading,tollFree,weight,maxSeconds:base.duration+extra,
             robust:true,shiftSec:300,scoreBucketSec:15,includeEdgeIds:true,
             solarDeadline:options.solarDeadline,focus:mode==='shade'?2.8:1.65,
-            baseline:new Set(fastest.ids)});
+            paired:{},baseline:new Set(fastest.ids)};
+        const labels=S.search(scoped,start,end,score,parameters);
+        // The fastest route and original alternatives always have first claim
+        // on the deadline. A missing cache must never delay the next maneuver.
+        if(!options.solarScene&&!options.rasterShade)return labels;
+        report.prior='skipped';
+        if(Date.now()+45>=options.solarDeadline||probes.every(v=>v.sun.altitude>=70))return labels;
+        const weather=options.solarWeather;
+        const forecast=weather?.dateMs===dateMs&&weather.coverSec>=base.duration+extra&&
+            Number.isFinite(weather.dni)&&weather.dni>=0&&weather.dni<=1500&&!weather.volatile;
+        report.forecast=forecast?'cached':'clear-sky';
+        if(forecast&&weather.maxDni<80){report.prior='overcast';return labels;}
+        try{
+            const probe=options.solarScene&&S.sceneProbe(options.solarScene,g.pack.bounds,date.getUTCMonth(),options.solarDeadline);
+            if(!probe&&!options.rasterShade){report.prior='no-overlap';return labels;}
+            if(Date.now()+35>=options.solarDeadline)return labels;
+            const eye=options.eye>=1&&options.eye<=2.3?options.eye:1.5;
+            const estimate=(e,t,p)=>{
+                const {sun,light}=sky(t);
+                if(sun.altitude<=0||light.dni<80)return {};
+                const dni=forecast?Math.min(light.dni,weather.dni):light.dni;
+                const shaded=Math.max(shadow(p,sun),probe?.shade(p,sun,eye)||0,
+                    options.rasterShade?.(p,e.heading,sun,eye)||0);
+                return {glare:physics.drivingGlare(e.heading,sun,forecast?{...light,dni}:light,shaded).glareRisk,
+                    direct:Math.min(1,dni/600)*(1-shaded)};
+            };
+            const expanded=S.search(scoped,start,end,estimate,parameters);
+            Object.assign(report,{prior:'evaluated',buildings:probe?.roofs||0,trees:probe?.trees||0,
+                terrain:probe?.terrain||0,raster:!!options.rasterShade});
+            // Preserve the robust choice, then an exposure extreme and a
+            // distinct low-effort option on the surviving Pareto frontier.
+            if(expanded.length>2){
+                const exposure=x=>mode==='shade'?x.direct:x.glare+x.longest;
+                const extreme=expanded.reduce((p,q)=>exposure(p)<=exposure(q)?p:q);
+                const easy=expanded.reduce((p,q)=>p.time+p.difficulty<=q.time+q.difficulty?p:q);
+                expanded.unshift(...new Set([expanded[0],extreme,easy]));
+            }
+            return [...labels,...Array.from(new Set(expanded),l=>({...l,refined:true}))];
+        }catch{
+            report.prior='unavailable';
+            return labels;
+        }
     }
 
     function plan(g,start,end,options={}) {
@@ -417,15 +550,19 @@
             (!Number.isFinite(options.heading)||options.heading<0||options.heading>=360)) return reject('invalid-location');
         const prepared=prepare(g);
         if (!prepared?.covered(start)||!prepared.covered(end)) return reject('no-coverage');
-        const starts=attach(g,start,options.heading,true,reject),ends=starts&&attach(g,end,null,false,reject);
-        if (!starts||!ends) return null;
+        let startReason;
+        let starts=attach(g,start,options.heading,true,r=>{startReason=r;return null;});
+        if(!starts&&startReason==='ambiguous-road')starts=trackedApproach(g,start,options.heading,options.track,prepared);
+        if(!starts)return reject(startReason);
+        const ends=attach(g,end,null,false,reject);
+        if(!ends)return null;
         let fastest=quickest(g,starts,ends,!!options.tollFree,prepared);
         if (!fastest) return reject('no-connected-path');
         let reason,retry;
         const check=(ids,miss=()=>null)=>certify(g,prepared,ids,starts,ends,!!options.tollFree,miss,retry,options.heading);
         let base=check(fastest.ids,r=>{reason=r;return null;});
         if (!base) {
-            if (!g.pack.boxes||!['route-coverage','unsupported-road'].includes(reason))return reject(reason);
+            if (!['route-coverage','unsupported-road'].includes(reason))return reject(reason);
             const referenceSec=fastest.time,limitSec=Math.min(60,.1*referenceSec,allowance(options,referenceSec));
             if (!(limitSec>0))return reject(reason);
             // Keep all snap choices and the original junction topology for
@@ -445,20 +582,30 @@
         }
         if (Math.abs(base.duration-fastest.time)>.001) return reject('time-mismatch');
         const routes=[base],keys=new Set([fastest.ids.join(',')]);
-        const labels=alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest);
+        const solarSearch={};
+        const labels=alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest,solarSearch);
+        const priorIds=[];
+        const ceiling=retry?.ceiling??base.duration+allowance(options,base.duration);
         for (const l of labels) {
+            if(!l.refined&&routes.length>=3)continue;
+            if(l.refined&&(Date.now()>=options.solarDeadline||priorIds.length>=2))break;
             if (!l.edgeIds||keys.has(l.edgeIds.join(','))) continue;
+            // Two new slots should not go to near-identical corridors. Count
+            // overlap by seconds, not node count, so dense junctions don't win.
+            if(l.refined&&priorIds.some(ids=>l.edgeIds.reduce((n,id)=>n+(ids.has(id)?g.edges[id].seconds:0),0)>.94*l.time))continue;
             const route=check(l.edgeIds);
             if (!route||Math.abs(route.duration-l.time)>.001||route.duration<base.duration-.001||
-                retry&&route.duration>retry.ceiling) continue;
+                route.duration>ceiling) continue;
             routes.push(route);keys.add(l.edgeIds.join(','));
-            if (routes.length===3) break;
+            if(l.refined)priorIds.push(new Set(l.edgeIds));
         }
+        if(solarSearch.prior)solarSearch.additional=priorIds.length;
         const coords=base.geometry.coordinates;
         options.onDecision?.('ready');
         return {routes,waypoints:[{location:coords[0],distance:G.distance(start,coords[0])},
             {location:coords.at(-1),distance:G.distance(end,coords.at(-1))}],
             source:'device',packSavedAt:g.pack.savedAt,
+            ...(solarSearch.prior?{solarSearch}:{}),
             search:{expanded:fastest.expanded,chainHops:fastest.skipped},
             ...(retry?{corridorRetry:{reason,referenceSec:retry.referenceSec,limitSec:retry.limitSec,
                 extraSec:base.duration-retry.referenceSec}}:{})};

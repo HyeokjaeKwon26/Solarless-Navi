@@ -1246,7 +1246,8 @@ window.ShadowRouter = (function () {
     // already qualifying solar alternatives includes a bounded ride penalty.
     const bumpBurden=route=>window.SpeedHumps?.burden(route)||0;
     function compareShadeRoutes(a, b) {
-        const sunlitDifference = routeSunlitTimeSeconds(a) - routeSunlitTimeSeconds(b) + bumpBurden(a)-bumpBurden(b);
+        const sunlitDifference = routeSunlitTimeSeconds(a) - routeSunlitTimeSeconds(b) + bumpBurden(a)-bumpBurden(b)
+            +(a.tradeoff?.frictionSec||0)-(b.tradeoff?.frictionSec||0);
         if (Math.abs(sunlitDifference) > SUNLIT_TIME_TIE_TOLERANCE_SEC) return sunlitDifference;
         const energyDifference = routeSolarExposure(a.analyzed) - routeSolarExposure(b.analyzed);
         if (Math.abs(energyDifference) > 0.000001) return energyDifference;
@@ -1287,7 +1288,12 @@ window.ShadowRouter = (function () {
         }).slice(0, 2);
         const heuristicRoles = selectRouteRoles(routes);
         const role = normalizePreferredRouteRole(preferredRole);
-        const refineAllShortCandidates = routes.length <= 3 && routes.every(route => {
+        // A fourth device proposal must not evict all three existing options
+        // before the scene pass resolves the unknown daylight on those roads.
+        const shortLocalSet = routes.length > 3 && routes.length <= 5 && !constrained() &&
+            routes.every(route => route.raw?.device && route.distanceMeters <= 16000 &&
+                route.raw.geometry?.coordinates?.length <= 4000);
+        const refineAllShortCandidates = (routes.length <= 3 || shortLocalSet) && routes.every(route => {
             const distance = Number(route && (route.distanceMeters ?? (route.raw && route.raw.distance)));
             return Number.isFinite(distance) && distance <= 30000;
         });
@@ -1425,7 +1431,7 @@ window.ShadowRouter = (function () {
                 calculateSegmentGlare(s.heading,sun,light,shade);
             const cabin=window.ShadeExposure?.cabin(vehicle,s.heading,sun,s.roadPitch||0);
             return {glare,direct:(1-(shade||0))*Math.min(1,light.dni/600)*(1-(cabin?.blocked||0))};
-        },route.passage);
+        },route.passage,constrained()?null:window.SunPaths.signalShock?.(route));
         testedLight.set(a,check);
         return check;
     }
@@ -1446,6 +1452,7 @@ window.ShadowRouter = (function () {
             ? ((fastestExposure - candidateExposure) / fastestExposure) * 100
             : 0;
         const tradeoff = {
+            frictionSec:window.JourneyUpgrades?.friction?.(fastest,candidate)||0,
             detourRatio: fastestDuration > 0 && Number.isFinite(candidateDuration) ? candidateDuration / fastestDuration : Infinity,
             extraDurationSec: Number.isFinite(candidateDuration) && Number.isFinite(fastestDuration)
                 ? Math.max(0, candidateDuration - fastestDuration) : Infinity,
@@ -1474,6 +1481,7 @@ window.ShadowRouter = (function () {
     }
 
     function isMeaningfulGlareAlternative(tradeoff) {
+        if(tradeoff.frictionSec>0&&tradeoff.glareBurdenSaved+tradeoff.continuousGlareSecondsSaved<=tradeoff.frictionSec)return false;
         if(tradeoff.extraDurationSec>0&&tradeoff.timingGlare){
             const t=tradeoff.timingGlare;
             if(t.overcast||t.reversed||t.worstDelta < -5)return false;
@@ -1614,6 +1622,7 @@ window.ShadowRouter = (function () {
         const within=scored.filter(x=>allowed(x.route)&&x.tradeoff.detourRatio<=MAX_ALTERNATIVE_DETOUR_RATIO);
         const estimate=window.ShadeExposure?.comparable([fastest,...within.map(x=>x.route)]);
         const shade = scored.filter(({route,tradeoff:t})=>{
+            if(t.extraDurationSec>0&&(t.timingShade?.cloudDelta < -5||t.timingShade?.queueDelta < -5))return false;
             const pair=estimate&&allowed(route)&&window.ShadeExposure?.paired?.(fastest,route);
             if(pair&&t.timingShade&&!t.timingShade.overcast){
                 // Require a positive margin on both sides to overturn a veto.
@@ -1622,6 +1631,8 @@ window.ShadowRouter = (function () {
                 else if(Math.min(...pair.savings)<=0)return false;
             }
             const baseline=isMeaningfulShadeAlternative(t);
+            if(t.frictionSec>0&&t.extraDurationSec>0&&Math.max(t.sunlitTimeReductionSec,
+                estimate&&allowed(route)?estimate(fastest)-estimate(route):0)<=t.frictionSec)return false;
             if(!estimate||!allowed(route)||t.detourRatio>MAX_ALTERNATIVE_DETOUR_RATIO)return baseline;
             if(t.extraDurationSec>0&&(t.timingShade?.overcast||t.timingShade?.reversed||
                 !t.timingShade?.recast&&t.timingShade?.worstDelta < -5))return false;
@@ -1633,7 +1644,7 @@ window.ShadowRouter = (function () {
         }).map(item=>item.route).sort((a,b)=>{
             if(estimate&&allowed(a)!==allowed(b))return allowed(a)?-1:1;
             if(estimate&&allowed(a)&&allowed(b)){
-                const delta=estimate(a)-estimate(b)+bumpBurden(a)-bumpBurden(b);
+                const delta=estimate(a)-estimate(b)+bumpBurden(a)-bumpBurden(b)+(a.tradeoff?.frictionSec||0)-(b.tradeoff?.frictionSec||0);
                 if(Math.abs(delta)>SUNLIT_TIME_TIE_TOLERANCE_SEC)return delta;
             }
             return compareShadeRoutes(a,b);
@@ -2084,6 +2095,7 @@ window.ShadowRouter = (function () {
                         mode:options.preferredRouteRole,heading:Number.isFinite(options.startHeading)?options.startHeading:undefined,
                         tollFree:isTollFreeOnly,dateMs:+dateObj,weight:window.GlareContext?.weight,
                         detour:options.deviceDetour,maxExtraSec:options.maxExtraSeconds,signal:options.signal,
+                        track:options.track??options.moving?.track,disableWeatherRefinement:options.disableWeatherRefinement,
                         onDecision:reason=>{audit.deviceReason=reason;},timeoutMs:options.moving?280:650
                     });
                     if(options.signal?.aborted)throw createAbortError();
@@ -2091,6 +2103,7 @@ window.ShadowRouter = (function () {
                         const routes=plan.routes.filter(r=>r.device&&r.geometry?.coordinates?.length>1&&r.legs?.[0]?.steps?.length&&
                             r.duration>0&&tollAllowed(r)).map(r=>({...r,offline:!online}));
                         audit.deviceGenerated=plan.routes.length;
+                        if(plan.solarSearch)audit.solarSearch=plan.solarSearch;
                         if (plan.corridorRetry) audit.corridorRetry = plan.corridorRetry;
                         for(const r of routes)assignRoadDestination(r,plan.waypoints,end.source==='user-pin');
                         const checked=routes.length?await checkTraffic(routes):[];
@@ -2435,8 +2448,9 @@ window.ShadowRouter = (function () {
                 .map(r=>r.raw.geometry.coordinates) : [];
         const terrainSignal=options.sceneSignal||options.signal;
         const shadeProfile=window.DriverProfile?.get?.();
+        const needsShade=s=>s.sunAltitude>0&&(!Number.isFinite(s.irradiance?.dni)||s.irradiance.dni>=120);
         const shadeLines=constrained()?[]:
-            selection.precisionCandidates.filter(r=>r.analyzed.segments.some(s=>s.sunAltitude>0))
+            selection.precisionCandidates.filter(r=>r.analyzed.segments.some(needsShade))
                 .map(r=>r.raw.geometry.coordinates);
         const shadeTiles=shadeLines.length?(searchTiles||window.ShadeExposure?.preload(shadeLines,terrainSignal,
             selection.precisionCandidates.map(r=>r.analyzed.segments))):null;

@@ -394,7 +394,8 @@
                             const hit=s.observeShade?.(lng,lat,live.heading,{azimuth:live.sunAzimuth,altitude:live.sunAltitude},
                                 v?.on?v.eye:1.5,v?.on?v.seat:null,new Date(at).getUTCMonth()+1,accuracy);
                             if(hit)live.obstacle={kind:hit.kind,estimate:E.n(hit.estimate,3),credit:E.n(hit.blocked,3),
-                                agree:hit.agree,known:hit.known,edge:hit.boundary,sky:hit.sky};
+                                agree:hit.agree,known:hit.known,edge:hit.boundary,sky:hit.sky,
+                                support:E.n(hit.shadeSupport,3),positionEstimate:E.n(hit.positionEstimate,3)};
                             live.ambient=E.ambient(live,hit?.estimate??live.plannedObstacle);
                         }catch{/* no extra network or sensor fallback */}
                     }
@@ -507,9 +508,10 @@
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         displayed,spoken,setYaw,align,cancelPreview,setPreviewGuard(check){previewGuard=check;},
-        label:async(row,value,method,group)=>{
+        label:async(row,value,method,group,strength)=>{
+            if(strength!=null&&(value!==true||!['mild','strong'].includes(strength)))throw Error('INVALID_RATING');
             const patch=typeof value==='string'?{sunLabel:value,sunSample:group}:
-                {glare:value,reviewMethod:method,glareSample:group};
+                {glare:value,reviewMethod:method,glareSample:group,glareStrength:value===true?(strength??row.glareStrength??null):null};
             const next={...row,...patch};
             await transact((t,p)=>p.put(next),true);
             Object.assign(row,patch);

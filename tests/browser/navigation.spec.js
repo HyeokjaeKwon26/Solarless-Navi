@@ -3113,7 +3113,9 @@ test('arrival gap notice wraps inside the map in both languages without displaci
     await page.goto('./');
     await selectDestination(page,'Alpha');
     await page.locator('#btn-map-start-nav').click();
-    await page.clock.setSystemTime(new Date('2026-12-11T17:15:02Z'));
+    // Keep the fix fresh during the 20 layout checks even on a busy software
+    // renderer. A running wall clock can switch to GPS-gap mode mid-measurement.
+    await page.clock.setFixedTime(new Date('2026-12-11T17:15:02Z'));
     await page.evaluate(()=>testGps.emit({heading:0,speed:10,accuracy:5}));
     const notice=page.locator('#map-detail-status');
     for (const lang of ['en','ko']) {
@@ -4913,6 +4915,10 @@ test('driving notices and credit disclosure leave the HUD and camera clearance i
     await expect(page.locator('#legend-map-sources')).toContainText('OpenStreetMap');
     await page.locator('#btn-close-route-legend').click();
     await expect(page.locator('#map-credit-required')).toBeHidden();
+    // A slow software renderer can spend the entire fix TTL in the legend.
+    // The stale-GPS state intentionally suppresses glare notifications.
+    await establishMapFix(page);
+    await expect(page.locator('body')).not.toHaveClass(/position-uncertain/);
     const geometry=()=>page.evaluate(()=>Object.fromEntries(['mobile-turn-banner','map-bottom-overlay-stack','route-summary-box','btn-map-start-nav'].map(id=>{
         const r=document.getElementById(id).getBoundingClientRect();return [id,[r.x,r.y,r.width,r.height].map(Math.round)];
     })));
@@ -5061,6 +5067,11 @@ test('field validation records a real navigation session, labels and exports onl
     await page.locator('#field-yes').click();
     await expect(page.locator('#field-message')).toContainText('Observation saved');
     await expect(page.locator('#field-choose')).toHaveCount(0);
+    await expect(page.locator('#field-strength')).toBeVisible();
+    await page.locator('#field-mild').click();
+    await expect(page.locator('#field-mild')).toHaveAttribute('aria-pressed','true');
+    await page.locator('#field-strong').click();
+    await expect(page.locator('#field-strong')).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('#field-export')).toHaveText('Save as…');
     await page.locator('#field-export').click();
     await expect(page.locator('#field-receipt')).toContainText('ZIP saved and verified');
@@ -5098,12 +5109,17 @@ test('field validation records a real navigation session, labels and exports onl
     expect(full[2].some(p=>p.valid&&p.eta?.hudSec>0)).toBeTruthy();
     expect(full[0].reason).toBe('arrived');
     expect(full[0].summary.labels).toBe(1);
+    expect(full[0].reviewErrors.strong).toBe(1);
+    expect(minimal[2].some(p=>p.glareStrength==='strong'&&p.glare)).toBeTruthy();
     expect(full[0].summary.cameraFrames).toBeGreaterThan(0);
     expect(full[2].some(p=>p.planned&&p.live&&p.at===p.live.passAt&&p.lat&&p.lng)).toBeTruthy();
     await page.reload();
     await validationPanel(page);await page.locator('#field-open').click();
     await expect(page.locator('#field-camera')).not.toBeChecked();
     await expect(page.locator('#field-yes')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#field-strong')).toHaveAttribute('aria-pressed','true');
+    await page.locator('#field-no').click();
+    await expect(page.locator('#field-strength')).toBeHidden();
     await page.locator('#field-delete').click();
     await expect(page.locator('#field-result')).toBeHidden();
     await page.locator('#field-hide').click();

@@ -149,7 +149,7 @@
             const m=measured(r.analyzed);
             const extra=Math.max(0,(r.passage?.durationSec??r.durationSec)-(base.passage?.durationSec??base.durationSec));
             const light=ref.burden-m.burden+ref.longestSeconds-m.longestSeconds;
-            return light-extra*(100-w)/w;
+            return light-extra*(100-w)/w-(r.tradeoff?.frictionSec||0);
         };
         return alternatives.map((r,i)=>({r,i,net:gain(r)}))
             .filter(v=>v.net>0)

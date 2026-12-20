@@ -1,0 +1,268 @@
+{
+  "baseline": {
+    "variant": "baseline",
+    "count": 2000,
+    "workers": 6,
+    "implementation": "7525c8ea8cf31c7f34d3f8af7409645c78ae57643e05426b606b6aabc0b07c2f",
+    "searches": {
+      "no-probe": 32304
+    },
+    "odHash": "7473b689fb905022f1912d31b2fe4164e8032d606391551acf1542a6e93cf894",
+    "calls": 33631,
+    "accepted": 673,
+    "certified": 3284,
+    "transitions": 215023,
+    "cpuMs": [
+      10.75,
+      51.82,
+      89.51
+    ],
+    "admission": {
+      "ready": 673,
+      "no-connected-path": 153,
+      "unsupported-road": 544,
+      "partial-circle": 8,
+      "no-coverage": 330,
+      "turn-ambiguity": 86,
+      "distance-limit": 32,
+      "ambiguous-road": 69,
+      "route-coverage": 82,
+      "route-loop": 23
+    }
+  },
+  "candidate": {
+    "variant": "candidate",
+    "count": 2000,
+    "workers": 5,
+    "implementation": "2aedab2f484f70b138c38b3f12fa17165e4a2da8d5a76699e11de390096f0130",
+    "searches": {
+      "evaluated": 35596,
+      "no-probe": 1618,
+      "skipped": 1618
+    },
+    "odHash": "7473b689fb905022f1912d31b2fe4164e8032d606391551acf1542a6e93cf894",
+    "calls": 40023,
+    "accepted": 809,
+    "certified": 6448,
+    "transitions": 452117,
+    "cpuMs": [
+      19.8,
+      113.54,
+      231.22
+    ],
+    "admission": {
+      "ready": 809,
+      "no-connected-path": 153,
+      "unsupported-road": 386,
+      "partial-circle": 8,
+      "no-coverage": 330,
+      "turn-ambiguity": 91,
+      "distance-limit": 49,
+      "ambiguous-road": 69,
+      "route-coverage": 73,
+      "route-loop": 32
+    }
+  },
+  "pairedPlanMs": {
+    "baseline": {
+      "calls": 32304,
+      "p50": 10.75,
+      "p95": 51.82
+    },
+    "candidate": {
+      "calls": 32304,
+      "p50": 21.42,
+      "p95": 119.46
+    }
+  },
+  "design": {
+    "odTimesWeather": 144000,
+    "pairedOD": 673,
+    "admissionGains": 136,
+    "admissionLosses": 0,
+    "pairedConditions": 48456,
+    "departureUtc": [
+      "2026-02-16T12:00:00.000Z",
+      "2026-02-16T13:30:00.000Z",
+      "2026-02-16T15:00:00.000Z",
+      "2026-02-16T18:00:00.000Z",
+      "2026-02-16T22:00:00.000Z",
+      "2026-02-16T23:30:00.000Z",
+      "2026-04-21T11:00:00.000Z",
+      "2026-04-21T12:30:00.000Z",
+      "2026-04-21T14:00:00.000Z",
+      "2026-04-21T17:00:00.000Z",
+      "2026-04-21T21:00:00.000Z",
+      "2026-04-21T22:30:00.000Z",
+      "2026-06-21T11:00:00.000Z",
+      "2026-06-21T12:30:00.000Z",
+      "2026-06-21T14:00:00.000Z",
+      "2026-06-21T17:00:00.000Z",
+      "2026-06-21T21:00:00.000Z",
+      "2026-06-21T22:30:00.000Z",
+      "2026-09-21T11:00:00.000Z",
+      "2026-09-21T12:30:00.000Z",
+      "2026-09-21T14:00:00.000Z",
+      "2026-09-21T17:00:00.000Z",
+      "2026-09-21T21:00:00.000Z",
+      "2026-09-21T22:30:00.000Z"
+    ],
+    "atmosphericScale": [
+      1,
+      0.5,
+      0.05
+    ],
+    "shiftsSec": [
+      -300,
+      0,
+      300
+    ],
+    "shadeSec": 30,
+    "glareSec": 10
+  },
+  "availability": {
+    "shadeMultiple": {
+      "n": 16152,
+      "before": 13287,
+      "after": 13312,
+      "gained": 25,
+      "lost": 0
+    },
+    "shadeClear": {
+      "n": 16152,
+      "before": 331,
+      "after": 725,
+      "gained": 394,
+      "lost": 0
+    },
+    "shadeClear10": {
+      "n": 16152,
+      "before": 1906,
+      "after": 2833,
+      "gained": 927,
+      "lost": 0
+    },
+    "shadeHalf": {
+      "n": 16152,
+      "before": 331,
+      "after": 725,
+      "gained": 394,
+      "lost": 0
+    },
+    "shadeOvercast": {
+      "n": 16152,
+      "before": 0,
+      "after": 0,
+      "gained": 0,
+      "lost": 0
+    },
+    "glareMultiple": {
+      "n": 16152,
+      "before": 11459,
+      "after": 12142,
+      "gained": 683,
+      "lost": 0
+    },
+    "glareClear": {
+      "n": 16152,
+      "before": 1047,
+      "after": 1264,
+      "gained": 217,
+      "lost": 0
+    },
+    "glareHalf": {
+      "n": 16152,
+      "before": 548,
+      "after": 639,
+      "gained": 91,
+      "lost": 0
+    },
+    "glareOvercast": {
+      "n": 16152,
+      "before": 0,
+      "after": 0,
+      "gained": 0,
+      "lost": 0
+    },
+    "pilotClear30": {
+      "n": 375,
+      "before": 14,
+      "after": 29,
+      "gained": 15,
+      "lost": 0
+    },
+    "pilotClear10": {
+      "n": 375,
+      "before": 57,
+      "after": 84,
+      "gained": 27,
+      "lost": 0
+    },
+    "shadeAnyClearOD": {
+      "n": 673,
+      "before": 119,
+      "after": 193,
+      "gained": 74,
+      "lost": 0
+    },
+    "glareAnyClearOD": {
+      "n": 673,
+      "before": 394,
+      "after": 424,
+      "gained": 30,
+      "lost": 0
+    },
+    "shadeClearLater1600": {
+      "n": 13152,
+      "before": 260,
+      "after": 600,
+      "gained": 340,
+      "lost": 0
+    },
+    "glareClearLater1600": {
+      "n": 13152,
+      "before": 867,
+      "after": 1050,
+      "gained": 183,
+      "lost": 0
+    },
+    "shadeAnyClearLater1600OD": {
+      "n": 548,
+      "before": 96,
+      "after": 157,
+      "gained": 61,
+      "lost": 0
+    },
+    "glareAnyClearLater1600OD": {
+      "n": 548,
+      "before": 325,
+      "after": 352,
+      "gained": 27,
+      "lost": 0
+    }
+  },
+  "interleavedPlanTime": {
+    "unit": "ms",
+    "workers": 1,
+    "baseline": {
+      "n": 750,
+      "p50": 12.44,
+      "p95": 43.49,
+      "p99": 79.57
+    },
+    "candidateNoScene": {
+      "n": 750,
+      "p50": 11.87,
+      "p95": 43.27,
+      "p99": 65.65
+    },
+    "candidateScene": {
+      "n": 750,
+      "p50": 18.15,
+      "p95": 74.39,
+      "p99": 117.6
+    },
+    "directionalOrigins": true,
+    "measuredImplementation": "a6ab355865c91b733f52d6280426042ae435e8b405470a95870f18231908a2d7"
+  }
+}

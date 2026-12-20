@@ -38,6 +38,16 @@
         return {known,turns,uturns,branches,rapidTurns,sharpTurns,narrowMeters,widthCoverage:widthKnown&&totalMeters>0?widthMeters/totalMeters:0,
             score:turns+uturns*8+branches*2+rapidTurns*2+sharpTurns};
     }
+    // Preference seconds for solar alternatives only. Never enter a clock
+    // or use the absence of road-width metadata as evidence of a wide street.
+    function friction(base,route){
+        const a=complexity(base),b=complexity(route);
+        if(!a.known||!b.known)return 0;
+        const more=key=>Math.max(0,b[key]-a[key]);
+        const width=a.widthCoverage>=.99&&b.widthCoverage>=.99?Math.min(15,more('narrowMeters')/20):0;
+        return Math.min(75,30*more('uturns')+6*more('rapidTurns')+5*more('sharpTurns')+
+            3*more('branches')+2*more('turns')+width);
+    }
     function comfort(base,route,minutes){
         const a=complexity(base),b=complexity(route),extraSeconds=seconds(route)-seconds(base);
         const widthComparable=a.widthCoverage===1&&b.widthCoverage===1;
@@ -93,5 +103,5 @@
         if(!isCurrent()||!await inspect(legs.map(l=>l.raw))||!isCurrent())throw Error('TRIP_UNVERIFIED');
         return {legs,dwell:legs.reduce((n,l)=>n+l.dwell,0),seconds:legs.reduce((n,l)=>n+l.raw.duration,0),meters:legs.reduce((n,l)=>n+l.raw.distance,0)};
     }
-    return {seconds,canChoose,modes,budget,complexity,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
+    return {seconds,canChoose,modes,budget,complexity,friction,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
 });

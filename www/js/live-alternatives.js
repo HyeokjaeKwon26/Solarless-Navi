@@ -122,9 +122,11 @@
             if(w===0||(a.burden-b.burden+continuous)*w<=Math.max(0,-saved)*(100-w))reason=faster?'time':null;
         }
         if(!reason)return reject('insufficient-gain');
+        const friction=globalThis.JourneyUpgrades?.friction?.(base,r)||0;
         const benefit=reason==='continuous'?continuous:reason==='sun'?(weighted??sun):glare;
+        if(reason!=='time'&&benefit+Math.min(0,saved)*.25<=friction)return reject('driving-complexity');
         return {route:r,reason,saved,glare,sun,weighted,continuous,personal:!!times?.personal,
-            score:reason==='time'?saved:600+benefit+saved*.25};
+            score:(reason==='time'?saved:600+benefit+saved*.25)-friction};
     }
     function create(api){
         let session,started,lastProbeMeters=-Infinity,lastTrigger='',last=-Infinity,request,offer,voice=null,failed=0;
@@ -168,6 +170,11 @@
                 clear('session');session=s.session;started=now;lastProbeMeters=-Infinity;last=-Infinity;seen.clear();failed=0;
             }
             const evidence=monitor.observe(s,now);
+            const pending=offer?.base||request?.base;
+            if(pending&&((evidence.clearing&&(pending.slow||pending.congested||pending.delay>=40))||
+                (s.sky&&pending.sky&&s.sky!==pending.sky&&['glareFree','shade'].includes(s.mode)))){
+                clear(evidence.clearing?'queue-cleared':'sky-changed');return;
+            }
             if(offer){
                 if(!listening()&&!current())clear(now>=offer.until?'expired':'stale');
                 return;
@@ -180,9 +187,9 @@
             const solar=['glareFree','shade'].includes(s.mode);
             const upcoming=solar&&glareAhead(s.route,s.progress,now,s.mode);
             const trigger=s.incident?'incident':backlog?'queue':evidence.creeping?'slow-progress':
-                s.delay>=60?'delayed':solar&&evidence.skyChanged?'weather':upcoming?'sun-ahead':
+                s.delay>=60?'delayed':solar&&evidence.skyChanged?'weather':solar&&evidence.clearing?'cleared':upcoming?'sun-ahead':
                 s.mode==='glareFree'&&s.glare>.45?'glare':s.delay>=40?'pace':'periodic';
-            const urgent=['queue','incident','slow-progress','delayed','weather','sun-ahead'].includes(trigger);
+            const urgent=['queue','incident','slow-progress','delayed','weather','cleared','sun-ahead'].includes(trigger);
             // Space repeat checks across the hour instead of exhausting the budget in the first queue.
             const interval=s.reduced?720000:trigger!==lastTrigger&&urgent?(backlog?180000:120000):
                 trigger==='periodic'&&s.meters>=30000?480000:300000;

@@ -5148,6 +5148,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             Number.isFinite(Number(currentHeading)) ? currentHeading : null,
                     candidates: routeOptions.nativeCandidates || (routeOptions.moreAlternatives ? null : reusableCandidates),
                     moving,
+                    track: isMidDrive ? (moving || movingRecovery.request(Date.now()))?.track : undefined,
                     onMoving:(e,raw)=>FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,...e,
                         path:raw?FieldJournal.trace('path',raw):null}),
                     reuseOsrmCache: !recovering&&!routeOptions.moreAlternatives,
@@ -7789,7 +7790,7 @@ document.addEventListener('DOMContentLoaded', () => {
             comparisonRoute:{geometry:{coordinates:remaining.coordinates},distance:s.meters,duration:remaining.duration,
                 legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:false,viaRequestBudget:s.reduced?0:1,
             queueProbe:s.congested||s.slow||s.trigger==='delayed',
-            solarProbe:['glareFree','shade'].includes(s.mode)&&['weather','sun-ahead','glare','delayed','periodic'].includes(s.trigger),
+            solarProbe:['glareFree','shade'].includes(s.mode)&&['weather','cleared','sun-ahead','glare','delayed','periodic'].includes(s.trigger),
             viaTimeoutMs:3000,directTimeoutMs:6500,deviceDetour:budgetSetting,passageQuote:validationQuote,
             preferredRouteRole:s.mode,detourLimit:t=>Math.min(limitFor(t),s.budget*60),startHeading:s.heading}),
         preference: async (mode, budget, weight=GlareContext.weight) => {

@@ -90,17 +90,18 @@
     // A slow sample alone is not a queue. Measure progress against the route
     // clock over two independent windows, requiring movement in both.
     function monitor(){
-        let history=[],session,route,forecast,skyAt=0;
+        let history=[],session,route,forecast,skyAt=0,peak=0,clearedAt=null,highAt=0;
+        function resetDelay(){peak=0;highAt=0;clearedAt=null;}
         function observe(s,now){
             if(session!==s.session||route!==s.route){
-                history=[];session=s.session;route=s.route;skyAt=0;forecast=s.sky;
+                history=[];session=s.session;route=s.route;skyAt=0;forecast=s.sky;resetDelay();
             }
             const prev=history.at(-1);
             if(!s.snapped||s.constrained||!(s.accuracy>0&&s.accuracy<=25)||
                 !Number.isFinite(s.remainingSec)||now-s.fixAt>10000){
-                history=[];return {};
+                history=[];resetDelay();return {};
             }
-            if(prev&&(now<prev.at||now-prev.at>10000||s.progress<prev.atMeters-15||s.remainingSec>prev.left+25))history=[];
+            if(prev&&(now<prev.at||now-prev.at>10000||s.progress<prev.atMeters-15||s.remainingSec>prev.left+25)){history=[];resetDelay();}
             if(!history.length||now-history.at(-1).at>=950)history.push({at:now,atMeters:s.progress,left:s.remainingSec});
             while(history.length&&history[0].at<now-90000)history.shift();
             const a=history[0],b=history[Math.floor(history.length/2)],c=history.at(-1);
@@ -109,7 +110,18 @@
             const creeping=slow(a,b)&&slow(b,c);
             if(s.sky!=null&&forecast!=null&&forecast!==s.sky)skyAt=now;
             if(s.sky!=null)forecast=s.sky;
-            return {creeping,skyChanged:skyAt>0&&now-skyAt<=120000};
+            // Withdraw a queue-based offer only after sustained recovery on the
+            // same route. One quick GPS fix cannot clear a queue.
+            if(Number.isFinite(s.delay)&&s.delay>=45&&(s.congested||creeping)){
+                peak=Math.max(peak,s.delay);highAt=now;clearedAt=null;
+            }
+            if(now-highAt>180000)peak=0;
+            if(peak>=45&&!s.congested&&!creeping&&s.delay<=peak*.35&&s.delay<=20&&
+                now-highAt>=20_000&&c.at-a.at>=20_000&&c.atMeters-a.atMeters>=120&&s.speed>=24){
+                clearedAt=now;peak=0;
+            }
+            return {creeping,skyChanged:skyAt>0&&now-skyAt<=120000,
+                clearing:clearedAt!==null&&now-clearedAt<=60000};
         }
         return {observe};
     }

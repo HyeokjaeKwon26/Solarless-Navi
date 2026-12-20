@@ -1,0 +1,282 @@
+{
+  "all": {
+    "reference": "app-v1.3.108",
+    "files": 12,
+    "empty": 1,
+    "departure": {
+      "before": {
+        "n": 6,
+        "mae": 276.3,
+        "bias": -269.7,
+        "p90": 664.8
+      },
+      "after": {
+        "n": 6,
+        "mae": 270.5,
+        "bias": -263.6,
+        "p90": 636.8
+      }
+    },
+    "signals": {
+      "before": {
+        "n": 104,
+        "mae": 121.2,
+        "bias": -96.6,
+        "p90": 421.2
+      },
+      "after": {
+        "n": 104,
+        "mae": 120.9,
+        "bias": -96.3,
+        "p90": 421.2
+      }
+    },
+    "live": {
+      "before": {
+        "n": 651,
+        "mae": 96.9,
+        "bias": -58.9,
+        "p90": 240
+      },
+      "after": {
+        "n": 651,
+        "mae": 96.9,
+        "bias": -58.9,
+        "p90": 240
+      }
+    },
+    "liveTrips": 5,
+    "missingPerLightCycleSensitivity": {
+      "zero": {
+        "departure": {
+          "before": {
+            "n": 6,
+            "mae": 276.3,
+            "bias": -269.7,
+            "p90": 664.8
+          },
+          "after": {
+            "n": 6,
+            "mae": 269.2,
+            "bias": -262.2,
+            "p90": 636.8
+          }
+        },
+        "signals": {
+          "before": {
+            "n": 104,
+            "mae": 121.2,
+            "bias": -96.6,
+            "p90": 421.2
+          },
+          "after": {
+            "n": 104,
+            "mae": 120.9,
+            "bias": -96.2,
+            "p90": 421.3
+          }
+        },
+        "live": {
+          "before": {
+            "n": 651,
+            "mae": 96.9,
+            "bias": -58.9,
+            "p90": 240
+          },
+          "after": {
+            "n": 651,
+            "mae": 96.9,
+            "bias": -58.9,
+            "p90": 240
+          }
+        },
+        "liveTrips": 5
+      },
+      "late": {
+        "departure": {
+          "before": {
+            "n": 6,
+            "mae": 276.3,
+            "bias": -269.7,
+            "p90": 664.8
+          },
+          "after": {
+            "n": 6,
+            "mae": 269.2,
+            "bias": -262.2,
+            "p90": 636.8
+          }
+        },
+        "signals": {
+          "before": {
+            "n": 104,
+            "mae": 121.2,
+            "bias": -96.6,
+            "p90": 421.2
+          },
+          "after": {
+            "n": 104,
+            "mae": 120.9,
+            "bias": -96.2,
+            "p90": 421.3
+          }
+        },
+        "live": {
+          "before": {
+            "n": 651,
+            "mae": 96.9,
+            "bias": -58.9,
+            "p90": 240
+          },
+          "after": {
+            "n": 651,
+            "mae": 96.9,
+            "bias": -58.9,
+            "p90": 240
+          }
+        },
+        "liveTrips": 5
+      }
+    }
+  },
+  "omitFuel": {
+    "reference": "app-v1.3.108",
+    "files": 12,
+    "empty": 1,
+    "departure": {
+      "before": {
+        "n": 5,
+        "mae": 207.1,
+        "bias": -199.2,
+        "p90": 664.8
+      },
+      "after": {
+        "n": 5,
+        "mae": 200.1,
+        "bias": -191.8,
+        "p90": 636.8
+      }
+    },
+    "signals": {
+      "before": {
+        "n": 88,
+        "mae": 60.4,
+        "bias": -31.3,
+        "p90": 135.8
+      },
+      "after": {
+        "n": 88,
+        "mae": 60.1,
+        "bias": -31,
+        "p90": 134.5
+      }
+    },
+    "live": {
+      "before": {
+        "n": 494,
+        "mae": 65.9,
+        "bias": -16.3,
+        "p90": 216.1
+      },
+      "after": {
+        "n": 494,
+        "mae": 65.8,
+        "bias": -16.4,
+        "p90": 216.1
+      }
+    },
+    "liveTrips": 4,
+    "missingPerLightCycleSensitivity": {
+      "zero": {
+        "departure": {
+          "before": {
+            "n": 5,
+            "mae": 207.1,
+            "bias": -199.2,
+            "p90": 664.8
+          },
+          "after": {
+            "n": 5,
+            "mae": 198.5,
+            "bias": -190.2,
+            "p90": 636.8
+          }
+        },
+        "signals": {
+          "before": {
+            "n": 88,
+            "mae": 60.4,
+            "bias": -31.3,
+            "p90": 135.8
+          },
+          "after": {
+            "n": 88,
+            "mae": 60.1,
+            "bias": -30.9,
+            "p90": 133.5
+          }
+        },
+        "live": {
+          "before": {
+            "n": 494,
+            "mae": 65.9,
+            "bias": -16.3,
+            "p90": 216.1
+          },
+          "after": {
+            "n": 494,
+            "mae": 65.9,
+            "bias": -16.4,
+            "p90": 216.1
+          }
+        },
+        "liveTrips": 4
+      },
+      "late": {
+        "departure": {
+          "before": {
+            "n": 5,
+            "mae": 207.1,
+            "bias": -199.2,
+            "p90": 664.8
+          },
+          "after": {
+            "n": 5,
+            "mae": 198.5,
+            "bias": -190.2,
+            "p90": 636.8
+          }
+        },
+        "signals": {
+          "before": {
+            "n": 88,
+            "mae": 60.4,
+            "bias": -31.3,
+            "p90": 135.8
+          },
+          "after": {
+            "n": 88,
+            "mae": 60.1,
+            "bias": -30.9,
+            "p90": 133.5
+          }
+        },
+        "live": {
+          "before": {
+            "n": 494,
+            "mae": 65.9,
+            "bias": -16.3,
+            "p90": 216.1
+          },
+          "after": {
+            "n": 494,
+            "mae": 65.9,
+            "bias": -16.4,
+            "p90": 216.1
+          }
+        },
+        "liveTrips": 4
+      }
+    }
+  }
+}

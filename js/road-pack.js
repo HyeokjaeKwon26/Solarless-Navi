@@ -37,6 +37,9 @@
         }
         try{if(trip&&bytes(trip).length<=1048576&&trip.sha256===await digest({bounds:[trip.destination,trip.at,trip.avoidTolls],elements:trip.raw}))journey=trip;}catch{journey=null;}
         if(stored){
+            // Overlap the optional read with integrity checks. Do no scene
+            // work on cold launches without a stored road area.
+            if(canWarm())root.SceneShadow?.warmSearchScene?.();
             let saved=stored;
             try{
                 if(stored.codec)saved=await RoadGraph.decodePack(stored);
@@ -234,11 +237,14 @@
         if(typeof Worker!=='function'||size>maxBytes||!Array.isArray(area.elements)||
             area.elements.length>(larger?30000:18000)||!Number.isFinite(area.savedAt)||Date.now()<area.savedAt||
             Date.now()-area.savedAt>7*86400000||!complete(area))return false;
+        return canWarm();
+    }
+    function canWarm(){
         const doc=root.document,nav=root.navigator,classes=doc?.body?.classList;
         if(doc?.visibilityState!=='visible'||doc.hidden||doc.pictureInPictureElement||
             classes?.contains('battery-saver-active')||classes?.contains('thermal-reduced')||
             classes?.contains('pip-mode')||nav?.connection?.saveData||
-            (memory>0&&memory<2))return false;
+            (nav?.deviceMemory>0&&nav.deviceMemory<2))return false;
         try{return root.localStorage?.getItem('solarless_battery_saver')!=='true';}
         catch{return false;}
     }
@@ -272,6 +278,7 @@
     function primePlanner(area,size,requested=false){
         if(planner||!canPrepare(area,size,requested))return;
         try{
+            root.SceneShadow?.warmSearchScene?.();
             const active={area,worker:new Worker('js/road-network-worker.js'),primed:true};
             planner=active;
             const stop=()=>{if(planner===active&&active.primed)retirePlanner();};
@@ -290,6 +297,48 @@
         old.finish?.(null,reason);
     }
     const canPlanDevice=(start,end)=>typeof Worker==='function'&&!!eligibleArea(start,end);
+    // Use only warm data. Enrichment never waits for the disk, GPS or network.
+    // A short deadline is reserved entirely for ordinary turn-by-turn recovery.
+    function searchPriors(request,limit,useForecast){
+        const {start,end,options:o}=request,nav=root.navigator;
+        if(limit<400||!['glareFree','shade'].includes(o.mode)||o.mode==='glareFree'&&o.weight===0||
+            !Number.isFinite(o.dateMs)||!canWarm())return;
+        const atlas=root.SceneShadow?.cachedSearchScene?.();
+        const lidar=root.ShadeIndex&&root.ShadeExposure?.tileKeys&&root.GradeTiles?.cached&&nav?.deviceMemory>=4;
+        if(!atlas&&!lidar)return;
+        const mid=start.map((v,i)=>(v+end[i])*.5);
+        const sun=root.SolarPhysics?.spaPosition?.(new Date(o.dateMs),mid[1],mid[0]);
+        if(sun&&(sun.altitude<=0||sun.altitude>=70))return;
+        if(atlas)o.solarScene=atlas;
+        if(lidar){
+            let bytes=0;
+            for(const key of root.ShadeExposure.tileKeys([[start,mid,end]],root.ShadeIndex)){
+                const tile=root.GradeTiles.cached(root.ShadeIndex,key);
+                if(!tile?.byteLength||bytes+tile.byteLength>400000)continue;
+                bytes+=tile.byteLength;
+                (o.shadeTiles??={})[key]=tile;
+                if(Object.keys(o.shadeTiles).length===2)break;
+            }
+        }
+        if(!atlas&&!o.shadeTiles)return;
+        o.eye=root.DriverProfile?.get?.()?.eye;
+        if(!useForecast)return;
+        // A single volatile or missing probe invalidates the planning hint.
+        // Final scoring still obtains independent coverage at passage times.
+        const api=root.WeatherRadiation,coverSec=1800;
+        const probe={geometry:{coordinates:[start,mid,end]},duration:coverSec};
+        const profile=api?.cachedForRoutes?.([probe],new Date(o.dateMs));
+        if(!profile||!api.interpolateAt)return;
+        const values=[];
+        for(const p of [start,mid,end])for(let sec=0;sec<=coverSec;sec+=600){
+            const v=api.interpolateAt(profile,p[1],p[0],new Date(o.dateMs+sec*1000));
+            if(v?.volatile||!Number.isFinite(v?.dni)||v.dni<0||v.distanceToSampleMeters>5000)return;
+            values.push(v.dni);
+        }
+        const maxDni=Math.max(...values);
+        if(maxDni-Math.min(...values)>120)return;
+        o.solarWeather={dateMs:o.dateMs,coverSec,dni:values.reduce((a,b)=>a+b,0)/values.length,maxDni};
+    }
     async function devicePlan(start,end,options={}){
         const {signal,heading,tollFree,detour,maxExtraSec,weight,mode,dateMs}=options;
         const decision=reason=>{try{options.onDecision?.(reason);}catch{}};
@@ -333,6 +382,12 @@
             const request={device:true,id,start:[start.lng,start.lat],end:[end.lng,end.lat],
                 options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs,
                     solarDeadline:Date.now()+Math.max(0,limit-65)}};
+            if(!options.observation)try{searchPriors(request,limit,options.disableWeatherRefinement!==true);}catch{/* optional */}
+            if(Array.isArray(options.track)&&options.track.length>=3&&options.track.length<=20){
+                const last=options.track.at(-1);
+                if(last?.lng===start.lng&&last?.lat===start.lat&&Number.isFinite(last.at)&&
+                    last.at<=Date.now()+300&&last.at>=Date.now()-3500)request.options.track=options.track;
+            }
             if(first){
                 if(area===pack)request.stored={savedAt:area.savedAt,sha256:area.sha256};
                 else request.pack=area;

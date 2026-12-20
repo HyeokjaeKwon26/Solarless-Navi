@@ -8,8 +8,9 @@
     function normalize(p){
         const vehicle=Object.hasOwn(heights,p?.vehicle)?p.vehicle:'sedan';
         const angle=(key,min,max,value)=>Number.isInteger(p?.[key])&&p[key]>=min&&p[key]<=max?p[key]:value;
-        return {header:angle('header',0,65,0),left:angle('left',0,85,0),right:angle('right',0,85,0),
-            width:angle('width',1,15,6),on:p?.on===true,vehicle,eye:p?.on===true?heights[vehicle]:1.5,
+        const eyeOffset=angle('eyeOffset',-20,20,0);
+        return {eyeOffset,header:angle('header',0,65,0),left:angle('left',0,85,0),right:angle('right',0,85,0),
+            width:angle('width',1,15,6),on:p?.on===true,vehicle,eye:p?.on===true?Math.round(heights[vehicle]*100+eyeOffset)/100:1.5,
             seat:['left','right'].includes(p?.seat)?p.seat:'unknown',
             visor:Number.isInteger(p?.visor)&&p.visor>=0&&p.visor<=50?p.visor:0};
     }
@@ -25,7 +26,10 @@
         if(!prefs.on||!segment)return segment;
         const risk=segment.glareRisk;
         if(!(risk>0)||segment.occlusionRatio===1)return segment;
-        const screened=prefs.visor>0&&altitude>=prefs.visor;
+        const mask=obstruction(segment.heading,{azimuth:segment.sunAzimuth,altitude},segment.roadPitch??0);
+        // A tilted road changes the angle at the windshield. Retain every
+        // baseline warning even when a visor appears to occlude the sun.
+        const screened=!!mask?.visor && Math.abs(mask.horizontal)<35 && mask.vertical>=prefs.visor+2;
         const learned=risk>threshold&&risk<=.45&&!screened&&!segment.peripheralGlare;
         // A visor can affect the personal estimate but cannot cancel a standard warning.
         const value=learned?Math.min(1,risk+.45-threshold):screened?Math.max(risk > .45 ? .451 : 0,risk*.85):risk;
@@ -51,7 +55,7 @@
         const details=document.createElement('details');details.id='glare-profile';
         details.innerHTML='<summary></summary><label><input type="checkbox" id="profile-enable"> <span></span></label><label><span></span><select id="profile-vehicle"><option value="sedan"></option><option value="suv"></option><option value="truck"></option></select></label><label><span></span><input type="range" min="0" max="50" step="1" id="profile-visor"></label><small role="status"></small><button type="button" class="nav-btn secondary"></button><button type="button" class="nav-btn secondary"></button>';
         $('alert-settings-note').after(details);
-        const masks=[['header',0,65,'앞유리 상단','Windshield top'],['left',0,85,'왼쪽 앞 기둥 중심','Left pillar centre'],
+        const masks=[['eyeOffset',-20,20,'눈높이 미세 조정','Adjust eye height'],['header',0,65,'앞유리 상단','Windshield top'],['left',0,85,'왼쪽 앞 기둥 중심','Left pillar centre'],
             ['right',0,85,'오른쪽 앞 기둥 중심','Right pillar centre'],['width',1,15,'기둥의 보이는 폭','Apparent pillar width']];
         const group=document.createElement('details'),title=document.createElement('summary'),note=document.createElement('small');
         group.append(title,note);
@@ -102,7 +106,8 @@
             sliders.forEach(({key,range,caption},i)=>{
                 range.disabled=!prefs.on;range.value=prefs[key];
                 const [,,,ko,en]=masks[i];
-                range.oninput=()=>caption.textContent=t(ko,en)+' · '+(+range.value?range.value+'°':t('끔','Off'));
+                range.oninput=()=>caption.textContent=t(ko,en)+' · '+(key==='eyeOffset'?
+                    (heights[prefs.vehicle]+Number(range.value)/100).toFixed(2)+' m':+range.value?range.value+'°':t('끔','Off'));
                 range.oninput();
             });
             details.querySelector('summary').textContent=t('차량과 눈부심 개인화','Vehicle & glare estimates');

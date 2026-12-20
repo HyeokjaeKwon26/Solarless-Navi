@@ -115,7 +115,10 @@
         try{starts=graph.snap(start,heading,tollFree);ends=graph.snap(end,undefined,tollFree);}catch{return [];}
         const finish=new Map(ends.map(p=>[p.edge.id,p.t])),deck=new Heap(),labels=new Map(),results=[];
         const ok=e=>(graph.solarAllowed?graph.solarAllowed(e):!e.service)&&!(tollFree&&e.toll)&&inside(e.a,graph.pack.bounds)&&inside(e.b,graph.pack.bounds);
-        const reverse=lowerBounds(graph,ends,ok,maxSeconds);
+        // Paired searches may share an identical road mask, end positions
+        // and deadline. The memo belongs to this plan and never outlives it.
+        const reverse=opt.paired?.reverse??lowerBounds(graph,ends,ok,maxSeconds);
+        if(opt.paired)opt.paired.reverse=reverse;
         // Only re-order exploration of optional alternatives. The exact
         // time bound above and the certified fastest route are unchanged.
         const focus=opt.focus||1;
@@ -397,15 +400,175 @@
             return best;
         };
     }
+    // One short-lived search prior from scene tiles already open for precision
+    // analysis. Only physical features, no route geometry, origin or destination.
+    // Fixed point microdegrees and decimetres, 192 KiB maximum. OSM defaults and
+    // guessed building heights cannot guide this optional second search.
+    const atlasWords=48*1024;
+    function createAtlas(){
+        const seen=new Set(),words=new Int32Array(atlasWords);
+        let used=0,roofs=0,terrain=0,trees=0;
+        const valid=(lat,lng)=>Number.isFinite(lat)&&Math.abs(lat)<=76&&Number.isFinite(lng)&&Math.abs(lng)<=180;
+        function point(lat,lng){words[used++]=Math.round(lat*1e6);words[used++]=Math.round(lng*1e6);}
+        function building(d){
+            const p=d?.polygon,n=p?.length,h=d?.height,m=d?.minHeight??0;
+            if(roofs>=1800||!Array.isArray(p)||n<4||n>180||used+n*2+3>atlasWords||
+                !['osm-height','osm-building-levels'].includes(d.heightSource)||
+                !(Number.isFinite(h)&&h>2&&h<=600&&Number.isFinite(m)&&m>=0&&m<h)||
+                (d.id&&seen.has(d.id))||!p.every(a=>valid(a?.[0],a?.[1])))return;
+            if(d.id)seen.add(d.id);
+            words[used++]=n;words[used++]=Math.round(h*10);words[used++]=Math.round(m*10);
+            for(const v of p)point(v[0],v[1]);
+            roofs++;
+        }
+        function ground(p){
+            if(terrain>=1024||used+4>atlasWords||!valid(p?.[0],p?.[1])||
+                !Number.isFinite(p[2])||p[2]<-500||p[2]>9000)return;
+            words[used++]=0;point(p[0],p[1]);words[used++]=Math.round(p[2]*10);terrain++;
+        }
+        function tree(t){
+            if(trees>=1000||used+6>atlasWords||!valid(t?.lat,t?.lng)||
+                !(Number.isFinite(t.height)&&t.height>=4&&t.height<=65&&
+                Number.isFinite(t.radius)&&t.radius>=1&&t.radius<=20))return;
+            words[used++]=-1;point(t.lat,t.lng);words[used++]=Math.round(t.height*10);
+            words[used++]=Math.round(t.radius*10);words[used++]=+!!t.evergreen;trees++;
+        }
+        return {building,ground,tree,finish:()=>used?words.slice(0,used):null};
+    }
+    function packScene(scene){
+        if(scene instanceof Int32Array)return scene;
+        const pack=createAtlas();
+        for(const b of scene?.buildings?.slice(0,5000)||[])pack.building(b);
+        for(const v of scene?.terrain?.slice(0,1024)||[])pack.ground(v);
+        for(const t of scene?.trees?.slice(0,1000)||[])pack.tree(t);
+        return pack.finish();
+    }
+    // Search-only ray casting. The final route analysis still runs independently
+    // with full source geometry and uncertainty tests. Reject corrupt records and
+    // excessively large footprints instead of inventing a shade advantage.
+    function sceneProbe(scene,b,month,deadline){
+        const raw=packScene(scene);
+        if(!raw?.length||raw.length>atlasWords)return null;
+        const rad=Math.PI/180,sy=111195,sx=sy*Math.cos((b[0]+b[2])*.5*rad);
+        const cells=new Map(),ground=new Map(),key=(x,y)=>x*1048576+y;
+        const width=(b[3]-b[1])*sx,height=(b[2]-b[0])*sy;
+        const local=(x,y,r)=>x>=-r&&x<=width+r&&y>=-r&&y<=height+r;
+        const season=Math.abs(b[0])<24||((month>=4&&month<=9)===(b[0]>=0));
+        let roofs=0,trees=0,pos=0,work=0;
+        while(pos<raw.length){
+            if((++work&63)===0&&Date.now()>=deadline)return null;
+            const n=raw[pos++];
+            if(n===0){
+                if(pos+3>raw.length)return null;
+                const y=(raw[pos++]*1e-6-b[0])*sy,x=(raw[pos++]*1e-6-b[1])*sx,z=raw[pos++]/10;
+                if(local(x,y,400)&&z>=-500&&z<=9000)ground.set(key(Math.round(x/75),Math.round(y/75)),{x,y,z});
+                continue;
+            }
+            let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity,item;
+            if(n===-1){
+                if(pos+5>raw.length)return null;
+                const y=(raw[pos++]*1e-6-b[0])*sy,x=(raw[pos++]*1e-6-b[1])*sx,h=raw[pos++]/10,r=raw[pos++]/10,ever=raw[pos++];
+                if(!local(x,y,140)||!(h>=4&&h<=65&&r>=1&&r<=20))continue;
+                item={x,y,h,r,weight:season||ever ? .38 : .08};
+                loX=x-r;hiX=x+r;loY=y-r;hiY=y+r;trees++;
+            }else{
+                if(n<4||n>180||pos+2+2*n>raw.length)return null;
+                const h=raw[pos++]/10,m=raw[pos++]/10;
+                if(!(h>2&&h<=600&&m>=0&&m<h))return null;
+                const points=new Float32Array(n*2);
+                for(let i=0;i<n*2;i+=2){
+                    const y=(raw[pos++]*1e-6-b[0])*sy,x=(raw[pos++]*1e-6-b[1])*sx;
+                    loX=Math.min(x,loX);hiX=Math.max(x,hiX);loY=Math.min(y,loY);hiY=Math.max(y,hiY);
+                    points[i]=x;points[i+1]=y;
+                }
+                if(hiX< -120||loX>width+120||hiY< -120||loY>height+120||hiX-loX>500||hiY-loY>500)continue;
+                item={points,h,m,weight:.85};roofs++;
+            }
+            Object.assign(item,{loX,loY,hiX,hiY});
+            for(let i=Math.floor(loX/100);i<=Math.floor(hiX/100);i++)for(let j=Math.floor(loY/100);j<=Math.floor(hiY/100);j++){
+                const k=key(i,j);if(!cells.has(k))cells.set(k,[]);
+                cells.get(k).push(item);
+            }
+        }
+        if(!roofs&&!trees&&ground.size<3)return null;
+        function nearest(x,y){
+            const a=Math.round(x/75),b=Math.round(y/75);
+            let d=75**2,z;
+            for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+                const p=ground.get(key(i,j));if(!p)continue;
+                const r=(x-p.x)**2+(y-p.y)**2;
+                if(r<d){z=p.z;d=r;}
+            }
+            return z;
+        }
+        function shade(p,sun,eye=1.5){
+            if(!(sun.altitude>0&&sun.altitude<85))return 0;
+            const x=(p[0]-b[1])*sx,y=(p[1]-b[0])*sy,a=sun.azimuth*rad;
+            const dx=Math.sin(a),dy=Math.cos(a),slope=Math.tan(sun.altitude*rad);
+            let best=0;
+            if(sun.altitude<15&&ground.size>=3){
+                const z=nearest(x,y);
+                // Require two distant samples above the ray with clearance.
+                if(z!==undefined&&[160,320].every(d=>nearest(x+dx*d,y+dy*d)>z+eye+d*slope+12))best=.45;
+            }
+            if(!cells.size)return best;
+            const u=x+120*dx,v=y+120*dy,x0=Math.min(x,u),x1=Math.max(x,u),y0=Math.min(y,v),y1=Math.max(y,v);
+            for(let i=Math.floor(x0/100);i<=Math.floor(x1/100);i++)for(let j=Math.floor(y0/100);j<=Math.floor(y1/100);j++){
+                for(const t of cells.get(key(i,j))||[]){
+                    if(t.weight<=best||t.h<=eye||t.hiX<x0||t.loX>x1||t.hiY<y0||t.loY>y1)continue;
+                    if(t.r){
+                        const f=(t.x-x)*dx+(t.y-y)*dy,l=(t.x-x)*dy-(t.y-y)*dx;
+                        const z=(eye+f*slope-.65*t.h)/(.35*t.h);
+                        if(f>0&&f<=120&&z*z+(l/t.r)**2<1)best=t.weight;
+                        continue;
+                    }
+                    const pts=t.points;
+                    let f=0,l=0;
+                    for(let k=0;k<pts.length;k+=2){
+                        const nx=pts[k]-x,ny=pts[k+1]-y,F=nx*dx+ny*dy,L=nx*dy-ny*dx;
+                        if(k&&l*L<=0&&l!==L){
+                            const d=f+(F-f)*l/(l-L),z=eye+d*slope;
+                            if(d>0&&d<=120&&z>t.m+.6&&z<t.h-.6)return t.weight;
+                        }
+                        f=F;l=L;
+                    }
+                }
+            }
+            return best;
+        }
+        return {shade,roofs,trees,terrain:ground.size};
+    }
     // Paired scenarios, not statistical intervals. Equal time slices give
     // queues and long approaches their fair share of the sampled exposure.
-    function sensitivity(analysis,estimate,passage){
+    // A red phase at the first affected intersection. Stress test only,
+    // the signal allowance already charged to the ETA is never modified.
+    function signalShock(route) {
+        if(route?.traffic?.coverage>0||route?.offline)return null;
+        const signal=route?.controls?.find(c=>c.kind==='signal'&&c.seconds>0&&c.at>=0&&!c.typical);
+        if(!signal)return null;
+        let elapsed=0,dist=0;
+        for(const step of route.passage?.steps||[]){
+            const d=step.distance,dt=step.duration;
+            if(!Number.isFinite(d)||!Number.isFinite(dt)||d<0||dt<0)return null;
+            if(d>0&&dist+d>=signal.at){
+                const at=signal.at-dist, waits=step.waits||[];
+                let dwell=0,prior=0;
+                for(const w of waits)if(w.seconds>0){dwell+=w.seconds;if(w.at<=at)prior+=w.seconds;}
+                const sec=elapsed+Math.max(0,dt-dwell)*at/d+prior;
+                return {at:sec,delay:Math.max(20,Math.min(60,2*signal.seconds))};
+            }
+            dist+=d;elapsed+=dt;
+        }
+        return null;
+    }
+    function sensitivity(analysis,estimate,passage,shock=null){
         const segments=analysis?.segments;
         if(!segments?.length)return null;
         const total=segments.reduce((t,s)=>t+Math.max(0,s.segmentDurationSec||0),0);
         if(!(total>0))return null;
         const n=Math.min(48,segments.length),size=total/n;
-        const early=[0,0],late=[0,0];
+        const early=[0,0],late=[0,0],queue=[0,0],cloudLow=[0,0];
+        let variable=false;
         // Passage bounds describe the arrival at the end of this route.
         // Leave departure fixed and accumulate uncertainty along the drive.
         const offset=(seconds,t)=>Math.min(600,Number.isFinite(seconds)&&seconds>0?seconds*t/total:.15*t);
@@ -420,6 +583,20 @@
                 forecast++;if(s.irradiance.dni<80)cloud++;
             }
             if(s.occlusionRatio==null||s.shadeState==='uncertain')uncertain++;
+            // Shift downstream passage only. Keep the dose comparison on the
+            // same sampling clock and use the lower observed beam in unstable sky.
+            const baseGlare=bounds(s.glareRisk||0);
+            const baseLight=s.sunAltitude>0&&s.irradiance?.dni>=80?
+                bounds(s.irradiance.dni/600)*(1-bounds(s.occlusionRatio))*(1-bounds(s.shadeTrial?.cabin)):0;
+            const delayed=shock&&t>=shock.at?estimate(s,shock.delay):null;
+            queue[0]+=(delayed?bounds(delayed.glare):baseGlare)*size;
+            queue[1]+=(delayed?bounds(delayed.direct):baseLight)*size;
+            const w=s.irradiance?.weather;
+            const values=[w?.instant,w?.centered,w?.meanDni].filter(n=>Number.isFinite(n)&&n>=0);
+            const factor=w?.volatile&&values.length&&s.irradiance.dni>0?
+                bounds(Math.min(...values)/s.irradiance.dni):1;
+            variable||=factor<1;
+            cloudLow[0]+=baseGlare*factor*size;cloudLow[1]+=baseLight*factor*size;
             for(const sign of [-1,1]){
                 const shift=sign*offset(sign<0?passage?.spreadSec:passage?.lateSec,t),light=estimate(s,shift);
                 if(!light)return null;
@@ -428,15 +605,20 @@
             }
         }
         const shiftSec=Math.round(Math.max(offset(passage?.spreadSec,total),offset(passage?.lateSec,total)));
-        return {early,late,shiftSec,overcast:cloud===seen,
+        return {early,late,queue,signal:!!shock,variable,cloudLow,shiftSec,overcast:cloud===seen,
             weather:forecast===seen,uncertain:uncertain/seen};
     }
     function compare(a,b,key){
         if(!a||!b)return null;
         const i=key==='shade'?1:0;
         const diff=['early','late'].map(s=>a[s][i]-b[s][i]);
+        const queueDelta=(a.signal||b.signal)&&a.queue&&b.queue?a.queue[i]-b.queue[i]:null;
+        const cloudDelta=(a.variable||b.variable)&&a.cloudLow&&b.cloudLow?a.cloudLow[i]-b.cloudLow[i]:null;
+        if(Number.isFinite(queueDelta))diff.push(queueDelta);
+        if(Number.isFinite(cloudDelta))diff.push(cloudDelta);
         const worstDelta=Math.min(...diff),bestDelta=Math.max(...diff);
-        return {reversed:bestDelta<-10,stable:worstDelta>0,worstDelta,bestDelta,overcast:a.overcast&&b.overcast};
+        return {reversed:bestDelta<-10,stable:worstDelta>0,worstDelta,bestDelta,overcast:a.overcast&&b.overcast,
+            ...(queueDelta!=null?{queueDelta}:{}),...(cloudDelta!=null?{cloudDelta}:{})};
     }
-    return {search,windows,probes,verify,dominates,section,obstacles,sensitivity,compare};
+    return {search,windows,probes,verify,dominates,section,obstacles,sensitivity,compare,signalShock,createAtlas,sceneProbe};
 });

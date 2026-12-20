@@ -8,8 +8,44 @@
             while(next<=total+length&&length>0){if(points.length>=2000)throw Error('ROUTE_TOO_LONG');const t=(next-total)/length;points.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);next+=spacing;}total+=length;}
         points.push(coords.at(-1));return {points,total};
     }
+    // Save a short exit beyond a missed turn while keeping all original
+    // coverage. Spend at most 6% of the nominal strip on extra rectangles
+    // (before overlap); pack byte, road count and expiry limits are unchanged.
+    function branchBoxes(coords,boxes,total){
+        const budget=Math.min(4,32-boxes.length,Math.floor(total*700*.06/(320*320)));
+        if(budget<1)return;
+        const {points}=samples(coords,50),choices=[];
+        for(let i=2;i+2<points.length;i++){
+            const a=points[i-2],p=points[i],b=points[i+2];
+            if(roads.distance(a,p)<85||roads.distance(p,b)<85)continue;
+            const inDir=roads.bearing(a,p),outDir=roads.bearing(p,b);
+            const angle=Math.abs((inDir-outDir+540)%360-180);
+            if(angle<43||angle>135)continue;
+            const incoming=inDir*Math.PI/180,outgoing=outDir*Math.PI/180;
+            const lat=p[1]+(285*Math.cos(incoming)+40*Math.cos(outgoing))/111195;
+            const k=111195*Math.cos(lat*Math.PI/180);
+            const lng=p[0]+(285*Math.sin(incoming)+40*Math.sin(outgoing))/k;
+            const h=160/111195,w=160/k;
+            if(lng-w< -180||lng+w>180||Math.abs(lat)+h>75)continue;
+            const box=[lat-h,lng-w,lat+h,lng+w];
+            const inside=(x,y,b)=>x>b[1]&&y>b[0]&&x<b[3]&&y<b[2];
+            // Require a continuous overlap including the 45 m safety margins.
+            if(!boxes.some(([s,w,n,e])=>Math.min(n,box[2])-Math.max(s,box[0])>95/111195&&
+                Math.min(e,box[3])-Math.max(w,box[1])>95/k))continue;
+            const exit=[lng+95*Math.sin(incoming)/k,lat+95*Math.cos(incoming)/111195];
+            if(boxes.some(b=>inside(...exit,b)))continue;
+            choices.push({box,p,weight:Math.abs(angle-90)});
+        }
+        let used=[];
+        for(const c of choices.sort((a,b)=>a.weight-b.weight)){
+            if(used.some(p=>roads.distance(c.p,p)<450))continue;
+            boxes.push(c.box);used.push(c.p);
+            if(used.length===budget)break;
+        }
+    }
     function corridor(coords){const {points,total}=samples(coords,500);if(total>12000)throw Error('CORRIDOR_LIMIT');
         const boxes=points.map(([lng,lat])=>{const dy=350/111195,dx=dy/Math.cos(lat*Math.PI/180);if(lng-dx< -180||lng+dx>180)throw Error('INVALID_ROUTE');return [lat-dy,lng-dx,lat+dy,lng+dx];});
+        branchBoxes(coords,boxes,total);
         return {boxes,bounds:[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))],total};
     }
     function coverage(coords,graph){const {points,total}=samples(coords);let covered=0,missing=[];

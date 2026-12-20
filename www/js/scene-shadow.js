@@ -688,8 +688,34 @@
     function clearSceneStorage(){return sceneSerial(async()=>{
         if(root.StorageBudget?.protected())return false;const db=await openPrecomputedDb();if(!db||root.StorageBudget?.protected())return false;
         const ok=await sceneTransaction(db,tx=>{tx.objectStore('tiles').clear();tx.objectStore('manifests').clear();});
-        if(ok){precomputedTileCache.clear();precomputedTileCacheBytes=0;precomputedManifestCache.clear();persistentTouchAt.clear();}return ok;
+        if(ok){searchRecord=null;precomputedTileCache.clear();precomputedTileCacheBytes=0;precomputedManifestCache.clear();persistentTouchAt.clear();}return ok;
     });}
+
+    // One replaceable, budget-accounted prior for a future device search.
+    // Its data cannot be used by the precision classifier. Warm it alongside
+    // the saved road graph, never await disk or network when a turn is missed.
+    const searchKey='device:solar-prior:1',searchAge=86400000;
+    let searchRecord=null,searchRead=null;
+    function cachedSearchScene(){
+        const now=Date.now(),r=searchRecord;
+        return r&&r.expiresAt>now&&r.expiresAt<=now+searchAge&&r.value instanceof Int32Array&&
+            r.value.byteLength===r.bytes&&r.bytes<=192*1024?r.value:null;
+    }
+    function warmSearchScene(){
+        if(!searchRead&&!cachedSearchScene())searchRead=readStoredSceneValue('tiles',searchKey).then(r=>{
+            if(!searchRecord&&r?.key===searchKey)searchRecord=r;
+        }).catch(()=>{});
+        return searchRead;
+    }
+    function rememberSearchScene(builder){
+        // The standard scene admission policy forbids eviction while planning.
+        if(!builder||cachedSearchScene()&&Date.now()-searchRecord.lastAccess<30000)return;
+        const value=builder.finish();
+        if(!value)return;
+        const now=Date.now();
+        searchRecord={key:searchKey,value,bytes:value.byteLength,lastAccess:now,expiresAt:now+searchAge};
+        storeSceneEntries([{key:searchKey,value:searchRecord}]).catch(()=>{});
+    }
 
     async function loadPrecomputedManifest(options = {}) {
         const manifestUrl = options.precomputedManifestUrl;
@@ -1490,6 +1516,11 @@
         let processedTiles = 0;
         let failedTileKeys = [];
         let streamErrors = [];
+        const classes=root.document?.body?.classList;
+        const solarPrior=routeLengthMeters<=16000&&root.document?.visibilityState==='visible'&&
+            !root.navigator?.connection?.saveData&&!classes?.contains('thermal-reduced')&&
+            !classes?.contains('battery-saver-active')&&!classes?.contains('pip-mode')&&
+            (!cachedSearchScene()||Date.now()-searchRecord.lastAccess>=30000)&&root.SunPaths?.createAtlas?.();
         try {
             // Consume one tile at a time. Raw tile objects and non-relevant
             // building geometry become collectible immediately after this
@@ -1526,6 +1557,7 @@
                     if (routeBounds && candidate.bounds) {
                         const dx = Math.max(candidate.bounds.minX - routeBounds.maxX, routeBounds.minX - candidate.bounds.maxX, 0);
                         const dy = Math.max(candidate.bounds.minY - routeBounds.maxY, routeBounds.minY - candidate.bounds.maxY, 0);
+                        if(solarPrior&&dx<=450&&dy<=450)solarPrior.building(building);
                         if (Math.hypot(dx, dy) > MAX_SHADOW_RAY_DISTANCE_METERS) continue;
                     }
                     candidate.__sceneKey = key;
@@ -1549,6 +1581,8 @@
                 for (const sample of tile.terrain || []) {
                     if (!Array.isArray(sample) || sample.length < 3 || !finite(sample[0]) || !finite(sample[1]) || !finite(sample[2])) continue;
                     const local = projectPoint(Number(sample[0]), Number(sample[1]), origin);
+                    if(solarPrior&&routeBounds&&local.x>=routeBounds.minX-450&&local.x<=routeBounds.maxX+450&&
+                        local.y>=routeBounds.minY-450&&local.y<=routeBounds.maxY+450)solarPrior.ground(sample);
                     const key = quantizePoint(Number(sample[0]), Number(sample[1]));
                     if (!terrain.has(key)) terrain.set(key, {
                         key, lat: Number(sample[0]), lng: Number(sample[1]), x: local.x, y: local.y, elevation: Number(sample[2])
@@ -1631,6 +1665,7 @@
         const segmentCount = segmentCoverage.length;
         const precisionReady = terrainAvailable && buildingGroundAvailable && segmentCount > 0 &&
             coveredSegments === segmentCount;
+        if(!options.signal?.aborted&&!failedTileKeys.length)rememberSearchScene(solarPrior);
         return {
             departureTiles: manifest.schema === 3 && manifest.grid ? [{
                 identity: await manifestCacheIdentity(manifest), grid: manifest.grid,
@@ -2212,7 +2247,7 @@
 
     return {
         statusAt, repairTile, storageStats:sceneStorageStats, trimStorage:pruneStoredSceneTiles, clearStorage:clearSceneStorage,
-        readDepartureTile, sceneTileKeyForCoordinate,
+        readDepartureTile, sceneTileKeyForCoordinate, cachedSearchScene, warmSearchScene,
         projectPoint,
         unprojectPoint,
         pointInPolygon,
@@ -2242,11 +2277,15 @@
             ttlMs: CACHE_TTL_MS
         }),
         clearPrecomputedMemoryCache: () => {
+            searchRead=null;
+            searchRecord=null;
             precomputedTileCache.clear();
             precomputedTileCacheBytes = 0;
             precomputedTileInflight.clear();
         },
         clearCaches: () => {
+            searchRead=null;
+            searchRecord=null;
             overpassCache.clear();
             terrainCache.clear();
             terrainInflight.clear();

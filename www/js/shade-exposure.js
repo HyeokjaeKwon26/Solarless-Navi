@@ -169,7 +169,10 @@
         const h=Math.atan2(y,f)/rad;
         const pillar=f>0&&((profile.left>0&&Math.abs(h+profile.left)<profile.width/2)||
             (profile.right>0&&Math.abs(h-profile.right)<profile.width/2));
-        const top=pane==='front'?(profile.header||Math.atan2(roof,front)/rad):Math.atan2(roof,near?side:across)/rad;
+        // The eye offset moves the observer relative to the roof as well as
+        // the street. An explicitly measured header overrides the preset.
+        const headroom=roof-Math.max(-20,Math.min(20,Number(profile.eyeOffset)||0))/100;
+        const top=pane==='front'?(profile.header||Math.atan2(headroom,front)/rad):Math.atan2(headroom,near?side:across)/rad;
         const angle=Math.atan2(up,pane==='front'?f:Math.abs(y))/rad;
         const visor=pane==='front'&&profile.visor>0&&angle>=profile.visor;
         // Retain residual exposure even above the nominal edge. Allow a 6° transition.
@@ -339,6 +342,12 @@
         const mid=cast(lon,lat,lanes);
         if(!mid)return null;
         if(!spread||scale<1||!Number.isFinite(radius))return mid;
+        // Five-point discrete position model, not a calibrated probability.
+        // Keep the original unweighted estimate for comparing old validation files.
+        const precise=Number.isFinite(accuracy)&&accuracy>0&&accuracy<=10;
+        const center=precise?Math.max(.2,Math.min(.6,1/(1+accuracy/3))):.2;
+        const side=(1-center)/4;
+        let weight=center*mid.blocked,mass=mid.blocked>0?center:0,uncertain=!!mid.uncertain;
         let total=mid.blocked,agree=1,known=1,roof=mid.kind==='roof'?mid.blocked:0;
         for(const [east,north] of [[radius,0],[-radius,0],[0,radius],[0,-radius]]){
             // Clamp only the normal component. Avoid sampling a parallel street.
@@ -347,15 +356,20 @@
             const h=cast(lon+(east+offset*Math.cos(a))/scale,lat+(north-offset*Math.sin(a))/111195,0);
             if(!h)continue;
             known++;total+=h.blocked;
+            weight+=side*h.blocked;
+            if(h.blocked>0)mass+=side;
+            uncertain||=!!h.uncertain;
             if(h.kind==='roof')roof+=h.blocked;
             if(h.kind===mid.kind)agree++;
         }
         const estimate=total/5;
-        const boundary=agree<5||known<5||accuracy>10;
+        const boundary=agree<5||known<5||!precise||uncertain;
         // Keep a continuous estimate for validation. Route scoring needs consensus
         // and cannot exceed the centre lane minimum or suppress a glare alert.
-        const credit=agree>=4&&known===5&&accuracy<=10&&!mid.uncertain?Math.min(mid.blocked,estimate):0;
-        return {...mid,estimate,roofShare:roof/5,agree,known,boundary,blocked:credit};
+        const credit=agree>=4&&known===5&&precise&&!uncertain?
+            Math.min(mid.blocked,estimate,weight)*(boundary?1-accuracy/20:1):0;
+        return {...mid,estimate,roofShare:roof/5,agree,known,boundary,uncertain,blocked:credit,
+            shadeSupport:precise&&known===5&&!uncertain?clamp(mass):null,positionEstimate:weight};
     }
     // Validation-only local lookup. Reuse the selected session's verified buffers.
     // Never issue a network request from a GPS fix.
@@ -413,13 +427,13 @@
                     const t=(i+.5)/count,x=a[1]+t*(b[1]-a[1]),y=a[0]+t*(b[0]-a[0]);
                     const n=laneCount(context.approaches,x,y,s.heading);
                     // Reuse exact shared segments. Keep time-shifted rays separate.
-                    const k=memo&&[x,y,s.heading,sun.azimuth,sun.altitude,seat,month,n,profile?.eye].join('/');
+                    const k=memo&&[x,y,s.heading,sun.azimuth,sun.altitude,seat,month,n,profile?.eye,context.accuracy].join('/');
                     let hit=memo?.get(k);
                     if(hit===undefined){
                         // Bound extra work independently of trip length and never
                         // spread all 4800 probes on a long intercity route.
                         hit=probe(read,root.ShadeIndex,x,y,s.heading,sun,profile?.on?profile.eye:1.5,seat,month,n,city,
-                            {horizon,spread:refined++<480});
+                            {horizon,spread:refined++<480,accuracy:context.accuracy??3.8});
                         if(memo&&memo.size<2048)memo.set(k,hit);
                     }
                     probes++;

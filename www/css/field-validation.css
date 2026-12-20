@@ -41,7 +41,10 @@ body:not(.live-driving) #field-chip{display:none}
 #field-panel #field-time {text-align:center;white-space:pre-line;line-height:1.35;font-weight:650;font-variant-numeric:tabular-nums}
 #field-seek {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #field-judgement {background:var(--drive-raised);padding:10px 12px;border-radius:12px;white-space:pre-line;font-size:14px}
-#field-choices button[aria-pressed=true]::before {content:"✓ "}
+#field-strength:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+#field-panel #field-strength button {min-height:46px;padding-inline:6px;overflow-wrap:anywhere}
+#field-panel #field-strength button[aria-pressed=true] {background:var(--action);color:white}
+#field-strength button[aria-pressed=true]::before,#field-choices button[aria-pressed=true]::before {content:"✓ "}
 #field-panel #field-prompt {font-size:14px}
 #field-panel #field-choices button {padding-inline:6px}
 #field-panel .field-question{font-size:1rem;font-weight:700;line-height:1.4;margin:16px 0 8px}

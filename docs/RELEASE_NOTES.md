@@ -1,14 +1,9 @@
-SolarLess Navi 1.3.108
+SolarLess Navi 1.3.109
 
-- 목적지 안내 중에는 기기 여건에 따라 저장한 도로망 하나를 메모리에 유지합니다. 45초 이상 지나서 경로를 벗어나도 도로 자료를 처음부터 읽는 일을 줄였습니다.
-- 안내 종료·자유주행 전환·화면 숨김·절전 및 발열 보호 시 도로망을 메모리에서 해제합니다. 저장한 파일은 그대로 둡니다.
+- 저장한 도로에서 경로를 더 찾습니다. 갈림길에서 최근 이동 방향이 분명할 때만 출발 도로를 다시 판단하고, 모호하면 기존 경로 서비스를 이용합니다.
+- 이미 받은 건물·지형 자료로 그늘과 역광을 줄일 후보를 추가합니다. 신호 대기와 구름 변화, 좁은 길과 연속 회전도 비교합니다. 절전·발열 보호 중에는 추가 분석을 줄입니다.
+- 운전석 눈높이를 차종 기본값에서 조절할 수 있습니다. 그늘 경계에서 위치가 부정확할 때 예측을 더 보수적으로 표시합니다.
+- 신호가 이어지는 정체 구간의 예상시간을 보완하고, 흐름이 회복되면 이전 지연의 영향을 줄입니다.
+- 검증 모드에서 주행 후 눈부심 강도를 기록하고, 예측과 다른 지점을 모아 볼 수 있습니다. 기존 주행기록과 저장한 도로는 그대로 사용합니다.
 
-1.3.107에서 추가한 기능
-
-- 저장한 도로에서 중앙분리대를 건너 좌회전할 때 금지된 U턴과 구분합니다. 회전교차로의 진행 방향과 출구 번호, 진출로의 표지 정보를 안내합니다.
-- 자동차가 통행할 수 있는 짧은 진입로는 출발지나 목적지에 접근할 때만 사용합니다. 도로가 모호하거나 저장 범위를 벗어나면 기존 경로 서버를 이용합니다.
-- 햇빛이 강한 구간과 겹치지 않는 대안을 더 찾습니다. 최종 추천에는 기존 우회 한도와 햇빛 분석을 적용합니다.
-- 지원 기기에서는 새로 저장하는 도로 자료를 압축합니다. 기존 자료도 계속 읽을 수 있습니다.
-- 검증 모드에서 추가 경로를 직접 요청하면 지원 지역의 휴대폰 계산 결과와 서버 응답을 함께 비교합니다.
-
-Active foreground guidance can reuse one verified road graph between reroutes. Saved-area routing handles more turns, roundabouts and signed ramps. New packs use compression when available. Ambiguous trips still fall back to the routing service.
+Saved-road routing can use recent movement and cached scene data to find additional options. Route comparison accounts for signal delays and varying sunlight. Review glare intensity and prediction mismatches after driving. Availability depends on local coverage.

@@ -106,6 +106,33 @@ test('same-name split with a tiny straight way near an endpoint still attaches t
     assert.ok(base(g,[.00099,0],east));
 });
 
+test('directionless origin keeps the exact projection before a continuous one-way bend',()=>{
+    const m=n=>n/111195,point=(id,x,y)=>node(id,m(x),m(y));
+    const a=[0,m(4)],bend=[m(6.5),0];
+    const check=({angle=39,extra=[],tags={},heading}={})=>{
+        const theta=angle*Math.PI/180;
+        const x=6.5+9*Math.cos(theta),y=-9*Math.sin(theta);
+        const elements=[point(1,-40,0),point(2,6.5,0),point(3,x,y),point(4,175,y),
+            way(10,[1,2,3],{highway:'service',service:'driveway',oneway:'yes',...tags}),
+            way(20,[3,4],{oneway:'yes'}),...extra];
+        return base(graph([],{elements}),a,[m(155),m(y)],{heading});
+    };
+    const r=check();
+    assert.ok(r);
+    assert(G.distance(r.geometry.coordinates[0],[0,0])<.001);
+    assert.deepEqual(r.geometry.coordinates[1],bend);
+    assert.deepEqual(r.geometry.coordinates,r.legs[0].steps.flatMap(s=>s.geometry.coordinates.slice(0,-1)));
+    for(const change of [
+        {heading:90},{angle:60},{tags:{oneway:'no'}},{tags:{oneway:'-1'}},{tags:{access:'private'}},
+        {extra:[point(5,6.5,30),way(30,[2,5])]},
+        {extra:[point(5,6.5,30),way(30,[5,2],{oneway:'yes'})]},
+        {extra:[point(5,6.5,30),way(30,[5,2],{access:'private'})]},
+        {extra:[point(5,-40,9),point(6,40,9),way(30,[5,6])]},
+        {extra:[point(5,2,-20),point(6,2,20),way(30,[5,6],{bridge:'yes'})]},
+        {extra:[rule('no_straight_on',[3])]}
+    ])assert.equal(check(change),undefined,JSON.stringify(change));
+});
+
 // The chord is shortest. A shallow triangular bypass adds about 4.5%.
 function corridorCase({boxes=true,gap=false,unsupported=false,height=.0005,scale=1,tags={},extra=[],planner=D}={}){
     const point=(id,x,y=0)=>node(id,x*scale,y*scale);
@@ -136,7 +163,11 @@ test('bounded corridor retry repairs a clipping gap or unsupported chord, keepin
         assert.equal(call({maxExtraSec:2}),null);
         assert.ok(call({maxExtraSec:3}));
     }
-    assert.equal(corridorCase({boxes:false,unsupported:true})(),null);
+    const area=corridorCase({boxes:false,unsupported:true});
+    assert.equal(area().corridorRetry.reason,'unsupported-road');
+    assert.equal(area({detour:0}),null);
+    assert.equal(area({maxExtraSec:2}),null);
+    assert.equal(corridorCase({boxes:false,unsupported:true,height:.0007})(),null);
     assert.equal(corridorCase()().corridorRetry,undefined);
     assert.equal(corridorCase({boxes:false})().corridorRetry,undefined);
     assert.equal(corridorCase({unsupported:true,scale:5})(),null); // >60 s
@@ -149,7 +180,7 @@ test('corridor retry keeps original branch geometry, access, connectivity, toll 
         {tags:{highway:'motorway_link'}},{extra:[rule('no_left_turn',[2],{},30)]},
         {extra:[rule('only_straight_on',[2],{},20)]},
         {extra:[node(6,0,.0006),way(50,[2,6])]} // ambiguous branch still visible to final certification
-    ])assert.equal(corridorCase({unsupported:true,...change})({tollFree:true}),null);
+    ])for(const boxes of [true,false])assert.equal(corridorCase({boxes,unsupported:true,...change})({tollFree:true}),null);
     const reasons=[];
     const call=corridorCase({height:.0002});
     assert.equal(call({onDecision:r=>reasons.push(r)}),null);
@@ -199,13 +230,16 @@ test('device planner caps time, retires on abort or supersession, reuses a graph
     assert.equal(downloads,0);
     await r.corridor([0,0],true);
     assert.ok(r.canPlanDevice(a,b));assert.equal(r.canPlanDevice({...a,accuracy:45},b),false);
-    const first=r.devicePlan(a,b,options);
+    const track=[-1000,-500,0].map(dt=>({...a,at:Date.now()+dt}));
+    const first=r.devicePlan(a,b,{...options,track});
+    assert.deepEqual(workers[0].sent[0].options.track,track);
     let busy;
     assert.equal(await r.devicePlan(a,b,{observation:true,onDecision:k=>{busy=k;}}),null);
     assert.equal(busy,'busy');
     assert.equal(workers[0].closed,undefined);
     workers[0].answer();assert.equal(await first,null);
-    const second=r.devicePlan(a,b,options);
+    const second=r.devicePlan(a,b,{...options,track:[...track,{...a,lng:0,at:Date.now()}]});
+    assert.equal(workers[0].sent[1].options.track,undefined);
     assert.equal(workers.length,1);assert.ok(workers[0].sent[0].pack);assert.ok(!workers[0].sent[1].pack);
     const controller=new AbortController(),third=r.devicePlan(a,b,{...options,signal:controller.signal});
     assert.equal(await second,null);assert.equal(workers[0].closed,true);
