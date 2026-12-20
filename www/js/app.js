@@ -4879,7 +4879,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const original=EtaProgress.paceAdjustment({...data,delay:corridor});
         const evidence={...data,eligible:eligible&&!selectedRouteObj?.offline,delay:original};
         const reserve=signalPressure.observe(evidence);
-        const delay=junctionTraffic.observe({...evidence,reserve});
+        const delay=junctionTraffic.observe({...evidence,reserve,sourceRoute:selectedRouteObj});
         recentDelaySeconds=delay;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = !isLiveNavActive && selectedRouteObj ? etaQuote(selectedRouteObj,savedEstimate).seconds
@@ -5148,6 +5148,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             Number.isFinite(Number(currentHeading)) ? currentHeading : null,
                     candidates: routeOptions.nativeCandidates || (routeOptions.moreAlternatives ? null : reusableCandidates),
                     moving,
+                    recovery: recovering,
                     track: isMidDrive ? (moving || movingRecovery.request(Date.now()))?.track : undefined,
                     onMoving:(e,raw)=>FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,...e,
                         path:raw?FieldJournal.trace('path',raw):null}),

@@ -211,7 +211,7 @@
     // Only resolve an ambiguous approach at a connected, at-grade junction.
     // A heading alone never authorizes changing streets. A recent straight
     // trace must agree with one legal segment or a verified continuation.
-    function trackedApproach(g,point,heading,track,prepared){
+    function trackedApproach(g,point,heading,track,prepared,recovery=false){
         if(!Array.isArray(track)||track.length<3||track.length>20||!Number.isFinite(heading))return null;
         const end=track.at(-1);
         if(end?.lng!==point[0]||end?.lat!==point[1])return null;
@@ -247,10 +247,25 @@
         const linked=x=>x.from===e.from||x.to===e.from||x.from===e.to||x.to===e.to;
         // Parallel streets, shallow forks, and unconnected overpasses remain
         // unresolved, even if the latest reported bearing appears definitive.
+        // A perpendicular street may be split within a few metres of
+        // the junction. Its second segment can also project onto the fix.
+        // Exclude it as a rival only if its nearer, directly attached arm
+        // is present and the trace stays on the main approach. Never use
+        // that side street to connect the route or bypass its restrictions.
+        const splitArm=h=>{
+            const x=h.edge,sep=angle(x.heading,e.heading);
+            if(!recovery||first!==best||best.distance>2||h.distance<best.distance+2||
+               sep<55||sep>125||x.layer!==e.layer||x.service||x.ramp||express(x)||prepared.circle.has(x.id))return false;
+            return hits.some(q=>{
+                const a=q.edge,diff=angle(a.heading,x.heading);
+                return a.from===e.from&&(a.to===x.from||a.to===x.to)&&a.way===x.way&&a.layer===e.layer&&
+                    a.length<=6&&Math.min(diff,180-diff)<12&&q.distance<h.distance&&!unsuitable(a);
+            });
+        };
         let upstream,downstream;
         for(const h of hits){
             const x=h.edge;
-            if(h.distance>=best.distance+4||same(x))continue;
+            if(h.distance>=best.distance+4||same(x)||splitArm(h))continue;
             if(!linked(x)||x.layer!==e.layer||x.ramp||express(x)||prepared.circle.has(x.id))return null;
             const sep=Math.abs(turn(e,x));
             if(sep<42||sep>138){
@@ -273,6 +288,22 @@
             h.edge.to!==prev.from&&h.edge.from!==prev.to&&h.edge.to!==prev.to))return null;
         if(prev===e){
             if(approach.t>=best.t)return null;
+        }else if(recovery&&prev.to!==e.from){
+            // Two samples can straddle a short connector between consecutive
+            // intersections. Require the unique legal straight-through chain,
+            // consistent path length and no active restriction at either end.
+            const sameRoad=x=>!unsuitable(x)&&x.layer===e.layer&&x.highway===e.highway&&
+                x.name&&x.name===e.name&&x.toll===e.toll&&angle(x.heading,e.heading)<12;
+            if(!sameRoad(prev)||first!==best||best.distance>2||approach.distance>3||
+                g.advance?.(null,null,prev)!=null)return null;
+            const chain=g.outgoing(prev.to).filter(x=>sameRoad(x)&&g.permitted(prev,x));
+            const mid=chain[0];
+            if(chain.length!==1||mid.to!==e.from||mid.length>30||!g.permitted(mid,e)||
+                g.outgoing(mid.to).some(x=>x!==e&&sameRoad(x)&&g.permitted(mid,x))||
+                g.advance?.(null,prev,mid)!=null||g.advance?.(null,mid,e)!=null||
+                !prepared.covered.segment(mid.a,mid.b))return null;
+            const along=prev.length*(1-approach.t)+mid.length+best.t*e.length;
+            if(Math.abs(along-expected)>Math.max(5,.25*expected))return null;
         }else{
             if(prev.to!==e.from||!g.permitted(prev,e)||g.advance?.(null,null,prev)!=null||
                 g.advance?.(null,prev,e)!=null)return null;
@@ -284,7 +315,7 @@
     // junction from a different street cannot bypass a turn restriction.
     // Scale longitude at the graph's most extreme latitude, then use the
     // graph's maximum speed. End projections may differ by up to one metre.
-    function quickest(g,starts,ends,tollFree,{flags,scale,maxSpeed,chains},retry=null) {
+    function quickest(g,starts,ends,tollFree,{flags,scale,maxSpeed,chains,circle},retry=null) {
         const queue=new G.Heap(), cost=new Map(), goals=new Map(ends.map(h=>[h.edge.id,h]));
         const target=ends[0].point;
         let winner=null, remaining=60000,skipped=0,expanded=0;
@@ -304,6 +335,14 @@
           for(;;){
             if (tollFree&&(flags[edge.id]&2)) return;
             if (retry&&(flags[edge.id]&1)) return;
+            // A second pass may only remove choices, never manufacture
+            // connectivity. Keep all branches in g for maneuver validation.
+            if(retry?.recovering&&previous){
+                if(previous.street&&previous.edge.service&&!edge.service)return;
+                if(!circle.has(previous.edge.id)&&!circle.has(edge.id)&&maneuver(g,previous.edge,edge)===false)return;
+                // Avoid short loops early. certify checks the entire path.
+                for(let h=previous,n=24;h&&n-->0;h=h.previous)if(h.edge.from===edge.from)return;
+            }
             const restriction=g.advance?.(previous?.restriction,previous?.edge,edge);
             if(restriction===false)return;
             const key=restriction?edge.id+'|'+restriction.key:edge.id;
@@ -320,6 +359,11 @@
             if (winner&&time+bound>=winner.time) return;
             if (retry&&(time+bound>retry.ceiling||!retry.inside(edge,origin,edge.b)))return;
             const item={time,cost:time+bound,previous,edge,restriction,key};
+            if(retry?.recovering){
+                item.street=previous?.street||!edge.service;
+                item.access=edge.service?(previous?.access||0)+edge.length*(1-t):0;
+                if(item.access>250)return;
+            }
             cost.set(key,time);
             const id=continuation(edge);
             if(id<0){queue.push(item);return;}
@@ -552,7 +596,7 @@
         if (!prepared?.covered(start)||!prepared.covered(end)) return reject('no-coverage');
         let startReason;
         let starts=attach(g,start,options.heading,true,r=>{startReason=r;return null;});
-        if(!starts&&startReason==='ambiguous-road')starts=trackedApproach(g,start,options.heading,options.track,prepared);
+        if(!starts&&startReason==='ambiguous-road')starts=trackedApproach(g,start,options.heading,options.track,prepared,options.recovery===true);
         if(!starts)return reject(startReason);
         const ends=attach(g,end,null,false,reject);
         if(!ends)return null;
@@ -562,13 +606,17 @@
         const check=(ids,miss=()=>null)=>certify(g,prepared,ids,starts,ends,!!options.tollFree,miss,retry,options.heading);
         let base=check(fastest.ids,r=>{reason=r;return null;});
         if (!base) {
-            if (!['route-coverage','unsupported-road'].includes(reason))return reject(reason);
-            const referenceSec=fastest.time,limitSec=Math.min(60,.1*referenceSec,allowance(options,referenceSec));
+            const recovering=options.recovery===true;
+            if (!['route-coverage','unsupported-road'].includes(reason)&&
+                !(recovering&&['route-loop','turn-ambiguity'].includes(reason)))return reject(reason);
+            const referenceSec=fastest.time;
+            const cap=recovering?Math.min(120,.25*referenceSec):Math.min(60,.1*referenceSec);
+            const limitSec=Math.min(cap,allowance(options,referenceSec));
             if (!(limitSec>0))return reject(reason);
             // Keep all snap choices and the original junction topology for
             // certification. Only this second A* search prunes unsafe edges.
             const memo=prepared.coverageMemo;
-            retry={referenceSec,limitSec,ceiling:referenceSec+limitSec,inside:(edge,a,b)=>{
+            retry={recovering,referenceSec,limitSec,ceiling:referenceSec+limitSec,inside:(edge,a,b)=>{
                 if(edge.service&&!starts.some(s=>s.edge.service)&&!ends.some(s=>s.edge.service))return false;
                 if (a!==edge.a||b!==edge.b)return prepared.covered.segment(a,b);
                 if (!memo[edge.id])memo[edge.id]=prepared.covered.segment(a,b)?1:2;

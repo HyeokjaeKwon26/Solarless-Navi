@@ -2095,7 +2095,7 @@ window.ShadowRouter = (function () {
                         mode:options.preferredRouteRole,heading:Number.isFinite(options.startHeading)?options.startHeading:undefined,
                         tollFree:isTollFreeOnly,dateMs:+dateObj,weight:window.GlareContext?.weight,
                         detour:options.deviceDetour,maxExtraSec:options.maxExtraSeconds,signal:options.signal,
-                        track:options.track??options.moving?.track,disableWeatherRefinement:options.disableWeatherRefinement,
+                        recovery:options.recovery===true,track:options.track??options.moving?.track,disableWeatherRefinement:options.disableWeatherRefinement,
                         onDecision:reason=>{audit.deviceReason=reason;},timeoutMs:options.moving?280:650
                     });
                     if(options.signal?.aborted)throw createAbortError();

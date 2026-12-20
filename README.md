@@ -1,20 +1,20 @@
 # SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.109](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.109/SolarLessNavi-1.3.109.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.110](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.110/SolarLessNavi-1.3.110.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
 ## 휴대폰에서 먼저 찾는 경로
 
-**[1.3.109 적용 범위와 검증 결과](docs/DEVICE_ROUTING_1.3.109.md)**　설정에서 주변 도로를 저장하면 다음 검색부터 지역 내 경로를 휴대폰에서 먼저 계산합니다. 출발·도착 도로나 회전 제한을 확인하기 어렵거나 범위를 벗어나면 기존 경로 서버를 이용합니다. 지도와 날씨 등은 별도로 통신할 수 있습니다.
+**[1.3.110 적용 범위와 검증 결과](docs/RECOVERY_1.3.110.md)**　설정에서 주변 도로를 저장하면 다음 검색부터 지역 내 경로를 휴대폰에서 먼저 계산합니다. 출발·도착 도로나 회전 제한을 확인하기 어렵거나 범위를 벗어나면 기존 경로 서버를 이용합니다. 지도와 날씨 등은 별도로 통신할 수 있습니다.
 
 목적지 안내 중에는 조건에 맞는 도로망 하나를 메모리에 유지해 재탐색에 사용합니다. 안내를 끝내거나 화면을 숨기면 해제합니다. 앱을 여는 동안 작은 도로 자료를 미리 읽습니다. 절전·발열 보호가 켜져 있거나 앱이 숨겨진 상태에서는 이 준비 작업을 건너뜁니다. 최단시간·역광·그늘이 같은 길을 가리키면 출발 화면에 한 번만 표시합니다. 카드에서 기준을 바꿀 수 있습니다. 정차 후 검증할 때는 눈부심과 운전석 햇빛을 각각 평가한 뒤 예측을 확인하세요. 카메라를 켤 필요가 없습니다.
 
-경로를 골랐다면 출발 전에 **이 경로의 통신 끊김 대비 → 이 경로 주변 도로 저장**으로 진행 방향을 따라 자료를 저장할 수 있습니다. 첫 후보가 저장 경계를 넘거나 지원하지 않는 도로를 포함하면 범위 안에서 한 번 더 찾습니다. 저장해도 모든 길이 기기에서 계산되지는 않습니다.
+경로를 고른 뒤 **이 경로의 통신 끊김 대비 → 이 경로 주변 도로 저장**을 누르세요. 1.3.110부터 출발지와 큰 굽이 안쪽 도로를 더 담습니다. 새 범위를 쓰려면 예전에 저장한 경로 주변 도로를 한 번 다시 저장하세요. 앱을 업데이트해도 이전 저장본은 그대로 남습니다.
 
-**[주행기록 12건의 GPS 재생](docs/DEVICE_GPS_1.3.109.md)**　저장 도로를 준비한 뒤 실제 GPS 위치에서 경로를 다시 찾았습니다. 1.3.108에서 1.3.109로 바꾸자 첫 위치는 9건에서 **10건**, 이동 중에는 432곳 중 270곳에서 **278곳**으로 늘었습니다. 이탈 재탐색 직전에는 두 버전 모두 26곳 중 8곳에서 길을 찾았습니다.
+**[주행기록 12건의 GPS 재생](docs/RECOVERY_1.3.110.md)**　1.3.109와 비교하면 새로 저장한 도로 안에서 기기가 경로를 찾은 경우는 출발 시 10 → **11/12**, 이동 중 278 → **290/432**, 이탈 직전 8 → **16/26**이었습니다. 기존 저장본에서는 이탈 직전 9/26이었습니다. 도착을 확인할 수 있는 6건의 출발 예상시간 평균 절대오차는 270.5초에서 229.3초로 줄었습니다. 실제 기기의 재탐색 시간과 새 주행의 예측 오차는 별도로 확인해야 합니다.
 
-**[워싱턴 DC 2,000쌍 비교](docs/DEVICE_CONDITIONS_1.3.109.md)**　휴대폰용 탐색 코드가 경로를 반환한 경우는 673쌍에서 809쌍으로 늘었습니다. 양쪽 모두 계산한 673쌍에서 24개 출발 시각을 시험했습니다. 맑은 날 직사광을 30초 이상 줄일 수 있는 후보를 찾은 경우가 331건에서 725건으로 늘었습니다. [최종 추천과 모의 노출 시간](docs/DEVICE_ROUTING_1.3.109.md)은 따로 비교했습니다. 실제 눈부심 감소량은 주행 검증이 필요합니다.
+**[1.3.108 → 1.3.109 워싱턴 DC 비교](docs/DEVICE_CONDITIONS_1.3.109.md)**　휴대폰용 탐색 코드가 경로를 반환한 경우는 673쌍에서 809쌍으로 늘었습니다. 양쪽 모두 계산한 673쌍에서 24개 출발 시각을 시험했습니다. 맑은 날 직사광을 30초 이상 줄일 수 있는 후보를 찾은 경우가 331건에서 725건으로 늘었습니다. [최종 추천과 모의 노출 시간](docs/DEVICE_ROUTING_1.3.109.md)은 따로 비교했습니다. 실제 눈부심 감소량은 주행 검증이 필요합니다.
 
 ## 앱 화면
 
@@ -54,7 +54,7 @@
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.109/SolarLessNavi-1.3.109.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.110/SolarLessNavi-1.3.110.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
 2. 앱을 열면 새 버전을 확인합니다. [시작 알림](docs/screenshots/ui102/startup-android.png)에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
@@ -66,7 +66,7 @@ Android 16 에뮬레이터에서 1.3.101의 시작 알림을 통해 1.3.102 설�
 
 [설정 → 알림 → 차량과 눈부심 개인화](docs/screenshots/ui99/canopy-android.png)에서 운전석 위치와 보스턴시 수목 조회를 설정할 수 있습니다. 시 자료 직접 조회는 기본으로 꺼져 있으며 켜면 경로 주변의 약 330m 사각 구역이 시 서버로 전송됩니다.
 
-[1.3.109 기기 내 경로 탐색](docs/DEVICE_ROUTING_1.3.109.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.109) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.109/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.109/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[1.3.110 기기 내 경로 탐색](docs/RECOVERY_1.3.110.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.110) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.110/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.110/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -664,9 +664,9 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.109](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.109/SolarLessNavi-1.3.109.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.109) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.109/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.110](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.110/SolarLessNavi-1.3.110.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.110) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.110/SHA256SUMS.txt)
 
-[Device routing in 1.3.109](docs/DEVICE_ROUTING_1.3.109.md). Save roads before travel. On recorded GPS fixes, the planner returned a route at 10 of 12 starts and 278 of 432 moving samples, up from 9 and 270 in 1.3.108. Both versions returned a route for 8 of 26 positions just before an off-route recalculation. On a separate Washington, DC test, coverage increased from 673 to 809 of 2,000 pairs. These are PC replays using preloaded roads. Unsupported, ambiguous or out-of-area trips can still use the route server. Maps, weather and traffic can make separate network requests.
+[Recovery and trip timing in 1.3.110](docs/RECOVERY_1.3.110.md). Save the route corridor again to cover more connecting streets. On a PC replay of 12 trips, the device planner returned a route at 11 of 12 starts and 290 of 432 moving positions. It found a route at 16 of 26 off-route requests with newly saved roads, up from 8 in 1.3.109. With the previous road area it found 9. Mean absolute departure ETA error fell from 270.5 to 229.3 seconds on six timed trips. These are retrospective results. Ambiguous and uncovered trips may use the route server. Maps, weather and traffic can make separate network requests.
 
 [Rear camera alignment in 1.3.103](docs/screenshots/ui102/alignment-android.png). While parked, tap a distant point straight ahead in the rear preview. Only the angle persists across launches. Driver ratings score glare, the rear camera checks for a bright spot near the predicted sun, and phone light readings describe cabin brightness. No photos or video are stored.
 

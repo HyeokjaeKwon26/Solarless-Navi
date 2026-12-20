@@ -137,7 +137,11 @@
         const query=corridor?`[out:json][timeout:25];(${corridor.boxes.map(b=>`way[highway](${b.join(',')});`).join('')})->.roads;(.roads;rel(bw.roads)[type~"^restriction"];);(._;>;);out body;`:`[out:json][timeout:25];way[highway](${box})->.roads;(.roads;rel(bw.roads)[type~"^restriction"];node["addr:housenumber"](${box});way["addr:housenumber"](${box});nwr[amenity~"^(fuel|parking|charging_station)$"](${box}););(._;>;);out body;`;
         const data=await download(query,MAX_BYTES);
         const next={version:1,savedAt:Date.now(),bounds,source:'© OpenStreetMap contributors · ODbL',elements:data.elements};
-        if(corridor)next.boxes=corridor.boxes;
+        if(corridor){
+            next.boxes=corridor.boxes;
+            if(Array.isArray(data.elements)&&data.elements.length<=80000)
+                next.elements=root.JourneyPreparation.compactCorridor(data.elements);
+        }
         const built=RoadGraph.build(next);
         const nextCatalog=OfflineCatalog.build(next);next.sha256=await digest(next);
         const raw=bytes(next);
@@ -380,7 +384,7 @@
                 finish(result?.packSavedAt===area.savedAt&&result.routes?.length?result:null,event.data.reason);
             };
             const request={device:true,id,start:[start.lng,start.lat],end:[end.lng,end.lat],
-                options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs,
+                options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs,recovery:options.recovery===true,
                     solarDeadline:Date.now()+Math.max(0,limit-65)}};
             if(!options.observation)try{searchPriors(request,limit,options.disableWeatherRefinement!==true);}catch{/* optional */}
             if(Array.isArray(options.track)&&options.track.length>=3&&options.track.length<=20){

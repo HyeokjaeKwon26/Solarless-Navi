@@ -392,11 +392,64 @@
         const dense=Math.max(clip92((near-3)/3,0,1),downstream);
         return Math.min(100,base*.12,weight*10)*dense*clip92((base-360)/300,0,1);
     }
+    // Capacity delay on signalised urban corridors. RoadTiming has already
+    // priced a random red and a short queue. Only spend reserve on distinct
+    // busy approaches with arterial running time and another signal nearby.
+    // These are bounded scenario assumptions, not measured signal phases.
+    function arterialPlan(route){
+        const b=route?.timeBreakdown,steps=route?.routeSteps,controls=route?.controls;
+        if(!b||!Array.isArray(steps)||!Array.isArray(controls)||b.learnedStops>0||
+           b.typicalCoverage>0||route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||
+           !(route.durationSec>=480&&route.distanceMeters>=2000&&b.signals>=6&&b.controlSec>0)||
+           ![route.durationSec,route.distanceMeters,b.queueSec,b.signals,b.controlSec].every(Number.isFinite))return null;
+        if(!Number.isInteger(b.signals)||steps.some(s=>!Number.isFinite(s?.distance)||s.distance<0||
+            !Number.isFinite(s.duration)||s.duration<0))return null;
+        const cycle=b.cycleSec??0,prior=b.priorSec??0;
+        if(![cycle,prior].every(Number.isFinite)||cycle<0||prior<0||b.queueSec>b.controlSec)return null;
+        // 3 s is the off-peak component of the urban queue prior. Reach
+        // saturation only after 5 additional seconds per distinct signal.
+        const load=clip92(((b.queueSec-cycle)/b.signals-3)/5,0,1);
+        if(!load)return null;
+        let idx=0,from=0,arterial=0,last=-Infinity,previous=-Infinity;
+        const signals=[];
+        for(const h of controls){
+            if(h?.kind!=='signal')continue;
+            if(!Number.isFinite(h.at)||h.at<previous||h.at>route.distanceMeters+2)return null;
+            previous=h.at;
+            if(h.at<=0||h.at-last<48)continue;
+            last=h.at;
+            while(idx<steps.length&&from+steps[idx].distance<h.at){
+                from+=steps[idx++].distance;
+            }
+            const s=steps[idx];
+            if(!s||s.timingGroup!=='arterial'||!(s.distance>0&&s.duration>0)||
+                !(h.seconds>0)||!Number.isFinite(h.seconds)||h.typical||h.samples>0)continue;
+            signals.push(h);
+        }
+        if(signals.length<6||signals.length>b.signals||signals.length>Math.ceil(route.distanceMeters/80))return null;
+        for(const s of steps)if(s.timingGroup==='arterial'&&s.distance>0)arterial+=s.distance;
+        if(arterial<route.distanceMeters*.5)return null;
+        const charges=[];
+        let weight=0;
+        for(const [i,h] of signals.entries()){
+            const gap=Math.min(h.at-(signals[i-1]?.at??-Infinity),(signals[i+1]?.at??Infinity)-h.at);
+            const w=clip92((850-gap)/400,0,1)*clip92((h.seconds-9)/9,0,1);
+            if(w>0){charges.push({at:h.at,w});weight+=w;}
+        }
+        if(weight<4)return null;
+        // Up to one missed cycle per four loaded approaches. When public
+        // demand has already added half the original queue budget, leave
+        // that clock alone. Charge only residual, not the public prior too.
+        const unpriced=clip92(1-2*Math.max(prior,cycle)/(b.queueSec-cycle),0,1);
+        const seconds=Math.min(270,route.durationSec*.20,22.5*weight*load*unpriced);
+        return seconds>0?{seconds,weight,charges}:null;
+    }
     function departureReserve(route,progress=0){
         if(!route||route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||
             !(route.durationSec>0)||!Number.isFinite(route.durationSec))return 0;
         const base=route.durationSec;
         return Math.max(allowance(base,remainingCycles(route.routeSteps,progress)),
+            progress===0?arterialPlan(route)?.seconds||0:0,
             progress===0?junctionReserve({base,meters:route.distanceMeters,controls:route.controls,steps:route.routeSteps}):0);
     }
     // The display reserve belongs to particular crossings. Apply it once to a
@@ -431,7 +484,12 @@
         let weight=0;
         const add=(at,w)=>{charges.push({at,w});weight+=w;};
         const density=junctionReserve({base,meters:route.distanceMeters,controls:route.controls,steps:original},add);
-        if(allowance(base,remainingCycles(original))>density){
+        const allowanceSec=allowance(base,remainingCycles(original));
+        const plan=arterialPlan(route);
+        if(plan&&plan.seconds>Math.max(density,allowanceSec)&&reserve>=plan.seconds){
+            charges.length=0;weight=0;
+            for(const h of plan.charges)add(h.at,h.w);
+        }else if(allowanceSec>density){
             charges.length=0;weight=0;
             for(const [at,w] of cycles.get(original)||[])if(at>0)add(at,w);
         }
@@ -480,9 +538,9 @@
     // Keep actual slow time, the remaining queue and future exposure separate.
     // Never add elapsed delay to a clock already measured from the current fix.
     function congestion(){
-        let last,approach,events,flow,steady,release,slow,cache,output,clearStart,discharged;
+        let last,approach,events,flow,steady,release,slow,cache,output,clearStart,discharged,plan,planFor,confidence;
         function reset(){
-            last=approach=clearStart=null;events=[];flow=steady=slow=0;release=discharged=false;cache={};output=0;
+            last=approach=clearStart=plan=planFor=null;confidence=1;events=[];flow=steady=slow=0;release=discharged=false;cache={};output=0;
         }
         reset();
         function observe(p){
@@ -558,14 +616,30 @@
             const corridor=Math.max(0,Math.min(next||slow>0?cap:Infinity,original))*(1-free);
             // Clearing an observed queue does not guarantee green lights
             // downstream. Keep the ordinary spacing prior in place.
-            const prior=Math.max(density,Math.min(p.reserve,allowance(p.base,remainingCycles(p.steps,p.progress)))*(1-free));
+            // Reuse the departure clock only on this same eligible leg.
+            // Remove already passed queues and retire the unobserved part
+            // with confirmed progress. Never reinstate it after a new stop.
+            const source=p.sourceRoute??p.route;
+            if(planFor!==source){
+                planFor=source;plan=arterialPlan(source);
+                // A restored late fix must not restart a departure reserve.
+                confidence=clip92(1-p.progress/2400,0,1);
+            }
+            let arterial=0;
+            if(plan){
+                if(discharged)confidence=0;
+                else if(continuous&&move>0)confidence=Math.max(0,confidence-move/(flow>=9?500:2400));
+                const left=plan.charges.reduce((s,h)=>s+(h.at>p.progress?h.w:0),0);
+                arterial=Math.min(p.base*.20,plan.seconds*confidence*left/plan.weight);
+            }
+            const prior=Math.max(density,arterial,Math.min(p.reserve,allowance(p.base,remainingCycles(p.steps,p.progress)))*(1-free));
             const spillback=nearby?Math.min(p.base*.22,120,loss*1.5)*memory*fade:0;
             const junction=Math.max(local*(1-free),downstream*(1-free),spillback);
             const target=Math.max(prior,junction,corridor);
             const gain=original<0&&slow<8&&!prior&&!junction?original:0;
             const goal=Math.max(0,Math.min(target,p.base*.25))*clip92((p.meters-50)/200,0,1)+gain;
             output=!last||p.meters<=50?goal:output+clip92(goal-output,-(release?14:5)*dt,3*dt);
-            cache={approach:next,wait:queued,local,downstream,spillback,density,flow,slow,release,discharged,
+            cache={approach:next,wait:queued,local,downstream,spillback,density,arterial,flow,slow,release,discharged,
                 signalCount:stops.length,prior,junction,corridor,gain,smoothing:output-goal,
                 applied:output,queueCost:Math.min(Math.max(0,output-prior),local*(1-free))};
             last=p;
@@ -586,5 +660,5 @@
             release:!!q.release,approachM:Number.isFinite(q.approach?.at)?round(q.approach.at):null,
             currentSec:round(q.local||0),downstreamSec:round(q.downstream||0),spillbackSec:round(q.spillback||0),densitySec:round(q.density||0)};
     }
-    return {tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
+    return {arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
 });

@@ -25,8 +25,8 @@ function initSpa(script){
     globalThis.NrelSpaCore=ctx.NrelSpaCore;
 }
 const modules=['road-network','device-routing','detour-policy','solar-physics','sun-paths','nrel-spa'];
-function source108(){
-    const read=file=>require('node:child_process').execFileSync('git',['show',tag+':js/'+file+'.js'],
+function source108(ref=tag){
+    const read=file=>require('node:child_process').execFileSync('git',['show',ref+':js/'+file+'.js'],
         {cwd:repo,encoding:'utf8',windowsHide:true});
     return Object.fromEntries(modules.map(file=>[file,read(file)]));
 }
@@ -67,7 +67,7 @@ function sample(G,pack,n){
     assert.equal(queries.length,n);
     return queries;
 }
-function verify(G,g,plan,a,b,limit,paths,ids){
+function verify(G,g,plan,a,b,limit,paths,ids,recovery=false){
     const base=plan.routes[0].duration,near=(p,q)=>G.distance(p,q)<.001;
     return plan.routes.map(route=>{
         const line=route.geometry.coordinates,steps=route.legs[0].steps;
@@ -79,7 +79,7 @@ function verify(G,g,plan,a,b,limit,paths,ids){
         assert(route.duration>=base-.001&&route.duration<=base+limit('auto',base)+.001);
         if(plan.corridorRetry){
             const {referenceSec,limitSec}=plan.corridorRetry;
-            assert(limitSec<=Math.min(60,referenceSec*.1,limit('auto',referenceSec))+.001);
+            assert(limitSec<=Math.min(recovery?120:60,referenceSec*(recovery ? .25 : .1),limit('auto',referenceSec))+.001);
             assert(route.duration>=referenceSec-.001&&route.duration<=referenceSec+limitSec+.001);
         }
         if(ids.has(key)){
@@ -176,7 +176,7 @@ async function main(){
     fs.writeFileSync(path.join(cache,variant+'.json.gz'),zlib.gzipSync(JSON.stringify({meta,times,rows})));
     console.log(JSON.stringify(meta));
 }
-module.exports={initSpa,sites,cache,times,roadElements:roads,load108,source108,sample,implementationHash};
+module.exports={initSpa,sites,cache,times,roadElements:roads,load108,source108,sample,verify,implementationHash};
 if(require.main===module){
     if(isMainThread)main().catch(e=>{console.error(e);process.exitCode=1;});
     else run(workerData);

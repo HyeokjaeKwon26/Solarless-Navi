@@ -43,9 +43,63 @@
             if(used.length===budget)break;
         }
     }
+    // A start on an access road can need an extra block. At a sharp
+    // change of bearing cover the inside of the dogleg so a driver on the
+    // connecting grid can rejoin either arm. Never shrink existing boxes.
+    // No extra request, and no repeated expansion where two turns overlap.
+    function recoveryMargins(points,boxes){
+        const grown=new Set();
+        const budget=Math.ceil(points.length*1.25);
+        function extend(i,side,pad){
+            const key=i*4+side;
+            if(grown.has(key)||grown.size>=budget)return;
+            const lat=points[i][1],longitude=side%2===1;
+            const scale=longitude?Math.cos(lat*Math.PI/180):1;
+            const value=boxes[i][side]+(side<2?-1:1)*pad/(111195*scale);
+            if(Math.abs(value)>(longitude?180:75))return;
+            grown.add(key);boxes[i][side]=value;
+        }
+        for(let i=0;i<Math.min(3,points.length);i++)
+            for(let side=0;side<4;side++)extend(i,side,100);
+        for(let i=3;i+1<points.length;i++){
+            const a=points[i-1],b=points[i],c=points[i+1];
+            if(roads.distance(a,b)<250||roads.distance(b,c)<250)continue;
+            const before=roads.bearing(a,b),after=roads.bearing(b,c);
+            const turn=(after-before+540)%360-180;
+            if(Math.abs(turn)<45||Math.abs(turn)>=135)continue;
+            for(const k of [i-1,i+1,i-2,i+2]){
+                if(k<=2||k>=points.length)continue;
+                const normal=((k<i?before:after)+90*Math.sign(turn))*Math.PI/180;
+                const x=Math.sin(normal),y=Math.cos(normal);
+                if(Math.abs(x)>.35)extend(k,x>0?3:1,220);
+                if(Math.abs(y)>.35)extend(k,y>0?2:0,220);
+            }
+        }
+    }
+    // Corridor-only storage. Preserve every referenced restriction member,
+    // tagged node, address, named path and shared junction. A sidewalk with
+    // geometry alone does not contribute to the motor graph or place index.
+    function compactCorridor(elements){
+        const omit=/^(footway|steps|path|cycleway|bridleway|pedestrian|corridor)$/;
+        const member=new Set(),kept=new Set(),dropped=new Set();
+        for(const e of elements)if(e.type==='relation')for(const m of e.members||[]){
+            if(m.type==='way')member.add(m.ref);
+            if(m.type==='node')kept.add(m.ref);
+        }
+        const ways=elements.filter(e=>{
+            if(e.type!=='way')return true;
+            const t=e.tags||{};
+            const skip=omit.test(t.highway)&&!member.has(e.id)&&!t.name&&!t.ref&&
+                !t.amenity&&!t.shop&&!t['addr:housenumber']&&!t['addr:street'];
+            for(const id of e.nodes||[])(skip?dropped:kept).add(id);
+            return !skip;
+        });
+        return ways.filter(e=>e.type!=='node'||!dropped.has(e.id)||kept.has(e.id)||Object.keys(e.tags||{}).length>0);
+    }
     function corridor(coords){const {points,total}=samples(coords,500);if(total>12000)throw Error('CORRIDOR_LIMIT');
         const boxes=points.map(([lng,lat])=>{const dy=350/111195,dx=dy/Math.cos(lat*Math.PI/180);if(lng-dx< -180||lng+dx>180)throw Error('INVALID_ROUTE');return [lat-dy,lng-dx,lat+dy,lng+dx];});
         branchBoxes(coords,boxes,total);
+        if(total>=4500)recoveryMargins(points,boxes);
         return {boxes,bounds:[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))],total};
     }
     function coverage(coords,graph){const {points,total}=samples(coords);let covered=0,missing=[];
@@ -144,5 +198,5 @@
         if(Number.isFinite(options.heading)&&Math.abs((options.heading-roads.bearing(coords[0],coords[1])+540)%360-180)>60)return null;
         return {...raw,traffic:null,offline:true,preparedJourney:true};
     }
-    return {samples,corridor,coverage,savedRoute};
+    return {samples,corridor,compactCorridor,coverage,savedRoute};
 });

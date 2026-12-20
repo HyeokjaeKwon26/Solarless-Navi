@@ -174,6 +174,21 @@ test('bounded corridor retry repairs a clipping gap or unsupported chord, keepin
     assert.equal(corridorCase({unsupported:true,height:.0007})(),null); // >10%
 });
 
+test('recovery may spend more of the chosen detour budget but must certify the bypass',()=>{
+    const attempt=corridorCase({unsupported:true,height:.0007});
+    assert.equal(attempt(),null);
+    const out=attempt({recovery:true});
+    assert.equal(out.corridorRetry.reason,'unsupported-road');
+    assert.ok(out.corridorRetry.extraSec>out.corridorRetry.referenceSec*.1);
+    assert.ok(out.corridorRetry.extraSec<=Math.min(120,out.corridorRetry.referenceSec*.25));
+    for(const opts of [{detour:0},{maxExtraSec:1},{detour:'0'}])
+        assert.equal(attempt({recovery:true,...opts}),null);
+    assert.equal(corridorCase({unsupported:true,height:.0015})({recovery:true}),null);
+    for(const change of [{tags:{toll:'yes'}},{tags:{motorcar:'private'}},{tags:{oneway:'-1'}},
+        {extra:[rule('no_left_turn',[2],{},30)]},{extra:[node(6,0,.0006),way(50,[2,6])]}])
+        assert.equal(corridorCase({unsupported:true,...change})({recovery:true,tollFree:true}),null);
+});
+
 test('corridor retry keeps original branch geometry, access, connectivity, toll and turn restrictions',()=>{
     for(const change of [
         {tags:{toll:'yes'}},{tags:{motorcar:'private'}},{tags:{oneway:'-1'}},
@@ -231,7 +246,8 @@ test('device planner caps time, retires on abort or supersession, reuses a graph
     await r.corridor([0,0],true);
     assert.ok(r.canPlanDevice(a,b));assert.equal(r.canPlanDevice({...a,accuracy:45},b),false);
     const track=[-1000,-500,0].map(dt=>({...a,at:Date.now()+dt}));
-    const first=r.devicePlan(a,b,{...options,track});
+    const first=r.devicePlan(a,b,{...options,track,recovery:true});
+    assert.equal(workers[0].sent[0].options.recovery,true);
     assert.deepEqual(workers[0].sent[0].options.track,track);
     let busy;
     assert.equal(await r.devicePlan(a,b,{observation:true,onDecision:k=>{busy=k;}}),null);
@@ -240,6 +256,7 @@ test('device planner caps time, retires on abort or supersession, reuses a graph
     workers[0].answer();assert.equal(await first,null);
     const second=r.devicePlan(a,b,{...options,track:[...track,{...a,lng:0,at:Date.now()}]});
     assert.equal(workers[0].sent[1].options.track,undefined);
+    assert.equal(workers[0].sent[1].options.recovery,false);
     assert.equal(workers.length,1);assert.ok(workers[0].sent[0].pack);assert.ok(!workers[0].sent[1].pack);
     const controller=new AbortController(),third=r.devicePlan(a,b,{...options,signal:controller.signal});
     assert.equal(await second,null);assert.equal(workers[0].closed,true);

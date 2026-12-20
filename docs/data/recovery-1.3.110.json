@@ -1,0 +1,269 @@
+{
+  "tag": "app-v1.3.110",
+  "baseline": "app-v1.3.109",
+  "gps": {
+    "records": 12,
+    "unpaired": 0,
+    "bytes": {
+      "oldRaw": 26832964,
+      "oldGzip": 4175456,
+      "newRaw": 17590192,
+      "newGzip": 2751478,
+      "unprunedRaw": 29747467
+    },
+    "scenarios": {
+      "first": {
+        "n": 12,
+        "before": {
+          "ready": 10,
+          "distant-road": 1,
+          "unsupported-road": 1
+        },
+        "sameArea": {
+          "ready": 10,
+          "distant-road": 1,
+          "unsupported-road": 1
+        },
+        "after": {
+          "ready": 11,
+          "distant-road": 1
+        },
+        "gains": 1,
+        "losses": 0,
+        "unmatchedOrHeld": 0,
+        "destinationChanged": 0,
+        "changedOutside": 0
+      },
+      "moving": {
+        "n": 432,
+        "before": {
+          "ready": 278,
+          "ambiguous-road": 82,
+          "distance-limit": 1,
+          "turn-ambiguity": 1,
+          "route-coverage": 3,
+          "outside": 60,
+          "no-forward-snap": 2,
+          "accuracy": 1,
+          "distant-road": 1,
+          "no-connected-path": 1,
+          "unsupported-road": 2
+        },
+        "sameArea": {
+          "ready": 278,
+          "ambiguous-road": 82,
+          "distance-limit": 1,
+          "turn-ambiguity": 1,
+          "route-coverage": 3,
+          "outside": 60,
+          "no-forward-snap": 2,
+          "accuracy": 1,
+          "distant-road": 1,
+          "no-connected-path": 1,
+          "unsupported-road": 2
+        },
+        "after": {
+          "ready": 290,
+          "ambiguous-road": 85,
+          "distance-limit": 1,
+          "turn-ambiguity": 1,
+          "route-coverage": 2,
+          "no-forward-snap": 2,
+          "outside": 48,
+          "accuracy": 1,
+          "distant-road": 1,
+          "unsupported-road": 1
+        },
+        "gains": 12,
+        "losses": 0,
+        "unmatchedOrHeld": 15,
+        "destinationChanged": 51,
+        "changedOutside": 34
+      },
+      "off": {
+        "n": 26,
+        "before": {
+          "ready": 8,
+          "no-connected-path": 1,
+          "outside": 6,
+          "accuracy": 1,
+          "ambiguous-road": 2,
+          "unsupported-road": 4,
+          "route-loop": 1,
+          "route-coverage": 2,
+          "turn-ambiguity": 1
+        },
+        "sameArea": {
+          "ready": 9,
+          "no-connected-path": 2,
+          "outside": 6,
+          "accuracy": 1,
+          "ambiguous-road": 1,
+          "unsupported-road": 1,
+          "route-loop": 2,
+          "route-coverage": 3,
+          "distance-limit": 1
+        },
+        "after": {
+          "ready": 16,
+          "no-connected-path": 1,
+          "outside": 5,
+          "accuracy": 1,
+          "ambiguous-road": 1,
+          "route-loop": 1,
+          "distance-limit": 1
+        },
+        "gains": 8,
+        "losses": 0,
+        "unmatchedOrHeld": 24,
+        "destinationChanged": 6,
+        "changedOutside": 4,
+        "forward": {
+          "moving": 25,
+          "before": 6,
+          "sameArea": 7,
+          "after": 16,
+          "gains": 10,
+          "losses": 0
+        }
+      }
+    },
+    "peakEntries": 16181,
+    "peakSize": 1726154,
+    "identicalMotorGraphs": 12
+  },
+  "dc": {
+    "ref": "app-v1.3.109",
+    "pairs": 2000,
+    "before": 809,
+    "after": 938,
+    "gains": 129,
+    "losses": 0,
+    "reasons": {
+      "turn-ambiguity": 42,
+      "unsupported-road": 80,
+      "route-loop": 5,
+      "route-coverage": 2
+    }
+  },
+  "eta": {
+    "archived": {
+      "departure": {
+        "before": {
+          "n": 6,
+          "mae": 270.5,
+          "bias": -263.6,
+          "p90": 636.8
+        },
+        "after": {
+          "n": 6,
+          "mae": 229.3,
+          "bias": -222.4,
+          "p90": 609.4
+        }
+      },
+      "signals": {
+        "before": {
+          "n": 104,
+          "mae": 120.9,
+          "bias": -96.3,
+          "p90": 421.2
+        },
+        "after": {
+          "n": 104,
+          "mae": 116.5,
+          "bias": -90,
+          "p90": 416.4
+        }
+      },
+      "live": {
+        "before": {
+          "n": 651,
+          "mae": 96.9,
+          "bias": -58.9,
+          "p90": 240
+        },
+        "after": {
+          "n": 651,
+          "mae": 95.4,
+          "bias": -57.2,
+          "p90": 240
+        }
+      },
+      "liveTrips": 5,
+      "withoutStop": {
+        "before": {
+          "n": 5,
+          "mae": 200.1,
+          "bias": -191.8,
+          "p90": 636.8
+        },
+        "after": {
+          "n": 5,
+          "mae": 153.3,
+          "bias": -145,
+          "p90": 471.8
+        }
+      }
+    },
+    "fillPriors": {
+      "departure": {
+        "before": {
+          "n": 6,
+          "mae": 259.8,
+          "bias": -252.9,
+          "p90": 622.4
+        },
+        "after": {
+          "n": 6,
+          "mae": 246.2,
+          "bias": -239.2,
+          "p90": 609.4
+        }
+      },
+      "signals": {
+        "before": {
+          "n": 104,
+          "mae": 119.7,
+          "bias": -94.9,
+          "p90": 421.2
+        },
+        "after": {
+          "n": 104,
+          "mae": 116.8,
+          "bias": -90.4,
+          "p90": 416.4
+        }
+      },
+      "live": {
+        "before": {
+          "n": 651,
+          "mae": 96.9,
+          "bias": -58.9,
+          "p90": 240
+        },
+        "after": {
+          "n": 651,
+          "mae": 95.4,
+          "bias": -57.2,
+          "p90": 240
+        }
+      },
+      "liveTrips": 5,
+      "withoutStop": {
+        "before": {
+          "n": 5,
+          "mae": 187.3,
+          "bias": -179,
+          "p90": 572.8
+        },
+        "after": {
+          "n": 5,
+          "mae": 173.5,
+          "bias": -165.2,
+          "p90": 572.8
+        }
+      }
+    }
+  }
+}

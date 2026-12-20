@@ -2,6 +2,8 @@
 // road clocks, control points, progress and departure times. No route request,
 // user location or arrival enters a prediction. No private data in output.
 // node tools/compare-passage.cjs [--omit=3] <folder of ZIPs or individual ZIPs>
+// --against109 --fill-priors reconstructs pre-demand ZIPs with the current
+// local demand table for BOTH arms. Stored priors are never reapplied.
 // --omit is the one-based ordinal of a confirmed timed arrival, in start order,
 // e.g. to show a sensitivity analysis without a known personal stop.
 'use strict';
@@ -9,7 +11,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const {decode}=require('./analyze-validation.cjs');
 const next=require('../js/eta-progress.js');
-const reference=process.argv.includes('--against108')?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
+const reference=process.argv.includes('--against109')?'app-v1.3.109':process.argv.includes('--against108')?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
 function baseline(){
     const mod={exports:{}};
     vm.runInNewContext(execFileSync('git',['show',reference+':js/eta-progress.js'],
@@ -27,6 +29,7 @@ function stats(errors){
 function paired(points){
     return {before:stats(points.map(p=>p.before)),after:stats(points.map(p=>p.after))};
 }
+const fill=process.argv.includes('--fill-priors');
 function restored(r,approximation='proportional'){
     if(!r.timing?.length||!r.controls||!r.initialSec||r.timeBreakdown?.learnedStops||
         Math.abs(sum(r.timing,t=>t.sec)-r.initialSec)>3)return null;
@@ -57,6 +60,15 @@ function restored(r,approximation='proportional'){
     if(approximation==='late'&&!r.timing.some(s=>s.priorWaits)&&cycle>0){
         const last=routeSteps.findLast(s=>s.distance>0);
         if(last)last.priorWaits=[{at:last.distance,seconds:cycle}];
+    }
+    if(fill&&r.timeBreakdown&&r.timeBreakdown.priorSec==null&&!r.truncated&&r.coordinates?.length>1){
+        const timing=require('../js/road-timing')({RoadDemand:require('../js/road-demand')});
+        const {steps,controls,extra,breakdown}=timing.reprice(r.coordinates,r.timing,r.controls,new Date(r.at));
+        const timeBreakdown={...r.timeBreakdown,...breakdown};
+        for(const k of ['roadSec','controlSec','queueSec','turnSec','arterialSec'])
+            timeBreakdown[k]=(r.timeBreakdown[k]||0)+(breakdown[k]||0);
+        return {durationSec:r.initialSec+extra,controls,distanceMeters:from,timeBreakdown,
+            routeSteps:steps.map((s,i)=>({...s,waits:[...(routeSteps[i].waits||[]),...(s.priorWaits||[])]}))};
     }
     return {durationSec:r.initialSec,controls:r.controls,distanceMeters:from,routeSteps,timeBreakdown:r.timeBreakdown};
 }
@@ -153,6 +165,6 @@ if(require.main===module){
     const files=paths.filter(p=>fs.statSync(p).size>0);
     const trips=files.map(p=>decode(fs.readFileSync(p))).sort((a,b)=>a.session.started-b.session.started);
     const omit=Number(inputs.find(p=>p.startsWith('--omit='))?.slice(7));
-    console.log(JSON.stringify({reference,files:files.length,empty:paths.length-files.length,...compare(trips,omit)}));
+    console.log(JSON.stringify({reference,...(fill?{fillPriors:true}:{}),files:files.length,empty:paths.length-files.length,...compare(trips,omit)}));
 }
 module.exports={restored,initial,crossing,compare,stats};
