@@ -32,15 +32,21 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 2. 앱을 열면 새 버전을 확인합니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.111에서 다운로드 | Android 설치 확인 | 1.3.112 설치 후 |
+| 1.3.113에서 시작 알림 | Android 설치 확인 | 1.3.114 설치 후 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui112/update-ready.png" width="226" alt="서명과 파일 검증을 마친 1.3.111">](docs/screenshots/ui112/update-ready.png) | [<img src="docs/screenshots/ui112/update-confirm.png" width="226" alt="새 아이콘과 함께 표시되는 Android 업데이트 확인창">](docs/screenshots/ui112/update-confirm.png) | [<img src="docs/screenshots/ui112/update-complete.png" width="226" alt="설정에서 확인한 최신 버전 1.3.112">](docs/screenshots/ui112/update-complete.png) |
+| [<img src="docs/screenshots/ui114/update-notice.png" width="226" alt="앱 시작 시 1.3.113에서 1.3.114로 업데이트 제안">](docs/screenshots/ui114/update-notice.png) | [<img src="docs/screenshots/ui114/update-confirm.png" width="226" alt="Android의 SolarLess Navi 업데이트 승인 창">](docs/screenshots/ui114/update-confirm.png) | [<img src="docs/screenshots/ui114/update-complete.png" width="226" alt="설정에서 확인한 최신 버전 1.3.114">](docs/screenshots/ui114/update-complete.png) |
 
-Android 16 에뮬레이터에서 앱 내 업데이트로 GitHub의 1.3.112 APK를 설치했습니다. 설치 후 다시 확인했을 때 최신 버전으로 표시됐습니다.
+Android 16 에뮬레이터에서 1.3.113을 열어 시작 알림을 확인하고, [다운로드를 마친 화면](docs/screenshots/ui114/update-ready.png)에서 설치를 진행했습니다. 설치 후 최신 버전은 1.3.114로 표시됐고 허용 우회 10% 설정과 최초 설치 시각이 유지됐습니다. 화면 언어는 앱을 다시 열 때 기기 언어에 따라 정해집니다.
 
 [1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.114) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.114/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.114/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
+
+## 1.3.114에서 확인한 변화
+
+주행 6건을 재생했을 때 출발 전 도착 시각의 평균 절대오차는 229.3초에서 226.2초로 줄었습니다. 주행 중 651개 시점에서는 95.4초에서 94.8초로 줄었습니다. 주유소에 들른 주행은 2.5초 악화됐습니다. 운전자가 눈부심을 표시한 세 순간의 판정은 이전 버전과 같았습니다. 옛 기록에는 실제로 경고가 화면에 나온 시점이 없어, 새 버전부터 판단 입력과 표시 내역을 함께 대조합니다.
+
+[검증 모드 화면과 사용법](docs/NAVIGATION_1.3.114.md#검증-화면) · [구버전과 재탐색 시간 비교](docs/RECOVERY_1.3.113.md)
 
 ## 휴대폰에서 먼저 찾는 경로
 
