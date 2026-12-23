@@ -1,5 +1,5 @@
 /* Bounded route preferences and itinerary/proposal validation. No data uploads. */
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.JourneyUpgrades=factory();})(typeof window!=='undefined'?window:globalThis,function(){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./turn-effort'));else root.JourneyUpgrades=factory(root.TurnEffort);})(typeof window!=='undefined'?window:globalThis,function(effort){
     'use strict';
     const modes=['fastest','simple','glareFree','shade'];
     const budget=value=>value!==null&&value!==''&&Number(value)>=0&&Number(value)<=25?Number(value):5;
@@ -17,8 +17,17 @@
     function complexity(route){
         const steps=route?.raw?.legs?.flatMap(l=>l.steps||[])||route?.routeSteps||[];
         let turns=0,uturns=0,branches=0,rapidTurns=0,sharpTurns=0,narrowMeters=0,widthMeters=0,totalMeters=0;
+        let weaves=0,maxSpan=0,exposed=0,avoided=0,burden=0,previous;
         let sinceAction=Infinity,known=steps.length>0&&steps.length<=10000,widthKnown=true;
         for(const s of steps.slice(0,10000)){
+            const risk=effort?.assess(previous,s);
+            if(risk){
+                if(risk.weave){weaves++;maxSpan=Math.max(maxSpan,risk.span);}
+                if(risk.exposed)exposed++;
+                if(risk.avoided)avoided++;
+                burden+=risk.score;
+            }
+            previous=s;
             const m=s.maneuver||{},action=['turn','end of road','roundabout','rotary','roundabout turn','fork','merge','on ramp','off ramp'].includes(m.type)||m.modifier==='uturn';
             if(!m.type)known=false;
             if(m.modifier==='uturn')uturns++;
@@ -36,7 +45,7 @@
             }
         }
         return {known,turns,uturns,branches,rapidTurns,sharpTurns,narrowMeters,widthCoverage:widthKnown&&totalMeters>0?widthMeters/totalMeters:0,
-            score:turns+uturns*8+branches*2+rapidTurns*2+sharpTurns};
+            weaves,maxSpan,exposed,avoided,burden,score:burden+turns+uturns*8+branches*2+rapidTurns*2+sharpTurns};
     }
     // Preference seconds for solar alternatives only. Never enter a clock
     // or use the absence of road-width metadata as evidence of a wide street.
@@ -46,7 +55,7 @@
         const more=key=>Math.max(0,b[key]-a[key]);
         const width=a.widthCoverage>=.99&&b.widthCoverage>=.99?Math.min(15,more('narrowMeters')/20):0;
         return Math.min(75,30*more('uturns')+6*more('rapidTurns')+5*more('sharpTurns')+
-            3*more('branches')+2*more('turns')+width);
+            3*more('branches')+2*more('turns')+4*more('burden')+width);
     }
     function comfort(base,route,minutes){
         const a=complexity(base),b=complexity(route),extraSeconds=seconds(route)-seconds(base);
@@ -54,7 +63,7 @@
         const scoreSaved=a.score-b.score+(widthComparable?(a.narrowMeters-b.narrowMeters)/100:0);
         const cap=Math.min(budget(minutes)*60,120,Math.max(0,seconds(base)*.2),Math.max(0,scoreSaved)*30);
         return {eligible:a.known&&b.known&&b.uturns<=a.uturns&&scoreSaved>=1&&extraSeconds<=cap+.001,
-            scoreSaved,extraSeconds,turnsSaved:a.turns-b.turns,uturnsSaved:a.uturns-b.uturns,
+            weavesSaved:a.weaves-b.weaves,scoreSaved,extraSeconds,turnsSaved:a.turns-b.turns,uturnsSaved:a.uturns-b.uturns,
             rapidTurnsSaved:a.rapidTurns-b.rapidTurns,sharpTurnsSaved:a.sharpTurns-b.sharpTurns,branchesSaved:a.branches-b.branches,
             narrowMetersSaved:widthComparable?a.narrowMeters-b.narrowMeters:null};
     }

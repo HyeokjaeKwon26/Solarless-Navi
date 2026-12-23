@@ -1,9 +1,10 @@
-SolarLess Navi 1.3.114
+SolarLess Navi 1.3.115
 
-- 신호가 잇따라 막히면 도착 시각과 교차로를 지날 시각을 조정합니다. 다시 속도가 나면 정체 보정을 줄입니다.
-- 회전하기 전과 완만한 굽잇길에서 낮은 햇빛이 들어올 방향을 확인합니다. 옆창으로 드는 빛은 화면으로만 알립니다.
-- 검증 모드에서 예상시간과 역광 판단을 다시 계산할 수 있는 정보를 기록합니다. 보스턴 버스 속도 비교는 기본으로 꺼져 있습니다.
+- GPS가 잠시 흔들려도 마지막 지도 각도와 확대율을 유지합니다. 옆길을 따라 이동한 증거가 쌓이면 경로를 다시 찾습니다.
+- 교차로와 굽은 길에서는 바로 앞 회전을 먼저 보여 줍니다. 정차 중 지도가 과도하게 축소되는 문제를 수정했습니다.
+- 생활도로 후보를 더 넓게 찾고 야간에는 햇빛 점수를 제외합니다. ‘편한 경로’에서 짧은 구간의 차로 변경 부담을 비교할 수 있습니다.
+- ETA 학습을 켜면 서로 다른 3일 이상 회전 대신 직진한 지점을 편한 경로 선택에 반영합니다. 최대 45일간 기기에만 보관하며 ETA 이력 삭제로 지울 수 있습니다.
 
-기존 정식 앱을 삭제하지 않고 그 위에 설치하세요.
+기존 정식 앱을 삭제하지 않고 업데이트하세요.
 
-The app adjusts arrival and crossing times for repeated signal delays and reduces the correction as traffic clears. It checks for low sun through bends. Side cues are visual only. Validation logs now capture model inputs. The optional Boston bus comparison is off by default.
+This update keeps the map steady during short GPS gaps, checks sustained departures on adjacent streets, prioritizes the next turn and explores more side streets. Easier driving accounts for short lane transitions. With ETA learning enabled, repeated straight-through bypasses on three separate days can influence this preference. These records stay on the device for up to 45 days and can be cleared with ETA history.

@@ -1594,9 +1594,16 @@ window.ShadowRouter = (function () {
                 tradeoff.shadeImprovement >= MIN_SHADE_IMPROVEMENT);
     }
 
+    function nightOnly(routes){
+        return routes.length>0&&routes.every(r=>r.analyzed?.segments?.length&&
+            r.analyzed.segments.every(s=>Number.isFinite(s.sunAltitude)&&s.sunAltitude<=0));
+    }
     function selectRouteRoles(routes, maxExtraSeconds = Infinity) {
         if (!Array.isArray(routes) || routes.length === 0) return { fastest: null, glareFree: null, shade: null };
-        const fastest = stableSortRoutes(routes, (a, b) => routeDurationForSelection(a) - routeDurationForSelection(b))[0];
+        const dark=nightOnly(routes);
+        const effort=r=>window.JourneyUpgrades?.complexity?.(r)?.score||0;
+        const fastest = stableSortRoutes(routes, (a, b) => routeDurationForSelection(a) - routeDurationForSelection(b) ||
+            (dark?(effort(a)-effort(b)||a.distanceMeters-b.distanceMeters):0))[0];
         const alternatives = routes.filter(route => route.id !== fastest.id);
         sensitivity(fastest);
         fastest.tradeoff = {
@@ -1612,6 +1619,7 @@ window.ShadowRouter = (function () {
             sunlitTimeReductionPct: 0
         };
         const scored = alternatives.map(route => ({ route, tradeoff: calculateRouteTradeoff(fastest, route) }));
+        if(dark)return {fastest,glareFree:fastest,shade:fastest,night:true,solarAlternatives:{glareFree:[],shade:[]}};
         const eligibleGlare = scored.filter(item => isMeaningfulGlareAlternative(item.tradeoff))
             .sort((a,b) => (b.tradeoff.glareBurdenSaved+b.tradeoff.continuousGlareSecondsSaved) -
                 (a.tradeoff.glareBurdenSaved+a.tradeoff.continuousGlareSecondsSaved) + bumpBurden(a.route)-bumpBurden(b.route) ||
@@ -2108,7 +2116,10 @@ window.ShadowRouter = (function () {
                 rawCandidates=[prepared];
                 audit.device='prepared';audit.source='offline';audit.generated=1;
             }else if(online&&constrained()&&!(options.recovery&&pack.warmCoverage?.(start,end)))audit.device='resource-limit';
-            else if(pack.canPlanDevice&&!pack.canPlanDevice(start,end))audit.device='no-coverage';
+            else if(pack.canPlanDevice&&!pack.canPlanDevice(start,end)){
+                audit.device='no-coverage';
+                audit.roadCache=pack.auto?.enabled?pack.auto.state||'idle':'disabled';
+            }
             else{
                 const before=Date.now();
                 audit.device='no-valid-plan';
@@ -2256,6 +2267,14 @@ window.ShadowRouter = (function () {
             const focus=costCache.get(fastestRaw);
             const streets=canExplore?(window.SolarExploration?.urban?.(fastestRaw,
                 focus?.controls||window.RoadControls?.match?.(fastestRaw.geometry.coordinates)||[],liveProbe,focus?.steps)||[]):[];
+            if(canExplore&&!liveProbe&&window.SolarExploration?.shortcuts){
+                const cuts=window.SolarExploration.shortcuts(fastestRaw);
+                if(cuts.length){
+                    audit.shortcuts=cuts.length;
+                    streets.unshift(cuts[0]);
+                    if(cuts[1]&&streets.length===1)streets.push(cuts[1]);
+                }
+            }
             const paths=[];
             if(canExplore&&!liveProbe&&window.SunPaths&&window.RoadPack&&(solarMode||options.allowCorridor)){
                 const profile=cachedWeather([fastestRaw]),memo=new Map();
@@ -2340,18 +2359,25 @@ window.ShadowRouter = (function () {
             if (window.DebugLogger) window.DebugLogger.log('osrm-via-end', { requested: viaUrls.slice(0, viaBudget).length, fulfilled: responses.filter(result => result.status === 'fulfilled').length });
             responses.forEach((res,responseIndex) => {
                 const hint=offsets[responseIndex];
-                const entry={kind:hint?.sunPath?'solar':hint?.urban?'street':hint?.junction?'junction':'via',result:'unavailable'};
+                const entry={kind:hint?.sunPath?'solar':hint?.shortcut?'shortcut':hint?.urban?'street':hint?.junction?'junction':'via',result:'unavailable'};
                 audit.results.push(entry);
                 if (res.status === 'fulfilled' && res.value && res.value.routes) {
                     audit.generated+=res.value.routes.length;
                     entry.result=res.value.routes.length?'snap-distance':'no-route';
-                    if(offsets[responseIndex]?.connectedRoad&&(!Number.isFinite(res.value.waypoints?.[1]?.distance)||res.value.waypoints[1].distance>30))return;
+                    const drop=(routes,reason)=>{
+                        if(routes.length)options.onExcluded?.(routes.map(raw=>({raw,reason})));
+                    };
+                    if(offsets[responseIndex]?.connectedRoad&&(!Number.isFinite(res.value.waypoints?.[1]?.distance)||res.value.waypoints[1].distance>30)){
+                        drop(res.value.routes,'snap-distance');return;
+                    }
                     const probe = offsets[responseIndex];
                     const verified = probe?.sunPath ? res.value.routes.filter(route =>
                         window.SunPaths.verify(route,probe,res.value.waypoints)) : probe?.junction ? res.value.routes.filter(route =>
                         window.SolarExploration.followsJunction(route, probe, res.value.waypoints)) : res.value.routes;
+                    drop(res.value.routes.filter(r=>!verified.includes(r)),'different-road');
                     verified.forEach(route => {
                         if(probe?.urban)route.urbanBypass=true;
+                        if(probe?.shortcut)route.streetShortcut=true;
                         if(probe?.sunPath)route.solarCorridor=true;
                         assignRoadDestination(route, res.value.waypoints, end.source === 'user-pin');
                     });

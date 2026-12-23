@@ -28,6 +28,7 @@
     const valid=r=>r&&typeof r.id==='string'&&r.at<=clock()&&r.at>clock()-TTL&&Number.isFinite(r.sec)&&r.sec>=0&&r.sec<=120;
     function configure(store,on,now=Date.now){
         storage=store;clock=now;enabled=!!on;history=[];state=null;trip=null;seen.clear();
+        root.TurnEffort?.configure(store,on,now,id=>{ensureSalt();return localId(id);});
         if(!enabled)return;
         try{
             const rows=JSON.parse(storage.getItem(KEY)||'[]');
@@ -47,7 +48,7 @@
         storage.setItem(SALT,value);
         salt=value;
     }
-    function clear(){history=[];state=null;seen.clear();salt='';storage?.removeItem(KEY);storage?.removeItem(SALT);}
+    function clear(){root.TurnEffort?.clear();history=[];state=null;seen.clear();salt='';storage?.removeItem(KEY);storage?.removeItem(SALT);}
     function observed(h,date){
         if(!enabled)return;
         const id=key(h,date);
@@ -381,7 +382,9 @@
                 queue+=Math.min(increment,h.seconds);delay+=h.seconds;
             }
             const controlled=hits.some(h=>['stop','all','signal'].includes(h.kind)&&cursor-h.at<45);
-            const turn=(!motorway&&speed>=15&&speed<80)?turnCost(steps[j+1],controlled,activity):0;
+            const effort=!motorway&&root.TurnEffort?.assess(step,steps[j+1]);
+            const transfer=effort?root.TurnEffort.delay(effort,activity,controlled,hits.some(h=>h.samples>0)):0;
+            const turn=((!motorway&&speed>=15&&speed<80)?turnCost(steps[j+1],controlled,activity):0)+transfer;
             out.controlSec+=delay;out.turnSec+=turn;out.queueSec+=queue;
             elapsed+=seconds+delay+roadSec+turn;
             const waits=hits.filter(h=>h.seconds>0).map(h=>({at:clip(h.at-start,0,meters),seconds:h.seconds}));

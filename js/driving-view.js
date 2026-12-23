@@ -44,12 +44,32 @@
         return {height,at:now,middle,y:Math.abs(target-y)<.75?target:y};
     }
     function curve(s){
-        const items=(s.segments||[]).slice(s.index||0,(s.index||0)+5);
-        const bearings=items.map(e=>{
-            if(!e.p1||!e.p2)return null;
-            return Math.atan2((e.p2[1]-e.p1[1])*Math.cos((e.p1[0]+e.p2[0])*Math.PI/360),e.p2[0]-e.p1[0])*180/Math.PI;
-        }).filter(Number.isFinite);
-        return bearings.some((b,i)=>i>0&&Math.abs((b-bearings[i-1]+540)%360-180)>30);
+        const list=s.segments||[], start=s.index||0, end=Math.min(list.length,start+18);
+        let total=0,heading,arc=0,walked=0;
+        const horizon=Math.max(100,Math.min(180,(s.speed||0)*3.2));
+        for(let i=start;i<end&&walked<horizon;i++){
+            const {p1:a,p2:b}=list[i]||{};
+            if(!a||!b)continue;
+            const x=(b[1]-a[1])*Math.cos((a[0]+b[0])*Math.PI/360),y=b[0]-a[0];
+            const d=Math.hypot(x,y)*111195;
+            if(!(d>=1))continue;
+            const dir=Math.atan2(x,y)*180/Math.PI;
+            if(heading!==undefined){
+                const delta=(dir-heading+540)%360-180;
+                total+=Math.abs(delta);arc+=delta;
+                if(Math.abs(delta)>30||Math.abs(arc)>=32&&Math.abs(arc)>=total*.65)return true;
+            }
+            heading=dir;walked+=d;
+        }
+        return false;
+    }
+    function fitPolicy(s,points,final=false){
+        const d=s.maneuver?.distanceFromCar;
+        if(final)return {floor:17.25,targets:points};
+        const close=Number.isFinite(d)&&d>=0&&d<=Math.max(150,Math.min(500,(s.speed||0)/3.6*12));
+        // Distant labels can still be drawn, but only a near turn drives the camera.
+        const pair=close&&points.length>1&&s.maneuver?.following?.distanceAfter<=100&&d<=130;
+        return {floor:!close?15.5:d<=80?16.9:d<=160?16.35:15.5,targets:points.slice(0,close?(pair?2:1):0)};
     }
     function finalApproach(s){
         return !!(s.autoZoom && s.reliable && valid(s.end) && Number.isFinite(s.remaining) &&
@@ -67,7 +87,7 @@
             return {pitch:fast?54:city?44:49,zoom:fast?16:city?17.3:16.8,close,points:[]};
         }
         const bending=s.reliable&&curve(s),stopped=s.reliable&&Number.isFinite(s.speed)&&s.speed<3;
-        return {pitch:close?32:bending||stopped?42:50,zoom:close?(s.speed>=80?16.7:17.8):(s.speed>=80?16:bending?16.7:stopped?17.2:17),close,
+        return {pitch:close?32:bending||stopped?42:50,zoom:close?(s.speed>=80?16.7:17.8):(s.speed>=80?16:bending?(s.speed<=30?17.85:s.speed<=55?17.55:16.7):stopped?17.2:17),close,
             points:close?[m.location,m.following?.distanceAfter<=180?m.following.location:null].filter(valid):[]};
     }
     function cadence(state,quality={}){
@@ -102,7 +122,7 @@
         let map=null,vehicle=null,end=null,ready=false,failed=false,state=null,timer=null,theme='',generation=0;
         let lastAlternative=null;
         let lastDataAt=0,lastSegments=null,lastIndex=-1,lastReliable=null,lastFrame=0,lastCameraAt=0,errors=[],fitKey='',fitCeiling=20,lastPoint=null;
-        let lastReference=null;
+        let lastReference=null,fitUntil=0,fitTrace=null;
         const controls=new Map();
         let pinSource=null,pinAt=0;
         function drawControls(){
@@ -126,7 +146,7 @@
         function rendered(){
             if(active&&presented&&state?.visible&&state.live&&window.FieldJournal?.running?.()){
                 window.FieldJournal.trace('render',state.satellite?'satellite':'3d',presented.segments,lastIndex,
-                    map.getZoom(),map.getPitch(),presented.held,state.alternative);
+                    map.getZoom(),map.getPitch(),presented.held,state.alternative,fitTrace);
             }
             if(pendingRender===null)return;
             const elapsed=performance.now()-pendingRender;pendingRender=null;
@@ -266,7 +286,10 @@
             // Losing the match removes the junction fit target. Do not animate
             // to a different zoom or pitch until we have another verified fix.
             // Explicit recenter/zoom and resize still redraw with force=true.
-            if(reference && cameraKey && !force){
+            if(reference && cameraKey){
+                // A resize may force a redraw. Keep the last verified camera,
+                // even if a turn label disappeared during a brief signal gap.
+                fitTrace={cause:'hold',forced:force};
                 for(const label of roadLabels)label.getElement().hidden=true;
                 return;
             }
@@ -277,7 +300,15 @@
             const top=Math.min(size.height*.4,Math.max(20,state.top||0)),bottom=Math.min(Math.max(20,size.height-top-60),Math.max(20,state.bottom||0));
             const left=Math.min(size.width*.48,Math.max(24,state.left||32)),right=state.left>32?24:Math.min(88,size.width*.2);
             const margin=Math.min(26,(size.height-top-bottom)/2);
-            const y=Math.max(top+margin,Math.min(Math.round(state.frame?.y??size.height/2),size.height-bottom-margin));
+            let y=Math.max(top+margin,Math.min(Math.round(state.frame?.y??size.height/2),size.height-bottom-margin));
+            // A hairpin can put the next instruction behind the current
+            // heading. Reserve room for it instead of shrinking the street.
+            if(p.close&&p.points.length&&!state.landscape){
+                const [lng,lat]=state.position, [x,y2]=p.points[0];
+                const theta=(state.bearing||0)*Math.PI/180;
+                const forward=111195*((x-lng)*Math.cos(lat*Math.PI/180)*Math.sin(theta)+(y2-lat)*Math.cos(theta));
+                if(forward<0)y=Math.max(top+(size.height-top-bottom)*.54,y+Math.max(-100,forward*2));
+            }
             const padding={top:Math.max(0,2*y-size.height),bottom:Math.max(0,size.height-2*y),left:0,right:0};
             const desired=state.bearing||0;
             if(heldBearing===null||state.speed>=3||state.bearing===0)heldBearing=desired;
@@ -291,26 +322,45 @@
             // the camera wide through the turn. Re-evaluate as we move and rotate.
             const final=finalApproach(state);
             const fitEnd=final&&!p.points.length;
-            const fitPoints=fitEnd?[state.end]:p.points;
+            const fit=fitPolicy(state,fitEnd?[state.end]:p.points,fitEnd);
+            const fitPoints=fit.targets;
             const range=fitEnd?state.remaining:state.maneuver?.distanceFromCar;
             const key=JSON.stringify([fitPoints,Math.floor(range/12),Math.round(desired/15),
                 size.width,size.height,top,bottom,left,Math.round(y/16)]);
-            if(key!==fitKey){fitKey=key;fitCeiling=20;}
+            const retry=fitCeiling<20&&now>=fitUntil;
+            if(key!==fitKey||retry||force||routeChanged||changed){
+                fitKey=key;fitCeiling=20;fitUntil=now+2500;
+            }
             const targetZoom=Math.min(18.5,Math.max(14,p.zoom+zoomBias),fitCeiling);
             const zoom=state.autoZoom?(force||state.reducedMotion?targetZoom:map.getZoom()+(targetZoom-map.getZoom())*dt):map.getZoom();
             const nextCameraKey=JSON.stringify([camera.center.map(v=>v.toFixed(7)),camera.bearing.toFixed(1),pitch.toFixed(1),zoom.toFixed(2),padding]);
-            if(force||nextCameraKey!==cameraKey){cameraKey=nextCameraKey;markRender();map.jumpTo({...camera,pitch,zoom});}
-            // Check the actual pitched projection: next and chained turns must
-            // stay clear of HUD panels. Do not assume flat fitBounds geometry.
+            if(force||retry||nextCameraKey!==cameraKey){cameraKey=nextCameraKey;markRender();map.jumpTo({...camera,pitch,zoom});}
+            // Always fit the primary turn before considering a second one.
+            let cause=fitEnd?'arrival':p.close?'turn':p.pitch===42?'local':'follow';
             if(state.autoZoom&&fitPoints.length){
-                const points=[state.position,...fitPoints];let z=map.getZoom();
-                // Keep local detail on curved approaches even if the endpoint
-                // is behind the car. The pin layer itself remains visible.
-                const floor=final?17.25:13.5;
-                while(z>floor&&points.some(pos=>{const v=map.project(pos);return v.x<left||v.x>size.width-right||v.y<top+12||v.y>size.height-bottom-12;})){
-                    z=Math.max(floor,z-.25);fitCeiling=z;markRender();map.jumpTo({zoom:z});
+                const outside=pos=>{const v=map.project(pos);return v.x<left||v.x>size.width-right||v.y<top+12||v.y>size.height-bottom-12;};
+                if(outside(state.position)){
+                    map.jumpTo({...camera,pitch,zoom});cause='repair-center';
+                }
+                let z=map.getZoom();
+                if(!outside(state.position)){
+                    for(const [i,pos] of fitPoints.entries()){
+                        let floor=i?Math.max(fit.floor,p.zoom+zoomBias-.5):fit.floor;
+                        if(!i&&!fitEnd&&outside(pos)){
+                            // The primary instruction may use a little more
+                            // space at a hairpin, but never zoom to town scale.
+                            const v=map.project(pos);
+                            if(v.y>y||Math.abs(v.x-size.width/2)>size.width*.35)floor=15.5;
+                        }
+                        while(z>floor&&outside(pos)){
+                            z=Math.max(floor,z-.25);fitCeiling=z;markRender();map.jumpTo({zoom:z});
+                            cause=i?'second-turn':'fit-primary';
+                        }
+                    }
                 }
             }
+            fitTrace={cause,forced:force,retry,targets:fitPoints.length,floor:fit.floor,
+                target:p.zoom,range:Number.isFinite(range)?Math.round(range):null,limit:fitCeiling};
             drawControls();
             // Project at the current camera; keep names clear of HUD/controls
             // and prefer the next road when the two labels would collide.
@@ -352,5 +402,5 @@
         return {update,resize,project:p=>active&&map&&ready?map.project(p):null,zoom:delta=>{if(map&&ready){if(state?.autoZoom){zoomBias=Math.max(-2,Math.min(2,zoomBias+delta));draw(true);}else map.setZoom(map.getZoom()+delta);}},recenter:()=>{zoomBias=0;if(state){state.panning=false;draw(true);}},retry:()=>{failed=false;},
             metrics:()=>({samples:renderLatencies.length,renderLatencyMs:active&&Date.now()-lastRenderAt<=5000&&renderLatencies.length?renderLatencies.at(-1):null,reduced:!!performanceState.reduced,interval:state?cadence(state,performanceState):null}),active:()=>active,failed:()=>failed,dispose:()=>{observer.disconnect();destroy();}};
     }
-    return {followFrame,policy,finalApproach,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};
+    return {followFrame,policy,curve,fitPolicy,finalApproach,routeData,routeChunks,CHUNK_SIZE,create,quality,cadence};
 });

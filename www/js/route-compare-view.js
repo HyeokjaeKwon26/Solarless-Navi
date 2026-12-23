@@ -627,6 +627,17 @@
             }
             const ease = root.JourneyUpgrades.complexity(route);
             const details = [];
+            const saved=baseline?.distanceMeters-route.distanceMeters;
+            if(Math.abs(saved)>=50){
+                const d=root.NavigationUnits.distance(Math.abs(saved));
+                details.push(saved>0?t('최단시간 경로보다 '+d+' 짧음',d+' shorter than fastest'):t('최단시간 경로보다 '+d+' 김',d+' longer than fastest'));
+            }
+            if(ease.weaves)details.push(t('짧은 거리에서 반대편 차로로 이동할 수 있는 구간 '+ease.weaves+'곳',
+                ease.weaves+' short cross-lane transition(s) possible'));
+            if(ease.exposed)details.push(t('지도에 표시된 비보호 회전 '+ease.exposed+'곳',ease.exposed+' mapped unprotected turn(s)'));
+            if(ease.avoided)details.push(t('여러 번 직진했던 회전 '+ease.avoided+'곳',ease.avoided+' turn(s) previously bypassed'));
+            if(route!==baseline&&root.JourneyUpgrades.complexity(baseline).weaves>ease.weaves)
+                details.push(t('급한 차로 변경 구간이 더 적음','Fewer short lane transitions'));
             if(route.raw?.device)details.push(t('저장된 도로망에서 기기가 계산한 경로','Calculated on this device from local roads'));
             const clock=route.timeBreakdown;
             if(selectedEta.scenario){

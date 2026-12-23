@@ -137,6 +137,46 @@
         }
         return options;
     }
+    // Spend an existing via slot on a longer, inward-cutting street.
+    // Do not pin the rejoin: it may be kilometres downstream, through
+    // several streets. Require the actual legal exit and a downstream anchor.
+    function shortcuts(raw) {
+        const index=indexRoute(raw);
+        if(!index||index.total<1300||raw.offline||raw.traffic?.blocked)return [];
+        const {total}=index,options=[];
+        for(let start=100;start<total-1000;start+=Math.max(240,total/100)){
+            const a=pointAlong(index,start);
+            for(const span of [1400,2400,3600]){
+                const end=Math.min(total-30,start+span);
+                if(end-start<1000)continue;
+                const b=pointAlong(index,end);
+                const gain=end-start-roads.distance(a,b);
+                if(gain<Math.max(140,.14*(end-start)))continue;
+                options.push({start,end,gain});
+            }
+        }
+        const result=[];
+        for(const {start,end,gain} of options.sort((a,b)=>b.gain-a.gain).slice(0,10)){
+            const target=pointAlong(index,end);
+            for(const v of junctions(raw,{start:start/total,end:end/total})){
+                const length=end-v.progress;
+                if(v.progress<65||length<650)continue;
+                const error=angle(v.direction,roads.bearing(v.junction,target));
+                if(error>62)continue;
+                const anchors=[];
+                for(let d=end;d<Math.min(total-20,end+1800);d+=120)anchors.push(pointAlong(index,d));
+                if(!anchors.length)continue;
+                const point=[v.lng,v.lat];
+                // A closer probe is less likely to jump from a curving side
+                // street to a driveway. The response still has to pass all checks.
+                const [lng,lat]=v.junction.map((x,i)=>x+(point[i]-x)*.62);
+                result.push({...v,lng,lat,urban:true,shortcut:true,rejoin:null,anchors,
+                    interior:[.18,.36,.54].map(t=>pointAlong(index,v.progress+t*length)),
+                    merit:gain-5*error-.16*Math.abs(start-v.progress)});
+            }
+        }
+        return result.sort((a,b)=>b.merit-a.merit).filter((v,i,list)=>i===list.findIndex(w=>w.progress===v.progress)).slice(0,2);
+    }
     function nearPath(point, path, tolerance) {
         for (let i = 1; i < path.length; i++) {
             if (roads.projection(point, path[i - 1], path[i]).distance <= tolerance) return i;
@@ -260,5 +300,5 @@
         }
         return result;
     }
-    return {select,junctions,followsJunction,urban};
+    return {select,junctions,followsJunction,urban,shortcuts};
 });

@@ -31,7 +31,7 @@ test('thermal and sustained frame pressure reduce rendering, stable recovery avo
 });
 test('camera anticipates curves, preserves junction priority and shows more road at speed',()=>{
     const s={reliable:true,autoZoom:true,speed:40,segments:[{p1:[0,0],p2:[0,.001]},{p1:[0,.001],p2:[.001,.001]}]};
-    assert.equal(policy(s).pitch,42);assert.equal(policy(s).zoom,16.7);
+    assert.equal(policy(s).pitch,42);assert.equal(policy(s).zoom,17.55);
     assert.equal(policy({...s,speed:100}).zoom,16);
     assert.equal(policy({...s,maneuver:{type:'turn',distanceFromCar:50,location:[.001,0]}}).pitch,32);
 });

@@ -35,7 +35,7 @@
     }
     // Keep the window anchored to progress along the accepted line. Long
     // journeys advance at discrete milestones, without a new GPS subscription.
-    function windowAt(line,progress=0){
+    function windowAt(line,progress=0,compact=false){
         if(!Array.isArray(line)||line.length<2||line.length>50000||!Number.isFinite(progress)||progress<0)throw Error('INVALID_ROUTE');
         const start=Math.floor(progress/500)*500,stop=start+11800,part=[];
         let walked=0;
@@ -64,12 +64,22 @@
                 area.boxes[i]=[y-h,x-d,y+h,x+d];
             }
         }
+        // A dense city response can exceed the decoded-byte ceiling. On a
+        // budgeted retry sample more often with narrower, overlapping boxes.
+        // Keep the same 45 m certification margin and full turn restrictions.
+        if(compact){
+            area.boxes=P.samples(part,400).points.map(([x,y],i)=>{
+                const h=(i===0?300:265)/111195,d=h/Math.cos(y*Math.PI/180);
+                return [y-h,x-d,y+h,x+d];
+            });
+            if(area.boxes.length>32)return null;
+        }
         const boxes=area.boxes.map(b=>b.map((v,i)=>(i<2?Math.floor:Math.ceil)(v*2000)/2000));
         if(!boxes.every(validBox))return null;
         return {boxes,part,next:walked>=stop?start+7000:Infinity};
     }
-    function plan(line,progress,areas,now=Date.now()){
-        const w=windowAt(line,progress);
+    function plan(line,progress,areas,now=Date.now(),compact=false){
+        const w=windowAt(line,progress,compact);
         if(!w)return null;
         let best=null;
         const valid=areas.filter(p=>fresh(p,now));
@@ -79,7 +89,7 @@
             // Avoid repeated slivers after a new snap, ETA refinement or
             // reroute which stays well inside the existing corridor.
             if(points.every(([x,y])=>{
-                const h=175/111195,d=h/Math.cos(y*Math.PI/180);
+                const h=(compact?55:175)/111195,d=h/Math.cos(y*Math.PI/180);
                 return old.some(b=>contains(b,[y-h,x-d,y+h,x+d]));
             }))return {next:w.next,boxes:old,need:[],src};
             const need=missing(w.boxes,old);
@@ -198,6 +208,7 @@
                     await reader.cancel();
                     if(response.status===429||response.headers.get('retry-after'))throw Error('ROAD_PROVIDER_BUSY');
                     if(response.status>=500)continue;
+                    if(response.ok)throw Error('ROAD_PACK_TOO_LARGE');
                     throw Error('ROAD_DOWNLOAD_FAILED');
                 }
                 const chunks=[];
@@ -267,7 +278,7 @@
             await env.ready();
             if(id!==epoch||!task||!enabled)return;
             if(!env.allowed()){update('paused');return;}
-            const planArea=plan(task.line,task.progress,task.clean?[]:env.areas(),env.now());
+            const planArea=plan(task.line,task.progress,task.clean?[]:env.areas(),env.now(),task.compact);
             if(!planArea){update('unavailable');return;}
             task.next=planArea.next;
             if(!planArea.need.length){update('covered');return;}
@@ -292,6 +303,9 @@
                     // Retry once, with the same transfer ledger. A conflicting
                     // snapshot must never be merged into the previous pack.
                     if(msg?.error==='CONFLICTING_ROAD_PACK')task.clean=true;
+                    if(msg?.error==='ROAD_PACK_TOO_LARGE')task.compact=true;
+                    env.diagnostic?.({result:msg?.error==='ROAD_PACK_TOO_LARGE'?'too-large':'unavailable',
+                        compact:!!task.compact,boxes:planArea.boxes.length});
                     if(!task.retried){
                         task.retried=true;
                         schedule(300010);
@@ -309,6 +323,7 @@
                     await result.done;
                     if(id!==epoch)return;
                     tx=null;task.clean=false;env.accept(msg.meta);update('covered');
+                    env.diagnostic?.({result:'saved',compact:!!task.compact,bytes:msg.length,boxes:msg.meta.boxes?.length});
                 }catch{if(id===epoch){tx=null;update('failed');}}
             };
             const finish=msg=>done(msg).catch(()=>{if(id===epoch)update('failed');});
@@ -326,7 +341,10 @@
             // Refinement can recreate the exact geometry while a fetch runs.
             const old=task?.line;
             if(old?.length===line.length&&old.every((p,i)=>p[0]===line[i][0]&&p[1]===line[i][1]))return;
-            stop(true);task={line,progress,next:Infinity};
+            // If a previous reservation overflowed in a dense area, an immediate
+            // change of route must not lose the low-volume retry.
+            const compact=!!task?.compact;
+            stop(true);task={line,progress,next:Infinity,compact};
             update('idle');schedule(3200);
         }
         function advance(progress){

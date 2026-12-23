@@ -509,8 +509,11 @@
     function alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest,report) {
         const {mode,weight,heading,tollFree,dateMs}=options;
         if (Date.now()+35>=options.solarDeadline)return [];
-        if (!['glareFree','shade'].includes(mode)||mode==='glareFree'&&weight===0||
-            !Number.isFinite(dateMs)||!physics||!S) return [];
+        const streets=options.streetSearch===true&&!options.recovery&&!!S&&
+            Number.isFinite(options.solarDeadline)&&Date.now()+70<options.solarDeadline;
+        const useSun=['glareFree','shade'].includes(mode)&&!(mode==='glareFree'&&weight===0)&&
+            Number.isFinite(dateMs)&&!!physics&&!!S;
+        if(!useSun&&!streets)return [];
         const extra=retry?retry.ceiling-base.duration:allowance(options,base.duration);
         if (!(extra>0)) return [];
         const bins=new Map(), date=new Date(dateMs);
@@ -523,9 +526,10 @@
             }
             return bins.get(k);
         }
-        const probes=[0,base.duration/2,base.duration].map(sky);
-        if (probes.every(v=>v.sun.altitude<=0||v.light.dni<80)) return [];
-        const shadow=S.obstacles(g,date);
+        const probes=useSun?[0,base.duration/2,base.duration].map(sky):[];
+        const dark=probes.every(v=>v.sun.altitude<=0||v.light.dni<80);
+        if(dark&&!streets)return [];
+        const shadow=dark?null:S.obstacles(g,date);
         const score=(e,t,p)=>{
             const {sun,light}=sky(t);
             if (sun.altitude<=0||light.dni<80) return {};
@@ -545,6 +549,14 @@
             robust:true,shiftSec:300,scoreBucketSec:15,includeEdgeIds:true,
             solarDeadline:options.solarDeadline,focus:mode==='shade'?2.8:1.65,
             paired:{},baseline:new Set(fastest.ids)};
+        if(dark){
+            // One bounded in-worker search for an independent through road.
+            // Do not label the diversity cost as ETA, shade, or glare.
+            report.prior='street-search';
+            try{return S.search(scoped,start,end,()=>({}),{...parameters,streetDiversity:true,
+                robust:false,focus:1.25,solarDeadline:Math.min(Date.now()+80,options.solarDeadline)});}
+            catch{return [];}
+        }
         const labels=S.search(scoped,start,end,score,parameters);
         // The fastest route and original alternatives always have first claim
         // on the deadline. A missing cache must never delay the next maneuver.

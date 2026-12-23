@@ -227,7 +227,7 @@ window.NaviUI = (() => {
         document.body.classList.toggle('route-ready',show);
         choices.replaceChildren();
         if(!show)return;
-        const labels={fastest:t('최단','Fastest'),glareFree:t('역광 회피','Less glare'),shade:t('그늘','Shade'),simple:t('편한 길','Fewer turns')};
+        const labels={fastest:t('최단','Fastest'),glareFree:t('역광 회피','Less glare'),shade:t('그늘','Shade'),simple:t('편한 길','Easier driving')};
         const modes=['fastest','glareFree',mode==='simple'?'simple':'shade'];
         const shared=modes.every(k=>data.routes[k]&&DriveExperience.same(data.routes[k],route));
         choices.classList.toggle('shared',shared);

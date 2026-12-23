@@ -263,6 +263,20 @@ test('traffic ETA governs the baseline and both ranked solar roles when the budg
     assert.equal(journey.apply(data,2).routes.glareFree,base);
 });
 
+test('night removes solar incentives only when the entire comparison is below the horizon',()=>{
+    const make=(id,durationSec,distanceMeters,sunAltitude,risk)=>({id,durationSec,distanceMeters,
+        analyzed:{avgGlareRisk:risk,segments:[{glareRisk:risk,segmentDurationSec:durationSec,sunAltitude}]}});
+    const slow=make('slow',660,700,-1,0),long=make('long',600,1200,-2,.9),short=make('short',600,1000,-2,.9);
+    const dark=ShadowRouter.selectRouteRoles([long,slow,short]);
+    assert(dark.night);
+    for(const k of ['fastest','glareFree','shade'])assert.equal(dark[k].id,'short');
+    assert.equal(dark.solarAlternatives.glareFree.length,0);
+    long.analyzed.segments[0].sunAltitude=.1;
+    assert(!ShadowRouter.selectRouteRoles([long,slow]).night);
+    delete long.analyzed.segments[0].sunAltitude;
+    assert(!ShadowRouter.selectRouteRoles([long,slow]).night);
+});
+
 test('strong glare duration can justify a detour even when mean improvement is small', () => {
     const make = (id, durationSec, risks) => ({id, durationSec, analyzed:{
         avgGlareRisk:risks.reduce((n,[risk,s])=>n+risk*s,0)/durationSec,

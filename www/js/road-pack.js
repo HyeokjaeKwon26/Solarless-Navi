@@ -296,7 +296,8 @@
             root.navigator?.onLine!==false&&!['slow-2g','2g'].includes(root.navigator?.connection?.effectiveType),
         areas:()=>[automatic,pack],room,key:storedKey,
         worker:()=>new Worker('js/road-network-worker.js'),
-        notify:updateAutomatic,commit:commitAutomatic,accept:useAutomatic
+        notify:updateAutomatic,commit:commitAutomatic,accept:useAutomatic,
+        diagnostic:data=>root.FieldJournal?.trace?.('add','road-coverage',data)
     });
     async function setAuto(enabled){
         auto?.toggle(enabled);
@@ -466,7 +467,8 @@
             };
             const request={device:true,id,start:[start.lng,start.lat],end:[end.lng,end.lat],
                 options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs,recovery:options.recovery===true,
-                    solarDeadline:Date.now()+Math.max(0,limit-65)}};
+                    streetSearch:limit>=500&&!options.recovery&&!options.observation&&canWarm(),
+                solarDeadline:Date.now()+Math.max(0,limit-65)}};
             if(!options.observation)try{searchPriors(request,limit,options.disableWeatherRefinement!==true);}catch{/* optional */}
             if(Array.isArray(options.track)&&options.track.length>=3&&options.track.length<=20){
                 const last=options.track.at(-1);

@@ -139,7 +139,7 @@
             // Keep a candidate that leaves the exposed part of the fastest
             // route. Never bill diversification as travel time or shade.
             const sharedLight=(prev?.sharedLight||0)+(opt.baseline?.has(e.id)?
-                travel*(mode==='shade'?bounds(light.direct):risk*weight/75):0);
+                travel*(opt.streetDiversity?1:mode==='shade'?bounds(light.direct):risk*weight/75):0);
             const l={prev,edge:e,a,b,time,run,restriction,longest:Math.max(prev?.longest||0,run),
                 sharedLight,
                 strong:(prev?.strong||0)+(risk>.45?travel:0),

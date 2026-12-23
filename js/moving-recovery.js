@@ -107,7 +107,15 @@
         let reason;
         if(pos.gap>Math.max(24,fix.accuracy*2)&&moved>20)reason='road-missed';
         else if(turn&&moved>10&&left< -Math.max(4,fix.accuracy))reason='passed-turn';
-        else if(turn&&need&&left<need)reason='short-lead';
+        else if(turn&&need&&left<need){
+            // Only a gentle continuation already aligned with the course
+            // can use a shorter cue. Never expedite a crossing or a U-turn.
+            const continuing=!complex&&!repeat&&turn.type==='continue'&&v<7&&
+                left>=Math.max(10,v*2.7+fix.accuracy)&&pos.gap<6&&fix.accuracy<=6&&
+                finite(fix.heading)&&error<=20&&diff(fix.heading,exit)<20;
+            if(!continuing)reason='short-lead';
+            else report.reason='aligned-continuation';
+        }
         else if(error>120&&origin.speed>=12&&origin.accuracy<=15)reason='backwards';
         else if(repeat&&turn.meters<110&&v>2)reason='repeat-turn';
         return reason?{...report,allowed:false,reason}:report;

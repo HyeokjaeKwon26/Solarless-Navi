@@ -269,6 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('eta-learning-label').textContent=ko?'기기에 주행 이력을 저장하고 ETA 보정':'Save local trip history to adjust ETA';
         document.getElementById('eta-learning-enabled').checked=etaLearning.enabled;
         document.getElementById('eta-learning-help').textContent=ko?'같은 방향·시간대의 구간 또는 경로를 5회 이상 달리면 최근 기록으로 보정을 검증합니다. 같은 요일 기록이 적으면 평일 6일 이상을 비교합니다. 긴 정차·GPS 공백을 제외하고 주행 100회·구간 600건과 교차로 통과 기록 600건을 최대 90일간 기기에 저장합니다.':'Uses recent trips to check estimates for the same directed road or route and two-hour window. Uses 5 same-weekday trips, or at least 6 separate weekdays when exact history is sparse. Excludes long stops and GPS gaps. Stores up to 100 trips, 600 section observations and 600 junction crossings on this device for 90 days.';
+        document.getElementById('eta-learning-help').textContent+=ko?' 회전 대신 직진한 기록도 기기에 최대 45일간 보관합니다. 서로 다른 3일 이상 반복하면 편한 경로 선택에 반영합니다.':'Straight-through bypasses are stored on this device for up to 45 days. Three separate days influence Easier driving.';
         document.getElementById('btn-eta-clear').textContent=ko?'ETA 이력 삭제':'Delete ETA history';
         document.getElementById('eta-learning-status').textContent=error?(ko?'저장 실패 · 설정을 변경하지 못했습니다.':'Could not save the change.'):(ko?`저장 ${etaLearning.count}회 · 구간 ${etaLearning.segmentCount}건 · ${etaLearning.enabled?'학습 켜짐':'학습 꺼짐'}`:`${etaLearning.count} saved trips · ${etaLearning.segmentCount} section observations · ${etaLearning.enabled?'Learning on':'Learning off'}`);
     }
@@ -553,14 +554,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const hideBanner=unavailable && !routeReference() && !offRouteRecoveryController && !offRouteEvidence.confirmed && !liveDestinationBackup;
         const button = document.getElementById('btn-recenter-gps');
         const ko = I18n.getLanguage().startsWith('ko');
-        const key = unavailable + ':' + hideBanner + ':' + ko;
+        const checking=unavailable&&!drivingFixRejected&&Date.now()-lastReliableFixAt<=NavigationGuidance.SIGNAL_GAP_MS&&
+            navigationRouteProgress.result?.reason==='unmatched';
+        const key = unavailable + ':' + hideBanner + ':' + ko + ':' + checking;
         if (gpsControlPresentation === key) return unavailable;
         gpsControlPresentation = key;
         if (unavailable) { holdRoadRules(); holdLiveGlare(); }
         button.classList.toggle('gps-unavailable', unavailable);
-        button.querySelector('i').className = unavailable ? 'fa-solid fa-satellite-dish' : 'fa-solid fa-location-crosshairs';
+        button.querySelector('i').className = checking ? 'fa-solid fa-road' : unavailable ? 'fa-solid fa-satellite-dish' : 'fa-solid fa-location-crosshairs';
         button.querySelector('i').setAttribute('aria-hidden', 'true');
-        const label = unavailable
+        const label = checking ? (ko?'도로 확인 중 · 내 위치로 이동':'Checking road position · Recenter') : unavailable
             ? (ko ? 'GPS 수신 불안정 · 내 위치로 이동' : 'GPS signal weak · Recenter on my location')
             : (ko ? '내 위치로 이동' : 'Recenter on my location');
         button.title = label;
@@ -680,7 +683,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ko = I18n.getLanguage().startsWith('ko');
         const comparison = JourneyPolicy.solarTradeoff(routeData?.routes?.fastest, selectedRouteObj);
         const details = currentMode === 'simple'
-            ? (ko ? '허용 우회 시간 안의 후보를 회전·유턴·분기 점수로 비교합니다. 실제 도로 폭과 운전 난이도는 미확인입니다.' : 'Candidates within your time limit are compared by turns, U-turns and branches. Road width and actual driving difficulty are unverified.')
+            ? (ko ? '허용 우회 시간 안의 후보를 회전·유턴·분기·짧은 차로 변경 구간으로 비교합니다. 실제 도로 폭과 운전 난이도는 미확인입니다.' : 'Candidates within your time limit are compared by turns, U-turns, branches and short lane transitions. Road width and actual driving difficulty are unverified.')
             : selectedRouteObj && document.getElementById(currentMode === 'shade' ? 'desc-shade' : currentMode === 'fastest' ? 'desc-fastest' : 'desc-glare').textContent;
         let text = details || (ko ? '경로를 먼저 계산해 주세요.' : 'Calculate a route first.');
         if (comparison) {
@@ -1196,7 +1199,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getRouteAnnouncementText(mode, isReroute = false) {
         const isKo = I18n.getLanguage().startsWith('ko');
-        if (mode === 'simple') return isKo ? '회전과 유턴이 적은 후보 경로로 안내합니다.' : 'Guidance uses a candidate with fewer turns and U-turns.';
+        if (mode === 'simple') return isKo ? '회전과 차로 변경 부담을 고려한 경로입니다.' : 'Accounts for turns and short lane transitions.';
         let targetRoute = null;
         if (routeData && routeData.routes) {
             targetRoute = routeData.routes[mode];
@@ -2258,7 +2261,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const acquiring=mode==='position' && !!navigationRouteProgress.pending && !drivingFixRejected &&
             Date.now()-navigationRouteProgress.pending.timestamp<=NavigationGuidance.SIGNAL_GAP_MS;
-        holdTripTotals(mode==='reference'||mode==='stop');
+        const last=routeReference();
+        const age=last?Date.now()-last.at:Infinity;
+        holdTripTotals(mode==='reference'||mode==='stop'||(mode==='position'&&age>=0&&age<30000));
         banner.toggleAttribute('data-reacquiring',acquiring);
         lastTurnPresentation={maneuver:null,glare:0};
         document.body.classList.remove('near-turn');
@@ -2350,6 +2355,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const laneElement = document.getElementById('banner-lanes');
         const camera = JourneyPolicy.camera(nextManeuver, lastNavigationSpeedKmh);
         if(!camera.close&&drivingFocus&&autoZoomToggle.checked)camera.zoom=driveBand==='fast'?15:driveBand==='city'?17:16;
+        if(!camera.close&&matched?.isSnapped&&autoZoomToggle.checked&&lastNavigationSpeedKmh<55&&
+            DrivingView.curve({segments:selectedRouteObj?.analyzed?.segments,index:matched.segmentIndex,speed:lastNavigationSpeedKmh}))
+            camera.zoom=Math.max(camera.zoom,18);
         const approachingEnd=isLiveNavActive&&!isFreeDriveMode&&DrivingView.finalApproach({
             maneuver:nextManeuver,reliable:matched?.isSnapped&&!signalUncertain()&&!offRouteEvidence.confirmed,
             end:selectedRouteObj?.analyzed?.coordinates?.at(-1),remaining:matched?.remainingMeters,
@@ -7026,7 +7034,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (modeValEl) {
             if (currentMode === 'glareFree') modeValEl.innerText = isKo ? "눈부심 최소화 우선" : "Less glare preferred";
             else if (currentMode === 'shade') modeValEl.innerText = isKo ? "그늘·구조물 우선" : "Shade Priority";
-            else modeValEl.innerText = currentMode === 'simple' ? (isKo ? '회전·유턴 적게' : 'Fewer turns') : (isKo ? "최단 시간" : "Fastest");
+            else modeValEl.innerText = currentMode === 'simple' ? (isKo ? '편한 경로' : 'Easier driving') : (isKo ? "최단 시간" : "Fastest");
         }
 
         NaviUI.trip(selectedRouteObj, routeData, currentMode, routeBudget);
@@ -7530,6 +7538,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     : ShadowRouter.distanceToRoute(lat, lng, activeNavigationCoords);
                 const now = Date.now();
                 const upcoming=navigationSnap?.isSnapped?NavigationGuidance.next(selectedRouteObj,navigationSnap):null;
+                if(isRealTimeMode&&!holding&&navigationSnap?.isSnapped&&etaLearning.enabled)
+                    TurnEffort.observe(upcoming,{at:timestamp,accuracy:incomingAccuracy},navigationSessionStartedAt);
                 const choice=upcoming?.distanceFromCar<=65?JunctionPreview.choice(NavigationGuidance.model(selectedRouteObj),upcoming):null;
                 navigationRouteProgress.fork=RouteState.observeFork(navigationRouteProgress.fork,choice,{
                     timestamp,lat,lng,accuracy:incomingAccuracy,speedKmh:rawSpeedKmh,distanceMeters:offRouteDist,
@@ -7550,6 +7560,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if(departureConflict)departureChecked=true;
                 offRouteEvidence = RouteState.evaluateOffRoute(offRouteEvidence, {
                     timestamp: now, distanceMeters: offRouteDist, accuracy: incomingAccuracy, lat, lng, speedKmh:rawSpeedKmh,
+                    matchReason:navigationSnap?.reason,fixAt:timestamp,heading:hasHwHeading?Number(coords.heading):null,
                     forkConfirmed:departureConflict||branch?.confirmed||navigationRouteProgress.fork?.confirmed,
                     oppositeDirection: navigationSnap && navigationSnap.reason === 'opposite-direction',
                     uncertain: holding,
@@ -7565,8 +7576,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 if(recoveryTraffic&&!holding&&!offRouteEvidence.confirmed)applyRecoveryTraffic();
                 if (offRouteEvidence.confirmed) navigationRouteProgress.reference=null;
                 if (offRouteEvidence.shouldReroute) {
-                    const cause=departureConflict?'departure-direction':branch?.confirmed?'side-branch':navigationRouteProgress.fork?.confirmed?'fork':
+                    const cause=offRouteEvidence.side?.confirmed?'parallel-track':departureConflict?'departure-direction':branch?.confirmed?'side-branch':navigationRouteProgress.fork?.confirmed?'fork':
                         navigationSnap?.reason==='opposite-direction'?'opposite':'distance';
+                    if(etaLearning.enabled&&isRealTimeMode&&!holding&&hasHwHeading&&
+                        !departureConflict&&cause!=='opposite'&&!temporaryStop.status().held&&
+                        TurnEffort.bypass({lat,lng,heading:Number(coords.heading),at:timestamp,accuracy:incomingAccuracy,speed:rawSpeedKmh},navigationSessionStartedAt))
+                        FieldJournal.trace('add','turn-bypass',{cause});
                     movingRecovery.missed(selectedRouteObj,lastMatchedProgress,now);
                     FieldJournal.trace('add','divergence',{cause,offsetM:Math.round(offRouteDist),accuracyM:incomingAccuracy,
                         speedKmh:rawSpeedKmh,progressM:lastMatchedProgress,fixAgeMs:now-timestamp,

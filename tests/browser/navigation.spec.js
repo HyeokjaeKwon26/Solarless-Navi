@@ -3277,7 +3277,8 @@ test('GPS gap pauses repeat and ETA until two distinct stationary fixes restore 
     expect(await page.evaluate(()=>spoken)).not.toContain('turn');
     await page.evaluate(()=>{window.gpsTime=baseFixTime+11000;});
     await expect(banner).toHaveAttribute('data-hold','position');
-    await expect(page.locator('#sum-time, #sum-duration, #sum-dist')).toHaveText(['—','—','—']);
+    await expect(page.locator('#route-summary-box')).toHaveAttribute('data-totals','last');
+    await expect(page.locator('#sum-time')).toHaveText(/\d/);
     const fix=dt=>page.evaluate(dt=>{
         window.gpsTime=baseFixTime+dt;
         testGps.emit({speed:0,heading:0,accuracy:5});
@@ -4124,17 +4125,21 @@ test('Korean glare review switches between real Chicago itineraries without chan
         RouteCompareView.show(all,fastest,glareFree);
         return [fastest,glareFree].map(r=>[Math.round(r.baseDurationSec),Math.round(r.timeBreakdown.turnSec),r.durationSec]);
     },require('../../docs/data/us-route-candidates.json').routes['MW-S']);
-    // No control cells in this web fixture. Only turn conflicts change the two estimates.
-    expect(times).toEqual([[972,8,980],[1058,31,1089]]);
+    // The alternate includes a 124 m left-to-right transfer across two lanes.
+    const steps=require('../../docs/data/us-route-candidates.json').routes['MW-S'].find(r=>r.duration===1057.8).legs.flatMap(l=>l.steps);
+    const i=steps.findIndex(s=>s.distance===124&&s.maneuver.modifier==='left');
+    expect(require('../../js/turn-effort').assess(steps[i],steps[i+1])).toMatchObject({weave:true,span:2});
+    expect(times).toEqual([[972,8,980],[1058,36,1094]]);
     expect(times[1][2]-times[0][2]).toBeLessThanOrEqual(120);
     await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
-    await expect(page.locator('#route-compare-summary')).toContainText('+1분 49초');
+    await expect(page.locator('#route-compare-summary')).toContainText('+1분 54초');
     // Turn delays now accrue at their actual junctions, not across the whole approach.
     await expect(page.locator('#compare-details')).toContainText('두 경우 모두 역광 감소');
     await expect(page.locator('#compare-details')).toContainText('강한 역광 예상 9분 → 1분 36초 (−7분 24초)');
-    await expect(page.locator('#compare-details')).toContainText('최장 연속 역광 3분 35초 → 1분 3초 (−2분 32초)');
+    await expect(page.locator('#compare-details')).toContainText('최장 연속 역광 3분 35초 → 1분 4초 (−2분 31초)');
     await expect(page.locator('#glare-total')).toContainText('1분 36초 · −7분 24초');
-    await expect(page.locator('#glare-longest')).toContainText('1분 3초');
+    await expect(page.locator('#glare-longest')).toContainText('1분 4초');
+    await expect(page.locator('#compare-details')).toContainText('반대편 차로로 이동할 수 있는 구간 1곳');
     await page.screenshot({path:test.info().outputPath('chicago-detour-ko.png')});
     const fastest=await page.locator('#route-compare-select option').filter({hasText:'최단시간'}).getAttribute('value');
     await page.locator('#compare-cards button[value="'+fastest+'"]').click();

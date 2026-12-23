@@ -529,6 +529,25 @@
         return {choice:state.choice,armed:state.armed,last:timestamp,arm,range:p.r,aligned:aligned?arm:null,
             since,fromOffset,fromRange,count:outside?(continuing?state.count+1:1):0,confirmed};
     }
+    // In the gap between snap tolerance and ordinary deviation, require a
+    // coherent moving track. Never snap the driver onto an inferred road.
+    function sideTrack(prev,s) {
+        const {lat,lng,accuracy:a,heading:h,distanceMeters:d,speedKmh:v,fixAt:t}=s;
+        if(s.matchReason!=='unmatched'||s.uncertain||![lat,lng,a,h,d,v,t].every(Number.isFinite)||
+            !(a>0&&a<=9&&d>=Math.max(20,3*a)&&d-a<=45&&h>=0&&h<360&&v>=5&&v<=75)||
+            s.timestamp-t>3500||s.timestamp<t-300)return null;
+        const first={lat,lng,h,t,start:t,y:lat,x:lng,n:1,travel:0};
+        if(!prev||t<=prev.t||t-prev.t>3500||t-prev.start>15000)return first;
+        const dx=(lng-prev.lng)*111195*Math.cos(lat*Math.PI/180),dy=(lat-prev.lat)*111195;
+        const step=Math.hypot(dx,dy),gap=(t-prev.t)/1000;
+        const delta=b=>Math.abs((h-b+540)%360-180);
+        if(step>Math.max(v/3.6*gap*2+6,12)||delta(prev.h)>40||
+            (step>2&&delta(Math.atan2(dx,dy)*180/Math.PI)>43))return first;
+        const net=Math.hypot(lat-prev.y,(lng-prev.x)*Math.cos(lat*Math.PI/180))*111195;
+        const travel=prev.travel+step,n=prev.n+1;
+        return {...prev,lat,lng,t,h,n,travel,confirmed:n>=5&&t-prev.start>=5000&&
+            net>=Math.max(22,4*a)&&net>=.88*travel};
+    }
     function evaluateOffRoute(state = {}, sample = {}) {
         const now = Number(sample.timestamp);
         const distance = Number(sample.distanceMeters);
@@ -550,7 +569,8 @@
             Number.isFinite(sample.lat)&&Number.isFinite(sample.lng)?[sample.lat,sample.lng]:null;
         const stationaryReversal=reverse&&distance-accuracy<=45&&anchor&&
             Math.hypot(sample.lat-anchor[0],(sample.lng-anchor[1])*Math.cos(sample.lat*Math.PI/180))*111195<Math.min(9,Math.max(4,accuracy*.65));
-        const confirmed = (reliable && sample.forkConfirmed===true && !parked) || (outside && !stationaryReversal && count >= 3 && now - since >= 2000);
+        const side=sideTrack(state.side,sample);
+        const confirmed = (reliable && (sample.forkConfirmed===true||side?.confirmed===true) && !parked) || (outside && !stationaryReversal && count >= 3 && now - since >= 2000);
         const lastAttempt = Number.isFinite(state.lastAttempt) ? state.lastAttempt : -Infinity;
         const moved=Number.isFinite(state.attemptLat)&&Number.isFinite(state.attemptLng)&&Number.isFinite(sample.lat)&&Number.isFinite(sample.lng)
             ? Math.hypot(sample.lat-state.attemptLat,(sample.lng-state.attemptLng)*Math.cos(sample.lat*Math.PI/180))*111195 : Infinity;
@@ -561,7 +581,7 @@
         const newFork=sample.forkConfirmed===true && accuracy<=12 && sample.speedKmh>=18 &&
             Number.isFinite(moved)&&moved>=60 && !sameSpot && !sample.oppositeDirection;
         const shouldReroute = confirmed && sample.online !== false && !sample.pending && now - lastAttempt >= (newFork?4000:wait);
-        return { since, count, ...(anchor&&outside?{anchor}:{}), lastAt: now, lastAttempt: shouldReroute ? now : lastAttempt,
+        return { since, count, ...(side?{side}:{}), ...(anchor&&outside?{anchor}:{}), lastAt: now, lastAttempt: shouldReroute ? now : lastAttempt,
             attemptLat:shouldReroute?sample.lat:state.attemptLat,attemptLng:shouldReroute?sample.lng:state.attemptLng,
             repeats:shouldReroute?(sameSpot?(state.repeats||0)+1:0):state.repeats,
             confirmed, shouldReroute };

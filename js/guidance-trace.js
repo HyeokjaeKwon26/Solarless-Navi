@@ -90,7 +90,8 @@
         function bind(segments,route){
             if(segments&&route)drawn.set(segments,path(route));
         }
-        function render(engine,segments,index,zoom,pitch,held=false,alternative=null){
+        let lastCamera=0,zoomAnchor=null;
+        function render(engine,segments,index,zoom,pitch,held=false,alternative=null,fit=null){
             let id=segments?.length?drawn.get(segments):null;
             if(!id&&segments?.length){
                 // A renderer can still own geometry from the preceding request.
@@ -99,6 +100,11 @@
                 id=path(coords);drawn.set(segments,id);
             }
             const alternate=path(alternative);
+            if(fit&&Number.isFinite(zoom)&&(zoomAnchor===null||Math.abs(zoom-zoomAnchor)>=.7||view?.held!==held||
+               (Date.now()-lastCamera>=3000&&Math.abs(zoom-zoomAnchor)>=.25))){
+                add('camera',{...fit,zoom:num(zoom),pitch:num(pitch),held,index,path:id});
+                zoomAnchor=zoom;lastCamera=Date.now();
+            }
             if(view?.engine!==engine||view?.path!==id||view?.held!==held||view?.alternate!==alternate||
                 view?.request!==activeDecision?.request||view?.stage!==activeDecision?.stage)
                 add('map',{engine,path:id,alternate,index,held,selected:activePath,zoom:num(zoom),pitch:num(pitch)});
@@ -131,6 +137,7 @@
                 const q=quote?.(r);
                 return {path:path(r),device:!!r.raw?.device,passageSec:num(r.passage?.durationSec),lowSpreadSec:num(r.passage?.spreadSec),
                     highSpreadSec:num(r.passage?.lateSec),solarCorridor:!!r.raw?.solarCorridor,timingGlare:trade?.timingGlare,timingShade:trade?.timingShade,urbanBypass:!!r.raw?.urbanBypass,meters:num(r.distanceMeters),baseSec:num(r.baseDurationSec),etaSec:num(r.durationSec),
+                    turnEffort:root.JourneyUpgrades?.complexity?.(r)?.burden,
                     signalReserveSec:num(q?.signalSec),solarFrictionSec:num(trade?.frictionSec),complexitySec:root.MovingRecovery?.complexity(r),
                     recoveryProbe:r.raw?.recoveryProbe,personalizedSec:num(q?.seconds),lowSec:num(q?.scenario?.low??q?.low),highSec:num(q?.scenario?.high??q?.high),
                     scenario:!!q?.scenario,volumeCoverage:num(t.volumeCoverage),pooledCoverage:num(t.pooledCoverage),
