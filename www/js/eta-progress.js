@@ -437,18 +437,26 @@
         for(const s of steps)if(s.timingGroup==='arterial'&&s.distance>0)arterial+=s.distance;
         if(arterial<route.distanceMeters*.5)return null;
         const charges=[];
-        let weight=0;
+        let weight=0,capacity=0;
         for(const [i,h] of signals.entries()){
             const gap=Math.min(h.at-(signals[i-1]?.at??-Infinity),(signals[i+1]?.at??Infinity)-h.at);
-            const w=clip92((850-gap)/400,0,1)*clip92((h.seconds-9)/9,0,1);
-            if(w>0){charges.push({at:h.at,w});weight+=w;}
+            // A closely spaced chain can block back into the next junction.
+            // Require a sustained sequence, not several heads on one crossing.
+            let chain=1;
+            for(let j=i-1;j>=0&&signals[j].at>=h.at-300;j--)chain++;
+            for(let j=i+1;j<signals.length&&signals[j].at<=h.at+300;j++)chain++;
+            const linked=chain>=4?1+clip92((300-gap)/150,0,1):1;
+            const w=linked*clip92((850-gap)/400,0,1)*clip92((h.seconds-9)/9,0,1);
+            // Cluster density changes total exposure to delay. We cannot
+            // locate which downstream approach will actually block back.
+            if(w>0){capacity+=w;charges.push({at:h.at,w:w/linked});weight+=w/linked;}
         }
         if(weight<4)return null;
         // Up to one missed cycle per four loaded approaches. When public
         // demand has already added half the original queue budget, leave
         // that clock alone. Charge only residual, not the public prior too.
         const unpriced=clip92(1-2*Math.max(prior,cycle)/(b.queueSec-cycle),0,1);
-        const seconds=Math.min(270,route.durationSec*.20,22.5*weight*load*unpriced);
+        const seconds=Math.min(270,route.durationSec*.20,22.5*capacity*load*unpriced);
         return seconds>0?{seconds,weight,charges}:null;
     }
     function departureReserve(route,progress=0){
@@ -462,6 +470,36 @@
     // The display reserve belongs to particular crossings. Apply it once to a
     // separate solar clock. The unmodified step durations still drive learning,
     // arrival countdown, and road matching. No user history enters route files.
+    // Move a confirmed excess to the signal approaches that will be traversed.
+    // A separate solar clock keeps duration and waits in the same units. Do
+    // not mutate routing steps or infer a queue on unobserved streets.
+    function queueClock(steps,controls,progress,seconds,excess){
+        if(!Array.isArray(steps)||!steps.length||!Number.isFinite(seconds)||seconds<=0)return steps;
+        const length=steps.reduce((n,s)=>n+s.distance,0);
+        const sum=steps.reduce((n,s)=>n+s.duration,0);
+        if(!Number.isFinite(sum)||!Number.isFinite(length)||!(sum>0&&length>0))return steps;
+        const signals=[];
+        if(Number.isFinite(excess)&&excess>0){
+            for(const h of controls||[]){
+                const d=h.at-progress;
+                if(h.kind!=='signal'||h.measured||!(d>0&&d<=Math.min(length,1400))||d-(signals.at(-1)??-Infinity)<48)continue;
+                signals.push(d);
+            }
+        }
+        const extra=signals.length?Math.min(excess,seconds*.32):0;
+        const scale=(seconds-extra)/sum;
+        let from=0,k=0;
+        return steps.map(s=>{
+            const start=from;from+=s.distance;
+            const waits=(s.waits||[]).map(w=>({...w,seconds:w.seconds*scale}));
+            let duration=s.duration*scale;
+            while(k<signals.length&&signals[k]<=from){
+                const added=extra/signals.length;
+                waits.push({at:signals[k++]-start,seconds:added});duration+=added;
+            }
+            return {...s,duration,...(waits.length?{waits:waits.sort((a,b)=>a.at-b.at)}:{})};
+        });
+    }
     function passage(route,quote){
         const original=route?.routeSteps,base=route?.durationSec;
         if(!(base>0)||!Number.isFinite(base))return null;
@@ -475,6 +513,12 @@
         const lateSec=Number.isFinite(upper)?clip92(upper-durationSec,0,durationSec*.5):0;
         const result={durationSec,steps:original,spreadSec,lateSec};
         if(observed||!Array.isArray(original)||!original.length)return result;
+        if(quote?.queueSec>0&&!quote.personal&&Number.isFinite(quote.queueSec)){
+            const earlier=passage(route,{...quote,seconds:durationSec-quote.queueSec,queueSec:0});
+            result.steps=queueClock(earlier.steps,route.controls,0,durationSec,quote.queueSec);
+            result.queueSec=quote.queueSec;
+            return result;
+        }
         if(Array.isArray(quote?.stepDurations)&&quote.stepDurations.length===original.length){
             // A learned segment can be on the far side of the next junction.
             // Do not spread its entire delta over the approach to that junction.
@@ -544,6 +588,42 @@
 
     // Keep actual slow time, the remaining queue and future exposure separate.
     // Never add elapsed delay to a clock already measured from the current fix.
+    // Shared by navigation and the local audit. The saved wall clock and fix clock
+    // stay distinct (UI refreshes must not count as another trip observation).
+    function estimateFix(state,p){
+        const {recent,queue,pressure,traffic}=state;
+        const {route,sourceRoute,wall,base,meters,eligible,nearControl,progress,accuracy,speed,at,controls,steps}=p;
+        const valid=eligible&&!p.interrupted&&!(p.snap>15);
+        const context={progress,accuracy,speed,controls};
+        const pace=recent.observe(route,wall,base,meters,valid,nearControl,context);
+        const data={...context,route,at,base,meters,pace,eligible:valid,steps};
+        const corridor=queue.observe({...data,at:wall});
+        const original=paceAdjustment({...data,delay:corridor});
+        const evidence={...data,eligible:valid&&!sourceRoute?.offline,delay:original};
+        const reserve=pressure.observe(evidence);
+        const delay=traffic.observe({...evidence,reserve,sourceRoute});
+        return {pace,corridor,original,reserve,delay,seconds:Math.max(30,base+delay)};
+    }
+    // Project only the excess of repeated *distinct* approaches onto the
+    // near part of this corridor. Expire by both distance and clock time.
+    function linkQueue(p,events,approach,slow,steady){
+        if(!p.eligible||!p.controls?.length||steady>=20||p.base<180||p.meters<400)return 0;
+        const near=events.filter(e=>p.progress-e.at<900&&p.at-e.end<=180000&&e.wait>=10);
+        if(approach?.wait>=10)near.push({...approach,end:p.at});
+        if(near.length<2||near.at(-1).at-near[0].at<48)return 0;
+        const stalled=near.filter(e=>e.wait>=Math.max(75,e.expected*3)).at(-1);
+        if(!stalled)return 0;
+        let count=0,last=-Infinity;
+        for(const h of p.controls){
+            if(h.kind!=='signal'||h.at<=p.progress+8||h.at-last<48||h.measured||h.samples>0||h.typical)continue;
+            if(h.at>p.progress+1400)break;
+            count++;last=h.at;
+        }
+        const age=clip92((180-(p.at-stalled.end)/1000)/90,0,1);
+        const distance=clip92((900-p.progress+stalled.at)/500,0,1);
+        const support=clip92((slow+10)/30,0,1)*clip92((20-steady)/12,0,1);
+        return Math.min(180,count*45,p.base*.32,(stalled.wait-stalled.expected)*2)*Math.min(age,distance)*support;
+    }
     function congestion(){
         let last,approach,events,flow,steady,release,slow,cache,output,clearStart,discharged,plan,planFor,confidence;
         function reset(){
@@ -639,16 +719,23 @@
                 const left=plan.charges.reduce((s,h)=>s+(h.at>p.progress?h.w:0),0);
                 arterial=Math.min(p.base*.20,plan.seconds*confidence*left/plan.weight);
             }
-            const prior=Math.max(density,arterial,Math.min(p.reserve,allowance(p.base,remainingCycles(p.steps,p.progress)))*(1-free));
+            const allowanceSec=allowance(p.base,remainingCycles(p.steps,p.progress));
+            const prior=Math.max(density,arterial,Math.min(p.reserve,allowanceSec)*(1-free));
             const spillback=nearby?Math.min(p.base*.22,120,loss*1.5)*memory*fade:0;
             const junction=Math.max(local*(1-free),downstream*(1-free),spillback);
-            const target=Math.max(prior,junction,corridor);
-            const gain=original<0&&slow<8&&!prior&&!junction?original:0;
-            const goal=Math.max(0,Math.min(target,p.base*.25))*clip92((p.meters-50)/200,0,1)+gain;
+            const link=discharged?0:linkQueue(p,events,approach,slow,steady);
+            // Spend a portion of the cycle reserve while stopped on the final
+            // approach. Never subtract it from the road clock or stack it with
+            // a loaded arterial plan. After discharge retain half the ordinary
+            // reserve because crossing one queue says little about later lights.
+            const paid=next&&next.at-p.progress<=45&&p.speed<15&&!plan?Math.min(queued,next.seconds||0,allowanceSec):0;
+            const target=Math.max((discharged&&!plan?prior*.5:prior)-paid,junction,corridor,link,0);
+            const gain=original<0&&slow<8&&!target?original:0;
+            const goal=Math.max(0,Math.min(target,Math.max(link,p.base*.25)))*clip92((p.meters-50)/200,0,1)+gain;
             output=!last||p.meters<=50?goal:output+clip92(goal-output,-(release?14:5)*dt,3*dt);
-            cache={approach:next,wait:queued,local,downstream,spillback,density,arterial,flow,slow,release,discharged,
+            cache={link,approach:next,wait:queued,local,downstream,spillback,density,arterial,flow,slow,release,discharged,
                 signalCount:stops.length,prior,junction,corridor,gain,smoothing:output-goal,
-                applied:output,queueCost:Math.min(Math.max(0,output-prior),local*(1-free))};
+                applied:output,queueCost:Math.min(Math.max(0,output-prior),Math.max(link,local*(1-free)))};
             last=p;
             return output;
         }
@@ -665,7 +752,7 @@
         return {seconds:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,round(v)])),
             observedWaitSec:round(q.wait||0),rollingSec:round(q.slow||0),flowSec:round(q.flow||0),
             release:!!q.release,approachM:Number.isFinite(q.approach?.at)?round(q.approach.at):null,
-            currentSec:round(q.local||0),downstreamSec:round(q.downstream||0),spillbackSec:round(q.spillback||0),densitySec:round(q.density||0)};
+            linkSec:round(q.link||0),currentSec:round(q.local||0),downstreamSec:round(q.downstream||0),spillbackSec:round(q.spillback||0),densitySec:round(q.density||0)};
     }
-    return {arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
+    return {queueClock,linkQueue,estimateFix,arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
 });

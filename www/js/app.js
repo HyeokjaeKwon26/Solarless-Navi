@@ -3387,10 +3387,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if(DriverProfile.get().on)segment=DriverProfile.adjust(segment,segment.sunAltitude??SunCalc.getPosition(at,lat,lng).altitude);
         if(edges&&fix&&glareTracker){
-            const preview=GlareMotion.sweep?.(edges,snap.segmentIndex,snap.t,fix.speed,heading)||
-                GlareMotion.ahead(edges,snap.segmentIndex,snap.t,fix.speed);
-            liveGlareAssessment=glareTracker.evaluate(segment,{...fix,route:selectedRouteObj,heading,vehicle:DriverProfile.get(),
-                snap:snap.distMeters,progress:snap.progressMeters},preview);
+            const preview=GlareMotion.preview(edges,snap.segmentIndex,snap.t,fix.speed,heading);
+            const observation={...fix,route:selectedRouteObj,heading,vehicle:DriverProfile.get(),
+                snap:snap.distMeters,progress:snap.progressMeters};
+            liveGlareAssessment=glareTracker.evaluate(segment,observation,preview);
+            if(FieldJournal.running())liveGlareAssessment.motion.input=GlareMotion.inputs(segment,observation,preview);
         }else{
             glareTracker?.reset();
             liveGlareAssessment = {...RoutePresentation.assessment(segment), side:segment.peripheralGlare, edge:segment.shadeBoundary};
@@ -3769,7 +3770,9 @@ document.addEventListener('DOMContentLoaded', () => {
             // Change sunlight passage times only. Keep the unadjusted lookup for the next HUD observation.
             const pace=traffic.coverage>0?0:traffic.duration*(liveTimeFactor-1);
             const forecastDuration=Math.max(1,traffic.duration+pace);
-            const forecastSteps=traffic.coverage>0?traffic.steps:remaining.steps?.map(s=>({...s,duration:s.duration*forecastDuration/Math.max(1,traffic.duration)}));
+            const queueSec=Math.min(Math.max(0,pace),junctionTraffic.state().queueCost||0);
+            const forecastSteps=traffic.coverage>0?traffic.steps:EtaProgress.queueClock(remaining.steps,
+                RoadControls.onRoute(route),snap.progressMeters,forecastDuration,queueSec);
             const raw = { geometry: { coordinates: remaining.coordinates }, durationSec: forecastDuration };
             let weatherProfile = window.WeatherRadiation?.cachedForRoutes?.([raw],new Date(now))||null;
             if (!recoveryFeeds && navigator.onLine !== false && window.WeatherRadiation) {
@@ -4916,13 +4919,12 @@ document.addEventListener('DOMContentLoaded', () => {
             !estimate.applied&&!(forecast?.traffic?.coverage>0)&&!(selectedRouteObj?.traffic?.coverage>0);
         const context={progress:snap?.progressMeters,accuracy:lastProcessedNavigationAccuracy,speed:lastNavigationSpeedKmh,
             controls:selectedRouteObj&&isLiveNavActive&&!isFreeDriveMode?RoadControls.onRoute(selectedRouteObj):null};
-        const pace=recentDelay.observe(route,at,base,remainingMeters,eligible,roadCue?.distance<55,context);
-        const data={...context,route,at:snap?.timestamp||at,base,meters:remainingMeters,pace,eligible,steps:selectedRouteObj?.routeSteps};
-        const corridor=corridorDelay.observe({...data,at});
-        const original=EtaProgress.paceAdjustment({...data,delay:corridor});
-        const evidence={...data,eligible:eligible&&!selectedRouteObj?.offline,delay:original};
-        const reserve=signalPressure.observe(evidence);
-        const delay=junctionTraffic.observe({...evidence,reserve,sourceRoute:selectedRouteObj});
+        const inputs={progress:context.progress,accuracy:context.accuracy,speed:context.speed,wall:at,
+            at:snap?.timestamp||at,base,nearControl:roadCue?.distance<55,snap:snap?.distMeters,
+            interrupted:temporaryStop.status().held||temporaryStop.status().resuming};
+        const {pace,corridor,original,reserve,delay}=EtaProgress.estimateFix(
+            {recent:recentDelay,queue:corridorDelay,pressure:signalPressure,traffic:junctionTraffic},
+            {...inputs,controls:context.controls,route,sourceRoute:selectedRouteObj,meters:remainingMeters,eligible,steps:selectedRouteObj?.routeSteps});
         recentDelaySeconds=delay;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = !isLiveNavActive && selectedRouteObj ? etaQuote(selectedRouteObj,savedEstimate).seconds
@@ -4943,7 +4945,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible,
             {...corridorDelay.state(),...signalPressure.state(),reserve,traffic:junctionTraffic.state(),
-                corridor,original,personal:base-remainingSec},extra);
+                inputs,corridor,original,personal:base-remainingSec},extra);
         displayedLegSeconds=seconds;
         if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
         if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
@@ -7884,7 +7886,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 legs:[{steps:remaining.steps||[]}]},signal,reuseOsrmCache:false,viaRequestBudget:s.reduced?0:1,
             queueProbe:s.congested||s.slow||s.trigger==='delayed',
             solarProbe:['glareFree','shade'].includes(s.mode)&&['weather','cleared','sun-ahead','glare','delayed','periodic'].includes(s.trigger),
-            viaTimeoutMs:3000,directTimeoutMs:6500,deviceDetour:budgetSetting,passageQuote:validationQuote,
+            viaTimeoutMs:3000,directTimeoutMs:6500,deviceDetour:budgetSetting,passageQuote:r=>{
+                    const q=validationQuote(r);
+                    if(!s.congested||!(s.congestion?.queueCost>0)||s.congestion.release||
+                        !Number.isFinite(s.delay)||q.personal||r.offline||r.traffic?.coverage>0)return q;
+                    const current=r.analyzed.coordinates===remaining.coordinates;
+                    const extra=current?Math.max(0,s.delay-q.signalSec):
+                        LiveAlternatives.sharedDelay(s,{analyzed:remaining},r,q.signalSec);
+                    if(!(extra>0))return q;
+                    const seconds=q.seconds+extra;
+                    return {...q,seconds,queueSec:Math.min(extra,s.congestion.queueCost),
+                        scenario:EtaProgress.scenario(r,seconds),high:Math.max(q.high,seconds)};
+                },
             preferredRouteRole:s.mode,detourLimit:t=>Math.min(limitFor(t),s.budget*60),startHeading:s.heading}),
         preference: async (mode, budget, weight=GlareContext.weight) => {
             if (!JourneyUpgrades.modes.includes(mode)) return;

@@ -11,11 +11,12 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const {decode}=require('./analyze-validation.cjs');
 const next=require('../js/eta-progress.js');
-const reference=process.argv.includes('--against112')?'8fb5cbb8321092660f869279109630e2861eb734':
+const reference=process.argv.includes('--against113')?'0c42a6f2a17e74ded3e0ccdbdb499a9545978f6b':
+    process.argv.includes('--against112')?'8fb5cbb8321092660f869279109630e2861eb734':
     process.argv.includes('--against109')?'app-v1.3.109':process.argv.includes('--against108')?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
-function baseline(){
+function baseline(ref=reference){
     const mod={exports:{}};
-    vm.runInNewContext(execFileSync('git',['show',reference+':js/eta-progress.js'],
+    vm.runInNewContext(execFileSync('git',['show',ref+':js/eta-progress.js'],
         {cwd:__dirname,encoding:'utf8'}),{module:mod});
     return mod.exports;
 }
@@ -56,7 +57,7 @@ function restored(r,approximation='proportional'){
         const priorWaits=s.priorWaits||(approximation==='proportional'&&shared?
             signals.length?signals.map(c=>({at:c.at-start,seconds:shared/signals.length})):
                 [{at:s.meters,seconds:shared}]:[]);
-        return {duration:s.sec,distance:s.meters,timingGroup:s.group,waits,priorWaits};
+        return {duration:s.sec,distance:s.meters,timingGroup:s.group,waits:s.waits||waits,priorWaits};
     });
     if(approximation==='late'&&!r.timing.some(s=>s.priorWaits)&&cycle>0){
         const last=routeSteps.findLast(s=>s.distance>0);
@@ -71,7 +72,7 @@ function restored(r,approximation='proportional'){
         return {durationSec:r.initialSec+extra,controls,distanceMeters:from,timeBreakdown,
             routeSteps:steps.map((s,i)=>({...s,waits:[...(routeSteps[i].waits||[]),...(s.priorWaits||[])]}))};
     }
-    return {durationSec:r.initialSec,controls:r.controls,distanceMeters:from,routeSteps,timeBreakdown:r.timeBreakdown};
+    return {...(r.clockContext||{}),durationSec:r.initialSec,controls:r.controls,distanceMeters:from,routeSteps,timeBreakdown:r.timeBreakdown};
 }
 function initial(api,r){
     const base=r.durationSec;
@@ -101,8 +102,14 @@ function predictor(api){
     const recent=api.tracker(),queue=api.corridor(),pressure=api.signalPressure(),traffic=api.congestion();
     return (r,p)=>{
         const {baseSec:base,remainingM:meters,paceEligible:eligible}=p.eta;
+        if(api.estimateFix){
+            const x=p.eta.inputs||{wall:p.at,at:p.at,base,progress:p.progress,speed:p.speed,accuracy:p.accuracy,
+                snap:p.snapDistance,interrupted:!!p.context?.stop,
+                nearControl:r.controls.some(c=>c.at>=p.progress+3&&c.at-p.progress<55)};
+            return Math.round(api.estimateFix({recent,queue,pressure,traffic},{...x,route:r,sourceRoute:r,steps:r.routeSteps,controls:r.controls,meters,eligible}).seconds);
+        }
         const ctx={progress:p.progress,accuracy:p.accuracy,speed:p.speed,controls:r.controls};
-        const near=r.controls.some(c=>c.at>=p.progress+3&&c.at-p.progress<55);
+        const near=p.eta.nearControl??r.controls.some(c=>c.at>=p.progress+3&&c.at-p.progress<55);
         const pace=recent.observe(r,p.at,base,meters,eligible,near,ctx);
         const data={...ctx,route:r,at:p.at,steps:r.routeSteps,eligible,pace,base,meters};
         const delay=api.paceAdjustment({...data,delay:queue.observe(data)});
@@ -168,4 +175,4 @@ if(require.main===module){
     const omit=Number(inputs.find(p=>p.startsWith('--omit='))?.slice(7));
     console.log(JSON.stringify({reference,...(fill?{fillPriors:true}:{}),files:files.length,empty:paths.length-files.length,...compare(trips,omit)}));
 }
-module.exports={restored,initial,crossing,compare,stats};
+module.exports={baseline,replay,predictor,restored,initial,crossing,compare,stats};

@@ -36,11 +36,18 @@
         const count=Math.min(a.segments.length,limit);
         const lastIndex=a.segments[count-1]?.geometryIndex;
         const points=Number.isInteger(lastIndex)?Math.min(lastIndex+2,count+1024):count+1;
-        return {at,mode,baseSec:n(route.baseDurationSec,1),initialSec:n(route.durationSec,1),
+        // Distances along the route only. No provider payload, street identifiers or lookup keys.
+        const t=route.traffic,spans=t?.observedRanges;
+        const coverage=t?.coverage>0?{coverage:t.coverage,
+            observedRanges:Array.isArray(spans)&&spans.length<=128?spans.map(([a,b])=>[n(a,1),n(b,1)]):undefined}:undefined;
+        const clockContext={offline:!!route.offline,staticTiming:!!route.staticTiming,traffic:coverage,
+            remainingForecast:route.remainingForecast?.traffic?.coverage>0?{traffic:{coverage:route.remainingForecast.traffic.coverage}}:undefined};
+        return {at,mode,clockContext,baseSec:n(route.baseDurationSec,1),initialSec:n(route.durationSec,1),
             passageSec:n(route.passage?.durationSec,1),passageEarlySec:n(route.passage?.spreadSec,1),passageLateSec:n(route.passage?.lateSec,1),
             ...(a.shadeEstimate?{shadeEstimate:a.shadeEstimate}:{}),
             timing:route.timeBreakdown?route.routeSteps?.slice(0,600).map(step=>({
                 group:step.timingGroup||'other',meters:n(step.distance,1),sec:n(step.duration,2),
+                ...(step.waits?.length?{waits:step.waits.slice(0,100).map(w=>({at:n(w.at,1),seconds:n(w.seconds,2)}))}:{}),
                 roadSec:n(step.roadDelta,2),controlSec:n(step.controlDelta,2),turnSec:n(step.turnDelta,2),
                 ...(step.priorWaits?.length?{priorWaits:step.priorWaits.slice(0,100).map(w=>({at:n(w.at,1),seconds:n(w.seconds,2)}))}:{}),
                 ...(step.priorDelta||step.typicalDelta?{priorSec:n(step.priorDelta,2),typicalSec:n(step.typicalDelta,2)}:{})

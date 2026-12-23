@@ -1,9 +1,9 @@
-SolarLess Navi 1.3.113
+SolarLess Navi 1.3.114
 
-- 저장한 도로로 길을 다시 찾을 때 교통 서버의 응답을 기다리지 않습니다. 이미 확인된 전면 통제 구간은 제외하고, 뒤늦게 도착한 정보는 남은 길에 적용합니다.
-- 이미 지나친 회전으로 경로가 바뀌지 않도록 위치와 진행 방향을 다시 확인합니다. 신호 대기시간은 교통 속도를 관측하지 못한 구간에만 추가합니다.
-- 도로 자동 저장을 재개할 때 현재 위치를 반영합니다. 통화가 끝나면 다음 위치 확인 때 필요한 회전 안내를 다시 읽습니다.
+- 신호가 잇따라 막히면 도착 시각과 교차로를 지날 시각을 조정합니다. 다시 속도가 나면 정체 보정을 줄입니다.
+- 회전하기 전과 완만한 굽잇길에서 낮은 햇빛이 들어올 방향을 확인합니다. 옆창으로 드는 빛은 화면으로만 알립니다.
+- 검증 모드에서 예상시간과 역광 판단을 다시 계산할 수 있는 정보를 기록합니다. 보스턴 버스 속도 비교는 기본으로 꺼져 있습니다.
 
-기존 정식 버전 위에 설치하세요. 앱을 삭제할 필요가 없습니다.
+기존 정식 앱을 삭제하지 않고 그 위에 설치하세요.
 
-Stored roads can now provide guidance while traffic data loads. Known full closures exclude affected routes. Late reports are checked against the remaining journey. The app also rechecks turns before changing routes, avoids counting observed signal delays twice, and limits speech retries during interruptions.
+The app adjusts arrival and crossing times for repeated signal delays and reduces the correction as traffic clears. It checks for low sun through bends. Side cues are visual only. Validation logs now capture model inputs. The optional Boston bus comparison is off by default.

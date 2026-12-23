@@ -45,7 +45,8 @@
         let seconds=0;
         for(let i=index;i<Math.min(edges.length-1,index+12);i++){
             const a=edges[i],b=edges[i+1],duration=a.segmentDurationSec;
-            if(!(duration>0)||!clear(a)||a.irradiance?.model!=='OPEN_METEO_FORECAST')break;
+            if(!(duration>0)||!clear(a)||a.irradiance?.model!=='OPEN_METEO_FORECAST'||
+                [a,b].some(s=>!s||s.shadeFresh===false||s.irradiance?.weather?.volatile))break;
             seconds+=duration*(i===index?1-Math.max(0,Math.min(fraction,1)):1);
             if(seconds>7)break;
             if(seconds>=.5&&b?.irradiance?.model==='OPEN_METEO_FORECAST'&&crossing(a,b))
@@ -94,7 +95,7 @@
     }
     // Follow a short chain of real tangents. Small bends can bring the sun into
     // view without any one junction satisfying the signed-crossing test.
-    function sweep(edges,index,fraction,speed,heading){
+    function sweep(edges,index,fraction,speed,heading,horizon=3){
         if(!Number.isInteger(index)||!Number.isFinite(fraction)||!(speed>=8&&speed<=160)||!angle(heading))return null;
         let elapsed=0,prior=heading,turn=0;
         const start=edges?.[index];
@@ -119,9 +120,30 @@
             }
             if(!(duration>0))break;
             elapsed+=duration*(i===index?1-Math.min(1,Math.max(0,fraction)):1);
-            if(elapsed>3)break;
+            if(elapsed>Math.min(6,horizon))break;
         }
         return null;
+    }
+    // Beyond the immediate sweep, require agreement between the current
+    // speed and the actual route passage clock. Dwell can postpone a turn.
+    function preview(edges,index,fraction,speed,heading){
+        const quick=sweep(edges,index,fraction,speed,heading)||ahead(edges,index,fraction,speed);
+        if(quick||!(speed>=15)||!edges?.[index])return quick;
+        const later=sweep(edges,index,fraction,speed,heading,6);
+        if(!later||later.seconds<=3)return null;
+        const planned=edges.slice(index,index+10).map(s=>({...s,p1:null,p2:null}));
+        const timed=sweep(planned,0,fraction,speed,heading,6);
+        return timed?.turn===later.turn&&Math.abs(timed.seconds-later.seconds)<=1.5?later:null;
+    }
+    // Retain only the model inputs needed to replay the decision. Never retain
+    // the route object, terrain, weather payload, arbitrary tags or coordinates.
+    function inputs(s,f,preview){
+        const {heading,sunAltitude,sunAzimuth,glareRisk,occlusionRatio,shadeSource,shadeFresh,shadeBoundary,peripheralGlare}=s;
+        const light=s.irradiance;
+        return {segment:{heading,sunAltitude,sunAzimuth,glareRisk,occlusionRatio,shadeSource,shadeFresh,shadeBoundary,peripheralGlare,
+            roadPitch:s.roadPitch??s.sceneOcclusion?.pitch??0,terrainTrial:!!(s.terrainTrial||s.sceneOcclusion?.terrainTrial),
+            irradiance:{model:light?.model,dni:light?.dni,weather:{volatile:!!light?.weather?.volatile}}},
+            fix:{speed:f.speed,heading:f.heading,accuracy:f.accuracy,progress:f.progress,snap:f.snap},preview:preview||null};
     }
     function create(){
         let prev=null,sideSince=null,lastCue=null,brake={};
@@ -141,7 +163,7 @@
             const base=segment.glareRisk;
             const course=known&&eligible?direct(segment,heading):null;
             // Do not substitute an inferred grade or a lateral glance for measured motion.
-            const raised=!!(known&&rotating&&course>.45&&(course>base||segment.peripheralGlare));
+            const raised=!!(known&&rotating&&segment.shadeFresh!==false&&!segment.irradiance.weather?.volatile&&course>.45&&(course>base||segment.peripheralGlare));
             const cabin=eligible&&known&&fix.vehicle?.on?root.ShadeExposure?.cabin(fix.vehicle,heading,
                 {azimuth:segment.sunAzimuth,altitude:segment.sunAltitude},segment.roadPitch??0):null;
             const clearFix=known&&eligible&&segment.shadeFresh!==false&&!segment.irradiance.weather?.volatile;
@@ -158,34 +180,60 @@
             brake=braking(brake.sample,brake.last,segment,fix,course);
             const arc=known&&segment.shadeFresh!==false&&continuous&&prev.trusted&&at-prev.at>=400&&Math.abs(gap)<=65
                 ?predictArc(segment,heading,yaw,at-prev.at,prev.rate):null;
-            const oblique=known&&eligible&&segment.sunAltitude<=12&&segment.irradiance.dni>=300&&
+            // A smooth bend can stay below the single-fix yaw threshold. Only
+            // advise after consecutive turns toward the sun with a stable map gap.
+            const smooth=clearFix&&continuous&&prev.trusted&&accuracy<=10&&speed>=12&&
+                Math.abs(gap)>=10&&Math.abs(gap)<=45&&prev.gap*gap>0&&Math.abs(prev.gap-gap)<10&&
+                Math.abs(yaw)>=2&&Math.abs(yaw)<6&&Math.abs(prev.rate)>=2&&Math.abs(prev.rate)<=8&&
+                yaw*prev.rate>0&&yaw*relative>0&&at-prev.at>=500&&course>.45;
+            const oblique=clearFix&&segment.sunAltitude<=12&&segment.irradiance.dni>=300&&
                 Math.abs(relative)>=22&&Math.abs(relative)<=46&&course>=.11;
-            if(!continuous){sideSince=null;lastCue=null;}
+            const sameSide=continuous&&prev.trusted&&prev.relative*relative>0&&Math.abs(prev.relative-relative)<18;
+            if(!sameSide||!clearFix){sideSince=null;lastCue=null;}
             if(oblique)sideSince??=at;
             else sideSince=null;
-            const side=oblique&&at-sideSince>=900?(relative<0?'left':'right'):null;
-            let cue=null;
-            if(known&&eligible&&!current.warningRisk){
-                if(preview&&clearFix&&(!preview.sweep||continuous))cue='turn-'+preview.turn;
-                else if(arc&&clearFix)cue='turn-'+arc.side;
-                else if(exit)cue='shade-exit';
-                else if(side&&clearFix&&(!cabin||cabin.blocked<.35))cue='side-'+side;
-                else if(lastCue&&at-lastCue.at<=2500&&course>.09)cue='linger';
+            const dose=sameSide&&clearFix?Math.min(8,(prev.dose||0)*Math.exp(-(at-prev.at)/4500)+
+                Math.min(1,course/.15)*(at-prev.at)/1000):0;
+            // For a sustained low ray close to the edge of the side pane, require
+            // a confirmed approach toward the sun and a clear window on both fixes.
+            // Test the edge of the window over a small uncertainty cone. A
+            // marginal crossing of a pillar is not proof of clear side glass.
+            let open=!cabin||cabin.blocked<.35;
+            if(cabin&&open&&Math.abs(relative)>=22){
+                const sun={azimuth:segment.sunAzimuth,altitude:segment.sunAltitude};
+                for(const shift of [-3,3]){
+                    const edge=root.ShadeExposure.cabin(fix.vehicle,heading+shift,sun,segment.roadPitch??0);
+                    if(edge?.blocked>=.35){open=false;break;}
+                }
             }
-            const held=!current.warningRisk&&!cue&&brake.side;
+            const flank=clearFix&&sameSide&&open&&prev.open&&segment.sunAltitude<=12&&
+                segment.irradiance.dni>=350&&Math.abs(relative)>46&&Math.abs(relative)<=55&&
+                dose>=2&&course>=.09&&Math.abs(relative)<Math.abs(prev.relative)-1;
+            const side=(oblique&&at-sideSince>=900||flank)?(relative<0?'left':'right'):null;
+            let cue=null;
+            if(clearFix&&!current.warningRisk){
+                if(preview&&clearFix&&(!preview.sweep||continuous))cue='turn-'+preview.turn;
+                else if(smooth&&open)cue='turn-'+(yaw<0?'left':'right');
+                else if(arc&&clearFix)cue='turn-'+arc.side;
+                else if(exit&&open)cue='shade-exit';
+                else if(side&&open)cue='side-'+side;
+                else if(open&&lastCue&&at-lastCue.at<=(lastCue.sustained?5000:2500)&&course>.09&&
+                    Math.abs(relative)<=55)cue='linger';
+            }
+            const held=!current.warningRisk&&!cue&&!segment.irradiance?.weather?.volatile&&segment.shadeFresh!==false&&brake.side;
             if(held)cue='recent-'+held;
-            if(current.warningRisk||side)lastCue={at};
-            if(!known||!eligible)lastCue=null;
-            prev=eligible?{at,heading,progress,route,shadedSince,exposureMs,lit:clearFix&&course>=.11,trusted:known&&segment.shadeFresh!==false,
+            if(current.warningRisk||side&&open)lastCue={at,sustained:dose>=2};
+            if(!clearFix||!open)lastCue=null;
+            prev=eligible?{at,heading,progress,route,shadedSince,gap,relative,dose,open,exposureMs,lit:clearFix&&course>=.11,trusted:clearFix,
                 rate:continuous&&known&&segment.shadeFresh!==false&&prev.trusted&&at-prev.at>=400?yaw*1000/(at-prev.at):null}:null;
             return {...current,cue,side:evaluated.peripheralGlare,edge:evaluated.shadeBoundary,
-                motion:{at,base,course,gap,rotating:!!rotating,raised,preview:preview?.seconds??arc?.seconds??null,
-                    sweep:preview?.sweep||undefined,exposureMs,exit,cabin:cabin?{pane:cabin.pane,blocked:+cabin.blocked.toFixed(2)}:undefined,
+                motion:{at,base,course,gap,dose,flank:!!flank,smooth:!!smooth,rotating:!!rotating,raised,preview:preview?.seconds??arc?.seconds??null,
+                    sweep:preview?.sweep||undefined,exposureMs,exit,cabin:cabin?{pane:cabin.pane,blocked:+cabin.blocked.toFixed(2),edge:!open}:undefined,
                     arc:!!arc,holdMs:held?at-brake.last.at:null,
                     reason:raised?'turn':current.warningRisk?'direct':cue||(!clear(segment)?'shade-or-unknown':
                         segment.irradiance?.model!=='OPEN_METEO_FORECAST'?'weather':current.uncertain?'uncertain':'below')}};
         }
         return {evaluate,reset};
     }
-    return {create,turns,crossing,ahead,sweep,delta};
+    return {create,turns,crossing,ahead,sweep,preview,inputs,delta};
 });

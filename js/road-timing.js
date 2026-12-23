@@ -285,10 +285,14 @@
                 duration:traffic.steps[i].duration+roadDelta+total};
         });
         const prev=timing.breakdown||{},fraction=clip(1-traffic.coverage,0,1);
+        const weight=rows=>rows.reduce((n,c)=>c.kind==='signal'?n+Math.max(0,c.seconds||0):n,0);
+        const totalWeight=weight(timing.controls);
+        const unobserved=totalWeight>0?clip(weight(controls)/totalWeight,0,1):fraction;
         const breakdown={...prev,controlSec,turnSec,roadSec,cycleSec,
             signals:controls.filter(c=>c.kind==='signal'&&!c.measured).length,
-            queueSec:Math.min(controlSec,(prev.queueSec||0)*fraction),
-            priorSec:(prev.priorSec||0)*fraction,uncertaintySec:(prev.uncertaintySec||0)*fraction};
+            queueSec:Math.min(controlSec,(prev.queueSec||0)*unobserved),
+            priorSec:Math.max(0,(prev.priorSec||0)-(prev.cycleSec||0))*fraction+cycleSec,
+            uncertaintySec:(prev.uncertaintySec||0)*Math.sqrt((fraction+unobserved)/2)};
         return {steps,controls,breakdown,extra:roadSec+turnSec+controlSec};
     }
     function plan(line,steps,duration,date,allow=true,traffic=null){

@@ -7,6 +7,7 @@
     // Leave those records in their original stores until explicitly removed.
     const protectedTrip=trip=>!Number.isInteger(trip.code)||trip.code<78;
     const pref='solarless_field_optin_v1';
+    let transit=false;
     let enabled=false,camera=false,active=null,db,queue=Promise.resolve(),error='',pip=false;
     try{enabled=localStorage.getItem(pref)==='on';}catch{}
     const mountKey='solarless_rear_mount_v1';
@@ -174,7 +175,7 @@
     function setEnabled(on){
         try{localStorage.setItem(pref,on?'on':'off');}catch{report();return;}
         enabled=on;
-        if(!on){cameraGeneration++;camera=false;cancelPreview();finish('disabled');}
+        if(!on){transit=false;cameraGeneration++;camera=false;cancelPreview();finish('disabled');}
         else error='';
         notify();
     }
@@ -235,7 +236,7 @@
         try{
             if(active)finish('replaced');
             const id=Date.now();
-            const s=active={id,trace:root.GuidanceTrace?.create(),chunk:0,plans:[],remaining:maxPlans,index:-1,buffer:[],count:0,
+            const s=active={id,transit:transit?root.TransitTrial?.create():null,trace:root.GuidanceTrace?.create(),chunk:0,plans:[],remaining:maxPlans,index:-1,buffer:[],count:0,
                 requestedCamera:camera,vehicle:root.DriverProfile.get(),changed:true,marks:[]};
             s.powerAt=id;
             if(powerSnapshot)trace('add','power',{...powerSnapshot,source:'start',previous:null});
@@ -276,6 +277,7 @@
         trace('finishOffers',reason,Date.now());
         detach(s);
         active=null;
+        s.transit?.suspend();
         s.terrain?.stop();
         stopSensors();
         s.ended=Date.now();s.reason=reason;
@@ -342,7 +344,7 @@
             row.warningRisk=E.n(assessment?.warningRisk);
             row.screenUncertain=!!assessment?.uncertain;
             const m=assessment?.motion;
-            if(m)row.motion={base:E.n(m.base),course:E.n(m.course),gap:E.n(m.gap,1),rotating:m.rotating,
+            if(m)row.motion={input:m.input,dose:E.n(m.dose,2),smooth:m.smooth,flank:m.flank,base:E.n(m.base),course:E.n(m.course),gap:E.n(m.gap,1),rotating:m.rotating,
                 sweep:m.sweep,exposureMs:m.exposureMs,cabin:m.cabin,exit:m.exit,
                 raised:m.raised,reason:m.reason,preview:m.preview,cue:assessment.cue,arc:m.arc,holdMs:m.holdMs,
                 visual:!!root.AlertSettings?.allows('glare','visual'),voiceEnabled:!!root.AlertSettings?.allows('glare','voice')};
@@ -362,7 +364,7 @@
         const s=active,r=s?.previous;
         if(r?.valid&&s.last===route&&r.route===s.index&&Number.isFinite(hud)&&Date.now()-r.at<=4000)
             r.eta={baseSec:Math.round(base),hudSec:Math.round(hud),paceSec:Math.round(delta),
-                localPaceSec:E.n(pace,1),remainingM:E.n(meters,1),paceEligible:!!eligible,
+                inputs:policy?.inputs,localPaceSec:E.n(pace,1),remainingM:E.n(meters,1),paceEligible:!!eligible,
                 approachLimited:!!policy?.limited,recovering:!!policy?.clearing,laterLegSec:E.n(extra,1),
                 components:root.EtaProgress?.contributions?.(base,hud,delta,pace,extra,policy),
                 signalReserveSec:E.n(policy?.reserve,1),signalBlocked:!!policy?.signalBlocked,signalClusters:policy?.signalClusters};
@@ -383,6 +385,11 @@
                 fraction:valid?E.n(snap?.t):null,planned,live:null,screenRisk:null,
                 altitude:E.n(altitude,1),altitudeAccuracy:E.n(altitudeAccuracy,1),
                 sensor:E.mark(null,at),signal:'unknown'};
+            if(s.transit)try{
+                row.transit=s.transit.sample([lng,lat],heading,speed,root.RoadPack?.graph,
+                    valid&&!hidden()&&accuracy<=15&&navigator.onLine!==false&&!navigator.connection?.saveData&&
+                    !document.body.classList.contains('battery-saver-active')&&powerSnapshot?.mode!=='reduced');
+            }catch{s.transit.suspend();}
             try{
                 if(valid){
                     row.live=passage(route,snap,at,lat,lng,heading,index);
@@ -498,13 +505,13 @@
         if(!active)return;
         trace('change','visibility',{hidden:hidden()});
         if(!hidden())active.refresh?.();
-        if(hidden()){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}
+        if(hidden()){active.transit?.suspend();stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}
         notify();
     }
     document.addEventListener('visibilitychange',pause);
     root.addEventListener('pagehide',()=>{cancelPreview();if(active){stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}});
     root.addEventListener('solarless:pipmode',event=>{pip=!!event.detail?.inPip;pause();});
-    root.FieldJournal={trace,power,select(route,mode,decision){try{setRoute(route,mode,decision);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
+    root.FieldJournal={transitEnabled:()=>transit,setTransit(on){if(!active)transit=!!(enabled&&on);},trace,power,select(route,mode,decision){try{setRoute(route,mode,decision);}catch{report();}},etaUpdate,status,setEnabled,setCamera,begin,finish,sample,shown,markGlare,running:()=>!!active,
         list:async()=>{await queue;return list();},load,save,protectedTrip,
         remove:async id=>{await queue;if(id!==active?.id)await remove(id);},
         displayed,spoken,setYaw,align,cancelPreview,setPreviewGuard(check){previewGuard=check;},

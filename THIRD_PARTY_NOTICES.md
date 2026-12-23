@@ -105,3 +105,7 @@ Terrain Tiles attribution, as requested by the dataset provider:
 - United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 
 Source attribution and licences: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+## Optional transit validation
+
+Bus locations are provided by MassDOT and the Massachusetts Bay Transportation Authority through the [MBTA V3 API](https://api-v3.mbta.com/). This experiment is off by default. No bus feed is bundled with the application.

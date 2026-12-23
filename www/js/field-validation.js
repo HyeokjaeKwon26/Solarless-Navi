@@ -86,6 +86,11 @@
             'A passenger can tap Glare to mark a moment. Drivers should review only when parked.');
         set('enable',enabled?'검증 끄기':'동의하고 검증 켜기',enabled?'Turn off validation':'Agree and enable');
         field('enable').setAttribute('aria-pressed',String(enabled));
+        field('transit').disabled=!enabled||running;
+        field('transit').checked=J.transitEnabled();
+        field('transit').nextElementSibling.textContent=t('보스턴 버스 속도 비교 · 이번 실행만','Boston bus speed trial · this session');
+        set('transit-info','MassDOT/MBTA에 주행당 최대 8회 공개 차량 목록을 요청합니다. 서버에 IP가 보이며 내 위치는 보내지 않습니다. 비교 결과는 검증 기록에만 저장합니다.',
+            'Up to 8 public fleet requests per drive to MassDOT/MBTA. The service sees your IP. Your location stays on this device. For validation only.');
         field('camera').checked=camera;
         const mount=J.status();
         field('camera').disabled=!enabled||running||mount.preview;
@@ -465,6 +470,7 @@
         message.hidden=false;
         render();
     };
+    field('transit').onchange=e=>{J.setTransit(e.target.checked);render();};
     field('camera').onchange=async e=>{
         field('preview-result').hidden=true;
         const wanted=e.target.checked;

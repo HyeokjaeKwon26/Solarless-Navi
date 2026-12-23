@@ -125,6 +125,8 @@
                 constrained:!!tags.service||tags.highway==='living_street'||Number.parseFloat(tags.width)<3.5,
                 seconds:length/(speed/3.6),name:tags.name||tags.ref||'',ref:tags.ref||'',toll:tags.toll==='yes',service:tags.highway==='service',heading:bearing(a,b)};
             edge.ramp=/_link$/.test(tags.highway);
+            if(tags.highway==='busway'||Object.keys(tags).some(k=>/^(busway|bus:lanes|psv:lanes|lanes:bus|lanes:psv)(:|$)/.test(k)&&
+                !/^(no|0|none)$/.test(tags[k])))edge.transitLane=true;
             edge.layer=Number.isFinite(Number(tags.layer))?Number(tags.layer):null;edge.bridge=!!tags.bridge&&tags.bridge!=='no';edge.tunnel=!!tags.tunnel&&tags.tunnel!=='no';
             edges.push(edge);if(!adj.has(from))adj.set(from,[]);adj.get(from).push(edge);
             const minX=Math.floor(Math.min(a[0],b[0])*1000),maxX=Math.floor(Math.max(a[0],b[0])*1000),minY=Math.floor(Math.min(a[1],b[1])*1000),maxY=Math.floor(Math.max(a[1],b[1])*1000);

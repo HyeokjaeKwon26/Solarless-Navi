@@ -5,7 +5,8 @@
 global.SolarPhysics=require('../js/solar-physics');
 global.RoutePresentation=require('../js/route-presentation');
 const motion=require('../js/glare-motion');
-function replay(rows,engine=motion){
+global.ShadeExposure=require('../js/shade-exposure');
+function replay(rows,engine=motion,vehicle=null){
     const tracker=engine.create();
     return rows.map(r=>{
         const p=r.live;
@@ -14,13 +15,15 @@ function replay(rows,engine=motion){
             tracker.reset();return null;
         }
         const sun={azimuth:p.sunAzimuth,altitude:p.sunAltitude};
-        const irradiance={dni:p.dni,model:p.weather};
+        const irradiance={dni:p.dni,model:p.weather,weather:{volatile:p.volatile??p.beam?.volatile}};
         const segment={...global.SolarPhysics.drivingGlare(p.heading,sun,irradiance,p.occlusion),
-            heading:p.heading,glareRisk:p.risk,sunAltitude:sun.altitude,sunAzimuth:sun.azimuth,
+            heading:p.heading,roadPitch:p.pitch,glareRisk:p.risk,sunAltitude:sun.altitude,sunAzimuth:sun.azimuth,
             irradiance,occlusionRatio:p.occlusion,shadeSource:p.source,shadeFresh:p.shadeFresh,
             shadeBoundary:p.boundary??(!p.evidence&&p.risk>.45)};
-        return tracker.evaluate(segment,{at:r.at,speed:r.speed,accuracy:r.accuracy,heading:r.heading,
-            route:r.route,progress:r.progress,snap:r.snapDistance});
+        const saved=r.motion?.input;
+        if(saved?.segment)Object.assign(segment,saved.segment);
+        return tracker.evaluate(segment,{at:r.at,vehicle,speed:r.speed,accuracy:r.accuracy,heading:r.heading,
+            route:r.route,progress:r.progress,snap:r.snapDistance,...saved?.fix},saved?.preview);
     });
 }
 function windows(rows,marks){
