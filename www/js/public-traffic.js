@@ -106,6 +106,16 @@
     function warm(coordinates) {
         for (const key of regions(coordinates)) sourceData(key, Date.now());
     }
+    // The urgent path can use an unexpired closure even while a refresh is in flight.
+    function snapshot(coordinates, now=Date.now()) {
+        let refresh=false;
+        const feeds=regions(coordinates).map(key=>{
+            const row=cache.get(key);
+            if(!row||now<row.fetchedAt||now-row.fetchedAt>=300000)refresh=true;
+            return key==='nyc'?parseNYC(row?.data,now):parseMA(row?.data,now);
+        });
+        return {feeds,refresh};
+    }
     async function load(coordinates, now) {
         // Recheck region coverage against the full road geometry, and evaluate
         // freshness when data is used, even for a request started with OSRM.
@@ -136,7 +146,7 @@
         const links=feeds.filter(f=>f.links&&fresh(f.newest,now)).flatMap(f=>f.links).filter(l=>fresh(l.at,now));
         let covered=0,observed=0,baseCovered=0;
         // A complete directed sensor link must match the route in order. Endpoint-only proximity is insufficient.
-        const occupied=new Set();
+        const occupied=new Set(),observedRanges=[];
         for(const link of links) {
             let last=-1,firstMeters=null,lastMeters=null; const segments=new Set(); let valid=true;
             for(const point of link.points) {
@@ -152,6 +162,7 @@
             if(matched<link.length*.8||matched>link.length*1.3)continue;
             const baseline=baselineBetween(firstMeters,lastMeters);
             if(!(baseline>0))continue;
+            if(stepLength>0&&total>0)observedRanges.push([firstMeters*stepLength/total,lastMeters*stepLength/total]);
             covered+=matched;observed+=link.seconds;baseCovered+=baseline;segments.forEach(i=>occupied.add(i));
             for(const span of spans){const overlap=Math.max(0,Math.min(span.end,lastMeters)-Math.max(span.start,firstMeters));span.delta+=(link.seconds-baseline)*overlap/(matched||1);}
         }
@@ -161,7 +172,7 @@
             if(matchesClosure(raw,event,now))closures.push({id:event.id,source:feed.source,name:event.name});
         }
         const duration=covered>0?Math.max(1,raw.duration-baseCovered+observed):raw.duration;
-        return {duration,coverage:Math.min(1,covered/(total||1)),observedSeconds:observed,warnings,closures,blocked:closures.length>0,
+        return {duration,observedRanges:observedRanges.sort((a,b)=>a[0]-b[0]),coverage:Math.min(1,covered/(total||1)),observedSeconds:observed,warnings,closures,blocked:closures.length>0,
             steps:originalSteps.map((step,i)=>({...step,duration:Math.max(0,spans[i].seconds+spans[i].delta)})),
             sources:feeds.map(f=>({source:f.source,status:fresh(f.newest,now)?f.status:f.newest?'stale':'unavailable',updatedAt:f.newest})),checkedAt:now};
     }
@@ -218,5 +229,5 @@
         if(updated)text+=(ko?' · 자료 ':' · data ')+new Date(updated).toLocaleTimeString();
         return text;
     }
-    return {parseNYC,parseMA,nyTime,decode,warm,load,evaluate,label,project,distance,fresh,matchesClosure};
+    return {parseNYC,parseMA,nyTime,decode,warm,snapshot,load,evaluate,label,project,distance,fresh,matchesClosure};
 });

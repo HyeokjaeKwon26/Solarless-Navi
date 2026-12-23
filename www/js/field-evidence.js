@@ -25,9 +25,10 @@
                 blocker:ground.obstacle,blockerM:n(ground.obstacleDistance,1),peakM:n(ground.horizonDistance,1),
                 groundPair:ground.datum,rebasedBuildings:ground.pairedBuildings,legacyBuildings:ground.legacyBuildings}:{}),
             sunAltitude:n(s.sunAltitude),dni:n(s.irradiance?.dni,1),weather:model,
-            occlusion,occlusionAt:time(s.occlusionAt),...(details?{shadeFresh:s.shadeFresh,boundary:s.shadeBoundary}:{}),shade:s.shadeState||null,source:s.shadeSource||null,
+            occlusion,occlusionAt:time(s.occlusionAt),...(details?{shadeFresh:s.shadeFresh,boundary:s.shadeBoundary,
+                ...(s.irradiance?.weather?.volatile?{volatile:true}:{}),...(s.peripheralGlare?{peripheralGlare:true}:{})}:{}),shade:s.shadeState||null,source:s.shadeSource||null,
             building:scene?.buildingBlocked??null,terrain:scene?.terrainBlocked??null,
-            evidence:occlusion!==null && model==='OPEN_METEO_FORECAST'&&!s.shadeBoundary&&!s.peripheralGlare};
+            evidence:occlusion!==null && model==='OPEN_METEO_FORECAST'&&s.shadeFresh!==false&&!s.irradiance?.weather?.volatile&&!s.shadeBoundary&&!s.peripheralGlare};
     }
     function plan(route,at,mode,limit){
         const a=route?.analyzed;

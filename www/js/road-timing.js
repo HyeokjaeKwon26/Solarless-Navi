@@ -1,4 +1,4 @@
-/* Residual travel time above the routing profile. Never used with live traffic.
+/* Residual travel time above the routing profile, outside observed links.
  * Approach observations stay local and require the existing ETA history opt-in. */
 (function(root,factory){
     if(typeof module==='object'&&module.exports)module.exports=factory;
@@ -253,7 +253,49 @@
         const extra=addPrior(line,steps,stops,date,breakdown);
         return {steps,controls:stops,breakdown,extra};
     }
-    function plan(line,steps,duration,date,allow=true){
+    // Speeds include queueing on measured links. Keep waits, signals and road
+    // priors only on the unobserved part, in original step-distance units.
+    function overlay(timing,traffic){
+        if(!timing||!Array.isArray(traffic?.observedRanges)||!traffic.observedRanges.length||
+           traffic.steps?.length!==timing.steps?.length)return timing;
+        const ranges=[];
+        for(const span of traffic.observedRanges.filter(pair=>Array.isArray(pair)&&Number.isFinite(pair[0])&&
+            Number.isFinite(pair[1])&&pair[0]>=0&&pair[1]>pair[0]).sort((a,b)=>a[0]-b[0])){
+            const end=ranges[ranges.length-1];
+            if(end&&span[0]<=end[1])end[1]=Math.max(end[1],span[1]);
+            else ranges.push(span.slice());
+        }
+        if(!ranges.length||!Number.isFinite(traffic.coverage)||traffic.coverage<=0)return timing;
+        const measured=at=>ranges.some(([a,b])=>at>=a&&at<=b);
+        const controls=timing.controls.map(c=>measured(c.at)?{...c,seconds:0,measured:true}:c);
+        let offset=0,controlSec=0,turnSec=0,roadSec=0,cycleSec=0;
+        const steps=timing.steps.map((s,i)=>{
+            const meters=Number(s.distance)||0, start=offset;offset+=meters;
+            const seen=ranges.reduce((n,[a,b])=>n+Math.max(0,Math.min(b,offset)-Math.max(a,start)),0);
+            const share=meters?clip(1-seen/meters,0,1):0;
+            const keep=w=>!measured(start+w.at);
+            const waits=(s.waits||[]).filter(keep),priorWaits=(s.priorWaits||[]).filter(keep);
+            const roadDelta=(s.roadDelta||0)*share;
+            const turnDelta=measured(offset)?0:(s.turnDelta||0);
+            const total=waits.reduce((n,w)=>n+w.seconds,0);
+            const controlDelta=Math.max(0,total-turnDelta);
+            const cycleDelta=priorWaits.reduce((n,w)=>n+w.seconds,0);
+            controlSec+=controlDelta;turnSec+=turnDelta;roadSec+=roadDelta;cycleSec+=cycleDelta;
+            return {...s,waits,priorWaits,cycleDelta,controlDelta,roadDelta,turnDelta,
+                duration:traffic.steps[i].duration+roadDelta+total};
+        });
+        const prev=timing.breakdown||{},fraction=clip(1-traffic.coverage,0,1);
+        const breakdown={...prev,controlSec,turnSec,roadSec,cycleSec,
+            signals:controls.filter(c=>c.kind==='signal'&&!c.measured).length,
+            queueSec:Math.min(controlSec,(prev.queueSec||0)*fraction),
+            priorSec:(prev.priorSec||0)*fraction,uncertaintySec:(prev.uncertaintySec||0)*fraction};
+        return {steps,controls,breakdown,extra:roadSec+turnSec+controlSec};
+    }
+    function plan(line,steps,duration,date,allow=true,traffic=null){
+        const timing=staticPlan(line,steps,duration,date,allow);
+        return allow&&traffic?.coverage>0?overlay(timing,traffic):timing;
+    }
+    function staticPlan(line,steps,duration,date,allow=true){
         const base=root.RoadControls?.plan(line,steps,duration,date,allow);
         if(!base||!allow||!(duration>0)||!steps?.length)return base;
         const groups=steps.map(()=>[]);
@@ -399,5 +441,5 @@
         }
         Object.assign(prev,{p,t,v});
     }
-    return {plan,reprice,configure,start,sample,clear,cancel(){state=null;},get count(){return history.length;}};
+    return {plan,overlay,reprice,configure,start,sample,clear,cancel(){state=null;},get count(){return history.length;}};
 });

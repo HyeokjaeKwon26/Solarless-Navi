@@ -3717,22 +3717,51 @@ document.addEventListener('DOMContentLoaded', () => {
         if(isPipMode)drawMiniRoute();
     }
 
-    async function refreshRemainingJourney() {
+    // Late feeds belong to one search only. Evaluate the remaining geometry at
+    // delivery, not the route origin where the request started.
+    let recoveryTraffic=null;
+    function applyRecoveryTraffic(){
+        const job=recoveryTraffic;
+        if(!job)return;
+        if(job.generation!==routeAnalysisGeneration||!isLiveNavActive||isFreeDriveMode||job.signal.aborted){
+            recoveryTraffic=null;return;
+        }
+        if(!job.committed()||!isRealTimeMode||pendingRouteRequestKey||routeAbortController||journeyRefreshBusy||
+            navigationTransitionPending||liveDestinationBackup||drivingFixRejected||!(lastProcessedNavigationAccuracy<=35)||
+            !navigationRouteProgress.result?.isSnapped||Date.now()-lastGpsTimestamp>10000)return;
+        const route=selectedRouteObj,snap=navigationRouteProgress.snap;
+        const remaining=route&&snap&&JourneyPolicy.remaining(route,snap);
+        if(!remaining)return;
+        recoveryTraffic=null;
+        const traffic=PublicTraffic.evaluate({geometry:{coordinates:remaining.coordinates},
+            duration:remaining.duration,legs:[{steps:remaining.steps||[]}]},job.feeds);
+        if(traffic.blocked){
+            FieldJournal.trace('add','closure-after-recovery',{count:traffic.closures.length});
+            journeyControls?.considerClosure(traffic,remaining);
+        }else if(traffic.coverage>0){
+            refreshRemainingJourney(job.feeds);
+        }
+    }
+    async function refreshRemainingJourney(recoveryFeeds=null) {
         const snap = navigationRouteProgress.snap, route = selectedRouteObj, now = Date.now();
-        if (!route || !JourneyPolicy.shouldRefresh({ live: isLiveNavActive && !isFreeDriveMode, realtime: isRealTimeMode,
+        if (!route || journeyRefreshBusy || (!recoveryFeeds && !JourneyPolicy.shouldRefresh({ live: isLiveNavActive && !isFreeDriveMode, realtime: isRealTimeMode,
             visible: document.visibilityState !== 'hidden', snapped: navigationRouteProgress.result?.isSnapped,
             shifted:recentDelaySeconds>=60||recentDelay.congested(),
             reduced:isPipMode||isBatterySaverActive||navigator.connection?.saveData||RouteWatch.constrained(runtimeHealth)>0,
             busy: journeyRefreshBusy || !!liveDestinationBackup, now, fixAt: lastGpsTimestamp, lastAt: lastJourneyRefresh || routeData?.calculatedAt || now,
-            remainingMeters: snap?.remainingMeters, next: NavigationGuidance.next(route, snap) })) return;
+            remainingMeters: snap?.remainingMeters, next: NavigationGuidance.next(route, snap) }))) return;
         let remaining = JourneyPolicy.remaining(route, snap); if (!remaining) return;
         journeyRefreshBusy = true; lastJourneyRefresh = now;
         const ko = I18n.getLanguage().startsWith('ko');
         try {
-            const feeds = navigator.onLine === false ? [] : await PublicTraffic.load(remaining.coordinates);
+            const feeds = recoveryFeeds || (navigator.onLine === false ? [] : await PublicTraffic.load(remaining.coordinates));
             const traffic = PublicTraffic.evaluate({ geometry: { coordinates: remaining.coordinates }, duration: remaining.duration, legs: [{ steps: remaining.steps || [] }] }, feeds);
             if (selectedRouteObj !== route || !isLiveNavActive) return;
             if (traffic.blocked) await journeyControls?.considerClosure(traffic, remaining);
+            if(traffic.coverage>0&&traffic.coverage<1&&traffic.observedRanges?.length&&window.RoadTiming&&remaining.steps?.length){
+                const mix=RoadTiming.plan(remaining.coordinates,remaining.steps,remaining.duration,new Date(now),true,traffic);
+                if(mix?.extra){traffic.steps=mix.steps;traffic.duration+=mix.extra;}
+            }
             if(!traffic.coverage&&(route.controlSeconds>0||route.timeBreakdown?.roadSec>0||route.timeBreakdown?.turnSec>0)){
                 remaining=JourneyPolicy.remaining(route,snap,true)||remaining;
                 traffic.duration=remaining.duration;
@@ -3743,7 +3772,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const forecastSteps=traffic.coverage>0?traffic.steps:remaining.steps?.map(s=>({...s,duration:s.duration*forecastDuration/Math.max(1,traffic.duration)}));
             const raw = { geometry: { coordinates: remaining.coordinates }, durationSec: forecastDuration };
             let weatherProfile = window.WeatherRadiation?.cachedForRoutes?.([raw],new Date(now))||null;
-            if (navigator.onLine !== false && window.WeatherRadiation) {
+            if (!recoveryFeeds && navigator.onLine !== false && window.WeatherRadiation) {
                 try { const forecast = await WeatherRadiation.fetchForecastForRoutes([raw], new Date(now), { timeoutMs: 5000 });
                     if (forecast?.available && forecast.coverage >= .999) weatherProfile = forecast; } catch (e) { /* Explicit clear-sky fallback below. */ }
             }
@@ -3762,7 +3791,7 @@ document.addEventListener('DOMContentLoaded', () => {
             DriveArchive.record('remaining-forecast', { timestamp: now, sunlitSeconds: analyzed.sunlitTimeSeconds, weather: !!weatherProfile, trafficCoverage: traffic.coverage });
         } catch (e) {
             document.getElementById('remaining-solar-status').textContent = ko ? '남은 경로 갱신 실패 · 기존 추정 유지' : 'Refresh failed · previous estimate retained';
-        } finally { journeyRefreshBusy = false; }
+        } finally { journeyRefreshBusy = false; if(recoveryTraffic)applyRecoveryTraffic(); }
     }
 
     function setupSolarRefreshTimer() {
@@ -5002,7 +5031,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const rerouteReason = String(routeOptions.reason || (isMidDrive ? 'off-route' : 'planning'));
         const recovering=isMidDrive && ['off-route','connection-recovery'].includes(rerouteReason);
-        const moving=recovering?movingRecovery.request(Date.now()):null;
+        const precision=isMidDrive&&rerouteReason==='precision-refresh';
+        const guarded=recovering||precision;
+        const moving=guarded?movingRecovery.request(Date.now()):null;
+        if(precision&&!moving){
+            // Leave current guidance alone until we have a reliable course.
+            precisionReroutePending=false;return;
+        }
         const recoverySelection=data=>{
             if(routeOptions.acceptedId){
                 const chosen=data.routes.all.find(r=>r.id===routeOptions.acceptedId);
@@ -5010,7 +5045,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return chosen;
             }
             const preferred=data.routes[currentMode]||data.routes.fastest;
-            if(!recovering)return preferred;
+            if(!guarded)return preferred;
             const choice=RecoveryPolicy.choose(data,currentMode,routeBudget,ShadowRouter.glareMetrics,
                 route=>currentMode!=='simple'||JourneyUpgrades.comfort(data.routes.fastest,route,routeBudget).eligible,
                 moving?r=>moving.check(r,Date.now()):null);data.recovery=choice;
@@ -5018,6 +5053,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         const destinationBackup = isMidDrive && rerouteReason === 'destination-change' ? liveDestinationBackup : null;
         if (isMidDrive && navigator.onLine === false && !RoadPack.hasRoads) {
+            if(precision){precisionReroutePending=false;return;}
             FieldJournal.trace('add','reroute-unavailable',{reason:rerouteReason,offline:true});
             JourneyUI.requestState('failed');
             if (destinationBackup) restoreLiveDestinationBackup(destinationBackup);
@@ -5088,7 +5124,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Keep the previously rendered route visible as context, but never
         // allow it to start navigation while a different request is pending.
         setNavigationButtonsEnabled(false);
-        markRouteCalculationPending(true);
+        if(!precision)markRouteCalculationPending(true);
         const sunPos = updateSunInfo();
 
         function abandonDestination(timedOut) {
@@ -5129,7 +5165,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 FieldJournal.trace('add','reroute-voice',{request:rerouteRecordId});
             });
         }
-        if (isMidDrive) {
+        if (isMidDrive&&!precision) {
             FieldJournal.trace('add','reroute-start',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
             DriveArchive.record('reroute-start', {id:rerouteRecordId,reason:rerouteReason});
             if (recovering) showGuidanceHold('pending');
@@ -5162,15 +5198,20 @@ document.addEventListener('DOMContentLoaded', () => {
                             Number.isFinite(Number(currentHeading)) ? currentHeading : null,
                     candidates: routeOptions.nativeCandidates || (routeOptions.moreAlternatives ? null : reusableCandidates),
                     moving,
-                    recovery: recovering,
+                    recovery: guarded,precisionRefresh:precision,
+                    onTrafficRefresh:feeds=>{
+                        if(requestGeneration!==routeAnalysisGeneration||requestController.signal.aborted)return;
+                        recoveryTraffic={feeds,generation:requestGeneration,signal:requestController.signal,committed:()=>liveRerouteCommitted||precision};
+                        applyRecoveryTraffic();
+                    },
                     track: isMidDrive ? (moving || movingRecovery.request(Date.now()))?.track : undefined,
                     onMoving:(e,raw)=>FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,...e,
                         path:raw?FieldJournal.trace('path',raw):null}),
-                    reuseOsrmCache: !recovering&&!routeOptions.moreAlternatives,
+                    reuseOsrmCache: !guarded&&!routeOptions.moreAlternatives,
                     deviceFirst: !routeOptions.moreAlternatives,
                     deviceDetour: budgetSetting,
                     passageQuote: validationQuote,
-                    viaRequestBudget: recovering ? 0 : routeOptions.moreAlternatives ? 4 : 2,
+                    viaRequestBudget: guarded ? 0 : routeOptions.moreAlternatives ? 4 : 2,
                     allowCorridor: !!routeOptions.moreAlternatives&&!recovering&&!isPipMode&&!isLiveNavActive&&!isBatterySaverActive,
                     reuseSceneCache: true,
                     // Refine the role the user is actually viewing/driving
@@ -5204,6 +5245,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         const progressRequestKey = requestKey;
                         // Enrichment can finish after another junction. Keep the
                         // committed path, but don't switch onto a missed turn.
+                        if(precision && !liveRerouteCommitted && progress.analysisPhase!=='precision-final')return;
+                        if(isLiveNavActive && progress.analysisPhase === 'precision-partial' && drivingFixRejected)return;
                         const ranked=rankJourney(progress);
                         let enrichedSelection=recoverySelection(ranked);
                         if(moving&&isLiveNavActive&&enrichedSelection&&
@@ -5211,6 +5254,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             const score=moving.check(enrichedSelection,Date.now());
                             FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,phase:'commit',
                                 path:FieldJournal.trace('path',enrichedSelection),...score});
+                            if(precision&&(!score.allowed||score.positionOnly||drivingFixRejected)){
+                                if(liveRerouteCommitted)return;
+                                throw Object.assign(new Error('Precision target passed'),{movingHold:true});
+                            }
                             if(!score.allowed||drivingFixRejected){
                                 if(liveRerouteCommitted)return;
                                 const fallback=ranked.routes.all.filter(r=>!r.traffic?.blocked&&moving.check(r,Date.now()).allowed)
@@ -5220,32 +5267,29 @@ document.addEventListener('DOMContentLoaded', () => {
                                 ranked.recovery={route:fallback,reason:'forward-recovery'};
                             }
                         }
-                        routeData = ranked;
-                        routingUnavailable = false;
-                        routeData.calculatedAt = Date.now();
-                        routeData.requestKey = progressRequestKey;
-                        routeData.routeCandidateKey = candidateCacheKey;
-                        routeRefinementPending = progress.enrichmentPending === true;
-                        pendingRouteRequestKey = null;
-                        verifiedRouteRequestKey = progressRequestKey;
-                        verifiedRouteOriginProvisional = requestOriginProvisional;
-                        updateRouteOptionButtons(routeData);
-                        FieldJournal.trace('candidates',routeData,currentMode,routeBudget,enrichedSelection,rerouteRecordId,validationQuote,!!routeOptions.acceptedId);
+                        // Check the final candidate, including replacements for missed first turns.
+                        if(guarded&&enrichedSelection?.raw&&recoveryTraffic?.generation===requestGeneration&&
+                            PublicTraffic.evaluate(enrichedSelection.raw,recoveryTraffic.feeds).blocked){
+                            if(liveRerouteCommitted)return;
+                            throw Object.assign(new Error('Late closure'),{movingHold:true});
+                        }
                         const roleKey = currentMode === 'shade' ? 'shade' : (currentMode === 'glareFree' ? 'glareFree' : 'fastest');
-                        const roleMeta = routeData.roleAnalysis && routeData.roleAnalysis[roleKey];
-                        const isPrecisionProgress = progress.analysisPhase === 'precision-partial' ||
-                            progress.analysisPhase === 'precision-final';
+                        const roleMeta = ranked.roleAnalysis && ranked.roleAnalysis[roleKey];
                         // Partial callbacks are display-only enrichment. Wait
                         // for the common weather/scene tier to be finalized
                         // before replacing active guidance.
                         const refinedAnalysisTier = enrichedSelection &&
                             (enrichedSelection.analysisTier || (enrichedSelection.analyzed && enrichedSelection.analyzed.analysisTier));
                         const precisionReadyForRole = progress.analysisPhase === 'precision-final' && roleKey !== 'fastest' && roleMeta &&
-                            enrichedSelection?.id !== routeData.routes.fastest?.id &&
+                            enrichedSelection?.id !== ranked.routes.fastest?.id &&
                             roleMeta.refinementReady === true && (roleMeta.sceneReady === true || roleMeta.weatherReady === true) &&
                             enrichedSelection && (['scene', 'hybrid-scene'].includes(enrichedSelection.analysisMode) ||
                                 String(refinedAnalysisTier || '').startsWith('weather-'));
-                        const precisionStartsAtVehicle = precisionRouteStartsAtVehicle(enrichedSelection);
+                        const preciseFix=precisionReadyForRole&&isLiveNavActive&&!guarded&&
+                            getRouteGeometryIdentity(enrichedSelection)!==navigationSessionRouteId?
+                            movingRecovery.request(Date.now())?.check(enrichedSelection,Date.now()):null;
+                        const precisionStartsAtVehicle = precisionRouteStartsAtVehicle(enrichedSelection)&&
+                            (!preciseFix||preciseFix.allowed&&!preciseFix.positionOnly)&&!drivingFixRejected;
                         if (isLiveNavActive && precisionReadyForRole && !precisionStartsAtVehicle &&
                             !precisionReroutePending && Date.now() >= precisionRerouteCooldownUntil) {
                             // Scene refinement can finish after the vehicle has
@@ -5265,6 +5309,18 @@ document.addEventListener('DOMContentLoaded', () => {
                             precisionStartsAtVehicle &&
                             (!selectedRouteObj || currentAnalysisTier !== refinedAnalysisTier ||
                                 selectedRouteObj.id !== enrichedSelection.id);
+                        if(precision&&!liveRerouteCommitted&&!canSwitchActiveGuidance)return;
+                        routeData = ranked;
+                        routingUnavailable = false;
+                        routeData.calculatedAt = Date.now();
+                        routeData.requestKey = progressRequestKey;
+                        routeData.routeCandidateKey = candidateCacheKey;
+                        routeRefinementPending = progress.enrichmentPending === true;
+                        pendingRouteRequestKey = null;
+                        verifiedRouteRequestKey = progressRequestKey;
+                        verifiedRouteOriginProvisional = requestOriginProvisional;
+                        updateRouteOptionButtons(routeData);
+                        FieldJournal.trace('candidates',routeData,currentMode,routeBudget,enrichedSelection,rerouteRecordId,validationQuote,!!routeOptions.acceptedId);
                         if (canSwitchActiveGuidance) {
                             precisionReroutePending = false;
                             selectedRouteObj = enrichedSelection;
@@ -5309,7 +5365,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             startRouteEta(selectedRouteObj);
                             FieldJournal.trace('add','reroute-ready',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt,path:FieldJournal.trace('path',selectedRouteObj),recovery:routeData.recovery?.reason});
                             DriveArchive.record('reroute-ready', {id:rerouteRecordId,recovery:routeData.recovery?.reason});
-                            JourneyUI.requestState('ready',routeData.recovery?.reason);
+                            if(!precision)JourneyUI.requestState('ready',routeData.recovery?.reason);
                             rerouteRecorded = true;
                             if (rerouteReason === 'destination-change') {
                                 movingRecovery.reset();signalPressure.reset();junctionTraffic.reset();departureChecked=true;
@@ -5360,6 +5416,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             // not leave the turn banner stuck on “calculating”.
                             markRouteCalculationPending(false);
                             presentRouteAtLastFix(recovering);
+                            if(precision)syncNativeRoute();
                             if (window.DebugLogger) window.DebugLogger.log('route-reroute-committed', {
                                 reason: rerouteReason, routeId: navigationSessionRouteId || 'geometry-session'
                             });
@@ -5376,6 +5433,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
             const completedRequestKey = requestKey;
+            if(precision&&!liveRerouteCommitted){
+                pendingRouteRequestKey=null;activeRouteRequestKey=null;routeRefinementPending=false;
+                FieldJournal.trace('add','precision-retained',{unconfirmed:true});
+                return;
+            }
             routeData = rankJourney(nextRouteData);
             routingUnavailable = false;
             routeData.calculatedAt = Date.now();
@@ -5395,6 +5457,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.DebugLogger) window.DebugLogger.log('route-enrichment-complete', { elapsedMs: Date.now() - routeStartedAt, routeCount: routeData.routes && routeData.routes.all ? routeData.routes.all.length : 0 });
         } catch (e) {
             if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
+            if(precision&&!liveRerouteCommitted){
+                pendingRouteRequestKey=null;activeRouteRequestKey=null;routeRefinementPending=false;
+                FieldJournal.trace('add','precision-retained',{movingHold:!!e?.movingHold});
+                return;
+            }
             if(e?.movingHold&&recovering&&!liveRerouteCommitted){
                 pendingRouteRequestKey=null;activeRouteRequestKey=null;routeRefinementPending=false;
                 rerouteRecorded=true;
@@ -5408,7 +5475,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 showGuidanceHold('retry');
                 return;
             }
-            if (isMidDrive && !rerouteRecorded) {
+            if (isMidDrive && !precision && !rerouteRecorded) {
                 FieldJournal.trace('add','reroute-failed',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
                 DriveArchive.record('reroute-failed', {id:rerouteRecordId}); rerouteRecorded = true; JourneyUI.requestState('failed');
             }
@@ -5458,7 +5525,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (sceneRefinementAbortController === sceneController) {
                 sceneRefinementAbortController = null;
             }
-            if (requestGeneration === routeAnalysisGeneration) markRouteCalculationPending(false);
+            if (requestGeneration === routeAnalysisGeneration) {
+                if(!precision)markRouteCalculationPending(false);
+                if(recoveryTraffic)applyRecoveryTraffic();
+            }
             journeyControls?.render();
         }
 
@@ -7240,7 +7310,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Android can deliver the foreground-service GPS fix and the
             // WebView/network fix for the same moment. Prefer fresh hardware
             // GPS so the marker does not oscillate between two providers.
-            if (!incomingNativeGps && previousNativeGps && !drivingFixRejected && Date.now() - gpsLastFixAt < 1200) {
+            if (!incomingNativeGps && previousNativeGps && !drivingFixRejected && Date.now() - gpsLastFixAt < (lastProcessedNavigationAccuracy<=25?4000:1200)) {
                 if (window.DebugLogger) window.DebugLogger.log('gps-secondary-provider-ignored', { source });
                 return true;
             }
@@ -7490,6 +7560,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 FieldJournal.trace('change','route-match',{confirmed:!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 if(!holding&&navigationSnap?.isSnapped&&!offRouteEvidence.confirmed&&incomingAccuracy<=20)
                     RoadPack.auto?.advance(navigationSnap.progressMeters);
+                if(recoveryTraffic&&!holding&&!offRouteEvidence.confirmed)applyRecoveryTraffic();
                 if (offRouteEvidence.confirmed) navigationRouteProgress.reference=null;
                 if (offRouteEvidence.shouldReroute) {
                     const cause=departureConflict?'departure-direction':branch?.confirmed?'side-branch':navigationRouteProgress.fork?.confirmed?'fork':

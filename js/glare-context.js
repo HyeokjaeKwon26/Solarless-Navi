@@ -124,7 +124,7 @@
             const s=edges[i];
             if(s.shadeFresh===false||s.shadeBoundary||s.occlusionRatio==null)return false;
             if(!s.confirmedShade)return sec>=.5&&sec<=7&&s.occlusionRatio===0&&s.glareRisk>.45&&
-                s.irradiance?.model==='OPEN_METEO_FORECAST'&&s.irradiance.dni>=200;
+                s.irradiance?.model==='OPEN_METEO_FORECAST'&&!s.irradiance.weather?.volatile&&s.irradiance.dni>=200;
             sec+=s.segmentDurationSec*(i===index?1-clamp(fraction):1);
             if(sec>7)break;
         }

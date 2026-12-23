@@ -1779,6 +1779,13 @@ window.ShadowRouter = (function () {
         return results;
     }
 
+    function allowStaticTiming(raw){
+        // Fresh device edges have base travel + geometric turn penalties.
+        // Saved itineraries can already contain priced waits; never reprice those.
+        if(raw.timingApplied||(raw.offline&&!raw.device))return false;
+        const t=raw.traffic;
+        return !(t?.coverage>0)||!!(t.coverage<1&&t.observedRanges?.length&&t.steps?.length);
+    }
     async function analyzeRawRoute(rawRoute, idx, dateObj, timeOfDayAdjustment, signal, initial, weatherProfile=null,precomputed=null,shadeContext=null,quote=null) {
         if (signal?.aborted) throw createAbortError();
         const baseDuration = Number(rawRoute.duration) || 0;
@@ -1818,9 +1825,9 @@ window.ShadowRouter = (function () {
             const hints=window.MovingRecovery.forks({routeSteps,maneuvers});
             if(hints.length){maneuvers.push(...hints);maneuvers.sort((a,b)=>a.cumulativeDistance-b.cumulativeDistance);}
         }
+        const allow=allowStaticTiming(rawRoute);
+        const timing=precomputed||(window.RoadTiming||window.RoadControls)?.plan(rawRoute.geometry.coordinates,routeSteps,baseDuration,dateObj,allow,rawRoute.traffic);
         if (rawRoute.traffic?.coverage > 0 && rawRoute.traffic.steps?.length) routeSteps = rawRoute.traffic.steps;
-        const timing=precomputed||(window.RoadTiming||window.RoadControls)?.plan(rawRoute.geometry.coordinates,routeSteps,baseDuration,dateObj,
-            !rawRoute.offline && !(rawRoute.traffic?.coverage>0));
         if(timing?.extra){
             routeSteps=timing.steps;
             liveDuration+=Math.round(timing.extra);
@@ -1829,7 +1836,7 @@ window.ShadowRouter = (function () {
         // passage clock for traffic, signals and opted-in personal timing.
         const skeleton={raw:rawRoute,routeSteps,controls:timing?.controls||[],durationSec:liveDuration,
             distanceMeters:Number(rawRoute.distance)||0,traffic:rawRoute.traffic,offline:!!rawRoute.offline,
-            timeBreakdown:timing?.breakdown,controlSeconds:Math.round(timing?.breakdown?.controlSec??timing?.extra??0),
+            staticTiming:allow,timeBreakdown:timing?.breakdown,controlSeconds:Math.round(timing?.breakdown?.controlSec??timing?.extra??0),
             analyzed:{coordinates:rawRoute.geometry.coordinates}};
         const passage=quote && window.EtaProgress?.passage?.(skeleton,quote(skeleton)) ||
             {durationSec:liveDuration,steps:routeSteps};
@@ -1844,7 +1851,7 @@ window.ShadowRouter = (function () {
         return {
             id: createRouteIdentity(rawRoute, idx), candidateIndex: idx, raw: rawRoute, passage,
             distanceMeters: Number(rawRoute.distance) || 0, durationSec: liveDuration,
-            baseDurationSec: baseDuration, controls:timing?.controls||[], timeBreakdown:timing?.breakdown, controlSeconds:Math.round(timing?.breakdown?.controlSec??timing?.extra??0), traffic: rawRoute.traffic || null, offline: !!rawRoute.offline, analyzed, maneuvers, routeSteps, arrivalAccess: rawRoute.arrivalAccess,
+            baseDurationSec: baseDuration, staticTiming:allow, controls:timing?.controls||[], timeBreakdown:timing?.breakdown, controlSeconds:Math.round(timing?.breakdown?.controlSec??timing?.extra??0), traffic: rawRoute.traffic || null, offline: !!rawRoute.offline, analyzed, maneuvers, routeSteps, arrivalAccess: rawRoute.arrivalAccess,
             analysisMode: 'heuristic', weatherMode: analyzed.weatherMode, sceneCoverage: analyzed.sceneCoverage, sceneSource: analyzed.sceneSource
         };
     }
@@ -1969,7 +1976,7 @@ window.ShadowRouter = (function () {
         const warmHistory=line=>canWarmHistory()
             ? Promise.resolve().then(()=>window.TypicalTraffic.warm(line,dateObj)).catch(()=>{}) : null;
         function projectedTime(raw){
-            if(raw.offline||raw.traffic?.coverage>0||!window.RoadTiming||!raw.legs?.length)
+            if(!allowStaticTiming(raw)||!window.RoadTiming||!raw.legs?.length)
                 return raw.traffic?.duration||raw.duration;
             // A static cell can finish loading between preview and final scoring.
             if(costRevision!==revision()){
@@ -1978,7 +1985,7 @@ window.ShadowRouter = (function () {
             }
             if(!costCache.has(raw)){
                 const steps=raw.legs.flatMap(l=>l.steps||[]);
-                costCache.set(raw,window.RoadTiming.plan(raw.geometry.coordinates,steps,raw.duration,dateObj));
+                costCache.set(raw,window.RoadTiming.plan(raw.geometry.coordinates,steps,raw.duration,dateObj,true,raw.traffic));
             }
             return (raw.traffic?.duration||raw.duration)+Math.round(costCache.get(raw)?.extra||0);
         }
@@ -2001,14 +2008,29 @@ window.ShadowRouter = (function () {
             const history=!candidates.some(r=>r.offline)&&canWarmHistory()?warmHistory(lines.flat()):null;
             const checked=await checkFeeds(candidates);
             // Share the existing preview budget. A timeout leaves the profile usable.
-            if((loading||history)&&!Number.isFinite(options.startHeading))
+            if(!options.recovery&&(loading||history)&&!Number.isFinite(options.startHeading))
                 await Promise.race([Promise.all([loading,history]),new Promise(r=>setTimeout(r,350))]);
             return checked;
         }
         const checkFeeds = async candidates => {
             if (!window.PublicTraffic) return candidates;
-            if ((typeof navigator !== 'undefined' && navigator.onLine === false) || candidates.some(r => r.offline)) return candidates.map(raw => raw.traffic ? ({...raw,traffic:null}) : raw);
-            const feeds = await PublicTraffic.load(candidates.flatMap(r => r.geometry.coordinates));
+            const coordinates=candidates.flatMap(r=>r.geometry.coordinates);
+            const offline=(typeof navigator!=='undefined'&&navigator.onLine===false)||candidates.some(r=>r.offline);
+            if((options.recovery||offline)&&PublicTraffic.snapshot){
+                const cached=PublicTraffic.snapshot(coordinates);
+                if(!offline&&cached.refresh&&!audit.feedPending){
+                    audit.feedPending=true;
+                    PublicTraffic.load(coordinates).then(feeds=>{
+                        if(!options.signal?.aborted)options.onTrafficRefresh?.(feeds);
+                    }).catch(()=>{ /* a later regular refresh can retry */ }).finally(()=>{audit.feedPending=false;});
+                }
+                return candidates.map(raw=>{
+                    const traffic=PublicTraffic.evaluate(raw,cached.feeds);
+                    return {...raw,traffic:traffic.blocked||!offline?traffic:null};
+                });
+            }
+            if(offline)return candidates.map(raw=>raw.traffic?({...raw,traffic:null}):raw);
+            const feeds = await PublicTraffic.load(coordinates);
             if (options.signal?.aborted) throw createAbortError();
             return candidates.map(raw => ({ ...raw, traffic: PublicTraffic.evaluate(raw, feeds) }));
         };
@@ -2025,7 +2047,7 @@ window.ShadowRouter = (function () {
             const best=safe.slice().sort((a,b)=>projectedTime(a)-projectedTime(b))[0];
             const difficult=!best||grade(best).risk>=25||grade(best).repeat;
             let all=candidates.slice();
-            if(difficult&&!base.some(r=>r.offline||r.device)&&!options.signal?.aborted&&
+            if(!options.precisionRefresh&&difficult&&!base.some(r=>r.offline||r.device)&&!options.signal?.aborted&&
                (typeof navigator==='undefined'||navigator.onLine!==false)&&
                (!best||!constrained())){
                 const probe=ctx.probe(best||base[0],Date.now());
@@ -2085,7 +2107,7 @@ window.ShadowRouter = (function () {
                     {location:prepared.geometry.coordinates.at(-1)}],end.source==='user-pin');
                 rawCandidates=[prepared];
                 audit.device='prepared';audit.source='offline';audit.generated=1;
-            }else if(online&&constrained())audit.device='resource-limit';
+            }else if(online&&constrained()&&!(options.recovery&&pack.warmCoverage?.(start,end)))audit.device='resource-limit';
             else if(pack.canPlanDevice&&!pack.canPlanDevice(start,end))audit.device='no-coverage';
             else{
                 const before=Date.now();
@@ -2096,7 +2118,7 @@ window.ShadowRouter = (function () {
                         tollFree:isTollFreeOnly,dateMs:+dateObj,weight:window.GlareContext?.weight,
                         detour:options.deviceDetour,maxExtraSec:options.maxExtraSeconds,signal:options.signal,
                         recovery:options.recovery===true,track:options.track??options.moving?.track,disableWeatherRefinement:options.disableWeatherRefinement,
-                        onDecision:reason=>{audit.deviceReason=reason;},timeoutMs:options.moving?280:650
+                        onDecision:reason=>{audit.deviceReason=reason;},timeoutMs:options.moving||options.recovery?280:650
                     });
                     if(options.signal?.aborted)throw createAbortError();
                     if(plan?.routes?.length&&plan.waypoints?.length===2){

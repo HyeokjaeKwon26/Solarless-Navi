@@ -72,6 +72,10 @@ public class PipPlugin extends Plugin {
             NavigationSpeech speech = NavigationSpeech.get(getContext());
             result.put("accepted", MainActivity.foreground && speech.speakTurn(call.getString("text", ""), call.getString("lang", "en-US"), false, call.getArray("segments"), call.getString("turnKey", "")));
             if(result.optBoolean("accepted"))result.put("group",speech.validationGroup());
+            else {
+                result.put("reason", MainActivity.foreground ? speech.denialReason() : "background-owner");
+                result.put("retryMs", MainActivity.foreground ? speech.retryMs() : 2000);
+            }
             result.put("languageFallback", speech.usedLanguageFallback());
             result.put("voiceFallback", speech.usedVoiceFallback());
             result.put("onDeviceVoiceUnavailable", speech.onDeviceVoiceUnavailable());

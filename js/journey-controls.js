@@ -324,7 +324,8 @@ window.JourneyControls={create(api){
         alternatives.clear();
         const s=snapshot(),key=JourneyUpgrades.closureKey(traffic);
         if(!key||!s.live||!s.realtime||!s.snapped||s.busy||s.free||navigator.onLine===false||s.now-s.fixAt>10000||!Number.isFinite(s.accuracy)||s.accuracy>35)return;
-        if(`${key}:${s.routeKey}`===dismissedKey||s.now-lastProposalAt<300000)return;
+        const identity=`${key}:${s.routeKey}`;
+        if(identity===dismissedKey||(identity===lastClosureKey&&s.now-lastProposalAt<300000))return;
         lastProposalAt=s.now;lastClosureKey=`${key}:${s.routeKey}`;proposalController?.abort();const controller=new AbortController();proposalController=controller;
         const base={...s,start:{...s.start},at:s.now};
         const current=()=>!controller.signal.aborted&&JourneyUpgrades.proposalCurrent(base,snapshot(),distance);

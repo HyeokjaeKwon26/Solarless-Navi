@@ -265,8 +265,9 @@
         }
         async function run(id){
             await env.ready();
-            if(id!==epoch||!task||!enabled||!env.allowed())return;
-            const planArea=plan(task.line,task.progress,env.areas(),env.now());
+            if(id!==epoch||!task||!enabled)return;
+            if(!env.allowed()){update('paused');return;}
+            const planArea=plan(task.line,task.progress,task.clean?[]:env.areas(),env.now());
             if(!planArea){update('unavailable');return;}
             task.next=planArea.next;
             if(!planArea.need.length){update('covered');return;}
@@ -287,16 +288,27 @@
                 clearTimeout(timer);timer=null;
                 worker.terminate();active=null;
                 if(!msg?.meta||!msg.stored||msg.length>limit||!(msg.length>0)){
-                    row.failed=true;write();update('failed');return;
+                    row.failed=true;write();update('failed');
+                    // Retry once, with the same transfer ledger. A conflicting
+                    // snapshot must never be merged into the previous pack.
+                    if(msg?.error==='CONFLICTING_ROAD_PACK')task.clean=true;
+                    if(!task.retried){
+                        task.retried=true;
+                        schedule(300010);
+                    }
+                    return;
                 }
                 row.bytes=msg.length;row.attempts=msg.attempts;write();
-                if(!env.allowed()||msg.meta.size>env.room()){update('paused');return;}
+                if(!Number.isFinite(msg.meta.size)||msg.meta.size>env.room()){
+                    row.failed=true;write();update('limit');return;
+                }
+                if(!env.allowed()){update('paused');return;}
                 try{
                     const result=env.commit(msg);
                     tx=result.tx;
                     await result.done;
                     if(id!==epoch)return;
-                    tx=null;env.accept(msg.meta);update('covered');
+                    tx=null;task.clean=false;env.accept(msg.meta);update('covered');
                 }catch{if(id===epoch){tx=null;update('failed');}}
             };
             const finish=msg=>done(msg).catch(()=>{if(id===epoch)update('failed');});
@@ -318,8 +330,11 @@
             update('idle');schedule(3200);
         }
         function advance(progress){
-            if(!enabled||!task||!Number.isFinite(progress)||progress<task.next||active||tx)return;
-            task.progress=progress;task.next=Infinity;
+            if(!task||!Number.isFinite(progress)||progress<0)return;
+            task.progress=progress;
+            if(!enabled||progress<task.next)return;
+            // A late worker must not overwrite a newer coverage window.
+            stop();task.next=Infinity;task.retried=false;task.clean=false;
             schedule(1200);
         }
         function refresh(){

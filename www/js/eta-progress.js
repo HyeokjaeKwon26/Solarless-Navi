@@ -226,9 +226,16 @@
     }
     // A scenario envelope, not calibrated percentiles. Keep it separate from
     // personal history and from the limits used to accept a route offer.
+    function fullyPriced(route){
+        // Unknown coverage extents and stored, pre-priced clocks stay conservative.
+        if(route.remainingForecast?.traffic?.coverage>0)return true;
+        if(route.offline&&!route.staticTiming)return true;
+        const t=route.traffic;
+        return t?.coverage>0&&!(t.coverage<1&&t.observedRanges?.length);
+    }
     function scenario(route,seconds,base=seconds){
         const b=route?.timeBreakdown;
-        if(!b||route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||
+        if(!b||fullyPriced(route)||
            ![seconds,base,route.durationSec,b.uncertaintySec].every(Number.isFinite)||
            seconds<240||base<=0||route.durationSec<=0||!(b.signals>=2||b.priorSec>0||b.typicalCoverage>0))return null;
         const spread=Math.min(seconds*.30,b.uncertaintySec*Math.min(1,base/route.durationSec));
@@ -399,7 +406,7 @@
     function arterialPlan(route){
         const b=route?.timeBreakdown,steps=route?.routeSteps,controls=route?.controls;
         if(!b||!Array.isArray(steps)||!Array.isArray(controls)||b.learnedStops>0||
-           b.typicalCoverage>0||route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||
+           b.typicalCoverage>0||fullyPriced(route)||
            !(route.durationSec>=480&&route.distanceMeters>=2000&&b.signals>=6&&b.controlSec>0)||
            ![route.durationSec,route.distanceMeters,b.queueSec,b.signals,b.controlSec].every(Number.isFinite))return null;
         if(!Number.isInteger(b.signals)||steps.some(s=>!Number.isFinite(s?.distance)||s.distance<0||
@@ -445,7 +452,7 @@
         return seconds>0?{seconds,weight,charges}:null;
     }
     function departureReserve(route,progress=0){
-        if(!route||route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0||
+        if(!route||fullyPriced(route)||
             !(route.durationSec>0)||!Number.isFinite(route.durationSec))return 0;
         const base=route.durationSec;
         return Math.max(allowance(base,remainingCycles(route.routeSteps,progress)),
@@ -458,7 +465,7 @@
     function passage(route,quote){
         const original=route?.routeSteps,base=route?.durationSec;
         if(!(base>0)||!Number.isFinite(base))return null;
-        const observed=route.offline||route.traffic?.coverage>0||route.remainingForecast?.traffic?.coverage>0;
+        const observed=fullyPriced(route);
         const reserve=observed||quote?.personal?0:
             Number.isFinite(quote?.signalSec)?Math.max(0,quote.signalSec):departureReserve(route);
         const durationSec=observed?base:quote?.seconds>0&&Number.isFinite(quote.seconds)?quote.seconds:Math.round(base+reserve);

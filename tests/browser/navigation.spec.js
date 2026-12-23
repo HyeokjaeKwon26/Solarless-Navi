@@ -321,6 +321,18 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
     await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await page.locator('#btn-map-start-nav').click();await expect(page.locator('#live-gps-nav-btn')).toHaveClass(/active/);
     await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return journeyTestApi.state().snapped;})).toBe(true);
+    // Same-position observations are deduplicated for 1500ms. Side glare
+    // requires a second fix within 2500ms. Use one clock for the map and GPS.
+    let tick=await page.evaluate(()=>Date.now());
+    await page.clock.setFixedTime(tick);
+    const observe=async(coords={heading:0})=>{
+        tick+=1800;
+        await page.clock.setFixedTime(tick);
+        return page.evaluate(p=>{
+            testGps.emit(p);
+            return document.getElementById('sun-warning').textContent;
+        },coords);
+    };
     await page.evaluate(()=>{
         SunCalc.getPosition=()=>({azimuth:0,altitude:10});
         WeatherRadiation.interpolateAt=p=>({dni:p.dni,directRadiation:p.dni*.17,diffuseRadiation:0,shortwaveRadiation:p.dni*.17});
@@ -331,13 +343,13 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
         window.glareVoiceCalls=0;TTSVoice.announceProactiveGlareWarning=()=>glareVoiceCalls++;
         window.setGlareFixture=(dni,occlusion)=>{
             const route=journeyTestApi.state().route,at=Date.now();
-            route.analyzed={...route.analyzed,segments:route.analyzed.segments.map(s=>({...s,heading:0,passTime:new Date(at),occlusionRatio:occlusion,confirmedShade:occlusion===1,shadeState:occlusion===1?'confirmed-shade':'confirmed-clear'}))};
+            route.analyzed={...route.analyzed,segments:route.analyzed.segments.map(s=>({...s,heading:0,passTime:new Date(at),occlusionAt:at,occlusionRatio:occlusion,confirmedShade:occlusion===1,shadeState:occlusion===1?'confirmed-shade':'confirmed-clear'}))};
             route.remainingForecast={analyzed:{weatherProfile:{dni,weatherRetrievedAt:at}}};
             window.glareVoiceCalls=0;
         };
         setGlareFixture(600,0);
     });
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).toContain('Glare predicted');
+    await expect.poll(observe).toContain('Glare predicted');
     await expect(page.locator('#map path[stroke="#f59e0b"]').first()).toBeAttached();
     expect(await page.evaluate(()=>glareVoiceCalls)).toBeGreaterThan(0);
     await expect(page.locator('#sun-warning')).toBeVisible();
@@ -346,26 +358,26 @@ test('live glare colors, banner and voice share forecast and uncertainty on unch
         SunCalc.getPosition=()=>({azimuth:30,altitude:9});
         setGlareFixture(500,0);
     });
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).toContain('possible side glare');
+    await expect.poll(observe).toContain('possible side glare');
     await expect(page.locator('#map path[stroke="#eab308"][stroke-dasharray="7 7"]').first()).toBeAttached();
     expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
     await page.evaluate(()=>{SunCalc.getPosition=()=>({azimuth:0,altitude:10});setGlareFixture(0,0);});
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).not.toContain('Glare predicted');
+    await expect.poll(observe).not.toContain('Glare predicted');
     await expect(page.locator('#map path[stroke="#f59e0b"]')).toHaveCount(0);
     expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
     await page.evaluate(()=>setGlareFixture(600,null));
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).toContain('shade/weather unverified');
+    await expect.poll(observe).toContain('shade/weather unverified');
     await expect(page.locator('#map path[stroke="#eab308"][stroke-dasharray="7 7"]').first()).toBeAttached();
     expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
     await page.screenshot({path:test.info().outputPath('glare-uncertain.png')});
     await page.evaluate(()=>setGlareFixture(600,1));
-    await expect.poll(()=>page.evaluate(()=>{testGps.emit({heading:0});return document.getElementById('sun-warning').textContent;})).not.toContain('Possible glare');
+    await expect.poll(observe).not.toContain('Possible glare');
     await expect(page.locator('#map path[stroke="#7c3aed"]').first()).toBeAttached();
     expect(await page.evaluate(()=>glareVoiceCalls)).toBe(0);
-    await expect.poll(()=>page.evaluate(()=>{
-        testGps.emit({accuracy:150,latitude:42.3603});
-        return document.getElementById('glare-pct-val').textContent;
-    })).toBe('—');
+    await expect.poll(async()=>{
+        await observe({accuracy:150,latitude:42.3603});
+        return page.locator('#glare-pct-val').textContent();
+    }).toBe('—');
     await expect(page.locator('#glare-risk-badge')).toHaveText('CHECKING POSITION');
     expect(state.errors).toEqual([]);
 });

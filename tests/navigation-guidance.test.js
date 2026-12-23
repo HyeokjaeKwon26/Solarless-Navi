@@ -302,3 +302,33 @@ test('serialized native stops launch only the latest queued utterance', async ()
     const b = v.api.speak('new'); resolveStop(); await Promise.all([a, b]);
     assert.deepEqual(calls, ['new']);
 });
+
+test('one denied native turn per retry period, one current instruction on resume',async()=>{
+    const v=voice(),calls=[];let accepted=false;
+    v.context.Capacitor={Plugins:{Pip:{stopFocusedSpeech:async()=>{},updateSpeechTurn:async()=>{},
+        speakFocused:async r=>{calls.push(r);return {accepted,reason:'call',retryMs:2000};}}}};
+    for(let i=0;i<8;i++){v.api.announceTurnManeuver(turn,20,40);await flush();v.advance(250);}
+    assert.equal(calls.length,1);
+    v.api.announceTurnManeuver(turn,18,40);await flush();
+    assert.equal(calls.length,2);
+    accepted=true;v.api.handleInterruptionEnd();
+    for(let i=0;i<4;i++){v.api.announceTurnManeuver(turn,15,40);await flush();v.advance(250);}
+    assert.equal(calls.length,3);
+});
+test('road lexicon preserves names and keeps a single speaker for road shields',()=>{
+    assert.equal(guidance.spokenRoad('St. Louis Sq. NW'),'St. Louis Square Northwest');
+    assert.equal(guidance.spokenRoad('Dr. King Blvd.'),'Dr. King Boulevard');
+    const parts=guidance.speechSegments('잠시 후 MA-9 E 방면으로 좌회전하세요.','ko-KR',['MA-9 E']);
+    assert.deepEqual(guidance.voicePlan(parts,'ko-KR'),[{lang:'ko-KR',text:'잠시 후 Massachusetts Route 9 East 방면으로 좌회전하세요.'}]);
+});
+
+test('a transient focus denial waits for the native gain event, not a two-second poll',async()=>{
+    const v=voice();let calls=0;
+    v.context.Capacitor={Plugins:{Pip:{stopFocusedSpeech:async()=>{},updateSpeechTurn:async()=>{},
+        speakFocused:async()=>({accepted:++calls>1,reason:'focus-transient',retryMs:2000})}}};
+    for(let i=0;i<120;i++){v.api.announceTurnManeuver(turn,20,40);await flush();v.advance(250);}
+    assert.equal(calls,1);
+    v.api.handleInterruptionEnd();
+    for(let i=0;i<8;i++){v.api.announceTurnManeuver(turn,20,40);await flush();v.advance(250);}
+    assert.equal(calls,2);
+});

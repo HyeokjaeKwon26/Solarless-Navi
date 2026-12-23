@@ -27,8 +27,21 @@ window.TTSVoice = (function () {
     const spokenDistance = meters => window.NavigationUnits.distance(meters, { speech: true, language: currentLang });
     let newRouteNotice=false,uncertainSince=null,uncertainSpoken=false;
     let lastEntrancePreview=null;
+    let turnRetry=null;
+    function deniedTurn(options, result={}) {
+        const key=options.turnKey;
+        if(!key||key!==currentTurnKey||spokenStages.get(key)!==options.milestone)return;
+        if(options.previousMilestone)spokenStages.set(key,options.previousMilestone);
+        else spokenStages.delete(key);
+        if(options.entrancePreview)lastEntrancePreview=null;
+        lastTurnAnnounceTime=0;
+        turnProtectedUntil=0;
+        turnRetry={key,until:result.reason==='focus-transient'?Infinity:
+            Date.now()+Math.max(250,Math.min(10000,Number(result.retryMs)||2000))};
+    }
 
     function resetGuidance() {
+        turnRetry=null;
         newRouteNotice=false;uncertainSince=null;uncertainSpoken=false;
         lastEntrancePreview=null;
         guidancePaused = false;
@@ -146,6 +159,8 @@ window.TTSVoice = (function () {
 
     function handleInterruptionEnd() {
         interruptionActive = false;
+        turnRetry=null;
+        if(currentTurnKey)spokenStages.delete(currentTurnKey);
         currentTurnKey='';
         // Permit the next accepted GPS fix to repeat the current maneuver.
         // A call or another full-screen interruption may have hidden or
@@ -154,7 +169,6 @@ window.TTSVoice = (function () {
         lastSpokenTime = 0;
         lastTurnAnnounceTime = 0;
         lastAnnouncedBucket = '';
-        spokenStages.clear();
         turnProtectedUntil = 0;
     }
 
@@ -216,15 +230,15 @@ window.TTSVoice = (function () {
             try {
                 const result = await focused.speakFocused({ text, lang: language, segments, turnKey:options.turnKey||'' });
                 if (generation !== speechGeneration) return false;
-                if (!result.accepted) { spokenStages.clear(); lastTurnAnnounceTime = 0;currentTurnKey=''; }
+                if (!result.accepted) deniedTurn(options,result);
                 if(result.onDeviceVoiceUnavailable)showVoiceToast(currentLang.startsWith('ko')?'기기용 음성을 설치한 뒤 다시 시도해 주세요.':'Install an on-device voice, then try again.');
                 else if (result.languageFallback) showVoiceToast(currentLang.startsWith('ko') ? '영어 음성이 없어 한국어 음성으로 안내합니다. Android 음성 출력 설정에서 영어 음성을 설치해 주세요.' : 'English voice unavailable. Check Android text-to-speech settings.');
                 else if(result.voiceFallback&&!voiceFallbackNotified){voiceFallbackNotified=true;showVoiceToast(currentLang.startsWith('ko')?'선택한 목소리가 없어 같은 언어의 기본 음성으로 안내합니다.':'Selected voice unavailable. Using the language default.');}
-                if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: Date.now(), status: result.accepted ? 'accepted' : 'denied', source: 'native-foreground',group:result.group,lang:language } }));
+                if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: Date.now(), status: result.accepted ? 'accepted' : 'denied', source: 'native-foreground',reason:result.reason,retryMs:result.retryMs,group:result.group,lang:language } }));
                 return result.accepted === true;
             } catch (e) {
                 window.FieldJournal?.trace?.('voice',{utteranceId,status:'error',source:'native-foreground'});
-                spokenStages.clear();return false;
+                if(generation===speechGeneration)deniedTurn(options);return false;
             }
         }
 
@@ -263,7 +277,7 @@ window.TTSVoice = (function () {
                 return true;
             } catch (err) {
                 if (generation !== speechGeneration || isMuted || interruptionActive) return false;
-                if (completed) { spokenStages.clear(); return false; }
+                if (completed) { deniedTurn(options); return false; }
                 console.warn("Capacitor Native TTS fallback to Web Speech:", err);
             }
         }
@@ -287,7 +301,7 @@ window.TTSVoice = (function () {
                     const match = voices.find(v=>'web:'+v.voiceURI===id&&compatible(v)) || voices.find(v=>compatible(v)&&v.lang===segment.lang) || voices.find(compatible);
                     if (match) utterance.voice = match;
                 }
-                if(!utterance.voice){showVoiceToast(currentLang.startsWith('ko')?'기기용 음성을 설치한 뒤 다시 시도해 주세요.':'Install an on-device voice, then try again.');spokenStages.clear();return false;}
+                if(!utterance.voice){showVoiceToast(currentLang.startsWith('ko')?'기기용 음성을 설치한 뒤 다시 시도해 주세요.':'Install an on-device voice, then try again.');deniedTurn(options);return false;}
                 const part=queued.length;
                 const log=status=>window.FieldJournal?.trace?.('voice',{utteranceId,status,part,lang:segment.lang});
                 utterance.onstart=()=>log('started');
@@ -395,11 +409,12 @@ window.TTSVoice = (function () {
         uncertainSince=null;uncertainSpoken=false;
         const nextKey=maneuver&&maneuver.type!=='arrive'&&Number.isFinite(distanceMeters)&&distanceMeters>=-8 ? `${maneuver.sequence ?? ''}|${maneuver.location}|${maneuver.type}|${maneuver.modifier}` : '';
         if(nextKey!==currentTurnKey){
+            turnRetry=null;
             currentTurnKey=nextKey;
             if(activeSpeechTurnKey&&activeSpeechTurnKey!==nextKey){stopSpeech();activeSpeechTurnKey='';turnProtectedUntil=0;}
             turnUpdateBarrier=Promise.resolve(window.Capacitor?.Plugins?.Pip?.updateSpeechTurn?.({turnKey:nextKey})).catch(()=>{});
         }
-        if (isMuted || interruptionActive || !nextKey) return;
+        if (isMuted || interruptionActive || !nextKey || (turnRetry?.key===nextKey && Date.now()<turnRetry.until)) return;
         const now = Date.now();
         guidancePaused = false;
         const limits = window.NavigationGuidance.thresholds(speedKmh, maneuver);
@@ -432,7 +447,7 @@ window.TTSVoice = (function () {
         const following=next&&{...guidance.voiceCue(next,currentLang,getManeuverText),distanceAfter:next.distanceAfter};
         let message=guidance.voiceMessage(plan,following,stage,distanceMeters,speedKmh,isKo,spokenDistance,maneuver.ordinalReliable,window.VoiceSettings?.get()?.rate||1);
         if(newRouteNotice){message=(isKo?'새 경로입니다. ':'New route. ')+message;newRouteNotice=false;}
-        speak(message,true,null,2,[maneuver.name,maneuver.ref,maneuver.destinations,next?.name,next?.ref],{turnKey:key});
+        speak(message,true,null,2,[maneuver.name,maneuver.ref,maneuver.destinations,next?.name,next?.ref],{turnKey:key,milestone:Math.max(milestone,previousMilestone),previousMilestone,entrancePreview});
     }
 
     function preview() {

@@ -17,7 +17,8 @@
         const knownShade = typeof segment?.occlusionRatio === 'number' && Number.isFinite(segment.occlusionRatio);
         const forecast = segment?.irradiance?.model === 'OPEN_METEO_FORECAST';
         const high = risk > .45;
-        const uncertain = high && (!knownShade || !forecast || !!segment.peripheralGlare || !!segment.shadeBoundary);
+        const uncertain = high && (!knownShade || !forecast || segment.shadeFresh === false ||
+            !!segment.irradiance?.weather?.volatile || !!segment.peripheralGlare || !!segment.shadeBoundary);
         return { risk, uncertain, warningRisk: high && !uncertain ? risk : 0 };
     }
     function segmentColor(segment) {

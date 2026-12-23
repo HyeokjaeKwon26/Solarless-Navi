@@ -11,7 +11,8 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const {decode}=require('./analyze-validation.cjs');
 const next=require('../js/eta-progress.js');
-const reference=process.argv.includes('--against109')?'app-v1.3.109':process.argv.includes('--against108')?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
+const reference=process.argv.includes('--against112')?'8fb5cbb8321092660f869279109630e2861eb734':
+    process.argv.includes('--against109')?'app-v1.3.109':process.argv.includes('--against108')?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
 function baseline(){
     const mod={exports:{}};
     vm.runInNewContext(execFileSync('git',['show',reference+':js/eta-progress.js'],

@@ -325,10 +325,16 @@
     function shouldConserve(health,previous=false){return powerProfile(health,previous).mode==='saver';}
     // Only road-name fields are expanded: St. Louis and Dr. King must remain names.
     function spokenRoad(value) {
-        const suffixes = { st: 'Street', rd: 'Road', av: 'Avenue', ave: 'Avenue', blvd: 'Boulevard', dr: 'Drive', ln: 'Lane', ct: 'Court', pkwy: 'Parkway', hwy: 'Highway' };
-        return String(value || '').replace(/\b(st|rd|av|ave|blvd|dr|ln|ct|pkwy|hwy)\.?\s*(?=$|[,;·])/gi,
-            (_, suffix) => suffixes[suffix.toLowerCase()])
-            .replace(/\bI[- ](\d+)\b/g, 'Interstate $1').replace(/\bUS[- ](\d+)\b/g, 'U S Route $1');
+        const suffixes = { st:'Street', rd:'Road', av:'Avenue', ave:'Avenue', blvd:'Boulevard',
+            dr:'Drive', ln:'Lane', ct:'Court', pkwy:'Parkway', hwy:'Highway', pl:'Place', sq:'Square',
+            ter:'Terrace', cir:'Circle', tpke:'Turnpike', expy:'Expressway', fwy:'Freeway', ctr:'Center' };
+        const compass={N:'North',S:'South',E:'East',W:'West',NE:'Northeast',NW:'Northwest',SE:'Southeast',SW:'Southwest'};
+        return String(value || '')
+            .replace(/\b(st|rd|ave|av|blvd|dr|ln|ct|pkwy|hwy|pl|sq|ter|cir|tpke|expy|fwy|ctr)\b\.?(?=\s*(?:(?:NE|NW|SE|SW|N|S|E|W)\.?)?\s*(?:$|[,;·]))/gi,
+                (_, suffix) => suffixes[suffix.toLowerCase()])
+            .replace(/\bI[- ](\d+)\b/g, 'Interstate $1').replace(/\bUS[- ](\d+)\b/g, 'U S Route $1')
+            .replace(/\bMA[- ](\d+)\b/g,'Massachusetts Route $1')
+            .replace(/(^|\s)(NE|NW|SE|SW|N|S|E|W)\.?(?=$|[,;·])/g,(_,space,dir)=>space+compass[dir]);
     }
     function speechSegments(text, language, names = []) {
         const segments = [];

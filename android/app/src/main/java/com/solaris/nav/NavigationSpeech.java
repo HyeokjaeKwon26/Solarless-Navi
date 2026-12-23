@@ -27,6 +27,19 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
     private String engine = "";
     private boolean ready, backgroundOwner;
     private long deniedUntil;
+    private boolean transientLoss;
+    private final Runnable resumeOwner = () -> {
+        if (MainActivity.foreground) PipPlugin.dispatchSpeechResume();
+        else NativeGuidance.repeatAfterInterruption();
+    };
+    private String denial = "";
+    String denialReason() { return denial; }
+    long retryMs() { return Math.max(0, deniedUntil - SystemClock.elapsedRealtime()); }
+    private boolean deny(String reason, long delay) {
+        denial = reason;
+        deniedUntil = SystemClock.elapsedRealtime() + delay;
+        return false;
+    }
     private String currentId = "";
     private long sequence;
     private String currentGroup = "";
@@ -57,7 +70,7 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         }
     }
     boolean speakTurn(String text,String language,boolean fromBackground,JSONArray segments,String key) {
-        if(!turns.accepts(key,fromBackground))return false;
+        if(!turns.accepts(key,fromBackground)){denial="turn-changed";return false;}
         return speak(text,language,fromBackground,segments,settings(),key);
     }
     private JSObject lastPreview = new JSObject();
@@ -173,6 +186,7 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         // Stop queued parts from the previous selection before the next fix
         // repeats guidance using the newly persisted settings, also in PiP.
         stop();
+        deniedUntil=0;
         NativeGuidance.repeatAfterInterruption();
         return speechSettings();
     }
@@ -190,17 +204,23 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         languageFallback = false;
         voiceFallback = false;
         onDeviceVoiceUnavailable = false;
-        if (System.currentTimeMillis() < deniedUntil) return false;
-        if (!ready || audio == null || text == null || text.isEmpty() || audio.getMode() == AudioManager.MODE_IN_CALL || audio.getMode() == AudioManager.MODE_IN_COMMUNICATION) return false;
+        if (retryMs() > 0) return false;
+        main.removeCallbacks(resumeOwner);
+        denial = "";
+        if (!ready || audio == null) return deny("engine-starting", 600);
+        if (text == null || text.isEmpty()) return deny("empty", 0);
+        if (audio.getMode() == AudioManager.MODE_IN_CALL || audio.getMode() == AudioManager.MODE_IN_COMMUNICATION)
+            return deny("call", 2000);
+        if (transientLoss) return deny("focus-transient", 2000);
         int result;
         if (Build.VERSION.SDK_INT >= 26) {
             if (focus == null) focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                 .setAudioAttributes(attributes).setOnAudioFocusChangeListener(this, main).setWillPauseWhenDucked(true).build();
             result = audio.requestAudioFocus(focus);
         } else result = audio.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
-        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { deniedUntil = System.currentTimeMillis() + 2000; return false; }
+        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return deny("focus", 2000);
         List<SpeechPlan.Part> parts = SpeechPlan.utterances(text, language, segments);
-        if (parts.isEmpty()) { release(); return false; }
+        if (parts.isEmpty()) { release(); return deny("empty", 0); }
         playback.cancel("replaced",SystemClock.elapsedRealtime());
         backgroundOwner = fromBackground;
         if(validation!=null){validationText=text;validationLanguage=language;}
@@ -231,7 +251,10 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         lastPreview.put("requestedVoice", config.forLanguage(language)); lastPreview.put("reportedVoices", reported);
         lastPreview.put("utterances", parts.size()); lastPreview.put("languageRanges", 0);
         lastPreview.put("rate", config.rate); lastPreview.put("pitch", config.pitch);
-        if (!dispatched.accepted) { playback.error(currentId,SystemClock.elapsedRealtime()); stop(); }
+        if (!dispatched.accepted) {
+            playback.error(currentId,SystemClock.elapsedRealtime()); stop();
+            return deny(onDeviceVoiceUnavailable ? "voice-missing" : "engine-error", onDeviceVoiceUnavailable ? 10000 : 2000);
+        }
         else watchPlayback();
         return dispatched.accepted;
     }
@@ -251,24 +274,44 @@ final class NavigationSpeech implements AudioManager.OnAudioFocusChangeListener 
         lastPreview.put("voiceFallback", voiceFallback);
         return lastPreview;
     }
-    void stopForeground() { if (!backgroundOwner) stop(); }
+    void stopForeground() { if (!backgroundOwner && !transientLoss) stop(); }
     void stop() {
+        main.removeCallbacks(resumeOwner);
         playback.cancel("cancelled",SystemClock.elapsedRealtime());main.removeCallbacks(playbackWatchdog);
         spokenTurnKey="";currentId="";currentGroup="";if(tts!=null)tts.stop();release();
     }
     private void release() {
+        transientLoss = false;
         if (audio == null) return;
         if (Build.VERSION.SDK_INT >= 26 && focus != null) audio.abandonAudioFocusRequest(focus);
         else audio.abandonAudioFocus(this);
     }
     @Override public void onAudioFocusChange(int change) {
-        if (change < 0) {
-            playback.cancel("audio-focus-lost",SystemClock.elapsedRealtime());stop();
-            NativeGuidance.repeatAfterInterruption();
+        if (android.os.Looper.myLooper() != main.getLooper()) {
+            main.post(() -> onAudioFocusChange(change));
+            return;
         }
-        if (change == AudioManager.AUDIOFOCUS_GAIN) {
-            NativeGuidance.repeatAfterInterruption();
-            PipPlugin.dispatchSpeechResume();
+        if (change < 0) {
+            playback.cancel("audio-focus-lost",SystemClock.elapsedRealtime());
+            if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                stop();
+                deny("focus", 2000);
+                main.postDelayed(resumeOwner, 2000);
+                return;
+            }
+            // Keep the focus callback but discard the interrupted utterance.
+            transientLoss = true;
+            main.removeCallbacks(playbackWatchdog);
+            spokenTurnKey="";currentId="";currentGroup="";
+            if(tts!=null)tts.stop();
+            deny("focus-transient", 2000);
+        }
+        if (change == AudioManager.AUDIOFOCUS_GAIN && transientLoss) {
+            transientLoss=false;
+            deniedUntil=0;
+            denial="";
+            release();
+            resumeOwner.run();
         }
     }
 }

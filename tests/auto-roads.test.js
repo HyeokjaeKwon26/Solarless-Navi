@@ -121,3 +121,43 @@ test('only the newest visible route may commit, aborted requests cannot replace 
     c.toggle(false);c.select(east);await tick(60000);
     assert.equal(workers.length,2);
 });
+
+test('paused or failed transfers replan from latest progress and retry only once',async t=>{
+    t.mock.timers.enable({apis:['setTimeout']});
+    const workers=[],cache=new Map();
+    let allowed=true,clock=now;
+    const c=A.create({now:()=>clock,allowed:()=>allowed,ready:async()=>{},areas:()=>[],
+        worker:()=>{const w={postMessage(req){this.req=req;},terminate(){this.dead=true;}};workers.push(w);return w;},
+        room:()=>4*MiB,storage:{setItem:(k,v)=>cache.set(k,v),getItem:k=>cache.get(k)},
+        commit:()=>({done:Promise.resolve()}),accept:()=>{}});
+    const tick=async ms=>{clock+=ms;t.mock.timers.tick(ms);await new Promise(r=>setImmediate(r));};
+    const line=Array.from({length:361},(_,i)=>[i*.001,0]);
+    c.select(line);await tick(3300);
+    workers[0].onmessage({data:{length:200,attempts:1,meta:{size:200},stored:{}}});await tick(10);
+    allowed=false;c.refresh();c.advance(7100);await tick(150000);c.advance(20000);
+    allowed=true;c.refresh();await tick(2000);
+    const start=w=>Math.min(...w.req.prepare.boxes.map(b=>b[1]))*111.195;
+    assert.equal(workers.length,2);assert(start(workers[1])>19);
+    workers[1].onmessage({data:{error:'CONFLICTING_ROAD_PACK'}});c.advance(22500);
+    await tick(299999);assert.equal(workers.length,2);
+    await tick(15);assert.equal(workers.length,3);assert(start(workers[2])>21);
+    workers[2].onerror();await tick(600000);assert.equal(workers.length,3);
+});
+
+test('storage pressure during transfer does not redownload on resume',async t=>{
+    t.mock.timers.enable({apis:['setTimeout']});
+    const workers=[],cache=new Map();
+    let clock=now,room=4*MiB;
+    const c=A.create({now:()=>clock,allowed:()=>true,ready:async()=>{},areas:()=>[],
+        worker:()=>{const w={postMessage(){},terminate(){}};workers.push(w);return w;},
+        room:()=>room,storage:{setItem:(k,v)=>cache.set(k,v),getItem:k=>cache.get(k)},
+        commit:()=>{throw Error('unexpected commit');}});
+    const tick=async ms=>{clock+=ms;t.mock.timers.tick(ms);await new Promise(r=>setImmediate(r));};
+    c.select(east);await tick(4000);room=50;
+    workers[0].onmessage({data:{length:551,attempts:1,meta:{size:200},stored:{}}});
+    await tick(10);assert.equal(c.state,'limit');
+    for(let i=0;i<4;i++){c.refresh();await tick(310000);}
+    assert.equal(workers.length,1);
+    const [transfer]=JSON.parse(cache.get('solarless_road_transfers'));
+    assert.equal(transfer.bytes,551);assert(transfer.failed);
+});

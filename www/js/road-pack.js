@@ -491,7 +491,8 @@
             if(planner&&!planner.finish)retirePlanner('page-hidden');
         }else refreshGuidance();
     });
-    root.RoadPack={auto,setAuto,updateAutomatic,get hasRoads(){return !!valid()||!!hasAuto();},canPlanDevice,devicePlan,warmForSearch,guidance,refreshGuidance,get glareGraphs(){
+    root.RoadPack={auto,setAuto,updateAutomatic,get hasRoads(){return !!valid()||!!hasAuto();},canPlanDevice,devicePlan,warmForSearch,
+        warmCoverage:(start,end)=>!!planner&&!planner.finish&&planner.area===eligibleArea(start,end),guidance,refreshGuidance,get glareGraphs(){
         const now=Date.now();
         return [valid()?graph:null,...windows.filter(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)].filter(Boolean);
     },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{if(root.StorageBudget?.protected())return false;auto?.reset();guidancePoints=guidanceArea=null;retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false){journey=automatic=null;updateAutomatic();}return result;},

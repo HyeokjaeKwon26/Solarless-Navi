@@ -40,6 +40,8 @@ public final class LocationForegroundService extends Service implements Location
     private static final CheckpointGate checkpoint = new CheckpointGate();
     private LocationManager locationManager;
     private boolean providerRegistered;
+    private final NavigationLocationPolicy fixes = new NavigationLocationPolicy();
+    private long gpsInterval = 250L;
     private boolean updatesRequested;
     private String notificationText = "Navigation location is active";
 
@@ -136,9 +138,10 @@ public final class LocationForegroundService extends Service implements Location
         try {
             if (!locationManager.isProviderEnabled(provider)) {
                 sendStatus("LOCATION_PROVIDER_UNAVAILABLE");
-                return;
+                // A disabled provider may become available again during this drive.
             }
             locationManager.requestLocationUpdates(provider, intervalMs, minDistanceM, this);
+            if (LocationManager.GPS_PROVIDER.equals(provider)) gpsInterval = intervalMs;
             providerRegistered = true;
         } catch (SecurityException error) {
             sendStatus("LOCATION_PERMISSION_MISSING");
@@ -152,6 +155,16 @@ public final class LocationForegroundService extends Service implements Location
     @Override
     public void onLocationChanged(Location location) {
         if (location == null) return;
+        long elapsed = location.getElapsedRealtimeNanos() / 1000000L;
+        // A future provider timestamp must never push the GPS watermark forward.
+        if (elapsed > android.os.SystemClock.elapsedRealtime()) return;
+        if (!fixes.accept(LocationManager.GPS_PROVIDER.equals(location.getProvider()),
+                elapsed,
+                location.hasAccuracy() ? location.getAccuracy() : -1,
+                location.hasSpeed() ? location.getSpeed() : -1)) return;
+        if (fixes.intervalMs() != gpsInterval) {
+            registerProvider(LocationManager.GPS_PROVIDER, fixes.intervalMs(), 1f);
+        }
         NativeGuidance.get(this).onLocation(location);
         String status = NativeGuidance.get(this).notificationText();
         if (!status.equals(notificationText)) {
