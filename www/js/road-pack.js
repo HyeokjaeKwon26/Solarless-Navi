@@ -393,6 +393,8 @@
             keep?Math.max(1,untilExpiry):45000);
     }
     function guidance(start,end){
+        const previous=guidancePoints?.[1];
+        if(!start||!end||previous&&(previous.lng!==end.lng||previous.lat!==end.lat))clearBranches();
         guidancePoints=start&&end?[start,end]:null;
         const candidate=guidancePoints?eligibleArea(start,end):null;
         const area=candidate===pack||candidate===automatic?candidate:null;
@@ -417,7 +419,10 @@
             planner=active;
             const stop=()=>{if(planner===active&&active.primed)retirePlanner();};
             active.worker.onerror=active.worker.onmessageerror=stop;
-            active.worker.onmessage=e=>{if(e.data?.error)stop();};
+            active.worker.onmessage=e=>{
+                if(e.data?.error)stop();
+                else if(e.data?.id===0&&e.data.ready)active.ready=true;
+            };
             scheduleIdle(active);
             active.worker.postMessage({device:true,prime:true,id:0,stored:storedKey(area)});
         }catch{if(planner?.area===area)retirePlanner();}
@@ -427,10 +432,68 @@
         if(!old)return;
         planner=null;
         clearTimeout(old.idle);
+        old.preparing?.(reason);
         old.worker.terminate();
         old.finish?.(null,reason,trace);
     }
     const canPlanDevice=(start,end)=>!!eligibleArea(start,end);
+    const warmCoverage=(start,end)=>!!planner?.ready&&!planner.finish&&planner.area===eligibleArea(start,end);
+    const exactEnd=(end,options)=>options.endpointExact===true||end.source==='user-pin'||end.entranceConfirmed===true;
+    function recentTrack(start,track){
+        if(!Array.isArray(track)||track.length<3||track.length>20)return;
+        const last=track.at(-1),now=Date.now();
+        if(last?.lng===start.lng&&last?.lat===start.lat&&Number.isFinite(last.at)&&
+            last.at<=now+300&&last.at>=now-3500)return track;
+    }
+    function clearBranches(){
+        const active=planner;
+        if(!active?.branches)return;
+        active.preparing?.('cleared');
+        active.branches=false;
+        try{active.worker.postMessage({clearBranches:true});}catch{/* also drop the client permission to consume */}
+    }
+    // No acquisition or idle extension. A route request owns this worker
+    // immediately, even while preparation is queued or running.
+    async function prepareBranches(start,end,options={}){
+        const active=planner;
+        const miss=reason=>({reason,attempts:0,count:0,elapsedMs:0});
+        if(active?.finish||active?.preparing)return miss('busy');
+        if(!warmCoverage(start,end))return miss('cold');
+        if(!canWarm())return miss('resource-limit');
+        const {branchKey,line,heading,speed,accuracy,tollFree,mode,dateMs,detour,maxExtraSec}=options;
+        const track=recentTrack(start,options.track);
+        if(!track)return miss('stale-fix');
+        if(typeof branchKey!=='string'||!branchKey||branchKey.length>256||
+            !Array.isArray(line)||line.length<2||line.length>128)return miss('invalid-request');
+        const id=++planId;
+        return new Promise(resolve=>{
+            const finish=(reason,stats)=>{
+                if(active.preparing!==finish)return;
+                active.preparing=null;
+                clearTimeout(timer);
+                active.worker.onmessage=active.worker.onerror=active.worker.onmessageerror=null;
+                if(stats&&!stats.count&&!stats.retained)active.branches=false;
+                resolve(stats||miss(reason));
+            };
+            const timer=setTimeout(()=>{finish('time-limit');clearBranches();},200);
+            active.preparing=finish;
+            active.branches=true;
+            active.worker.onerror=active.worker.onmessageerror=()=>{
+                if(planner===active&&active.preparing===finish)retirePlanner('worker-error');
+            };
+            active.worker.onmessage=event=>{
+                if(event.data?.id!==id||active.preparing!==finish)return;
+                if(!warmCoverage(start,end)||!canWarm()){clearBranches();return;}
+                if(!event.data.branchStats){finish('worker-error');clearBranches();return;}
+                finish(null,event.data.branchStats);
+            };
+            try{
+                active.worker.postMessage({id,device:true,prepareBranches:true,start:[start.lng,start.lat],
+                    end:[end.lng,end.lat],options:{branchKey,line,heading,speed,accuracy,track,budgetMs:options.budgetMs,
+                        tollFree,mode,dateMs,detour,maxExtraSec,endpointExact:exactEnd(end,options)}});
+            }catch{finish('worker-error');clearBranches();}
+        });
+    }
     // Use only warm data. Enrichment never waits for the disk, GPS or network.
     // A short deadline is reserved entirely for ordinary turn-by-turn recovery.
     function searchPriors(request,limit,useForecast){
@@ -488,6 +551,9 @@
             catch{decision('worker-error');return null;}
         }
         const active=planner;
+        active.preparing?.('foreground');
+        const useBranches=active.branches&&options.recovery===true&&!options.observation&&canWarm();
+        active.branches=false;
         active.primed=false;
         clearTimeout(active.idle);
         const limit=Number.isFinite(options.timeoutMs)?Math.max(1,Math.min(1500,options.timeoutMs)):650;
@@ -522,19 +588,22 @@
                 if(result&&(result.packSavedAt!==area.savedAt||!result.routes?.length)){
                     stop('worker-error',{stage:'graph',detail:'stale-result',attempts:0});return;
                 }
+                active.ready=true;
                 finish(result||null,event.data.reason,event.data.trace);
             };
             const request={device:true,id,start:[start.lng,start.lat],end:[end.lng,end.lat],
                 options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs,recovery:options.recovery===true,
                     expandedSearch:!options.observation,endpointAccess:options.endpointAccess===true,
-                    endpointExact:options.endpointExact===true||end.source==='user-pin'||end.entranceConfirmed===true,
+                    endpointExact:exactEnd(end,options),
                     streetSearch:limit>=500&&!options.recovery&&!options.observation&&canWarm(),
                 solarDeadline:Date.now()+Math.max(0,limit-65)}};
             if(!options.observation)try{searchPriors(request,limit,options.disableWeatherRefinement!==true);}catch{/* optional */}
-            if(Array.isArray(options.track)&&options.track.length>=3&&options.track.length<=20){
-                const last=options.track.at(-1);
-                if(last?.lng===start.lng&&last?.lat===start.lat&&Number.isFinite(last.at)&&
-                    last.at<=Date.now()+300&&last.at>=Date.now()-3500)request.options.track=options.track;
+            const track=recentTrack(start,options.track);
+            if(track)request.options.track=track;
+            if(useBranches&&track&&typeof options.branchKey==='string')request.options.branchKey=options.branchKey;
+            if(options.recovery===true&&options.minLead){
+                const {speed,accuracy,at,previous}=options.minLead;
+                request.options.minLead={speed,accuracy,at,...(previous?{previous}:{})};
             }
             if(first){
                 if(area===pack||area===automatic)request.stored=storedKey(area);
@@ -556,7 +625,7 @@
         }else refreshGuidance();
     });
     root.RoadPack={auto,setAuto,updateAutomatic,get hasRoads(){return !!valid()||!!hasAuto();},canPlanDevice,deviceEligibility,devicePlan,warmForSearch,
-        warmCoverage:(start,end)=>!!planner&&!planner.finish&&planner.area===eligibleArea(start,end),guidance,refreshGuidance,get glareGraphs(){
+        warmCoverage,prepareBranches,clearBranches,guidance,refreshGuidance,get glareGraphs(){
         const now=Date.now();
         return [valid()?graph:null,...windows.filter(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)].filter(Boolean);
     },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{if(root.StorageBudget?.protected())return false;auto?.reset();guidancePoints=guidanceArea=null;retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false){journey=automatic=pair=null;unavailable='empty';updateAutomatic();}return result;},

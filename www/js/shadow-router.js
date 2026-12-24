@@ -2129,6 +2129,7 @@ window.ShadowRouter = (function () {
                         mode:options.preferredRouteRole,heading:Number.isFinite(options.startHeading)?options.startHeading:undefined,
                         tollFree:isTollFreeOnly,dateMs:+dateObj,weight:window.GlareContext?.weight,
                         detour:options.deviceDetour,maxExtraSec:options.maxExtraSeconds,signal:options.signal,
+                        branchKey:options.branchKey,minLead:options.minLead,
                         recovery:options.recovery===true,track:options.track??options.moving?.track,disableWeatherRefinement:options.disableWeatherRefinement,
                         endpointAccess:true,endpointExact:end.source==='user-pin'||end.entranceConfirmed===true,
                         onDecision:(reason,trace)=>{

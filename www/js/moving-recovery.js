@@ -70,6 +70,11 @@
         }
         return Math.min(48,cost);
     }
+    function requiredLead(fix,turn){
+        const v=fix.speed/3.6;
+        const complex=turn?.hard||/ramp|fork|roundabout|rotary/.test(turn?.type)||fix.speed>=50;
+        return v<1.5?0:clip(v*(turn?.hard?6:complex?4.5:3.5)+Math.min(8,fix.accuracy),12,130);
+    }
     function assess(r,origin,fix,now,misses=[]){
         const line=geometry(r),list=turns(r),turn=list[0];
         const ok={allowed:true,reason:'clear',risk:complexity(r)};
@@ -86,7 +91,7 @@
         // reversals, ramps and high speeds. Score marginal but usable
         // alternatives locally instead of delaying them with another fetch.
         const complex=turn?.hard||/ramp|fork|roundabout|rotary/.test(turn?.type)||fix.speed>=50;
-        const need=v<1.5?0:clip(v*(turn?.hard?6:complex?4.5:3.5)+Math.min(8,fix.accuracy),12,130);
+        const need=requiredLead(fix,turn);
         let left=turn?turn.meters-projected:null;
         const point=turn?at(line,turn.meters):null;
         const exit=point?bearing(point,at(line,turn.meters+23)):null;
@@ -182,7 +187,7 @@
                 probeAt=time;
                 return {hint,type,heading:last.heading,start:ll(last),radius:round(radius)};
             }
-            return {origin,check,ready,probe,track:history.length>=3?history.slice():undefined};
+            return {origin,check,ready,probe,previous:history.length===2?history[0]:undefined,track:history.length>=3?history.slice():undefined};
         }
         function departureConflict(line,now){
             if(!last||last.accuracy>12||!finite(last.heading)||!line?.length||now-last.at>2500)return false;
@@ -234,5 +239,5 @@
         }
         return found;
     }
-    return {create,assess,turns,complexity,bearing,dist,forks};
+    return {create,assess,requiredLead,turns,complexity,bearing,dist,forks};
 });

@@ -1,9 +1,9 @@
-SolarLess Navi 1.3.116
+SolarLess Navi 1.3.117
 
-- 기기에 준비된 도로를 우선 사용합니다. 경계에 걸린 구간은 저장된 자료를 합쳐 확인하고 필요한 범위만 추가로 받습니다.
-- 첫 경로가 검증을 통과하지 못하면 차로·진행 방향·회전 제한을 확인해 우회로를 찾습니다. 검증할 수 없는 경로는 안내하지 않습니다.
-- 인접한 도로에서 최근 GPS 이동 방향을 대조하고, 도착지에 차량 진입로가 명확히 표시된 경우 이를 확인합니다.
+- 갈림길에 접근하거나 진행 방향이 달라질 때 기기에 준비된 도로에서 대체 경로를 미리 계산합니다. 이탈을 확인하면 실제 위치와 방향에서 다시 검증합니다.
+- 첫 회전이 너무 가까우면 다음 진입 가능한 길도 확인합니다. 검증에 실패하면 기존 재탐색으로 이어집니다.
+- 사전 계산에 추가 지도 다운로드나 GPS 요청을 사용하지 않습니다. 절전·발열 제한 중에는 사전 계산을 쉽니다.
 
-기존 정식 앱을 삭제하지 않고 업데이트하세요.
+기존 앱을 삭제하지 않고 업데이트하세요.
 
-This release reuses adjacent road data, checks lane and turn evidence before trying bounded detours, and uses recent GPS fixes and mapped vehicle entrances to resolve ambiguous endpoints. Online routing remains available when a local route cannot be verified.
+The app can prepare up to two alternative paths on an already loaded road network. It verifies the actual position, direction and first turn after a confirmed departure. Preparation pauses under power or thermal restrictions and makes no additional network or GPS requests.
