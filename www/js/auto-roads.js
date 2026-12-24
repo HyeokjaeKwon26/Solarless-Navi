@@ -169,6 +169,36 @@
         }
         return {next:w.next,boxes,need,src,other:best?.other};
     }
+    // A single quantized patch straddles the current corridor boundary.
+    // Only the missing rectangles are fetched, never the fix or its track.
+    function forwardArea(src,track,now){
+        if(!fresh(src,now)||!src.boxes||src.boxes.length>=32||!Array.isArray(track)||track.length<3)return;
+        const samples=track.slice(-3),p=samples[2];
+        if(!p||now-p.at>1800||p.at>now+300||p.at-samples[0]?.at<600)return;
+        for(const [i,q] of samples.entries()){
+            if(!q||![q.lat,q.lng,q.speed,q.heading,q.accuracy,q.at].every(Number.isFinite)||
+                Math.abs(q.lat)>75||Math.abs(q.lng)>179.9||q.heading<0||q.heading>=360||
+                q.accuracy<=0||q.accuracy>10||q.speed<10||q.speed>=150||
+                Math.abs((p.heading-q.heading+540)%360-180)>23||
+                i&&(q.at<=samples[i-1].at||q.at-samples[i-1].at>2200))return;
+            if(i){
+                const prev=samples[i-1],dt=q.at-prev.at;
+                const m=111195*Math.hypot(q.lat-prev.lat,(q.lng-prev.lng)*Math.cos(q.lat*Math.PI/180));
+                if(m>(q.speed+prev.speed)*dt/7200*1.6+6)return;
+            }
+        }
+        const a=p.heading*Math.PI/180,k=Math.cos(p.lat*Math.PI/180),first=samples[0];
+        const dx=(p.lng-first.lng)*111195*k,dy=(p.lat-first.lat)*111195;
+        const distance=Math.hypot(dx,dy),expected=(p.at-first.at)*(p.speed+first.speed)/7200;
+        if(distance<7||distance>1.6*expected+6||dx*Math.sin(a)+dy*Math.cos(a)<.87*distance)return;
+        const covered=m=>src.boxes.some(b=>inside(inset(b),p.lng+m*Math.sin(a)/(111195*k),p.lat+m*Math.cos(a)/111195));
+        if(!covered(0)||covered(340)&&covered(190))return;
+        const x=p.lng+260*Math.sin(a)/(111195*k),y=p.lat+260*Math.cos(a)/111195,h=400/111195;
+        const box=[y-h,x-h/k,y+h,x+h/k].map((v,i)=>(i<2?Math.floor:Math.ceil)(v*2000)/2000);
+        const need=missing([box],src.boxes);
+        if(!need.length||need.length>16||!validBox(box))return;
+        return {src,need,boxes:[...src.boxes,box]};
+    }
     function query(need,entries=false){
         if(!need.length||need.length>128||!need.every(validBox))throw Error('INVALID_BOXES');
         // Same motor classes as RoadGraph.build. Include *all* associated
@@ -362,21 +392,29 @@
             const id=epoch;
             timer=setTimeout(()=>{timer=null;run(id).catch(()=>{if(id===epoch)update('failed');});},ms);
         }
-        async function run(id){
+        async function run(id,forward){
             await env.ready();
             if(id!==epoch||!task||!enabled)return;
             if(!env.allowed()){update('paused');return;}
-            const planArea=plan(task.line,task.progress,task.clean?[]:env.areas(),env.now(),task.compact);
+            if(forward&&(active||timer||tx||env.areas()[0]!==forward.src||state!=='covered'))return;
+            const planArea=forward||plan(task.line,task.progress,task.clean?[]:env.areas(),env.now(),task.compact);
             if(!planArea){update('unavailable');return;}
-            task.next=planArea.next;
+            if(!forward)task.next=planArea.next;
             if(!planArea.need.length){update('covered');return;}
             const room=env.room();
             if(room<256*1024){update('limit');return;}
             const now=env.now();
-            const {rows,limit,delay,attempts}=allowance(JSON.parse(env.storage.getItem(meter)||'[]'),now);
+            let {rows,limit,delay,attempts}=allowance(JSON.parse(env.storage.getItem(meter)||'[]'),now);
+            if(forward){
+                // Yield to ordinary route coverage. Two opportunities a day,
+                // debited from the same byte and request allowance.
+                if(delay||limit<768*1024||attempts<2||rows.filter(r=>r.ahead).length>=2||
+                    rows.reduce((n,r)=>n+r.bytes,0)>11*MiB||rows.reduce((n,r)=>n+(r.attempts||1),0)>7)return;
+                limit=768*1024;attempts=1;
+            }
             if(!limit||delay>300000){update('limit');return;}
             if(delay){update('waiting');schedule(delay+10);return;}
-            const row={at:now,bytes:limit,attempts};
+            const row={at:now,bytes:limit,attempts,...(forward?{ahead:true}:{})};
             const write=()=>env.storage.setItem(meter,JSON.stringify(rows));
             rows.push(row);write();
             const worker=active=env.worker();
@@ -387,6 +425,11 @@
                 clearTimeout(timer);timer=null;
                 worker.terminate();active=null;
                 if(!msg?.meta||!msg.stored||msg.length>limit||!(msg.length>0)){
+                    if(forward){
+                        // Keep the prior verified corridor intact. No speculative retries.
+                        row.failed=true;write();update('covered');
+                        env.diagnostic?.({result:'ahead-unavailable',boxes:planArea.need.length});return;
+                    }
                     row.failed=true;write();update('failed');
                     // Retry once, with the same transfer ledger. A conflicting
                     // snapshot must never be merged into the previous pack.
@@ -411,7 +454,7 @@
                     await result.done;
                     if(id!==epoch)return;
                     tx=null;task.clean=false;env.accept(msg.meta);update('covered');
-                    env.diagnostic?.({result:'saved',compact:!!task.compact,bytes:msg.length,boxes:msg.meta.boxes?.length});
+                    env.diagnostic?.({result:forward?'ahead-saved':'saved',compact:!!task.compact,bytes:msg.length,boxes:msg.meta.boxes?.length});
                 }catch{if(id===epoch){tx=null;update('failed');}}
             };
             const finish=msg=>done(msg).catch(()=>{if(id===epoch)update('failed');});
@@ -436,6 +479,17 @@
             stop(true);task={line,progress,next:Infinity,compact};
             update('idle');schedule(3200);
         }
+        let lastConsidered=-Infinity;
+        function ahead(track){
+            if(!enabled||!task||state!=='covered'||active||timer||tx||!env.allowed())return;
+            const now=env.now();
+            if(now-lastConsidered<5000)return;
+            lastConsidered=now;
+            const area=forwardArea(env.areas()[0],track,now);
+            if(!area||env.room()<768*1024)return;
+            const id=epoch;
+            run(id,area).catch(()=>{if(epoch===id)update('failed');});
+        }
         function advance(progress){
             if(!task||!Number.isFinite(progress)||progress<0)return;
             task.progress=progress;
@@ -454,8 +508,8 @@
             env.storage.setItem(pref,String(!!on));
             enabled=!!on;stop();update('idle');if(enabled)schedule(800);
         }
-        return {select,advance,refresh,toggle,reset(){stop(true);update('idle');},
+        return {select,advance,ahead,refresh,toggle,reset(){stop(true);update('idle');},
             get enabled(){return enabled;},get state(){return state;}};
     }
-    return {fresh,missing,windowAt,plan,query,merge,jointBoxes,join,receive,prepare,allowance,create};
+    return {fresh,missing,windowAt,plan,forwardArea,query,merge,jointBoxes,join,receive,prepare,allowance,create};
 });

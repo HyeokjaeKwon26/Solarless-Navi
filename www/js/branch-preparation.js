@@ -1,9 +1,10 @@
 /* Speculative motorcar recovery in the existing local road graph. The
  * candidates are hints only. Reattach and certify at a real fix before use. */
 (function(root,factory){
-    if(typeof module==='object'&&module.exports)module.exports=factory(require('./road-network'),require('./device-routing'));
-    else root.BranchPreparation=factory(root.RoadGraph,root.DeviceRouting);
-})(typeof self!=='undefined'?self:globalThis,function(G,D){
+    if(typeof module==='object'&&module.exports)module.exports=factory(
+        require('./road-network'),require('./device-routing'),require('./moving-recovery'));
+    else root.BranchPreparation=factory(root.RoadGraph,root.DeviceRouting,root.MovingRecovery);
+})(typeof self!=='undefined'?self:globalThis,function(G,D,M){
     'use strict';
     const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<180&&Math.abs(p[1])<=75;
     const course=h=>Number.isFinite(h)&&h>=0&&h<360;
@@ -140,7 +141,22 @@
         return result.sort((a,b)=>a.rank-b.rank);
     }
 
-    function prepare(g,r={}){
+    // This only suppresses a repeated speculative search. The live planner
+    // still reattaches, checks the approach and certifies the entire suffix.
+    function sameDirection(g,r,seed,hint){
+        if(!M||hint.kind!==seed.kind||hint.edgeId!==seed.edgeId||hint.approachId!==seed.approachId||
+            hint.packSavedAt!==g.pack.savedAt||hint.way!==seed.way||!valid(hint.anchor)||
+            hint.route?.edgeIds?.[0]!==seed.edgeId)return false;
+        const e=g.edges[seed.edgeId];
+        if(!e||angle(e.heading,seed.heading)>28)return false;
+        const before=G.projection(hint.anchor,e.a,e.b),next=G.projection(seed.anchor,e.a,e.b);
+        const advance=(next.t-before.t)*e.length;
+        if(before.distance>.2||advance<0||advance>220)return false;
+        const turn=M.turns(hint.route,350)[0];
+        return !turn||turn.meters-advance>=M.requiredLead(r,turn);
+    }
+
+    function prepare(g,r={},held=[]){
         let attempts=0,reason='no-branch';
         const candidates=[];
         const done=why=>({candidates,attempts,reason:candidates.length?'ready':why});
@@ -154,10 +170,21 @@
         const p=D.branchContext(g);
         if(!p?.covered(r.start)||!p.covered(r.end)||!p.covered(point(prior)))return done('no-coverage');
         const choices=discover(g,p,r,prior).slice(0,2);
+        // A second direction or longer lead may borrow the other slot
+        // only while there is no live prediction of the other kind.
+        const limit=held.some(h=>h.kind!==choices[0]?.kind)?1:2;
         // The spare can share the first search at exactly the same origin.
         const batch={};
         for(const seed of choices){
+            if(candidates.length>=limit)break;
             if(Date.now()>=r.deadline)return done('time-limit');
+            if(!seed.reserveM){
+                const matches=held.filter(h=>sameDirection(g,r,seed,h));
+                if(matches.length){
+                    candidates.push(...matches.slice(0,limit-candidates.length));
+                    continue;
+                }
+            }
             attempts++;
             const plan=D.plan(g,seed.anchor,r.end,{
                 heading:seed.heading,track:seed.kind==='drift'?r.track:undefined,
@@ -175,7 +202,7 @@
             // A drift can advance several blocks before the next real fix
             // authorizes recovery. Use the spare slot for one distinct plan
             // with a longer reaction window, never a displaced origin.
-            if(seed.kind==='drift'&&choices.length===1){
+            if(seed.kind==='drift'&&limit===2&&choices.length===1){
                 let lead=0;
                 const reserveM=Math.min(130,Math.max(40,r.speed/3.6*12));
                 for(const step of route.legs[0].steps){
@@ -194,5 +221,71 @@
         }
         return done(Date.now()>=r.deadline?'time-limit':reason);
     }
-    return {prepare};
+
+    // One worker owns the graph and at most two hints. Keep the real fix
+    // and the original computation time on each hint, including on reuse.
+    const ttl=20000;
+    function policy(g,r){
+        if(!g?.pack||!valid(r?.end)||typeof r.branchKey!=='string'||!r.branchKey||r.branchKey.length>256)return;
+        return {g,pack:g.pack,savedAt:g.pack.savedAt,branchKey:r.branchKey,lng:r.end[0],lat:r.end[1],
+            tollFree:!!r.tollFree,endpointExact:!!r.endpointExact,mode:r.mode,detour:r.detour??'auto',
+            maxExtraSec:Number.isFinite(r.maxExtraSec)?r.maxExtraSec:Infinity};
+    }
+    function recent(r,now){
+        if(!Array.isArray(r.track)||r.track.length<3||r.track.length>20)return false;
+        const at=r.track?.at(-1)?.at;
+        return Number.isFinite(at)&&now-at<=3500&&now-at>=-300;
+    }
+    function createSlots(compute=prepare){
+        let key,held=[];
+        function clear(){key=undefined;held=[];}
+        function matches(g,r){
+            const next=policy(g,r);
+            return !!key&&!!next&&Object.keys(key).every(k=>key[k]===next[k]);
+        }
+        function live(h,now){return now>=h.preparedAt&&now-h.preparedAt<ttl;}
+        function expire(now=Date.now()){
+            held=held.filter(h=>live(h,now));
+            if(!held.length){clear();return null;}
+            return Math.min(...held.map(h=>h.preparedAt+ttl));
+        }
+        function probe(g,r,now=Date.now()){
+            expire(now);
+            if(!matches(g,r))clear();
+            const target=policy(g,r);
+            let result;
+            if(!target)result={reason:'invalid-request',attempts:0,candidates:[]};
+            else if(!recent(r,now))result={reason:'stale-fix',attempts:0,candidates:[]};
+            else result=compute(g,r,held);
+            const candidates=[];
+            let reused=0;
+            if(result.candidates.length){
+                const other=held.find(h=>h.kind!==result.candidates[0].kind);
+                const next=result.candidates.slice(0,other?1:2).map(h=>{
+                    if(held.includes(h)){reused++;return h;}
+                    const hint={...h,preparedAt:now,fixAt:r.track.at(-1).at};
+                    candidates.push(hint);
+                    return hint;
+                });
+                if(other)next.push(other);
+                key=target;
+                held=next;
+            }
+            return {candidates,count:candidates.length,attempts:result.attempts,
+                reason:reused&&!result.attempts?'direction-reuse':result.reason,
+                ...(held.length>candidates.length?{retained:true}:{}),...(reused?{reused}:{})};
+        }
+        function peek(g,r,now=Date.now()){
+            if(!r?.recovery||r.observation||!matches(g,r)||!recent(r,now))return;
+            const hints=held.filter(h=>live(h,now)&&r.track.at(-1).at>h.fixAt);
+            return hints.length?hints:undefined;
+        }
+        function take(g,r,now=Date.now()){
+            const hints=peek(g,r,now);
+            clear();
+            return hints;
+        }
+        return {probe,take,peek,expire,matches,clear};
+    }
+    return {prepare,createSlots};
 });

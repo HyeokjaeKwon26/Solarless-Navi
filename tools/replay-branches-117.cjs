@@ -11,20 +11,20 @@ const G=require('../js/road-network'),A=require('../js/auto-roads');
 const M=require('../js/moving-recovery'),D=require('../js/device-routing');
 const tag='app-v1.3.116';
 
-function baseline(){
+function baseline(ref=tag,extra=[]){
     const names=['road-network','device-routing','device-endpoints','sun-paths','detour-policy',
-        'solar-physics','nrel-spa','moving-recovery','journey-preparation','auto-roads'];
-    const source=Object.fromEntries(names.map(name=>[name,execFileSync('git',['show',tag+':js/'+name+'.js'],
+        'solar-physics','nrel-spa','moving-recovery','journey-preparation','auto-roads',...extra];
+    const source=Object.fromEntries(names.map(name=>[name,execFileSync('git',['show',ref+':js/'+name+'.js'],
         {cwd:path.resolve(__dirname,'..'),encoding:'utf8',windowsHide:true})]));
     return load108(source);
 }
 
 // Identical, simulated first automatic window for every arm. No network,
 // additional packs or expansion using the actual driven track.
-function roadPacks(trips,files,source,useCache){
+function roadPacks(trips,files,source,useCache,roads=A){
     const jobs=trips.map(({routes})=>{
         if(!routes[0]?.coordinates?.length||routes[0].truncated)throw Error('FIRST_ROUTE');
-        const {boxes}=A.windowAt(routes[0].coordinates);
+        const {boxes}=roads.windowAt(routes[0].coordinates);
         return {boxes,sites:boxes.length<=16};
     });
     if(useCache){
@@ -35,7 +35,7 @@ function roadPacks(trips,files,source,useCache){
             return entry;
         });
     }
-    return extract(source,jobs).map((p,i)=>({asOf:p.asOf,pack:A.merge(null,p,jobs[i].boxes,Date.now())}));
+    return extract(source,jobs).map((p,i)=>({asOf:p.asOf,pack:roads.merge(null,p,jobs[i].boxes,Date.now())}));
 }
 
 const point=x=>[x.lng,x.lat];
@@ -134,10 +134,10 @@ function corruptions(graph,fix,at,end,track,hints,stats){
 // Independent 30-second moving controls from the 1.3.116 protocol. These
 // are counterfactual requests, so they must not consume or prime the live
 // candidate cache, alter the off-route triggers, or move the real clock.
-function controls(samples,matchedFixes,rows,pack,engines,graphs,old,stats){
+function controls(samples,matchedFixes,rows,pack,engines,graphs,old,stats,preparedBaseline=false){
     const now=Date.now(),areas=graphs.map(g=>g.build(pack,now,{device:true}));
     engines.forEach((engine,k)=>engine.prime(areas[k]));
-    for(const {fix,end,candidates,matched} of samples){
+    for(const {fix,end,candidates,matched,baselineCandidates} of samples){
         stats.samples++;
         if(matched)stats.matched++;
         if(candidates)stats.offered++;
@@ -146,8 +146,13 @@ function controls(samples,matchedFixes,rows,pack,engines,graphs,old,stats){
         for(const f of rows.slice(Math.max(0,fix.seq-19),fix.seq+1))movement.forEach(m=>m.observe(f));
         const probes=engines.map((engine,k)=>{
             const motion=movement[k?1:0].request(fix.at);
-            const v=evaluate(engine,areas[k],fix,fix.at,end,motion,k!==0,k===2?candidates:null);
+            const hints=k===2?candidates:k===0&&preparedBaseline?baselineCandidates:null;
+            const v=evaluate(engine,areas[k],fix,fix.at,end,motion,k!==0||preparedBaseline,hints);
             const counter=[stats.before,stats.withoutCache,stats.after][k];
+            if(preparedBaseline&&k===0){
+                if(hints)counter.offered++;
+                if(v.hit)counter.hits++;
+            }
             if(v.ready)counter.ready++;
             if(v.accepted)counter.accepted++;
             if(v.why==='time-limit')counter.timeouts++;
@@ -352,7 +357,8 @@ function replay(trips,records,old=baseline(),diagnose=()=>{},moving=false){
     return report;
 }
 
-module.exports={baseline,roadPacks,projection,replay};
+module.exports={baseline,roadPacks,projection,replay,controls,evaluate,rebase,corruptions,
+    point,add,round,times,counters,change,difference};
 if(require.main===module){
     try{
         const args=process.argv.slice(2).filter(v=>v!=='--moving'),useCache=args[0]==='--cache';

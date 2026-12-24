@@ -2098,8 +2098,18 @@ window.ShadowRouter = (function () {
             ? options.candidates.filter(route => route && route.geometry && Array.isArray(route.geometry.coordinates))
             : (options.reuseOsrmCache === true ? getCachedOsrmRoutes(routeCacheKey) : null);
         let checkedDevice=false;
+        const deviceRoutes=plan=>plan.routes.filter(r=>r.device&&r.geometry?.coordinates?.length>1&&
+            r.legs?.[0]?.steps?.length&&r.duration>0&&tollAllowed(r)).map(r=>{
+                const copy={...r,offline:typeof navigator!=='undefined'&&navigator.onLine===false};
+                assignRoadDestination(copy,plan.waypoints,end.source==='user-pin');
+                return copy;
+            });
         if(rawCandidates){
             audit.source=options.candidates?.length?'supplied':'cache';
+            if(options.localWaypoints&&options.recovery&&options.candidates?.length){
+                rawCandidates=deviceRoutes({routes:rawCandidates,waypoints:options.localWaypoints});
+                audit.source='device';audit.device='rechecked';
+            }
             audit.generated=rawCandidates.length;
         }else if(options.deviceFirst!==false&&window.RoadPack?.devicePlan){
             // A complete road graph can serve a route without an OSRM request.
@@ -2135,16 +2145,15 @@ window.ShadowRouter = (function () {
                         onDecision:(reason,trace)=>{
                             audit.deviceReason=reason;
                             if(trace)audit.deviceDecision={stage:trace.stage,detail:trace.detail,attempts:trace.attempts};
+                            options.onLocalDecision?.(reason,trace,Date.now()-before);
                         },timeoutMs:options.moving||options.recovery?280:650
                     });
                     if(options.signal?.aborted)throw createAbortError();
                     if(plan?.routes?.length&&plan.waypoints?.length===2){
-                        const routes=plan.routes.filter(r=>r.device&&r.geometry?.coordinates?.length>1&&r.legs?.[0]?.steps?.length&&
-                            r.duration>0&&tollAllowed(r)).map(r=>({...r,offline:!online}));
+                        const routes=deviceRoutes(plan);
                         audit.deviceGenerated=plan.routes.length;
                         if(plan.solarSearch)audit.solarSearch=plan.solarSearch;
                         if (plan.corridorRetry) audit.corridorRetry = plan.corridorRetry;
-                        for(const r of routes)assignRoadDestination(r,plan.waypoints,end.source==='user-pin');
                         const checked=routes.length?await checkTraffic(routes):[];
                         const usable=checked.filter(r=>!r.traffic?.blocked&&
                             (!options.moving||options.moving.check(r,Date.now()).allowed));
@@ -2160,6 +2169,11 @@ window.ShadowRouter = (function () {
                 }
                 audit.deviceMs=Math.max(0,Date.now()-before);
             }
+        }
+        if(!rawCandidates&&(options.recovery||options.moving)&&audit.deviceReason==='await-public-exit'){
+            // A customers-only aisle is not evidence that the car is on the
+            // adjacent public street. Resume on a fresh public-road fix.
+            throw Object.assign(new Error('Awaiting public exit'),{movingHold:true,awaitExit:true});
         }
         if (!rawCandidates) {
             // Direct OSRM is intentionally awaited before exploratory
@@ -2210,19 +2224,48 @@ window.ShadowRouter = (function () {
                 if (!options.signal?.aborted) window.PublicTraffic?.warm?.([[start.lng, start.lat], [end.lng, end.lat]]);
                 warmHistory([[start.lng,start.lat],[end.lng,end.lat]]);
                 audit.network++;
-                directResponse = await fetchJsonWithTimeout(directUrl, { signal: options.signal, timeoutMs: options.directTimeoutMs || 10000 });
+                const direct=fetchJsonWithTimeout(directUrl,{signal:options.signal,timeoutMs:options.directTimeoutMs||10000});
+                const follow=options.follow;
+                if(!follow||!audit.deviceReason||audit.device==='accepted')directResponse=await direct;
+                else{
+                    // Start the ordinary request immediately. A subsequent GPS
+                    // observation may supply a certified plan before it finishes.
+                    follow.arm();
+                    try{
+                        const second=follow.result.then(async ({plan,motion})=>{
+                            const routes=deviceRoutes(plan);
+                            const checked=routes.length?await checkFeeds(routes):[];
+                            const usable=checked.filter(r=>{
+                                const v=motion.check(r,Date.now());
+                                return !r.traffic?.blocked&&v.allowed&&!v.positionOnly;
+                            });
+                            return usable.length?{plan:{routes:usable,waypoints:plan.waypoints},motion}:null;
+                        }).catch(()=>null);
+                        const winner=await Promise.race([direct.then(response=>({response})),second]);
+                        if(options.signal?.aborted)throw createAbortError();
+                        if(winner?.plan){
+                            options.moving=winner.motion;
+                            options.adoptFix?.(winner.motion);
+                            directResponse=winner.plan;
+                            audit.device='rechecked';
+                        }else directResponse=winner?winner.response:await direct;
+                    }finally{follow.stop();}
+                }
             } catch (error) {
                 if (options.signal?.aborted || !window.RoadPack) throw error;
                 const policy={ heading: Number.isFinite(startHeading) ? startHeading : undefined, tollFree: isTollFreeOnly };
                 await RoadPack.init?.();
                 if (options.signal?.aborted) throw createAbortError();
                 const saved=RoadPack.savedRoute?.(start,end,policy);
-                if(!saved&&!RoadPack.graph)throw error;
+                if(!saved&&!RoadPack.graph){
+                    if(options.follow&&audit.deviceReason)throw Object.assign(new Error('Waiting for road fix'),{movingHold:true});
+                    throw error;
+                }
                 const offline = saved||await RoadPack.route(start, end, policy);
                 directResponse = { routes: [offline], waypoints: [{ location: offline.geometry.coordinates[0] }, { location: offline.geometry.coordinates.at(-1) }] };
             }
             rawCandidates = directResponse && Array.isArray(directResponse.routes) ? directResponse.routes.slice() : [];
-            audit.source=rawCandidates[0]?.offline?'offline':'osrm';
+            audit.source=rawCandidates[0]?.device?'device':rawCandidates[0]?.offline?'offline':'osrm';
             if(audit.source==='osrm'&&rawCandidates.length&&options.deviceFirst===false){
                 const first=rawCandidates[0];
                 serverSample={serverMs:Date.now()-directStartedAt,serverCount:rawCandidates.length,
@@ -2231,7 +2274,8 @@ window.ShadowRouter = (function () {
                 compare();
             }
             audit.generated=rawCandidates.length;
-            rawCandidates.forEach(route => assignRoadDestination(route, directResponse && directResponse.waypoints, end.source === 'user-pin'));
+            if(audit.device!=='rechecked')
+                rawCandidates.forEach(route => assignRoadDestination(route, directResponse && directResponse.waypoints, end.source === 'user-pin'));
             if (window.DebugLogger && typeof window.DebugLogger.log === 'function') {
                 window.DebugLogger.log('osrm-direct-success', { elapsedMs: Date.now() - directStartedAt, routeCount: rawCandidates.length, http: 'ok' });
             }

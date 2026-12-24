@@ -542,6 +542,9 @@
         if(signal?.aborted){decision('cancelled');return null;}
         const {area,reason}=eligibility(start,end);
         if(!area){decision('no-coverage',{stage:'coverage',detail:reason,attempts:0});return null;}
+        if(options.followup&&(!warmCoverage(start,end)||!canWarm()||planner?.preparing)){
+            decision('busy');return null;
+        }
         if(options.observation&&planner?.finish){decision('busy');return null;}
         const id=++planId;
         if(planner?.area!==area||planner?.finish)retirePlanner();

@@ -346,6 +346,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const movingRecovery=MovingRecovery.create();
     // A route generation, never a coordinate string or a trip identifier.
     const branchSchedule=BranchSchedule.create();
+    let recoveryWindow;
     let branchLine=null,branchSerial=0;
     function forgetBranches(){
         if(!branchLine)return;
@@ -362,6 +363,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if(pendingRouteRequestKey||offRouteEvidence.confirmed||offRouteEvidence.shouldReroute)return;
         const state=movingRecovery.request(now),fix=state?.origin;
+        if(state?.track&&fix&&(gap>Math.max(8,1.5*fix.accuracy)||turnMeters>0&&turnMeters<200))
+            RoadPack.auto?.ahead?.(state.track);
         if(!state?.track||!RoadPack.prepareBranches||!RoadPack.warmCoverage?.(fix,currentEnd))return;
         const key=String(branchSerial);
         const batch=branchSchedule.sample({enabled:true,now,key,line,progress,gap,turnMeters,fix});
@@ -371,7 +374,7 @@ document.addEventListener('DOMContentLoaded', () => {
             branchSchedule.complete(result,Date.now());
             if(result&&FieldJournal.running())FieldJournal.trace('add','branch-prepare',{
                 trigger:batch.trigger,budgetMs:batch.budgetMs,reason:result.reason,attempts:result.attempts,
-                count:result.count,elapsedMs:result.elapsedMs});
+                count:result.count,elapsedMs:result.elapsedMs,retained:!!result.retained,reused:result.reused||0});
         };
         RoadPack.prepareBranches(fix,currentEnd,{line:batch.line,budgetMs:batch.budgetMs,branchKey:key,track:state.track,
             heading:fix.heading,speed:fix.speed,accuracy:fix.accuracy,tollFree:isTollFreeOnly,
@@ -5087,7 +5090,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const recovering=isMidDrive && ['off-route','connection-recovery'].includes(rerouteReason);
         const precision=isMidDrive&&rerouteReason==='precision-refresh';
         const guarded=recovering||precision;
-        const moving=guarded?movingRecovery.request(Date.now()):null;
+        let moving=guarded?movingRecovery.request(Date.now()):null;
         if(precision&&!moving){
             // Leave current guidance alone until we have a reliable course.
             precisionReroutePending=false;return;
@@ -5153,6 +5156,7 @@ document.addEventListener('DOMContentLoaded', () => {
             : Number(requestStart.accuracy) > 50;
 
         const requestGeneration = ++routeAnalysisGeneration;
+        recoveryWindow?.stop();recoveryWindow=null;
         const candidateCacheKey = getRouteCandidateCacheKey(requestStart, requestEnd, requestTollFree);
         const reusableCandidates = !isMidDrive && routeOptions.reuseCachedCandidates && routeData &&
             routeData.routeCandidateKey === candidateCacheKey && Array.isArray(routeData.routeCandidates)
@@ -5209,6 +5213,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const routeStartedAt = Date.now(),priorEta=displayedLegSeconds;
         const rerouteRecordId = `${routeStartedAt}-${requestGeneration}`;
+        const localTrace=(reason,trace,ms,attempt=0)=>{
+            if(FieldJournal.running())FieldJournal.trace('add','device-recovery',{
+                request:rerouteRecordId,attempt,...RecoveryWindow.summary(reason,trace,ms)});
+        };
+        // Only re-evaluate unresolved diversions on measured positions.
+        const follow=recovering&&!routeOptions.localFollowup&&window.RecoveryWindow?
+            RecoveryWindow.create({
+                initialAt:moving?.origin.at??requestStart.timestamp??routeStartedAt,signal:requestController.signal,
+                allowed:()=>requestGeneration===routeAnalysisGeneration&&!requestController.signal.aborted&&
+                    !liveRerouteCommitted&&isLiveNavActive&&!isFreeDriveMode&&isRealTimeMode&&
+                    currentEnd?.lat===requestEnd.lat&&currentEnd.lng===requestEnd.lng&&
+                    currentMode===requestMode&&isTollFreeOnly===requestTollFree&&
+                    !drivingFixRejected&&!isPipMode&&!document.hidden&&!isBatterySaverActive&&
+                    !navigator.connection?.saveData&&!temporaryStop.status().held&&!arrivalZone.near(Date.now())&&
+                    !(RouteWatch.constrained(runtimeHealth)>0)&&offRouteEvidence.confirmed,
+                observe:t=>movingRecovery.request(t),
+                valid:p=>RoadPack.warmCoverage?.(p,requestEnd),
+                attempt:(motion,n)=>{
+                    const p=motion.origin,at=Date.now();
+                    return RoadPack.devicePlan(p,requestEnd,{signal:requestController.signal,heading:p.heading,
+                        tollFree:requestTollFree,mode:requestMode,dateMs:at,weight:window.GlareContext?.weight,
+                        minLead:{...p,previous:motion.previous},track:motion.track,recovery:true,
+                        detour:budgetSetting,endpointAccess:true,timeoutMs:210,followup:true,
+                        onDecision:(reason,trace)=>localTrace(reason,trace,Date.now()-at,n)});
+                },
+                trace:e=>FieldJournal.trace('add','device-recheck',{request:rerouteRecordId,...e})
+            }):null;
+        recoveryWindow=follow;
         let rerouteRecorded = false;
         let cancelRerouteVoice;
         if(isMidDrive&&rerouteReason==='off-route'&&!arrivalZone.near(routeStartedAt)){
@@ -5251,7 +5283,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         : isMidDrive && (hasValidGpsHeading || !!lastStableMovingGps) &&
                             Number.isFinite(Number(currentHeading)) ? currentHeading : null,
                     candidates: routeOptions.nativeCandidates || (routeOptions.moreAlternatives ? null : reusableCandidates),
+                    localWaypoints:routeOptions.localWaypoints,
                     moving,
+                    onLocalDecision:guarded?localTrace:undefined,
+                    follow,adoptFix:state=>{moving=state;},
                     recovery: guarded,precisionRefresh:precision,
                     branchKey: moving&&rerouteReason==='off-route'&&branchLine&&
                         selectedRouteObj?.analyzed?.coordinates===branchLine?String(branchSerial):undefined,
@@ -5526,9 +5561,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 FieldJournal.trace('add','reroute-deferred',{request:rerouteRecordId,elapsedMs:Date.now()-routeStartedAt});
                 // Re-anchor once to the latest measured point. No parallel
                 // request, synthetic straight connector, or unbounded loop.
-                if(!routeOptions.reanchored&&isLiveNavActive&&!isFreeDriveMode&&!drivingFixRejected&&
+                if(!routeOptions.reanchored&&!e.awaitExit&&isLiveNavActive&&!isFreeDriveMode&&!drivingFixRejected&&
                     lastGpsTimestamp>requestStart.timestamp&&Date.now()-lastGpsTimestamp<3000&&offRouteEvidence.confirmed){
                     return updateRoute(true,{reason:'connection-recovery',reanchored:true});
+                }
+                if(follow){
+                    follow.stop();
+                    follow.arm(({plan,motion})=>{
+                        if(pendingRouteRequestKey||requestGeneration!==routeAnalysisGeneration||
+                           lastGpsTimestamp!==motion.origin.at||!offRouteEvidence.confirmed)return;
+                        updateRoute(true,{reason:'connection-recovery',reanchored:true,
+                            nativeCandidates:plan.routes,localWaypoints:plan.waypoints,localFollowup:true}).catch(()=>{});
+                    });
                 }
                 showGuidanceHold('retry');
                 return;
@@ -7039,6 +7083,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function beginTripTiming(navStartTime) {
         forgetBranches();
+        recoveryWindow?.stop();recoveryWindow=null;
         movingRecovery.reset();signalPressure.reset();junctionTraffic.reset();displayedLegSeconds=routeClockSeconds=null;departureChecked=false;lastMatchedProgress=null;
         arrivalZone.reset();
         corridorDelay.reset();
@@ -7541,6 +7586,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return true;
             }
 
+            if(recoveryWindow?.active&&offRouteRecoveryController)void recoveryWindow.tick();
             if(offRouteRecoveryController && !offRouteRecoveryController.signal.aborted){
                 updateVehicleMarkerPosition(lat,lng,heading,rawSpeedKmh,{snapToRoute:false,sampleTimestampMs:timestamp});
                 return true;
@@ -7618,6 +7664,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     online: navigator.onLine !== false || RoadPack.hasRoads, pending: !!pendingRouteRequestKey||arrivalZone.holding(now)
                 });
                 prepareRecovery(now,activeNavigationCoords,lastMatchedProgress,offRouteDist,upcoming?.distanceFromCar);
+                if(recoveryWindow?.active&&!offRouteEvidence.shouldReroute)void recoveryWindow.tick();
                 if(arrivalZone.near(now))FieldJournal.trace('change','arrival-zone',{
                     holding:arrivalZone.holding(now)&&!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});
                 FieldJournal.trace('change','route-match',{confirmed:!!offRouteEvidence.confirmed,reroute:!!offRouteEvidence.shouldReroute});

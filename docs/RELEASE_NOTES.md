@@ -1,9 +1,9 @@
-SolarLess Navi 1.3.117
+SolarLess Navi 1.3.118
 
-- 갈림길에 접근하거나 진행 방향이 달라질 때 기기에 준비된 도로에서 대체 경로를 미리 계산합니다. 이탈을 확인하면 실제 위치와 방향에서 다시 검증합니다.
-- 첫 회전이 너무 가까우면 다음 진입 가능한 길도 확인합니다. 검증에 실패하면 기존 재탐색으로 이어집니다.
-- 사전 계산에 추가 지도 다운로드나 GPS 요청을 사용하지 않습니다. 절전·발열 제한 중에는 사전 계산을 쉽니다.
+- 갈림길에서 다른 방향으로 진입하면 첫 회전까지 거리가 충분한 경로를 기기에서 더 빨리 찾습니다. 전방 갈림길과 현재 진행 방향의 후보를 따로 보관합니다.
+- 위치가 애매할 때는 먼저 확인된 안내를 유지하고, 새 GPS 위치로 다시 검사합니다. 고객 전용 진입로에서는 공도로 나온 뒤 안내를 재개합니다.
+- 자동 도로 저장을 사용 중이면 필요한 경우 전방에서 빠진 부분만 보충합니다. 24시간에 최대 2회, 회당 768KiB까지이며 기존 데이터 한도에 포함됩니다.
 
 기존 앱을 삭제하지 않고 업데이트하세요.
 
-The app can prepare up to two alternative paths on an already loaded road network. It verifies the actual position, direction and first turn after a confirmed departure. Preparation pauses under power or thermal restrictions and makes no additional network or GPS requests.
+Local rerouting now checks the first turn earlier and keeps separate candidates for an upcoming fork and a change of direction. A fresh GPS fix can resolve an uncertain exit while the request is still open. Automatic road storage can fill a small gap ahead up to twice per 24 hours within the existing data limit.

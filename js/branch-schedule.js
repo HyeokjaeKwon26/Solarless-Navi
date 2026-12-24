@@ -61,15 +61,17 @@
             }
             if(!drift&&(progress-lastLoc<40||turn!==null&&Math.abs(turn-lastTurn)<35||
                 turn===null&&(now-stamp<29000||recent.length>=3)))return null;
-            // Charge actual worker time. Reserve most of each rolling
-            // 100 ms allowance for a strong drift or a near turn. Count
-            // cancelled jobs at their full allocation across route changes.
+            // Keep one call and the minimum useful budget available for
+            // the first drift in a minute, even on a road with many turns.
+            // Cancelled work remains fully charged across route changes.
             const trigger=drift?'drift':turn!==null?'turn':'crossing';
-            const left=100-recent.reduce((n,v)=>n+v.ms,0);
+            const minimum=12,reserve=!drift&&recent.length>=2&&!recent.some(job=>job.drift);
+            if(reserve&&recent.length>=3)return null;
+            const left=100-recent.reduce((n,v)=>n+v.ms,0)-(reserve?minimum:0);
             const budgetMs=Math.floor(Math.min(left,drift?65:turn!==null?40:24));
-            if(budgetMs<12)return null;
+            if(budgetMs<minimum)return null;
             if(!drift){lastLoc=progress;if(turn!==null)lastTurn=turn;}
-            stamp=now;allocated=budgetMs;recent.push({at:now,ms:budgetMs});busy=true;
+            stamp=now;allocated=budgetMs;recent.push({at:now,ms:budgetMs,drift});busy=true;
             return {line:line.slice(from,to),trigger,budgetMs};
         }
         function complete(result,now){

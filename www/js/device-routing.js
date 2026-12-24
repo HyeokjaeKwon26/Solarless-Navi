@@ -142,6 +142,61 @@
         return true;
     }
 
+    // Identify a short unsigned turn by the street it actually reaches.
+    // Keep the required successor of each way. In particular, the other
+    // carriageway crossing a median is NOT another certified destination.
+    function downstreamLinks(g,p,candidates){
+        const links=new Map(),result=new Map();
+        const ground=x=>!x.transitLane&&!x.bridge&&!x.tunnel&&!x.service&&
+            groundLevel(p.ways.get(x.way).tags)&&p.covered.segment(x.a,x.b);
+        for(const w of candidates){
+            const t=w.tags;
+            if(!/^(trunk|primary|secondary|tertiary)_link$/.test(t.highway)||!directed(t)||t.name!=null||
+                t.motorroad||t.junction||t.hov||t.expressway||t.busway||t.area||t.toll||
+                t.lanes!=null&&t.lanes!=='1'||w.nodes.length<2||w.nodes.length>25||
+                p.reasons.get(w.id)!=='unsigned-link'||
+                Object.keys(t).some(k=>/^(destination:|turn:|junction:|lanes:|access:|toll:)/.test(k)))continue;
+            // Where the lane count is missing, or on a trunk connector,
+            // require an explicit low speed. Never extrapolate motorway signs.
+            if(t.maxspeed||t.lanes!=='1'||t.highway==='trunk_link'){
+                if(!/^\d+(?:\.\d+)?(?: mph)?$/.test(t.maxspeed)||parseFloat(t.maxspeed)<=0||
+                    parseFloat(t.maxspeed)*(String(t.maxspeed).endsWith(' mph')?1.609344:1)>50)continue;
+            }
+            const ids=(t['oneway:motorcar']||t['oneway:motor_vehicle']||t.oneway)==='-1'?[...w.nodes].reverse():w.nodes;
+            let first,last,meters=0;
+            for(let i=1;i<ids.length;i++){
+                const out=g.outgoing(ids[i-1]),x=out.find(q=>q.way===w.id&&q.to===ids[i]);
+                if(!x||!ground(x)||p.blocked.has(x.from)||p.blocked.has(x.to)||p.flags[x.id]&2||
+                    last&&(out.length!==1||Math.abs(turn(last,x))>25||!g.permitted(last,x)))break;
+                first??=x;last=x;meters+=x.length;
+            }
+            if(!last||last.to!==ids.at(-1)||new Set(ids).size!==ids.length||meters>75)continue;
+            const exits=g.outgoing(last.to),forward=exits.filter(x=>Math.abs(turn(last,x))<=25);
+            if(forward.length!==1||exits.length>2)continue;
+            const next=forward[0],across=exits.find(x=>x!==next);
+            if(!g.permitted(last,next)||!ground(next)||next.layer!==last.layer)continue;
+            if(across&&(!next.ramp||across.highway!=='trunk'||p.flags[across.id]||!ground(across)||
+                !directed(p.ways.get(across.way).tags)||Math.abs(turn(last,across))<60))continue;
+            links.set(w.id,{first,next,meters,across});
+        }
+        for(const [id,link] of links){
+            let current=link,total=link.meters;
+            for(let n=1;n<=3;n++){
+                const x=current.next;
+                if(!x.ramp){
+                    const t=p.ways.get(x.way).tags;
+                    if(!p.flags[x.id]&&!express(x)&&!t.motorroad&&!t.junction&&normalized(t.name)&&
+                        Math.abs(turn(link.first,x))<45)result.set(id,{...link,target:x});
+                    break;
+                }
+                current=links.get(x.way);
+                if(!current||x!==current.first||current.across||(total+=current.meters)>75)break;
+            }
+        }
+        if(result.size)for(const e of g.edges)if(result.has(e.way))p.extended[e.id]&=~1;
+        return result;
+    }
+
     // Test a distance exception with an independent lower bound. For
     // confirmed moving approaches keep the incoming edge so prohibited
     // turns cannot be counted as shortcuts. Continue to ignore costs,
@@ -181,10 +236,34 @@
         return winner>=bound&&winner<=length+.05;
     }
 
+    const groundLevel=t=>(!t.layer||t.layer==='0')&&(!t.level||t.level==='0');
+    // Restricted parking ways cannot be routed. Retain their
+    // geometry solely as negative origin evidence: a closer driveway can
+    // otherwise disappear from nearby() and snap the car onto a public road.
+    function waitingForExit(g,point,best) {
+        for(const way of prepare(g).restrictedAccess){
+            if(way.id===best?.edge.way&&best.distance<=12)return true;
+            for(let i=1;i<way.nodes.length;i++){
+                const a=g.nodes.get(way.nodes[i-1]),b=g.nodes.get(way.nodes[i]);
+                if(!a||!b)continue;
+                const hit=G.projection(point,a,b);
+                if(hit.distance>12)continue;
+                if(!best||best.distance>12||hit.distance+.1<best.distance)return true;
+                // At the shared exit the public projection can coincide
+                // with the driveway endpoint. Let ordinary origin checks
+                // validate that real fix, including its travel direction.
+                if(hit.distance<best.distance+4&&best.distance>1&&
+                    G.distance(hit.point,best.point)>1)return true;
+            }
+        }
+        return false;
+    }
+
     function prepare(g) {
         if (cache.has(g)) return cache.get(g);
         const covered=coverage(g.pack);
         if (!covered) return null;
+        const restrictedAccess=[],unsignedLinks=[];
         const exceptions=new Set(), continuations=new Map(), reasons=new Map(), withheld=new Set(), blocked=new Set(), paid=new Set(),paidWays=new Set(),ways=new Map();
         for (const item of g.pack.elements) {
             const t=item.tags;
@@ -205,6 +284,9 @@
                 const fast=t.highway==='motorway'||t.highway==='trunk'&&!urbanSpeed;
                 const conflictingAccess=['access','vehicle','motor_vehicle','motorcar'].some(k=>
                     t[k]&&!['yes','permissive','designated'].includes(t[k]));
+                if(local&&conflictingAccess&&/^(driveway|parking_aisle)$/.test(t.service)&&
+                    Array.isArray(item.nodes)&&groundLevel(t)&&
+                    (!t.bridge||t.bridge==='no')&&(!t.tunnel||t.tunnel==='no'))restrictedAccess.push(item);
                 const directions=[t.oneway,t['oneway:motor_vehicle'],t['oneway:motorcar']].filter(Boolean);
                 const conflictingDirection=directions.length>1&&new Set(directions.map(v=>
                     ['no','false','0'].includes(v)?0:['yes','true','1'].includes(v)?1:v)).size>1;
@@ -217,6 +299,7 @@
                     withheld.add(item.id);
                     reasons.set(item.id,hard?(denied||conflictingAccess||conflictingDirection?'vehicle-restriction':'incomplete-or-restricted'):ramp?'unsigned-link':'missing-direction');
                     if(!hard&&(twoWay(t)||localLink(g,item,continuations)))exceptions.add(item.id);
+                    if(!hard&&ramp&&!t.name)unsignedLinks.push(item);
                 }
             } else if (item.type==='node') {
                 if (denied||t.highway==='mini_roundabout'||
@@ -254,14 +337,16 @@
             latitude=Math.max(latitude,Math.abs(e.a[1]),Math.abs(e.b[1]));
             maxSpeed=Math.max(maxSpeed,e.length/e.seconds);
         }
-        const prepared={covered,flags,circle,ways,reasons,extended,continuations,scale:Math.cos(latitude*Math.PI/180),maxSpeed,
+        const prepared={covered,flags,circle,ways,reasons,extended,continuations,restrictedAccess,scale:Math.cos(latitude*Math.PI/180),maxSpeed,
             chains:new Int32Array(g.edges.length),coverageMemo:new Uint8Array(g.edges.length)};
+        prepared.downstream=downstreamLinks(g,{...prepared,blocked},unsignedLinks);
         cache.set(g,prepared);
         return prepared;
     }
 
     function attach(g,point,heading,origin,reject) {
         const hits=g.nearby(point), best=hits[0];
+        if(origin&&waitingForExit(g,point,best))return reject('await-public-exit');
         if (!best||best.distance>(origin?12:18)) return reject('distant-road');
         // Do not let a heading or toll filter snap across to another street.
         // Never trim even a short adjoining segment to buy travel time.
@@ -430,11 +515,91 @@
         return [best];
     }
 
+    // One exact goal per immutable RoadGraph. Rebuilding the graph (including
+    // its edge times) invalidates the table. Keep no coordinates, routes or
+    // incoming index after the build. Multiple snaps are all terminal arcs.
+    const goalTimes=new WeakMap();
+    function lowerTimes(g,ends,budget,stats){
+        stats.boundCache='deferred';
+        if(g.edges.length>160000||ends.length>64)return null;
+        const key=ends.map(h=>h.edge.id+'@'+h.t).join('/');
+        const cached=goalTimes.get(g);
+        if(cached?.key===key){
+            stats.boundCache='hit';
+            return cached.seconds;
+        }
+        goalTimes.delete(g);
+        const start=Date.now(),room=budget.deadline-start;
+        // Speculative work has a much smaller allowance than a foreground
+        // request. Leave time for the actual route even on a cold miss.
+        if(room<30)return null;
+        const stop=start+Math.min(budget.background?24:75,room*.45);
+        const seconds=new Float64Array(g.edges.length).fill(Infinity);
+        const first=new Map(),next=new Int32Array(g.edges.length),queue=new G.Heap();
+        // The last incoming edge doubles as a node index. Only the final
+        // Float64Array (at most 1.28 MB) is retained by the worker.
+        for(const e of g.edges){
+            if((e.id&127)===0&&Date.now()>=stop)return null;
+            next[e.id]=first.get(e.to)??-1;
+            first.set(e.to,e.id);
+        }
+        function relax(node,cost){
+            const id=first.get(node);
+            if(id===undefined||seconds[id]<=cost)return;
+            seconds[id]=cost;
+            queue.push({id,cost});
+        }
+        // Ignore nonnegative turn delays and all additional restrictions.
+        // Direction and the fractional time along each goal edge stay exact.
+        for(const h of ends)relax(h.edge.from,h.t*h.edge.seconds);
+        let work=0;
+        while(queue.items.length){
+            if((work++&127)===0&&Date.now()>=stop)return null;
+            const item=queue.pop();
+            if(seconds[item.id]!==item.cost)continue;
+            stats.boundNodes++;
+            for(let id=item.id;id>=0;id=next[id]){
+                if((work++&127)===0&&Date.now()>=stop)return null;
+                seconds[id]=item.cost;
+                const edge=g.edges[id];
+                relax(edge.from,item.cost+edge.seconds);
+            }
+        }
+        // A partial Dijkstra table can overestimate a remaining time.
+        if(Date.now()>=stop)return null;
+        goalTimes.set(g,{key,seconds});
+        stats.boundCache='built';
+        return seconds;
+    }
+
+    // A certified fastest path rejected solely for insufficient first-turn
+    // distance is still a shortest suffix at every identical directed state.
+    // Never splice a suffix at a different pending via-way restriction.
+    function certifiedTail(g,fastest){
+        let i=fastest.ids.length-1;
+        const last=g.edges[fastest.ids[i]];
+        if(last.service)return null;
+        const byNode=new Map([[last.from,{index:i}]]);
+        for(let p=fastest.previous;p;p=p.previous){
+            if(p.edge.service)break;
+            byNode.set(p.edge.from,{index:--i,key:p.key,seconds:fastest.time-p.time});
+        }
+        return {byNode,ids:fastest.ids};
+    }
+    function joinTail(tail,item){
+        const match=tail.byNode.get(item.edge.from);
+        if(match?.key!==item.key)return null;
+        // A return to any part of the new approach would create a loop.
+        for(let p=item.previous;p;p=p.previous)
+            if(tail.byNode.get(p.edge.from)?.index>=match.index)return null;
+        return match;
+    }
+
     // Directed A*. State includes the incoming edge so reaching the same
     // junction from a different street cannot bypass a turn restriction.
     // Scale longitude at the graph's most extreme latitude, then use the
     // graph's maximum speed. End projections may differ by up to one metre.
-    function quickest(g,starts,ends,tollFree,{flags,scale,maxSpeed,chains,circle},retry=null,budget=null) {
+    function quickest(g,starts,ends,tollFree,{flags,scale,maxSpeed,chains,circle},retry,budget,lower,fix,stats) {
         const queue=new G.Heap(), cost=new Map(), goals=new Map(ends.map(h=>[h.edge.id,h]));
         const pollMask=budget?.background?15:127;
         const target=ends[0].point;
@@ -442,6 +607,8 @@
         // retry still tracks actual seconds and the original time ceiling.
         const short=retry?.short===true;
         let winner=null, remaining=60000,skipped=0,expanded=0;
+        const margin=retry?.margin??fix?.reserveM??0;
+        const visited=retry?.recovering?new Set():null;
         // Lower tier: cache mandatory continuations only. No distance, turn,
         // intermediate goal, or policy check is elided by the upper tier.
         function continuation(e){
@@ -461,19 +628,26 @@
             // A second pass may only remove choices, never manufacture
             // connectivity. Keep all branches in g for maneuver validation.
             let lead=previous?.lead??0;
-            if(retry?.recovering&&previous){
-                if(previous.street&&previous.edge.service&&!edge.service)return;
+            // Detect a short first turn as soon as the arc is inspected.
+            // Keep that label in the unconstrained minimum for the detour
+            // cap. Only the constrained pass may prune the turn itself.
+            const beforeTurn=fix&&lead>=0&&lead<130+margin;
+            if(previous&&(retry?.recovering||beforeTurn)){
+                if(retry&&previous.street&&previous.edge.service&&!edge.service)return;
                 const onRing=circle.has(edge.id),wasRing=circle.has(previous.edge.id);
                 const action=onRing?(wasRing?null:{type:'roundabout'}):wasRing?
                     {type:'exit roundabout'}:maneuver(g,previous.edge,edge);
-                if(action===false)return;
-                if(retry.fix&&lead<130+retry.margin&&action&&action.type!=='new name'){
-                    const need=moving.requiredLead(retry.fix,{type:action.type,hard:/sharp|uturn/.test(action.modifier)});
-                    if(lead<need+retry.margin)return;
-                    lead=Infinity;
+                if(retry&&action===false)return;
+                if(beforeTurn&&action&&action.type!=='new name'){
+                    const need=moving.requiredLead(fix,{type:action.type,hard:/sharp|uturn/.test(action.modifier)});
+                    if(lead<need+margin&&retry){stats.leadPruned++;return;}
+                    lead=lead<need+margin?-Infinity:Infinity;
                 }
-                // Avoid short loops early. certify checks the entire path.
-                for(let h=previous,n=24;h&&n-->0;h=h.previous)if(h.edge.from===edge.from)return;
+                // Only scan the prefix for a previously reached junction.
+                // A different branch may have visited it legitimately.
+                // Full certification still checks the complete path.
+                if(visited?.has(edge.from))
+                    for(let h=previous,n=96;h&&n-->0;h=h.previous)if(h.edge.from===edge.from)return;
             }
             const restriction=g.advance?.(previous?.restriction,previous?.edge,edge);
             if(restriction===false)return;
@@ -485,27 +659,40 @@
                 const time=at+edge.seconds*(goal.t-t);
                 const rank=short?before+edge.length*(goal.t-t):time;
                 if ((!winner||rank<winner.rank)&&(!retry||time<=retry.ceiling&&retry.inside(edge,origin,goal.point)))
-                    winner={time,rank,previous,edge};
+                    winner={time,rank,previous,edge,lead};
             }
             const time=at+edge.seconds*(1-t);
             const rank=short?before+edge.length*(1-t):time;
             if (rank>=(cost.get(key)??Infinity)) return;
-            const bound=Math.max(0,111195*Math.hypot((edge.b[0]-target[0])*scale,edge.b[1]-target[1])-1)/maxSpeed;
-            const priority=short?rank+bound*maxSpeed:time+bound;
+            // Keep metres separate from seconds for a distance retry.
+            const direct=!lower||short?Math.max(0,111195*Math.hypot((edge.b[0]-target[0])*scale,edge.b[1]-target[1])-1):0;
+            const bound=lower?Math.max(0,lower[edge.id]-1e-6):direct/maxSpeed;
+            if(bound===Infinity)return;
+            const priority=short?rank+direct:time+bound;
             if (winner&&priority>=winner.rank) return;
             if (retry&&(time+bound>retry.ceiling||!retry.inside(edge,origin,edge.b)))return;
             const item={time,rank,cost:priority,previous,edge,restriction,key};
+            if(fix)item.lead=lead+edge.length*(1-t);
             if(retry?.recovering){
-                if(retry.fix)item.lead=lead+edge.length*(1-t);
                 item.street=previous?.street||!edge.service;
                 item.access=edge.service?(previous?.access||0)+edge.length*(1-t):0;
                 if(item.access>250)return;
+                if(retry.tail&&item.lead>=130+margin){
+                    const match=joinTail(retry.tail,item);
+                    if(match){
+                        const total=time+match.seconds;
+                        if(total<=retry.ceiling&&(!winner||total<winner.time))
+                            winner={time:total,rank:total,previous,edge,join:match.index};
+                        return;
+                    }
+                }
             }
             cost.set(key,rank);
+            visited?.add(edge.from);
             const id=continuation(edge);
             if(id<0){queue.push(item);return;}
             if(--remaining<=0||budget&&(--budget.left<=0||(skipped&pollMask)===0&&Date.now()>=budget.deadline))return;
-            skipped++;previous=item;edge=g.edges[id-1];t=0;origin=edge.a;
+            skipped++;stats.chainHops++;previous=item;edge=g.edges[id-1];t=0;origin=edge.a;
           }
         }
         for (const h of starts) visit(null,h.edge,h.t,h.point);
@@ -514,19 +701,96 @@
             if (winner&&state.cost>=winner.rank) break;
             if (cost.get(state.key)!==state.rank) continue;
             if (--remaining<=0||budget&&(--budget.left<=0||(expanded&pollMask)===0&&Date.now()>=budget.deadline))return null;
-            expanded++;
+            expanded++;stats.expanded++;
             for (const e of g.outgoing(state.edge.to)) if (g.permitted(state.edge,e)) visit(state,e);
         }
-        if (!winner||remaining<=0||budget&&budget.left<=0) return null;
+        if (!winner||remaining<=0||budget&&(budget.left<=0||Date.now()>=budget.deadline)) return null;
         const ids=[];
         for (let p=winner;p;p=p.previous) ids.push(p.edge.id);
-        return {ids:ids.reverse(),time:winner.time,expanded,skipped};
+        ids.reverse();
+        if(winner.join!=null){
+            const rest=retry.tail.ids.slice(winner.join+1);
+            stats.tailEdges=rest.length;
+            ids.push(...rest);
+        }
+        if(!retry)stats.leadEarly=winner.lead===-Infinity;
+        return {ids,time:winner.time,expanded,skipped,previous:!retry&&stats.leadEarly?winner.previous:null};
     }
 
-    function maneuver(g,previous,e) {
+    const normalized=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+    function differentStreets(a,b){
+        const from=normalized(a.name),to=normalized(b.name);
+        const refs=normalized(a.ref).split(';').map(s=>s.trim()).filter(Boolean);
+        return from&&to&&from!==to&&!normalized(b.ref).split(';').some(s=>refs.includes(s.trim()));
+    }
+    function markedTurn(t,side){
+        const lanes=String(t['turn:lanes']||'').split('|');
+        return lanes.length===Number(t.lanes)&&lanes.some(l=>l.split(';').some(x=>x===side||x==='sharp_'+side));
+    }
+    function downstreamTurn(g,previous,e,link,angle){
+        const p=cache.get(g),t=p.ways.get(previous.way).tags,side=angle>0?'right':'left';
+        const exit=link.target,sweep=turn(previous,exit);
+        if(e!==link.first||previous.ramp||previous.service||previous.highway==='motorway'||p.flags[previous.id]||
+            previous.tunnel||previous.bridge||previous.transitLane||previous.layer!==e.layer||!groundLevel(t)||t.motorroad||t.junction||
+            !differentStreets(t,p.ways.get(exit.way).tags)||Math.abs(angle)<35||Math.abs(angle)>110||
+            Math.sign(sweep)!==Math.sign(angle)||Math.abs(sweep)>125||Math.abs(sweep)<20||
+            g.outgoing(e.from).some(x=>x!==e&&g.permitted(previous,x)&&turn(previous,x)*Math.sign(angle)>20))return false;
+        if((express(previous)||e.highway==='trunk_link'||t['turn:lanes'])&&
+            (!directed(t)||!markedTurn(t,side)))return false;
+        const cross=link.across;
+        if(cross&&(previous.highway!=='trunk'||!previous.ref||previous.ref!==cross.ref||
+            !t.name||cross.name!==t.name||Math.abs(turn(previous,cross))<160))return false;
+        return {type:'turn',modifier:side};
+    }
+
+    // A short tangent at the end of a curved approach can look like a
+    // reversal. Require a marked turn to a distinct, diverging one-way
+    // street. A second arm on the same side would make the marking ambiguous.
+    function separatedTurn(g,previous,e,angle){
+        const p=cache.get(g),a=p.ways.get(previous.way),b=p.ways.get(e.way);
+        const side=angle>0?'right':'left';
+        const ordinary=(x,t)=>!x.ramp&&!x.service&&!express(x)&&!x.transitLane&&!x.bridge&&!x.tunnel&&
+            groundLevel(t)&&!t.motorroad&&!t.junction&&!t.expressway&&directed(t)&&!p.flags[x.id];
+        if(Math.abs(angle)>=165||!ordinary(previous,a.tags)||!ordinary(e,b.tags)||
+            !differentStreets(a.tags,b.tags)||!g.permitted(previous,e)||
+            a.nodes.at(-1)!==e.from||b.nodes[0]!==e.from)return false;
+        if(!markedTurn(a.tags,side)||
+            g.outgoing(e.from).some(x=>x!==e&&g.permitted(previous,x)&&turn(previous,x)*Math.sign(angle)>20))return false;
+        function along(ns,way,backward){
+            let left=25;
+            for(let i=1;i<ns.length&&i<=16;i++){
+                const j=backward?ns.length-i:i;
+                const link=g.outgoing(ns[j-1]).find(x=>x.to===ns[j]&&x.way===way);
+                if(!link||p.flags[link.id]||!p.covered.segment(link.a,link.b))return null;
+                if(left<=link.length){
+                    const t=backward?1-left/link.length:left/link.length;
+                    return link.a.map((v,k)=>v+(link.b[k]-v)*t);
+                }
+                left-=link.length;
+            }
+            return null;
+        }
+        const before=along(a.nodes,a.id,true),after=along(b.nodes,b.id,false);
+        if(!before||!after||G.distance(before,after)<9)return false;
+        const sweep=turn({heading:G.bearing(before,e.a)},{heading:G.bearing(e.a,after)});
+        return Math.sign(sweep)===Math.sign(angle)&&Math.abs(sweep)<158;
+    }
+
+    function maneuver(g,previous,e,expanded=true) {
         if (!previous) return {type:'depart'};
         const angle=turn(previous,e), abs=Math.abs(angle);
-        if (abs>145) return false;
+        const {downstream,ways}=cache.get(g),link=downstream.get(previous.way);
+        if(link)return previous.way===e.way||link.next===e?null:false;
+        if(downstream.has(e.way)&&abs>=35)return downstreamTurn(g,previous,e,downstream.get(e.way),angle);
+        // Opposing sides of an island may meet at less than 145 degrees.
+        // Two one-way arms alone do not establish a traffic circle.
+        if(abs>120&&previous.way!==e.way&&previous.name&&normalized(previous.name)===normalized(e.name)){
+            const a=ways.get(previous.way),b=ways.get(e.way);
+            const otherEnd=w=>w.nodes[0]===e.from?w.nodes.at(-1):w.nodes.at(-1)===e.from?w.nodes[0]:null;
+            if(directed(a.tags)&&directed(b.tags)&&otherEnd(a)!=null&&otherEnd(a)===otherEnd(b))return false;
+        }
+        if (abs>145) return expanded&&separatedTurn(g,previous,e,angle)?
+            {type:'turn',modifier:angle>0?'sharp right':'sharp left'}:false;
         const exits=g.outgoing(e.from);
         const continuation=cache.get(g)?.continuations.get(e.way);
         if(continuation&&previous.way!==e.way){
@@ -536,6 +800,7 @@
                 exits.some(other=>other!==e&&g.permitted(previous,other)))return false;
             return null;
         }
+        if(downstream.has(e.way))return false;
         if(cache.get(g)?.continuations.get(previous.way)===e)return null;
         const branches=exits.filter(other=>other!==e&&!other.service&&g.permitted(previous,other));
         // On a divided highway, an exit can split at a very shallow angle.
@@ -590,7 +855,8 @@
         if (!ids?.length||ids.length>1800) return reject('route-size');
         const first=starts.find(h=>h.edge.id===ids[0]), last=ends.find(h=>h.edge.id===ids.at(-1));
         if (!first||!last) return reject('snap-mismatch');
-        if(prepared.continuations.has(first.edge.way)||prepared.continuations.has(last.edge.way))
+        if(prepared.continuations.has(first.edge.way)||prepared.continuations.has(last.edge.way)||
+            prepared.downstream.has(first.edge.way)||prepared.downstream.has(last.edge.way))
             return reject('unsupported-road','unsigned-endpoint');
         const onCircle=prepared.circle.has(ids[0]);
         // For a fix already on a known one-way ring, announce the upcoming
@@ -624,15 +890,19 @@
             if (!(meters>.1&&seconds>0&&prepared.covered(b))) return reject('route-coverage');
             if (g.pack.boxes&&!prepared.covered.segment(a,b))return reject('route-coverage');
             const onRing=prepared.circle.has(e.id),wasRing=prepared.circle.has(previous?.id);
+            if(wasRing&&prepared.downstream.has(e.way)||onRing&&prepared.downstream.has(previous?.way))
+                return reject('unsupported-road','unsigned-circle');
             const entry=i&&onRing&&!wasRing?roundabout(g,prepared,ids,i):null;
             if(i&&onRing&&!wasRing&&!entry)return reject('turn-ambiguity','unclear-circle');
             const action=!i?{type:'depart'}:entry?{type:'roundabout',exit:entry.exit}:onRing?null:
-                wasRing?{type:'exit roundabout'}:maneuver(g,previous,e);
-            if (action===false) return reject('turn-ambiguity',Math.abs(turn(previous,e))>145?'sharp-reversal':'unclear-fork');
+                wasRing?{type:'exit roundabout'}:maneuver(g,previous,e,prepared.flags===prepared.extended);
+            if (action===false) return reject('turn-ambiguity',prepared.downstream.has(previous.way)?'unsigned-exit':
+                Math.abs(turn(previous,e))>120?'sharp-reversal':'unclear-fork');
             if (action) {
                 const t=prepared.ways.get(e.way).tags;
                 const destinations=[t['destination:ref'],t.destination].filter(Boolean).join(' · ');
-                steps.push({name:entry?.name??e.name,ref:entry?.ref??e.ref,highway:e.highway,distance:0,duration:0,
+                const target=entry||prepared.downstream.get(e.way)?.target||e;
+                steps.push({name:target.name,ref:target.ref,highway:e.highway,distance:0,duration:0,
                     ...(entry?{driving_side:entry.side}:{}),...(destinations?{destinations}:{}),
                     ...(t['junction:ref']?{exits:t['junction:ref']}:{}),
                     maneuver:{...action,location:a,bearing_before:previous?.heading??0,bearing_after:e.heading},
@@ -834,20 +1104,27 @@
     // Reject an intervening decision. For a detour, the old fastest time
     // minus the exact common prefix is a lower bound at the new position:
     // a faster suffix could have been appended to that legal prefix.
-    function reuseBranch(g,prepared,starts,ends,options,fix,budget){
-        if(!fix||fix.accuracy>10||starts.length!==1||!options.cachedBranches?.length||!budget.confirmed)return null;
+    function reuseBranch(g,prepared,starts,ends,options,fix,budget,stats){
+        if(!options.cachedBranches?.length)return null;
+        stats.hintResult='motion';
+        if(!fix||fix.accuracy>10||starts.length!==1||!budget.confirmed)return null;
         const hit=starts[0],first=hit.edge;
+        stats.hintResult='heading-or-gap';
         if(hit.distance>8||Math.abs((first.heading-fix.heading+540)%360-180)>28)return null;
         for(const hint of options.cachedBranches){
+            stats.hintResult='graph-or-target';
             const ids=hint?.route?.edgeIds;
             if(!Array.isArray(ids)||ids[0]!==hint.edgeId||hint.packSavedAt!==g.pack.savedAt||
                 !valid(hint.anchor))continue;
             const cut=ids.indexOf(first.id);
+            stats.hintResult='different-segment';
             if(cut<0||cut>32||!ends.some(h=>h.edge.id===ids.at(-1)))continue;
             const seed=g.edges[ids[0]];
             if(!seed||seed.way!==hint.way)continue;
+            stats.hintResult='anchor';
             const before=G.projection(hint.anchor,seed.a,seed.b);
             if(before.distance>.2||!cut&&hit.t<before.t||G.distance(hint.anchor,hit.point)>220)continue;
+            stats.hintResult='intervening-junction';
             let prev=hint.approachId==null?null:g.edges[hint.approachId],validPath=true;
             if(hint.kind==='branch'&&!prev)continue;
             for(let i=0;i<=cut;i++){
@@ -865,12 +1142,16 @@
                 prev=e;
             }
             if(!validPath)continue;
+            stats.hintResult='certification';
             const proof=options.expandedSearch?{...prepared,flags:prepared.extended}:prepared;
             const route=certify(g,proof,ids.slice(cut),starts,ends,!!options.tollFree,()=>null,null,
                 options.heading,options.expandedSearch?budget:null);
-            if(!route||!moving.assess(route,fix,fix,Date.now()).allowed)continue;
+            if(!route)continue;
+            stats.hintResult='lead';
+            if(!moving.assess(route,fix,fix,Date.now()).allowed)continue;
             let retry;
             if(hint.corridorRetry){
+                stats.hintResult='detour';
                 const used=hint.route.duration-route.duration;
                 const referenceSec=hint.corridorRetry.referenceSec-used;
                 const limitSec=Math.min(120,.25*referenceSec,allowance(options,referenceSec),
@@ -878,25 +1159,29 @@
                 if(!(used>=-.001&&referenceSec>0&&limitSec>0&&route.duration<=referenceSec+limitSec))continue;
                 retry={referenceSec,limitSec,ceiling:referenceSec+limitSec};
             }
-            return {route,retry,proof,ids:ids.slice(cut),reason:hint.corridorRetry?.reason};
+            stats.hintResult='accepted';
+            return {route,retry,proof,ids:ids.slice(cut),reason:hint.corridorRetry?.reason,hint};
         }
         return null;
     }
 
     function plan(g,start,end,options={}) {
         let attempts=0,stage='eligibility';
+        const stats={expanded:0,chainHops:0,boundCache:'none',boundNodes:0,boundMs:0,
+            leadEarly:false,leadPruned:0,tailEdges:0};
         const expanded=options.expandedSearch===true;
         const timed=Number.isFinite(options.searchDeadline);
+        const hardDeadline=timed||options.recovery===true&&Number.isFinite(options.solarDeadline);
         const budget={left:60000,background:timed,deadline:Math.min(Number.isFinite(options.solarDeadline)?options.solarDeadline:Infinity,
             timed?options.searchDeadline:Infinity)};
         const stopped=()=>budget.left<=0||Date.now()>=budget.deadline;
         function decide(reason,detail) {
-            options.onDecision?.(reason,{stage,detail:detail||reason,attempts});
+            options.onDecision?.(reason,{stage,detail:detail||reason,attempts,...stats});
         }
         function reject(reason,detail) {decide(reason,detail);return null;}
         if (!valid(start)||!valid(end)||!g?.pack||options.heading!=null&&
             (!Number.isFinite(options.heading)||options.heading<0||options.heading>=360)) return reject('invalid-location');
-        if(timed&&stopped())return reject('time-limit');
+        if(hardDeadline&&stopped())return reject('time-limit');
         let prepared=prepare(g);
         if (!prepared?.covered(start)||!prepared.covered(end))
             return reject('no-coverage',!prepared?.covered(start)?'outside-start':'outside-end');
@@ -919,13 +1204,25 @@
         if(entry&&!entry.hits.length)return reject('unsupported-road',entry.kind);
         const ends=entry?.hits||attach(g,end,null,false,reject);
         if(!ends?.length)return null;
-        const reused=reuseBranch(g,prepared,starts,ends,options,fix,budget);
+        const reused=reuseBranch(g,prepared,starts,ends,options,fix,budget,stats);
         stage=reused?'branch-hit':'search';
         let retry=reused?.retry,reason=reused?.reason,detail;
-        if(reused)prepared=reused.proof;
+        if(reused){
+            prepared=reused.proof;
+            stats.branchIndex=options.cachedBranches.indexOf(reused.hint);
+            stats.branchKind=reused.hint.kind;
+        }
+        let lower;
         const search=()=>{
+            if(lower===undefined){
+                const before=Date.now();
+                lower=lowerTimes(g,ends,budget,stats);
+                stats.boundMs=Math.max(0,Date.now()-before);
+            }
+            if((hardDeadline||expanded&&retry)&&stopped())return null;
             attempts++;
-            return quickest(g,starts,ends,!!options.tollFree,prepared,retry,(timed||expanded&&retry)?budget:null);
+            return quickest(g,starts,ends,!!options.tollFree,prepared,retry,
+                (hardDeadline||expanded&&retry)?budget:null,lower,fix,stats);
         };
         // Reuse the immutable, unconstrained minimum only inside a single
         // preparation call. The reserve still runs the full lead-aware
@@ -938,7 +1235,7 @@
         let fastest=reused?{time:reused.route.duration,ids:reused.ids,expanded:0,skipped:0}:shared?prior.fastest:search();
         if(batch&&fastest&&!shared)speculativeMinimum.set(batch,{g,start,end,heading:options.heading,fastest,
             tollFree:options.tollFree,endpointExact:options.endpointExact});
-        if(!fastest)return reject(expanded&&stopped()?'time-limit':'no-connected-path');
+        if(!fastest)return reject((hardDeadline||expanded)&&stopped()?'time-limit':'no-connected-path');
         const check=(ids,miss=()=>null,proof=null)=>{
             const route=certify(g,prepared,ids,starts,ends,!!options.tollFree,miss,retry,options.heading,proof);
             if(route&&fix){
@@ -954,7 +1251,9 @@
         if(!base&&expanded){
             // Recheck the original minimum before considering any longer route.
             prepared={...prepared,flags:prepared.extended};
-            base=check(fastest.ids,fail,budget);
+            // A short-lead rejection already passed full road certification.
+            // Wider road evidence cannot increase the available lead.
+            if(reason!=='short-lead')base=check(fastest.ids,fail,budget);
             if(base)stage='evidence';
         }
         if(!base){
@@ -974,10 +1273,12 @@
             const attempt=(avoidCircle,short=false)=>{
                 const cap=avoidCircle?60:recovering?Math.min(120,.25*referenceSec):Math.min(60,.1*referenceSec);
                 const limitSec=Math.min(cap,max);
-                if(!(limitSec>0)||expanded&&stopped())return null;
+                if(!(limitSec>0)||(expanded||hardDeadline)&&stopped())return null;
                 stage=avoidCircle?'circle-bypass':short?'distance-retry':'retry';
                 retry={recovering,avoidCircle,short,referenceSec,limitSec,ceiling:referenceSec+limitSec,inside,fix,
                     margin:fix?fix.reserveM+fix.speed/3.6*Math.min(1.2,Math.max(0,(Date.now()-fix.at)/1000)+.1):0};
+                if(!short&&!avoidCircle&&originReason==='short-lead'&&fastest.previous)
+                    retry.tail=certifiedTail(g,fastest);
                 const path=search();
                 if(!path)return null;
                 const route=check(path.ids,fail,expanded?budget:null);
@@ -993,11 +1294,11 @@
                 if(detail==='unclear-circle')base=attempt(true);
                 else if(detail==='unproven-detour'&&!retry.short)base=attempt(false,true);
             }
-            if(!base)return expanded&&stopped()?reject('time-limit','retry-budget'):reject(reason,detail);
+            if(!base)return (expanded||hardDeadline)&&stopped()?reject('time-limit','retry-budget'):reject(reason,detail);
             reason=originReason;
         }
         if (Math.abs(base.duration-fastest.time)>.001) return reject('time-mismatch');
-        if(timed&&stopped())return reject('time-limit');
+        if(hardDeadline&&stopped())return reject('time-limit');
         if(options.retainEdges===true)base.edgeIds=fastest.ids.slice();
         const routes=[base],keys=new Set([fastest.ids.join(',')]);
         const solarSearch={};
@@ -1018,6 +1319,7 @@
             if(l.refined)priorIds.push(new Set(l.edgeIds));
         }
         if(solarSearch.prior)solarSearch.additional=priorIds.length;
+        if(hardDeadline&&stopped())return reject('time-limit');
         const coords=base.geometry.coordinates;
         if(entry)for(const r of routes)r.mappedVehicleEntry=true;
         decide('ready',entry?'mapped-vehicle-entry':base.directedDetour?'directed-detour':retry?reason:stage);
@@ -1025,7 +1327,7 @@
             {location:coords.at(-1),distance:G.distance(end,coords.at(-1))}],
             source:'device',packSavedAt:g.pack.savedAt,
             ...(solarSearch.prior?{solarSearch}:{}),
-            search:{expanded:fastest.expanded,chainHops:fastest.skipped,...(reused?{branchHit:true}:{})},
+            search:{...stats,...(reused?{branchHit:true}:{})},
             ...(retry?{corridorRetry:{reason,...(retry.short?{short:true}:{}),...(retry.avoidCircle?{avoidCircle:true}:{}),referenceSec:retry.referenceSec,limitSec:retry.limitSec,
                 extraSec:base.duration-retry.referenceSec}}:{})};
     }
