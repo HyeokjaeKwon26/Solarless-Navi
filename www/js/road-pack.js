@@ -16,7 +16,11 @@
     const status=text=>{const el=document.getElementById('road-pack-status');if(el)el.textContent=text;};
     const localized=(ko,en)=>root.I18n?.getLanguage().startsWith('ko')?ko:en;
     function show(){status(pack?localized(`OSM 지역 저장됨 · ${((verifiedSizes.get(pack)??bytes(pack).length)/1048576).toFixed(1)} MB · 장소/주소 ${catalog.length}개 · ${new Date(pack.savedAt).toLocaleString()} · 7일 유효`,`Saved OSM area · ${((verifiedSizes.get(pack)??bytes(pack).length)/1048576).toFixed(1)} MB · ${catalog.length} places/addresses · ${new Date(pack.savedAt).toLocaleString()} · valid 7 days`):localized('직접 저장한 도로 없음','No offline road pack saved manually'));}
-    let initialLoad,placeBytes=0;
+    let initialLoad,placeBytes=0,unavailable='empty',pair=null;
+    function invalidSnapshot(snapshot){
+        const age=Date.now()-snapshot?.savedAt;
+        return age<0||age>7*86400000?'expired':'incomplete';
+    }
     function init(){
         if (!initialLoad) initialLoad = loadStoredPacks().catch(error => { initialLoad=null; throw error; });
         return initialLoad;
@@ -32,7 +36,10 @@
                index.entryCount>0&&index.entryCount<=30000&&index.disk>0&&index.disk<=index.size){
                 automatic=index;updateAutomatic();
                 if(!stored)primePlanner(index,index.size);
-            }else await dropAutomatic();
+            }else{
+                if(auto.enabled)unavailable=invalidSnapshot(index);
+                await dropAutomatic();
+            }
         }
         if(places && window.PlaceLibrary) {
             try{
@@ -60,6 +67,7 @@
                 primePlanner(saved,size);
                 graph=RoadGraph.build(saved);catalog=OfflineCatalog.build(saved);pack=saved;
             }catch(e){
+                unavailable=invalidSnapshot(saved);
                 if(planner?.area===saved)retirePlanner();
                 status(localized('도로 자료 만료 또는 손상 · 다시 저장하세요','Road pack expired or damaged. Save it again.'));return;
             }
@@ -164,7 +172,7 @@
         if(token!==generation)throw Error('DOWNLOAD_CANCELLED');
         guidanceArea=null;
         retirePlanner();
-        pack=next;graph=built;catalog=nextCatalog;show();warmForSearch();return graph;
+        pair=null;pack=next;graph=built;catalog=nextCatalog;show();warmForSearch();return graph;
     }
     async function clear(all=true){if(root.StorageBudget?.protected())return false;generation++;if(db)await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');const store=tx.objectStore('packs');if(all)store.clear();else{store.delete('local');store.delete('journey');store.delete('automatic');store.delete('automatic-index');}tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});if(all){placeBytes=0;root.PlaceLibrary?.attach(null);}pack=graph=null;catalog=[];if(layer){layer.remove();layer=null;}show();}
     function route(start,end,options={}){
@@ -224,30 +232,70 @@
     // pre-existing corridor stores just an envelope, so only its old offline
     // fallback is available. Area downloads have exact 3 km/6 km dimensions.
     function complete(saved){
-        if(!saved?.sha256||!saved.bounds)return false;
-        if(saved.boxes)return Array.isArray(saved.boxes)&&saved.boxes.length>0;
+        if(!saved?.sha256||!Array.isArray(saved.bounds)||saved.bounds.length!==4||
+           !saved.bounds.every(Number.isFinite))return false;
+        if(saved.boxes)return Array.isArray(saved.boxes)&&saved.boxes.length>0&&saved.boxes.length<=32&&
+            saved.boxes.every(b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&
+                b[0]>=-76&&b[2]<=76&&b[1]>=-180&&b[3]<180&&b[0]<b[2]&&b[1]<b[3]);
         const [s,w,n,e]=saved.bounds,dy=(n-s)*111195,dx=(e-w)*111195*Math.cos((s+n)*Math.PI/360);
         return [3000,6000].some(m=>Math.abs(dy-m)<.001&&Math.abs(dx-m)<.001);
     }
-    function eligibleArea(start,end){
-        if(![start?.lat,start?.lng,end?.lat,end?.lng].every(Number.isFinite)||
-            Number.isFinite(start.accuracy)&&start.accuracy>20||
-            Number.isFinite(start.courseFix?.accuracy)&&start.courseFix.accuracy>20)return null;
+    function eligibility(start,end){
+        if(typeof Worker!=='function')return {reason:'worker-unavailable'};
+        if(![start,end].every(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)&&Math.abs(p.lat)<=75&&Math.abs(p.lng)<180))
+            return {reason:'invalid-location'};
+        if(Number.isFinite(start.accuracy)&&start.accuracy>20||
+            Number.isFinite(start.courseFix?.accuracy)&&start.courseFix.accuracy>20)return {reason:'gps-accuracy'};
         const now=Date.now();
-        const fits=area=>[start,end].every(p=>(area.boxes||[area.bounds]).some(b=>{
-            const dy=45/111195,dx=dy/Math.cos(p.lat*Math.PI/180);
-            return p.lat>b[0]+dy&&p.lat<b[2]-dy&&p.lng>b[1]+dx&&p.lng<b[3]-dx;
-        }));
-        if(hasAuto()&&fits(automatic))return automatic;
-        if(valid()&&complete(pack)&&fits(pack))return pack;
-        return windows.find(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000&&fits(g.pack))?.pack||null;
+        const fromAuto=hasAuto(),fromPack=valid()&&complete(pack);
+        const sources=[];
+        if(fromAuto)sources.push([automatic,'automatic']);
+        if(fromPack)sources.push([pack,'manual']);
+        for(const g of windows)if(now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)sources.push([g.pack,'window']);
+        if(!sources.length){
+            if(automatic||pack)return {reason:invalidSnapshot(automatic||pack)};
+            return {reason:windows.length?'expired':unavailable};
+        }
+        let raw=0,inside=0,savedInside=0;
+        for(const [area,source] of sources){
+            let covered=0;
+            for(const [s,w,n,e] of area.boxes||[area.bounds]){
+                // Match DeviceRouting.coverage exactly, including the most
+                // poleward latitude. Expose only flags, never a box or fix.
+                const h=45/111195,d=h/Math.cos(Math.max(Math.abs(s),Math.abs(n))*Math.PI/180);
+                const test=(p,bit)=>{
+                    if(p.lat>=s&&p.lat<=n&&p.lng>=w&&p.lng<=e)raw|=bit;
+                    if(p.lat>s+h&&p.lat<n-h&&p.lng>w+d&&p.lng<e-d)covered|=bit;
+                };
+                test(start,1);test(end,2);
+                if(covered===3)return {reason:'ready',area,source};
+            }
+            inside|=covered;
+            if(source!=='window')savedInside|=covered;
+        }
+        if(savedInside===3&&fromAuto&&fromPack){
+            if(pair?.automatic!==automatic||pair?.pack!==pack){
+                const boxes=root.AutoRoads.jointBoxes(automatic,pack,now);
+                pair={automatic,pack,area:boxes?{savedAt:Math.min(pack.savedAt,automatic.savedAt),boxes}:null};
+            }
+            if(pair.area)return {reason:'ready',area:pair.area,source:'combined'};
+        }
+        if(inside===3)return {reason:'split-areas'};
+        return {reason:raw===3?'edge-margin':raw===1?'outside-end':raw===2?'outside-start':'outside-both'};
+    }
+    const eligibleArea=(start,end)=>eligibility(start,end).area||null;
+    function deviceEligibility(start,end){
+        const {area,reason,source}=eligibility(start,end);
+        return {eligible:!!area,reason,source:source||'none',
+            cacheState:auto?.enabled?auto.state:'disabled',boxes:area?(area.boxes?.length||1):0};
     }
     let planner=null,planId=0,guidanceArea=null;
     // The user-managed area, turn list and places have priority. A separate
     // index lets the UI decide coverage without decoding geometry on startup.
     let automatic=null,guidancePoints=null;
     const hasAuto=()=>auto?.enabled&&root.AutoRoads.fresh(automatic,Date.now());
-    const storedKey=area=>({savedAt:area.savedAt,sha256:area.sha256,...(area===automatic?{auto:true}:{})});
+    const storedKey=area=>({savedAt:area.savedAt,sha256:area.sha256,
+        ...(area===automatic?{auto:true,coverage:area.boxes||[area.bounds]}:{})});
     const sizeOf=p=>p?(decodedSizes.get(p)??bytes(p).length):0;
     const room=()=>MAX_BYTES-placeBytes-sizeOf(pack)-sizeOf(journey);
     function updateAutomatic(state=auto?.state){
@@ -273,6 +321,8 @@
     }
     function useAutomatic(meta){
         const previous=automatic;
+        if(pair?.area&&planner?.area===pair.area&&!planner.finish)retirePlanner();
+        pair=null;
         automatic=meta;
         if(previous&&planner?.area===previous&&!planner.finish)retirePlanner();
         if(guidancePoints){
@@ -294,7 +344,7 @@
         storage:{getItem:k=>root.localStorage.getItem(k),setItem:(k,v)=>root.localStorage.setItem(k,v)},
         ready:init,now:()=>Date.now(),allowed:()=>typeof Worker==='function'&&canWarm()&&
             root.navigator?.onLine!==false&&!['slow-2g','2g'].includes(root.navigator?.connection?.effectiveType),
-        areas:()=>[automatic,pack],room,key:storedKey,
+        areas:()=>[automatic,valid()&&complete(pack)?pack:null],room,key:storedKey,
         worker:()=>new Worker('js/road-network-worker.js'),
         notify:updateAutomatic,commit:commitAutomatic,accept:useAutomatic,
         diagnostic:data=>root.FieldJournal?.trace?.('add','road-coverage',data)
@@ -372,15 +422,15 @@
             active.worker.postMessage({device:true,prime:true,id:0,stored:storedKey(area)});
         }catch{if(planner?.area===area)retirePlanner();}
     }
-    function retirePlanner(reason='superseded'){
+    function retirePlanner(reason='superseded',trace){
         const old=planner;
         if(!old)return;
         planner=null;
         clearTimeout(old.idle);
         old.worker.terminate();
-        old.finish?.(null,reason);
+        old.finish?.(null,reason,trace);
     }
-    const canPlanDevice=(start,end)=>typeof Worker==='function'&&!!eligibleArea(start,end);
+    const canPlanDevice=(start,end)=>!!eligibleArea(start,end);
     // Use only warm data. Enrichment never waits for the disk, GPS or network.
     // A short deadline is reserved entirely for ordinary turn-by-turn recovery.
     function searchPriors(request,limit,useForecast){
@@ -425,11 +475,12 @@
     }
     async function devicePlan(start,end,options={}){
         const {signal,heading,tollFree,detour,maxExtraSec,weight,mode,dateMs}=options;
-        const decision=reason=>{try{options.onDecision?.(reason);}catch{}};
-        if(signal?.aborted||!canPlanDevice(start,end)){decision(signal?.aborted?'cancelled':'no-coverage');return null;}
+        const decision=(reason,trace)=>{try{options.onDecision?.(reason,trace||{stage:'planner',detail:reason,attempts:0});}catch{}};
+        if(signal?.aborted){decision('cancelled');return null;}
+        const {area,reason}=eligibility(start,end);
+        if(!area){decision('no-coverage',{stage:'coverage',detail:reason,attempts:0});return null;}
         if(options.observation&&planner?.finish){decision('busy');return null;}
-        const area=eligibleArea(start,end),id=++planId;
-        if(!area)return null;
+        const id=++planId;
         if(planner?.area!==area||planner?.finish)retirePlanner();
         const first=!planner;
         if(first){
@@ -441,16 +492,16 @@
         clearTimeout(active.idle);
         const limit=Number.isFinite(options.timeoutMs)?Math.max(1,Math.min(1500,options.timeoutMs)):650;
         return new Promise(resolve=>{
-            const stop=reason=>{if(planner===active&&active.finish===finish)retirePlanner(reason);};
+            const stop=(reason,trace)=>{if(planner===active&&active.finish===finish)retirePlanner(reason,trace);};
             const abort=()=>stop('cancelled');
-            const finish=(value,reason)=>{
+            const finish=(value,reason,trace)=>{
                 if(active.finish!==finish)return;
                 active.finish=null;
                 clearTimeout(timer);
                 signal?.removeEventListener('abort',abort);
                 active.worker.onmessage=active.worker.onerror=active.worker.onmessageerror=null;
                 if(planner===active)scheduleIdle(active);
-                decision(reason);resolve(value);
+                decision(reason,trace);resolve(value);
             };
             const timer=setTimeout(()=>stop('time-limit'),limit);
             active.finish=finish;
@@ -458,15 +509,25 @@
             active.worker.onerror=active.worker.onmessageerror=()=>stop('worker-error');
             active.worker.onmessage=event=>{
                 if(active.finish!==finish||event.data?.id!==id)return;
-                if(event.data.error){stop('worker-error');return;}
+                if(event.data.error){
+                    const detail=({CONFLICTING_ROAD_PACK:'snapshot-conflict',INCOMPATIBLE_ROAD_PACKS:'split-areas',
+                        CORRUPT_PACK:'corrupt',STALE_ROAD_PACK:'stale',ROAD_PACK_TOO_LARGE:'too-large',
+                        EMPTY_ROAD_PACK:'empty',INCOMPLETE_ROAD_PACK:'incomplete'})[event.data.error];
+                    stop('worker-error',{stage:'graph',detail:detail||'worker-error',attempts:0});return;
+                }
                 // A cache refresh may finish during a verified manual-area search.
                 const retained=area===pack&&valid()&&complete(pack);
                 if(signal?.aborted||(!retained&&eligibleArea(start,end)!==area)){abort();return;}
                 const result=event.data.plan;
-                finish(result?.packSavedAt===area.savedAt&&result.routes?.length?result:null,event.data.reason);
+                if(result&&(result.packSavedAt!==area.savedAt||!result.routes?.length)){
+                    stop('worker-error',{stage:'graph',detail:'stale-result',attempts:0});return;
+                }
+                finish(result||null,event.data.reason,event.data.trace);
             };
             const request={device:true,id,start:[start.lng,start.lat],end:[end.lng,end.lat],
                 options:{heading,tollFree,detour,maxExtraSec,weight,mode,dateMs,recovery:options.recovery===true,
+                    expandedSearch:!options.observation,endpointAccess:options.endpointAccess===true,
+                    endpointExact:options.endpointExact===true||end.source==='user-pin'||end.entranceConfirmed===true,
                     streetSearch:limit>=500&&!options.recovery&&!options.observation&&canWarm(),
                 solarDeadline:Date.now()+Math.max(0,limit-65)}};
             if(!options.observation)try{searchPriors(request,limit,options.disableWeatherRefinement!==true);}catch{/* optional */}
@@ -477,6 +538,7 @@
             }
             if(first){
                 if(area===pack||area===automatic)request.stored=storedKey(area);
+                else if(area===pair?.area){request.stored=storedKey(automatic);request.other=storedKey(pack);}
                 else request.pack=area;
             }
             try{active.worker.postMessage(request);}catch{stop('worker-error');}
@@ -493,11 +555,11 @@
             if(planner&&!planner.finish)retirePlanner('page-hidden');
         }else refreshGuidance();
     });
-    root.RoadPack={auto,setAuto,updateAutomatic,get hasRoads(){return !!valid()||!!hasAuto();},canPlanDevice,devicePlan,warmForSearch,
+    root.RoadPack={auto,setAuto,updateAutomatic,get hasRoads(){return !!valid()||!!hasAuto();},canPlanDevice,deviceEligibility,devicePlan,warmForSearch,
         warmCoverage:(start,end)=>!!planner&&!planner.finish&&planner.area===eligibleArea(start,end),guidance,refreshGuidance,get glareGraphs(){
         const now=Date.now();
         return [valid()?graph:null,...windows.filter(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)].filter(Boolean);
-    },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{if(root.StorageBudget?.protected())return false;auto?.reset();guidancePoints=guidanceArea=null;retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false){journey=automatic=null;updateAutomatic();}return result;},
+    },corridor,init,save,saveJourney,savePlaces,clearPlaces,clear:async(all=false)=>{if(root.StorageBudget?.protected())return false;auto?.reset();guidancePoints=guidanceArea=null;retirePlanner();windowEpoch++;windows.length=0;const result=await clear(all);if(result!==false){journey=automatic=pair=null;unavailable='empty';updateAutomatic();}return result;},
         savedRoute:(start,end,options)=>root.JourneyPreparation.savedRoute(journey,start,end,{...options,graph:valid()?graph:null}),get journey(){return journey&&Date.now()-journey.at<86400000?journey:null;},
         storageStats:async()=>{const saved=db?await req(db.transaction('packs').objectStore('packs').get('local')):null;return {bytes:(automatic?.disk||0)+placeBytes+(saved?saved.gzip?.byteLength||bytes(saved).length:0)+(journey?bytes(journey).length:0),count:(automatic?1:0)+(placeBytes?1:0)+(saved?1:0)+(journey?1:0),unknown:!db};},route,draw,show,search:(query,origin)=>valid()?OfflineCatalog.search(catalog,query,origin):[],along:(coordinates,kind,progress)=>valid()?OfflineCatalog.along(catalog,coordinates,kind,progress):[],get pack(){return valid()?pack:null;},get catalog(){return valid()?catalog:[];},get graph(){return valid()?graph:null;}};
     // Start the existing local read while the remaining scripts load. The app

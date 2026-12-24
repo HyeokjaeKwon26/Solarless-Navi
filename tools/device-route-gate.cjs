@@ -116,7 +116,7 @@ for(let attempts=0;pairs.size<200&&attempts<10000;attempts++){
     const key=start.id+'-'+end.id;
     if(meters<400||meters>1300||pairs.has(key))continue;
     pairs.add(key);
-    const opts={heading:start.heading,mode:'glareFree',dateMs:Date.UTC(2026,1,16,13,30)};
+    const opts={heading:start.heading,expandedSearch:true,endpointAccess:true,mode:'glareFree',dateMs:Date.UTC(2026,1,16,13,30)};
     let old;
     try{old=legacy.route(a,b,opts);legacyRoutes++;}catch{}
     let reason;
@@ -130,9 +130,10 @@ for(let attempts=0;pairs.size<200&&attempts<10000;attempts++){
     assert(Math.abs(ref-(retry?.referenceSec??best.duration))<.001);
     if(retry){
         retries++;
-        assert(['unsupported-road','route-coverage'].includes(retry.reason));
+        assert(['unsupported-road','route-coverage','turn-ambiguity','distance-limit','route-loop'].includes(retry.reason));
         assert(Math.abs(retry.extraSec-(best.duration-ref))<.001);
-        assert(retry.extraSec>=-.001&&retry.extraSec<=Math.min(60,.1*ref,B.limit('auto',ref))+.001);
+        const cap=Math.min(retry.avoidCircle?60:Math.min(120,.25*ref),B.limit('auto',ref));
+        assert(retry.extraSec>=-.001&&retry.extraSec<=retry.limitSec+.001&&retry.limitSec<=cap+.001);
     }
     if(old)matched.push([old.distance,best.distance,commonSeconds(old),best.duration]);
     if(out.routes.length>1)glareAlternatives++;
@@ -147,7 +148,7 @@ for(let attempts=0;pairs.size<200&&attempts<10000;attempts++){
         if(seen.has(id))continue;
         seen.add(id);
         assert(route.duration>=best.duration-.001&&route.duration<=best.duration+B.limit('auto',best.duration)+.001);
-        if(retry)assert(route.duration<=ref+Math.min(60,.1*ref,B.limit('auto',ref))+.001);
+        if(retry)assert(route.duration<=ref+retry.limitSec+.001);
         verify(route,a,b);
     }
     const t0=performance.now(),graph=current();
@@ -161,7 +162,7 @@ const latency=values=>{
     const a=[...values].sort((a,b)=>a-b);
     return {n:a.length,p50:rounded(a[Math.floor(a.length*.5)]),p95:rounded(a[Math.floor(a.length*.95)])};
 };
-assert.equal(pairs.size,200);assert(deviceRoutes>=45&&glareAlternatives>0&&shadeAlternatives>0);
+assert.equal(pairs.size,200);assert(deviceRoutes>=104&&glareAlternatives>0&&shadeAlternatives>0);
 console.log(JSON.stringify({pairs:pairs.size,legacyOfflineRoutes:legacyRoutes,deviceFirst:deviceRoutes,retries,
     misses:miss,glareAlternatives,shadeAlternatives,certifiedGeometries:completed,transitions,
     commonOffline:{n:matched.length,meanMetersOldNewSecondsOldNew:[0,1,2,3].map(i=>

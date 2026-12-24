@@ -344,6 +344,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let navigationConsecutiveOffRouteCount = 0;
     let offRouteEvidence = {};
     const movingRecovery=MovingRecovery.create();
+    // Reuse the passive driving fixes. This short course never changes
+    // a typed origin, enters the online request, or starts another watch.
+    const planningCourse=MovingRecovery.create();
     let lastMatchedProgress=null,departureChecked=false;
     const arrivalZone=RouteState.arrivalZone();
     let offRouteRecoveryController = null;
@@ -3174,6 +3177,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function stopPassiveDrivingDetection() {
+        planningCourse.reset();
         resetDepartureCountdown();
         clearTimeout(passiveGpsRestartTimer);
         passiveGpsRestartTimer = null;
@@ -3273,7 +3277,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (!Number.isFinite(passiveHeading) || passiveHeading < 0) passiveHeading = currentHeading;
                 // A stationary passenger can plan a trip from a different address.
-                if (currentStart?.source !== 'selected-address') applyGpsFix(position, 'passive-driving-detection');
+                if (currentStart?.source !== 'selected-address') {
+                    applyGpsFix(position, 'passive-driving-detection');
+                    planningCourse.observe({lat,lng,at:timestamp,accuracy:coords.accuracy,
+                        heading:coords.heading,speed:Number.isFinite(coords.speed)?coords.speed*3.6:NaN});
+                } else planningCourse.reset();
                 currentHeading = passiveHeading;
                 stableGpsHeading = passiveHeading;
                 lastStableMovingGps = { lat, lng };
@@ -5214,7 +5222,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         recoveryTraffic={feeds,generation:requestGeneration,signal:requestController.signal,committed:()=>liveRerouteCommitted||precision};
                         applyRecoveryTraffic();
                     },
-                    track: isMidDrive ? (moving || movingRecovery.request(Date.now()))?.track : undefined,
+                    track: isMidDrive ? (moving || movingRecovery.request(Date.now()))?.track :
+                        requestStart.courseFix && requestStart.source!=='selected-address' ? planningCourse.request(Date.now())?.track : undefined,
                     onMoving:(e,raw)=>FieldJournal.trace('add','recovery-check',{request:rerouteRecordId,...e,
                         path:raw?FieldJournal.trace('path',raw):null}),
                     reuseOsrmCache: !guarded&&!routeOptions.moreAlternatives,

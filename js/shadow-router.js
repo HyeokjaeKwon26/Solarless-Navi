@@ -851,9 +851,9 @@ window.ShadowRouter = (function () {
         // campus service road. For car guidance, stop at the last named road
         // entrance when that access tail is short; otherwise retain OSRM's
         // own snapped waypoint rather than the original POI coordinate.
-        const useRoadEntrance = !preservePin && hasTrailingUnnamedAccess && namedEndpoint && distanceToSnapped <= 300;
+        const useRoadEntrance = !preservePin && !route.mappedVehicleEntry && hasTrailingUnnamedAccess && namedEndpoint && distanceToSnapped <= 300;
         route.roadDestination = useRoadEntrance ? namedEndpoint : (snapped || namedEndpoint || getRouteEndpoint(route));
-        route.arrivalAccess = { kind: useRoadEntrance ? 'inferred-road-access' : 'router-waypoint',
+        route.arrivalAccess = { kind: route.mappedVehicleEntry ? 'mapped-vehicle-entry' : useRoadEntrance ? 'inferred-road-access' : 'router-waypoint',
             accessTailMeters: useRoadEntrance ? Math.round(distanceToSnapped) : 0 };
         if (useRoadEntrance) {
             const namedStep = drivingSteps[namedIndex];
@@ -2118,6 +2118,7 @@ window.ShadowRouter = (function () {
             }else if(online&&constrained()&&!(options.recovery&&pack.warmCoverage?.(start,end)))audit.device='resource-limit';
             else if(pack.canPlanDevice&&!pack.canPlanDevice(start,end)){
                 audit.device='no-coverage';
+                if(pack.deviceEligibility)audit.deviceEligibility=pack.deviceEligibility(start,end);
                 audit.roadCache=pack.auto?.enabled?pack.auto.state||'idle':'disabled';
             }
             else{
@@ -2129,7 +2130,11 @@ window.ShadowRouter = (function () {
                         tollFree:isTollFreeOnly,dateMs:+dateObj,weight:window.GlareContext?.weight,
                         detour:options.deviceDetour,maxExtraSec:options.maxExtraSeconds,signal:options.signal,
                         recovery:options.recovery===true,track:options.track??options.moving?.track,disableWeatherRefinement:options.disableWeatherRefinement,
-                        onDecision:reason=>{audit.deviceReason=reason;},timeoutMs:options.moving||options.recovery?280:650
+                        endpointAccess:true,endpointExact:end.source==='user-pin'||end.entranceConfirmed===true,
+                        onDecision:(reason,trace)=>{
+                            audit.deviceReason=reason;
+                            if(trace)audit.deviceDecision={stage:trace.stage,detail:trace.detail,attempts:trace.attempts};
+                        },timeoutMs:options.moving||options.recovery?280:650
                     });
                     if(options.signal?.aborted)throw createAbortError();
                     if(plan?.routes?.length&&plan.waypoints?.length===2){

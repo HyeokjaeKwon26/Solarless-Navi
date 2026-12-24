@@ -33,6 +33,53 @@
         for(const box of have)rest=rest.flatMap(r=>subtract(r,box));
         return rest.filter((b,i)=>!rest.some((c,j)=>j!==i&&contains(c,b)&&(j<i||!contains(b,c))));
     }
+    const inset=([s,w,n,e])=>{
+        const h=45/111195,d=h/Math.cos(Math.max(Math.abs(s),Math.abs(n))*Math.PI/180);
+        return [s+h,w+d,n-h,e-d];
+    };
+    // For an immediate search the two areas must actually share certified
+    // ground. Never connect areas by touching a bounding hull or a road name.
+    function jointBoxes(a,b,now=Date.now()){
+        if(!fresh(a,now)||!fresh(b,now)||a.sha256===b.sha256)return null;
+        const first=known(a),second=known(b);
+        if(!first.some(r=>second.some(s=>overlaps(inset(r),inset(s)))))return null;
+        const all=first.concat(second);
+        const result=all.filter((r,i)=>!all.some((s,j)=>i!==j&&contains(s,r)&&(j<i||!contains(r,s))));
+        return result.length<=32?result:null;
+    }
+    // Grow only the vulnerable faces. A route that curves around a block
+    // may need the next intersection before it can rejoin. An artificial
+    // start/end in the middle of a long trip is not such an intersection.
+    function padExits(part,area,departure,arrival){
+        const {points}=P.samples(part,500),last=points.length-1;
+        const candidates=[];
+        function request(i,heading){
+            const r=heading*Math.PI/180,x=Math.sin(r),y=Math.cos(r);
+            if(Math.abs(x)>.55)candidates.push([i,x>0?3:1]);
+            if(Math.abs(y)>.55)candidates.push([i,y>0?2:0]);
+        }
+        if(arrival)request(last,G.bearing(part.at(-2),part.at(-1)));
+        if(departure)request(0,G.bearing(part[1],part[0]));
+        for(let i=1;i<last;i++){
+            const before=G.bearing(points[i-1],points[i]),after=G.bearing(points[i],points[i+1]);
+            if(Math.abs((before-after+540)%360-180)>=40&&G.distance(points[i],points[i+1])>80)
+                request(i,before);
+        }
+        // A side is nominally 700 m. Spend up to ~12% of the strip length
+        // on extensions, preserving the original count and all byte caps.
+        let budget=Math.max(120,Math.round((area.total+700)*.12));
+        const pad=Math.max(60,Math.min(120,Math.floor(budget/Math.max(1,candidates.length))));
+        for(const [i,side] of candidates){
+            if(budget<60)break;
+            const [x,y]=points[i],scale=111195*(side%2?Math.cos(y*Math.PI/180):1);
+            const distance=Math.min(budget,pad),box=area.boxes[i];
+            const edge=box[side]+(side<2?-1:1)*distance/scale;
+            if(Math.abs(edge)>=(side%2?180:75))continue;
+            // Do not extend a face already covered by a neighboring sample.
+            if(area.boxes.some(b=>inside(b,side%2?edge:x,side%2?y:edge)))continue;
+            box[side]=edge;budget-=distance;
+        }
+    }
     // Keep the window anchored to progress along the accepted line. Long
     // journeys advance at discrete milestones, without a new GPS subscription.
     function windowAt(line,progress=0,compact=false){
@@ -73,7 +120,7 @@
                 return [y-h,x-d,y+h,x+d];
             });
             if(area.boxes.length>32)return null;
-        }
+        }else padExits(part,area,start===0,walked<stop);
         const boxes=area.boxes.map(b=>b.map((v,i)=>(i<2?Math.floor:Math.ceil)(v*2000)/2000));
         if(!boxes.every(validBox))return null;
         return {boxes,part,next:walked>=stop?start+7000:Infinity};
@@ -82,19 +129,35 @@
         const w=windowAt(line,progress,compact);
         if(!w)return null;
         let best=null;
-        const valid=areas.filter(p=>fresh(p,now));
+        const valid=areas.filter(p=>fresh(p,now)&&known(p).some(b=>w.boxes.some(t=>overlaps(t,b)))).slice(0,2);
         const {points}=P.samples(w.part,100);
+        // Avoid repeated slivers after a new snap, ETA refinement or
+        // reroute which stays well inside the existing corridor.
+        const covers=old=>points.every(([x,y])=>{
+            const h=(compact?55:175)/111195,d=h/Math.cos(y*Math.PI/180);
+            return old.some(b=>contains(b,[y-h,x-d,y+h,x+d]));
+        });
         for(const src of valid){
             const old=known(src);
-            // Avoid repeated slivers after a new snap, ETA refinement or
-            // reroute which stays well inside the existing corridor.
-            if(points.every(([x,y])=>{
-                const h=(compact?55:175)/111195,d=h/Math.cos(y*Math.PI/180);
-                return old.some(b=>contains(b,[y-h,x-d,y+h,x+d]));
-            }))return {next:w.next,boxes:old,need:[],src};
+            if(covers(old))return {next:w.next,boxes:old,need:[],src};
             const need=missing(w.boxes,old);
             const cost=need.reduce((sum,[s,l,n,r])=>sum+(n-s)*(r-l),0);
             if(!best||cost<best.cost)best={need,src,cost};
+        }
+        // Only reuse another verified snapshot if it contributes missing
+        // ground. The new response fills the gaps, even for disjoint packs.
+        if(valid.length===2&&best.need.length){
+            const other=valid.find(p=>p!==best.src);
+            if(other&&other.sha256!==best.src.sha256){
+                const joined=jointBoxes(best.src,other,now);
+                if(joined&&covers(joined))return {next:w.next,boxes:joined,need:[],src:best.src,other};
+                const need=missing(best.need,known(other));
+                // A narrow seam is not safe to route across, but refreshing
+                // either entire snapshot would not make that seam wider.
+                if(!need.length&&!joined)return null;
+                if(need.length<=128&&need.reduce((sum,[s,l,n,r])=>sum+(n-s)*(r-l),0)<best.cost)
+                    best={need,src:best.src,other};
+            }
         }
         const need=best?.need??w.boxes;
         if(need.length>128)return null;
@@ -104,21 +167,31 @@
             if(boxes.length>=32)break;
             if(boxes.some(c=>overlaps(c,b))&&!boxes.some(c=>contains(c,b)))boxes.push(b);
         }
-        return {next:w.next,boxes,need,src};
+        return {next:w.next,boxes,need,src,other:best?.other};
     }
-    function query(need){
+    function query(need,entries=false){
         if(!need.length||need.length>128||!need.every(validBox))throw Error('INVALID_BOXES');
         // Same motor classes as RoadGraph.build. Include *all* associated
         // turn restrictions, their members and nodes (including barriers).
         const ways=need.map(b=>'way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"]('+b.join(',')+');');
-        return '[out:json][timeout:15];('+ways.join('')+')->.roads;(.roads;rel(bw.roads)[type~"^restriction"];);(._;>;);out body;';
+        // Acquire only closed sites sharing a mapped vehicle entrance with
+        // these roads. The same coarse boxes are sent on every route. Never
+        // add a pinpoint lookup, POI name, or separate destination request.
+        const sites=entries?'(node(w.roads)[amenity=parking_entrance];'+
+            'node(w.roads)[entrance][motor_vehicle=yes];node(w.roads)[entrance][motorcar=yes];'+
+            'node(w.roads)[barrier=entrance][motor_vehicle=yes];node(w.roads)[barrier=entrance][motorcar=yes];)->.entries;'+
+            '(way(bn.entries)[building][!highway](if:is_closed()&&count_members()<=128);'+
+            'way(bn.entries)[amenity~"^(parking|fuel)$"][!highway](if:is_closed()&&count_members()<=128);)->.sites;':'';
+        return '[out:json][timeout:15];('+ways.join('')+')->.roads;'+sites+
+            '(.roads;'+(entries?'.sites;':'')+'rel(bw.roads)[type~"^restriction"];);(._;>;);out body;';
     }
     // Process old and new OSM elements in the worker. A conflicting snapshot
     // must not invent connectivity or silently drop a restriction.
-    function merge(previous,data,boxes,now=Date.now()){
+    function collect(previous,data,boxes,now,other){
         if(!Array.isArray(data?.elements)||!data.elements.length||data.remark||data.elements.length>80000||
            !boxes.length||boxes.length>32||!boxes.every(validBox))throw Error('INCOMPLETE_ROAD_PACK');
-        if(previous&&!fresh(previous,now))throw Error('STALE_ROAD_PACK');
+        for(const p of [previous,other])if(p&&(!fresh(p,now)||!Array.isArray(p.elements)||p.elements.length>80000))
+            throw Error('STALE_ROAD_PACK');
         const nodes=new Map(),ways=new Map(),rels=new Map();
         const add=e=>{
             const dest=e.type==='node'?nodes:e.type==='way'?ways:e.type==='relation'?rels:null;
@@ -134,6 +207,7 @@
             dest.set(e.id,e);
         };
         for(const e of previous?.elements||[])add(e);
+        for(const e of other?.elements||[])add(e);
         for(const e of data.elements)add(e);
         let road=false;
         for(const e of data.elements)if(e.type==='way'){
@@ -171,10 +245,20 @@
         }
         const elements=P.compactCorridor(vertices.concat(list,relations));
         if(elements.length>30000)throw Error('ROAD_PACK_TOO_LARGE');
-        const result={version:1,source:'© OpenStreetMap contributors · ODbL',savedAt:previous?.savedAt??now,
+        return {version:1,source:'© OpenStreetMap contributors · ODbL',savedAt:Math.min(previous?.savedAt??now,other?.savedAt??now),
             boxes,bounds:bounds(boxes),elements};
+    }
+    function merge(previous,data,boxes,now=Date.now(),other=null){
+        const result=collect(previous,data,boxes,now,other);
         if(!G.build(result,now,{device:true}).edges.length)throw Error('EMPTY_ROAD_PACK');
         return result;
+    }
+    function join(a,b,now=Date.now()){
+        const boxes=jointBoxes(a,b,now);
+        if(!boxes)throw Error('INCOMPATIBLE_ROAD_PACKS');
+        // Construct one transient graph in the worker, with the same age,
+        // restriction and conflict checks as a downloaded corridor.
+        return a.savedAt<=b.savedAt?collect(a,b,boxes,now,null):collect(b,a,boxes,now,null);
     }
 
     // Continental extracts are not global. Only use a regional mirror for
@@ -192,8 +276,8 @@
     }
     // Limit the decoded response stream as well as advertised length.
     // Charge the full reservation on a failed or interrupted request.
-    async function receive(need,limit,transport=fetch,attempts=2){
-        const body=new URLSearchParams({data:query(need)});
+    async function receive(need,limit,transport=fetch,attempts=2,entries=false){
+        const body=new URLSearchParams({data:query(need,entries)});
         const hosts=providers(need);
         let length=0;
         for(let i=0;i<Math.min(attempts,hosts.length);i++){
@@ -233,9 +317,13 @@
         }
         throw Error('ROAD_DOWNLOAD_FAILED');
     }
-    async function prepare(job,previous){
-        const {data,length,attempts}=await receive(job.need,job.limit,fetch,job.attempts);
-        const pack=merge(previous,data,job.boxes);
+    async function prepare(job,previous,other=null){
+        // Site outlines are an optional hint for arrival. Give roads and
+        // restrictions the whole budget for long windows, tight limits,
+        // and compact retries after an oversized response.
+        const sites=!job.compact&&job.need.length<=16&&job.limit>=3*MiB&&job.room>=MiB;
+        const {data,length,attempts}=await receive(job.need,job.limit,fetch,job.attempts,sites);
+        const pack=merge(previous,data,job.boxes,Date.now(),other);
         const encode=x=>new TextEncoder().encode(JSON.stringify(x));
         const hash=await crypto.subtle.digest('SHA-256',encode([pack.bounds,pack.elements,pack.boxes]));
         pack.sha256=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
@@ -331,8 +419,9 @@
             worker.onerror=worker.onmessageerror=()=>finish(null);
             timer=setTimeout(()=>finish(null),29000);
             try{
-                worker.postMessage({prepare:{need:planArea.need,boxes:planArea.boxes,limit,room,attempts},
-                    stored:planArea.src?env.key(planArea.src):null});
+                worker.postMessage({prepare:{need:planArea.need,boxes:planArea.boxes,limit,room,attempts,compact:!!task.compact},
+                    stored:planArea.src?env.key(planArea.src):null,
+                    other:planArea.other?env.key(planArea.other):null});
             }catch{finish(null);}
         }
         function select(line,progress=0){
@@ -368,5 +457,5 @@
         return {select,advance,refresh,toggle,reset(){stop(true);update('idle');},
             get enabled(){return enabled;},get state(){return state;}};
     }
-    return {fresh,missing,windowAt,plan,query,merge,receive,prepare,allowance,create};
+    return {fresh,missing,windowAt,plan,query,merge,jointBoxes,join,receive,prepare,allowance,create};
 });

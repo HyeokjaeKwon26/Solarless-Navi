@@ -21,7 +21,9 @@ test('device-first route survives reload and verified local planning never sends
         return {audit:d.search,source:route.raw.device,events,ends:route.routeSteps.map(x=>x.maneuver.type),
             comparison:d.routes.all.length,seconds:route.passage.durationSec,scored:route.analyzed.segments.length};
     });
-    expect(out.audit).toMatchObject({source:'device',network:0,device:'accepted'});
+    expect(out.audit).toMatchObject({source:'device',network:0,device:'accepted',deviceReason:'ready',
+        deviceDecision:{stage:expect.any(String),attempts:expect.any(Number)}});
+    expect(out.audit.deviceDecision.attempts).toBeLessThanOrEqual(3);
     expect(out.events.length).toBeGreaterThanOrEqual(2);
     expect(out.events.every(v=>v==='device')).toBe(true);
     expect(out.source).toBe(true);expect(out.comparison).toBeGreaterThan(0);
@@ -33,7 +35,8 @@ test('device-first route survives reload and verified local planning never sends
             {viaRequestBudget:0,disableWeatherRefinement:true,disableLiveSceneFallback:true});
         return d.search;
     });
-    expect(server).toMatchObject({source:'osrm',device:'no-coverage',network:1});
+    expect(server).toMatchObject({source:'osrm',device:'no-coverage',network:1,
+        deviceEligibility:{eligible:false,reason:'outside-both',source:'none',boxes:0}});
     expect(state.routes).toHaveLength(1);expect(state.errors).toEqual([]);
 });
 

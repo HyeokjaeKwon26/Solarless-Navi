@@ -41,6 +41,11 @@ jobs:
         run: node tools/route-gate.cjs
       - name: Verify device routes against directed segments and turn restrictions
         run: node tools/device-route-gate.cjs
+      - name: Compare 1400 public road pairs against the pinned 1.3.115 planner
+        run: |
+          git fetch --no-tags --depth=1 origin a04911845fa879e25c2fa3d155ac61ceee621e74
+          node tools/device-coverage-116.cjs
+          node tools/road-padding-116.cjs
       - run: npm run check:mirrors
       - uses: actions/setup-java@v5
         with:

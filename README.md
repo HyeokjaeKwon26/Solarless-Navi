@@ -1,10 +1,10 @@
 # <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="" width="58" align="middle"> SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.115](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.115/SolarLessNavi-1.3.115.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.116](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.116/SolarLessNavi-1.3.116.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-**1.3.115**는 GPS가 흔들릴 때 지도 방향과 확대율을 유지하고, 골목과 연속 교차로에서 바로 앞 회전을 먼저 보여 줍니다. 편한 경로를 고를 때는 짧은 거리 안에 반대편 차로로 이동할 가능성도 비교합니다. [주행 기록 5건과 지도 장면 390개로 확인한 결과](docs/NAVIGATION_1.3.115.md)
+**1.3.116**은 기기에 저장된 도로에서 경로를 찾을 때 양방향 간선, 회전 가능 여부, 진입로를 확인하고 제한 시간 안에서 우회를 시도합니다. DC의 같은 지도에서 200쌍 중 77→104쌍, 120m 확장 시험 지도에서는 131쌍을 처리했습니다. 주행 5건의 이동 지점은 79→95/162, 실제 이탈 직후 안내 가능 건수는 9/18로 같았습니다. [검증 결과와 실차 확인 항목](docs/DEVICE_ROUTING_1.3.116.md) · [이전 버전의 지도·교차로 개선](docs/NAVIGATION_1.3.115.md)
 
 ## 앱 화면
 
@@ -28,7 +28,7 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.115/SolarLessNavi-1.3.115.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.116/SolarLessNavi-1.3.116.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
 2. 앱을 열면 새 버전을 확인합니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
@@ -38,7 +38,7 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 
 Android 16 에뮬레이터에서 1.3.113을 열어 시작 알림을 확인하고, [다운로드를 마친 화면](docs/screenshots/ui114/update-ready.png)에서 설치를 진행했습니다. 설치 후 최신 버전은 1.3.114로 표시됐고 허용 우회 10% 설정과 최초 설치 시각이 유지됐습니다. 화면 언어는 앱을 다시 열 때 기기 언어에 따라 정해집니다.
 
-[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.115) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.115/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.115/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.116) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.116/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.116/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -687,7 +687,7 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.115](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.115/SolarLessNavi-1.3.115.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.115) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.115/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.116](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.116/SolarLessNavi-1.3.116.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.116) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.116/SHA256SUMS.txt)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
@@ -695,7 +695,7 @@ SolarLess Navi estimates when drivers may face low sun and how long a route may 
 |:--:|:--:|:--:|
 | [<img src="docs/screenshots/ui114/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui114/home-en.png) | [<img src="docs/screenshots/ui114/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui114/compare-en.png) | [<img src="docs/screenshots/ui114/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui114/drive-en.png) |
 
-Version 1.3.115 keeps the map steady through brief GPS gaps and prioritizes the next turn. Easier driving considers short lane transitions. [Replay results and limitations](docs/NAVIGATION_1.3.115.md). [See the Android launcher and startup screens](#13112에서-달라진-아이콘). The route example uses recorded OSRM routes and simulated GPS. All 22 seconds of predicted strong glare fall on roads with limited shade data.
+Version 1.3.116 verifies more directed road connections and retries within the travel budget. On the same DC map the device planner accepted 104 of 200 pairs, up from 77. A separate 120 m map expansion brought the count to 131. [Benchmarks and limitations](docs/DEVICE_ROUTING_1.3.116.md). [See the Android launcher and startup screens](#13112에서-달라진-아이콘). The route example uses recorded OSRM routes and simulated GPS. All 22 seconds of predicted strong glare fall on roads with limited shade data.
 
 [Automatic road downloads in 1.3.111](docs/AUTO_ROADS_1.3.111.md). Search for a route to prepare nearby roads. When the route changes, the app requests missing areas from public Overpass servers using approximate rectangles. Automatic saving is on by default. Turn it off in Settings to clear only automatic saves. The app limits automatic road responses to 16 MiB per 24 hours and looks roughly 12 km ahead on long trips. Uncovered or ambiguous trips may still use the route server. Map tiles and weather are separate. [Previous device routing results](docs/RECOVERY_1.3.110.md).
 
