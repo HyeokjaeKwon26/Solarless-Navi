@@ -3722,7 +3722,7 @@ test('repeat guidance speaks decimal miles in the chosen language from the curre
     expect(state.errors).toEqual([]);
 });
 
-for(const gapMs of [0,4200,11000])test('taking the unselected fork interrupts optional analysis and checks the '+(gapMs?'stale '+gapMs+' ms':'fresh')+' fix before resuming',async({page})=>{
+for(const gapMs of [0,490,520,4200,11000])test('taking the unselected fork interrupts optional analysis and checks the '+(gapMs>=4000?'stale ': 'fresh ')+gapMs+' ms fix before resuming',async({page})=>{
     const state=await fixtures(page,{brokenMap:true,junctionExample:true,initialSpeed:10});
     await captureJourneyControls(page);
     await page.goto('./');
@@ -3755,9 +3755,12 @@ for(const gapMs of [0,4200,11000])test('taking the unselected fork interrupts op
     });
     try{
         await page.evaluate(()=>{
-            const wall=Date.now.bind(Date);
+            // The response initially leaves 45 m for a turn requiring 40 m.
+            // At 10 m/s a slow CI renderer could spend the remaining 500 ms
+            // just inspecting the banner. Advance the GPS clock explicitly.
+            const epoch=Date.now();
             let elapsed=0;
-            Date.now=()=>wall()+elapsed;
+            Date.now=()=>epoch+elapsed;
             window.ageFix=gap=>{elapsed+=gap;};
             window.northFix=north=>{
                 elapsed+=1000;
@@ -3780,7 +3783,7 @@ for(const gapMs of [0,4200,11000])test('taking the unselected fork interrupts op
         expect(await page.evaluate(()=>optionalAnalysis)).toBe('cancelled');
         if(gapMs)await page.evaluate(gap=>ageFix(gap),gapMs);
     }finally{finish();}
-    if(gapMs){
+    if(gapMs>=4000){
         await expect(page.locator('#mobile-turn-banner')).toHaveAttribute('data-hold','position');
         await expect(page.locator('#banner-road')).toBeHidden();
         expect(await page.evaluate(()=>prompts.some(t=>/New route\./.test(t)))).toBe(false);
@@ -3795,7 +3798,14 @@ for(const gapMs of [0,4200,11000])test('taking the unselected fork interrupts op
     await expect(page.locator('#banner-road')).toHaveText('Boylston Street');
     await expect(page.locator('#banner-road')).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>prompts.filter(t=>/New route\. .*Boylston/.test(t)).length)).toBe(1);
-    expect(requested).toHaveLength(1);
+    if(gapMs===520){
+        // 39.8 m is too short. The forward probe has no usable second leg
+        // in this fixture, so the single retry must start at the latest fix.
+        expect(requested).toHaveLength(3);
+        for(const origin of requested.slice(1)){
+            expect(Math.abs((Number(origin.split(',')[1])-42.36)*111195-110)).toBeLessThan(.1);
+        }
+    }else expect(requested).toHaveLength(1);
     expect(state.errors).toEqual([]);
 });
 
