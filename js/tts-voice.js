@@ -224,7 +224,7 @@ window.TTSVoice = (function () {
         if (generation !== speechGeneration || isMuted || interruptionActive || options.turnKey&&options.turnKey!==currentTurnKey) return false;
         if (playChimeType && !window.Capacitor?.Plugins?.Pip?.speakFocused) playWarningChime(playChimeType);
         showVoiceToast(text);
-        if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: now, priority, lang:language, status: 'requested' } }));
+        if (window.dispatchEvent && window.CustomEvent) window.dispatchEvent(new CustomEvent('solarless:voice', { detail: { text, utteranceId, timestamp: now, priority, lang:language, status: 'requested',turn:!!options.turnKey } }));
         const focused = window.Capacitor?.Plugins?.Pip;
         if (focused?.speakFocused) {
             try {

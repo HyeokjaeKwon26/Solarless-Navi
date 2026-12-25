@@ -4,7 +4,13 @@
  */
 
 window.I18n = (function () {
+    const languageKey = 'solarless_ui_language';
     function detectDefaultLanguage() {
+        // Follow the system until the user explicitly chooses an app language.
+        try {
+            const saved = window.localStorage.getItem(languageKey);
+            if (saved === 'ko-KR' || saved === 'en-US') return saved;
+        } catch { /* A restricted WebView can still use its system locale. */ }
         const navLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
         if (navLang.startsWith('ko')) {
             return 'ko-KR';
@@ -308,8 +314,9 @@ window.I18n = (function () {
     };
 
     function setLanguage(lang) {
-        if (translations[lang]) {
+        if (Object.hasOwn(translations,lang)) {
             currentLang = lang;
+            try { window.localStorage.setItem(languageKey,lang); } catch { /* Keep the session choice. */ }
             applyUiLanguage();
             // Notify dynamic views only after committing the locale, independently of click listener order.
             window.dispatchEvent(new Event('solarless:languagechange'));

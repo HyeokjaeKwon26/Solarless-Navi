@@ -16,6 +16,50 @@
         const reduced=thermal>=2||(pressure&&now-badSince>=3000)||!!previous.reduced&&!(healthy&&now-goodSince>=15000);
         return {reduced,badSince,goodSince,interval:reduced?66:33,pixelRatio:reduced?1:1.5};
     }
+    // The junction itself can be visible while the entire exit runs under the
+    // landscape banner. Check the same road geometry used by the turn arrow.
+    const exits=new WeakMap();
+    function exitShift(s,y){
+        const turn=s.maneuver, start=turn?.progressMeters;
+        if(!s.autoZoom||!s.model||turn?.type==='arrive'||!Number.isFinite(start)||
+            !valid(s.position)||!(s.width>0&&s.left>32&&s.turnBottom>0))return 0;
+        let exit=exits.get(s.model);
+        if(!exit||exit.start!==start){
+            // Leave enough road past the 35 m arrowhead to identify the exit.
+            const length=/fork|ramp/.test(turn.type)?55:48;
+            const points=globalThis.NavigationMap?.slice(s.model,start,start+length)||[];
+            if(points.length<2)return 0;
+            // Bound per-frame projections even on very dense curves.
+            const step=Math.ceil((points.length-1)/7);
+            exit={start,points:points.filter((_,i)=>i%step===0||i===points.length-1)};
+            exits.set(s.model,exit);
+        }
+        const origin=s.project?.(s.position);
+        if(!origin&&!Number.isFinite(s.flatZoom))return 0;
+        const angle=(s.bearing||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+        const scale=256*2**s.flatZoom/360,latScale=scale/Math.cos(s.position[1]*Math.PI/180);
+        const half=s.width/2,limit=Math.round(s.width*.16);
+        let min=-limit,max=limit;
+        for(const p of exit.points){
+            let x,dy;
+            if(origin){
+                const v=s.project(p);
+                if(!v)continue;
+                x=half+v.x-origin.x;dy=v.y-origin.y;
+            }else{
+                // Local Web Mercator deltas in heading-up screen space.
+                const east=(p[0]-s.position[0])*scale,north=(p[1]-s.position[1])*latScale;
+                x=half+east*cos-north*sin;dy=-east*sin-north*cos;
+            }
+            if(!Number.isFinite(x+dy))continue;
+            // Taper clearance as the exit passes below the banner. Reserve the
+            // right-hand tool rail even when the map is displaying the menu.
+            const weight=Math.max(0,Math.min(1,(s.turnBottom+38-y-dy)/20));
+            min=Math.max(min,16-x,-limit+(Math.min(limit,s.left+10-x)+limit)*weight);
+            max=Math.min(max,s.width-126-x);
+        }
+        return Math.round(Math.max(-limit,Math.min(limit,Math.max(min,Math.min(max,0)))));
+    }
     // Keep the actual GPS point on the route. Move the camera, never the icon.
     function followFrame(s,height,previous,now){
         if(!s.live || !height)return null;
@@ -35,13 +79,17 @@
         const limit=y=>Math.max(top+Math.min(140,visible/2),Math.min(bottom-margin,y));
         const middle=!s.headingUp || s.pip || (!s.reliable&&!s.referencePoint);
         if(s.referencePoint && !middle && previous?.height===height && !previous.middle)
-            return {height,at:now,middle:false,y:limit(previous.y)};
+            return {height,at:now,middle:false,y:limit(previous.y),shift:previous.shift||0};
         const target=middle ? center : limit(top+visible*ratio);
         const snap=middle || !previous || previous.height!==height || s.reducedMotion ||
             previous.middle || now-previous.at>1500;
         const factor=snap?1:1-Math.exp(-Math.max(0,now-previous.at)/280);
         const y=snap?target:limit(previous.y+(target-previous.y)*factor);
-        return {height,at:now,middle,y:Math.abs(target-y)<.75?target:y};
+        const desired=!middle&&s.landscape&&junction?exitShift(s,y):0;
+        const old=previous?.smoothShift??previous?.shift??0;
+        const shift=snap||!s.landscape?desired:old+(desired-old)*factor;
+        return {height,at:now,middle,y:Math.abs(target-y)<.75?target:y,
+            shift:Math.round(shift),smoothShift:Math.abs(desired-shift)<.75?desired:shift};
     }
     function curve(s){
         const list=s.segments||[], start=s.index||0, end=Math.min(list.length,start+18);
@@ -309,7 +357,9 @@
                 const forward=111195*((x-lng)*Math.cos(lat*Math.PI/180)*Math.sin(theta)+(y2-lat)*Math.cos(theta));
                 if(forward<0)y=Math.max(top+(size.height-top-bottom)*.54,y+Math.max(-100,forward*2));
             }
-            const padding={top:Math.max(0,2*y-size.height),bottom:Math.max(0,size.height-2*y),left:0,right:0};
+        const shift=Math.round(state.frame?.shift||0);
+        const padding={top:Math.max(0,2*y-size.height),bottom:Math.max(0,size.height-2*y),
+            left:Math.max(0,2*shift),right:Math.max(0,-2*shift)};
             const desired=state.bearing||0;
             if(heldBearing===null||state.speed>=3||state.bearing===0)heldBearing=desired;
             const delta=(heldBearing-map.getBearing()+540)%360-180;
@@ -327,7 +377,9 @@
             const range=fitEnd?state.remaining:state.maneuver?.distanceFromCar;
             const key=JSON.stringify([fitPoints,Math.floor(range/12),Math.round(desired/15),
                 size.width,size.height,top,bottom,left,Math.round(y/16)]);
-            const retry=fitCeiling<20&&now>=fitUntil;
+        // A timer alone must not repeatedly zoom out and back at a red light.
+        // Changed targets, layout or route, and explicit user actions still refit.
+        const retry=fitCeiling<20&&now>=fitUntil&&(state.speed!==0||moved);
             if(key!==fitKey||retry||force||routeChanged||changed){
                 fitKey=key;fitCeiling=20;fitUntil=now+2500;
             }
@@ -338,7 +390,11 @@
             // Always fit the primary turn before considering a second one.
             let cause=fitEnd?'arrival':p.close?'turn':p.pitch===42?'local':'follow';
             if(state.autoZoom&&fitPoints.length){
-                const outside=pos=>{const v=map.project(pos);return v.x<left||v.x>size.width-right||v.y<top+12||v.y>size.height-bottom-12;};
+            const outside=pos=>{
+                const v=map.project(pos);
+                const inset=state.landscape&&v.y>state.turnBottom+12?24:left;
+                return v.x<inset||v.x>size.width-right||v.y<top+12||v.y>size.height-bottom-12;
+            };
                 if(outside(state.position)){
                     map.jumpTo({...camera,pitch,zoom});cause='repair-center';
                 }
@@ -379,7 +435,7 @@
                     box.y=pos.y+26;
                 }
                 const hide=!state.reliable||state.details?.style===false||box.x<left-1||box.x+w>size.width-right+1||
-                    box.y<top+12||box.y+h>size.height-bottom-12||overlaps(occupied)||overlaps({x:size.width/2-31,y:y-32,w:62,h:64});
+                box.y<top+12||box.y+h>size.height-bottom-12||overlaps(occupied)||overlaps({x:size.width/2+shift-31,y:y-32,w:62,h:64});
                 if(!hide){
                     if(marker.labelOffset!==offset||marker.labelHeight!==dy){
                         marker.labelOffset=offset;marker.labelHeight=dy;marker.setOffset([offset,dy]);

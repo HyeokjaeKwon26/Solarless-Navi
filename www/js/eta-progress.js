@@ -369,7 +369,7 @@
         let idx=0,previousExtra=0;
         for(const h of controls){
             if(h.kind!=='signal'||!(h.at>progress)||!Number.isFinite(h.at)||h.at-last<48)continue;
-            if(!(h.seconds>0)||!Number.isFinite(h.seconds)||h.samples>0||h.typical){previousLoad=0;continue;}
+            if(!(h.seconds>0)||!Number.isFinite(h.seconds)||h.samples>0||h.typical||h.measured){previousLoad=0;continue;}
             while(idx<priced.length&&priced[idx][0]<h.at-2)idx++;
             const extra=idx<priced.length&&Math.abs(priced[idx][0]-h.at)<=2?priced[idx][1]:0;
             // A typical uncongested red-light allowance is about 15 s.
@@ -430,7 +430,7 @@
             }
             const s=steps[idx];
             if(!s||s.timingGroup!=='arterial'||!(s.distance>0&&s.duration>0)||
-                !(h.seconds>0)||!Number.isFinite(h.seconds)||h.typical||h.samples>0)continue;
+                !(h.seconds>0)||!Number.isFinite(h.seconds)||h.typical||h.measured||h.samples>0)continue;
             signals.push(h);
         }
         if(signals.length<6||signals.length>b.signals||signals.length>Math.ceil(route.distanceMeters/80))return null;
@@ -452,11 +452,25 @@
             if(w>0){capacity+=w;charges.push({at:h.at,w:w/linked});weight+=w/linked;}
         }
         if(weight<4)return null;
-        // Up to one missed cycle per four loaded approaches. When public
-        // demand has already added half the original queue budget, leave
-        // that clock alone. Charge only residual, not the public prior too.
+        // Up to one missed cycle per four loaded approaches. Aggregate-only
+        // clocks have no evidence to separate slow links from signal waits.
         const unpriced=clip92(1-2*Math.max(prior,cycle)/(b.queueSec-cycle),0,1);
-        const seconds=Math.min(270,route.durationSec*.20,22.5*capacity*load*unpriced);
+        const potential=22.5*capacity*load;
+        let residual=potential*unpriced;
+        if(unpriced>0&&cycle>0&&prior>=cycle&&b.demandCoverage>0&&b.demandCoverage<=1){
+            // RoadTiming prices rolling time separately. Deduct the mapped
+            // missed-cycle seconds, not moving time, from the signal budget.
+            // As public demand covers a quarter to half of normal queue time,
+            // fade out the speculative part. Taper its 20% trip cap to zero
+            // when controls alone already consume 30–40% of the base clock.
+            const headroom=route.durationSec*.20*clip92((.40-b.controlSec/route.durationSec)/.10,0,1);
+            const mapped=Math.min(headroom,Math.max(0,potential-cycle)*Math.min(1,unpriced*2));
+            // Interpolate with sparse evidence rather than switch models
+            // abruptly for a small change in the departure slot or endpoint.
+            const confidence=Math.min(1,b.demandCoverage*2,remainingCycles(steps)/Math.max(5,cycle));
+            residual+=(mapped-residual)*confidence;
+        }
+        const seconds=Math.min(270,route.durationSec*.20,residual);
         return seconds>0?{seconds,weight,charges}:null;
     }
     function departureReserve(route,progress=0){
@@ -652,7 +666,7 @@
                 // One reliably crossed light plus sustained urban motion is
                 // enough to clear residual queues on a long block. A gap,
                 // idle fix or mere GPS speed spike cannot qualify.
-                if(steady>=45&&clearStart){release=discharged=true;events.length=0;}
+                if(steady>=45){release=true;if(clearStart)discharged=true;events.length=0;}
                 if(flow>=35)events.length=0;
                 if(slow>=10){release=discharged=false;clearStart=null;}
                 if(approach&&approach.at!==next?.at){
@@ -691,15 +705,18 @@
             // approaches, and expire them by age, progress or sustained flow.
             const tail=stops.at(-1);
             const repeated=stops.length>=2&&stops.some(e=>e.wait>=60)&&loss>=45;
+            // Steady urban progress can retire a queue without ever reaching
+            // 24 km/h. Don't revive an old approach on the next stop.
             const memory=repeated?Math.min(1,clip92((240-(p.at-tail.end)/1000)/120,0,1),
-                clip92((1200-p.progress+tail.at)/600,0,1),clip92((35-flow)/15,0,1)):0;
+                clip92((1200-p.progress+tail.at)/600,0,1),clip92((35-flow)/15,0,1),
+                clip92((45-steady)/25,0,1)):0;
             const nearby=(p.controls||[]).filter(h=>h.kind==='signal'&&h.at>p.progress&&h.at-p.progress<1800).length;
             const downstream=stops.length>=2?Math.min(110,p.base*.20,nearby*Math.min(18,loss/(stops.length+1)))*
                 clip92((300-(p.at-stops.at(-1).end)/1000)/180,0,1)*fade:0;
             // A local stop must not scale up the entire remaining trip. Hold
             // the excess down until independent slow fixes establish a new queue.
             const cap=Math.min(p.base*.18,Math.max(0,p.meters-60)*.035,Math.max(15,slow*1.4));
-            const free=discharged?1:release?clip92((flow-5)/10,.65,1):0;
+            const free=discharged?1:Math.max(release?clip92((flow-5)/10,.65,1):0,clip92((steady-20)/25,0,1));
             const corridor=Math.max(0,Math.min(next||slow>0?cap:Infinity,original))*(1-free);
             // Clearing an observed queue does not guarantee green lights
             // downstream. Keep the ordinary spacing prior in place.

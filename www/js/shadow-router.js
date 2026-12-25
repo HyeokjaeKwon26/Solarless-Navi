@@ -54,7 +54,7 @@ window.ShadowRouter = (function () {
 
         try {
             const request = window.RouteDetours?.routingFetch || fetch;
-            const response = await request(url, controller ? { signal: controller.signal } : {});
+            const response = await request(url, controller ? { signal: controller.signal } : {}, options.urgent===true);
             if (!response.ok) {
                 throw createApiError('HTTP_ERROR', 'routeNetworkError', `${response.status} ${url}`);
             }
@@ -2058,7 +2058,11 @@ window.ShadowRouter = (function () {
             if(!options.precisionRefresh&&difficult&&!base.some(r=>r.offline||r.device)&&!options.signal?.aborted&&
                (typeof navigator==='undefined'||navigator.onLine!==false)&&
                (!best||!constrained())){
-                const probe=ctx.probe(best||base[0],Date.now());
+                // Don't hold a verified route for a speculative request that
+                // cannot leave the shared queue within its 700 ms deadline.
+                const noSlot=best&&window.RouteDetours?.routingFetch?.nextSlotMs?.()>=700;
+                if(noSlot)options.onMoving?.({phase:'probe-skipped',reason:'rate-limit'});
+                const probe=!noSlot&&ctx.probe(best||base[0],Date.now());
                 if(probe){
                     const coords=[probe.start,probe.hint,[end.lng,end.lat]].map(p=>p.map(n=>n.toFixed(6)).join(',')).join(';');
                     const url='https://router.project-osrm.org/route/v1/driving/'+coords+
@@ -2067,7 +2071,7 @@ window.ShadowRouter = (function () {
                     let added=0;
                     try{
                         audit.network++;
-                        const res=await fetchJsonWithTimeout(url,{signal:options.signal,timeoutMs:best?700:2200});
+                        const res=await fetchJsonWithTimeout(url,{signal:options.signal,timeoutMs:best?700:2200,urgent:!best});
                         const wp=res?.waypoints;
                         if(wp?.length===3&&Number.isFinite(wp[1].distance)&&wp[1].distance<=18&&
                            wp[0]?.location&&window.MovingRecovery.dist(probe.start,wp[0].location)<=25){
@@ -2224,9 +2228,17 @@ window.ShadowRouter = (function () {
                 if (!options.signal?.aborted) window.PublicTraffic?.warm?.([[start.lng, start.lat], [end.lng, end.lat]]);
                 warmHistory([[start.lng,start.lat],[end.lng,end.lat]]);
                 audit.network++;
-                const direct=fetchJsonWithTimeout(directUrl,{signal:options.signal,timeoutMs:options.directTimeoutMs||10000});
                 const follow=options.follow;
-                if(!follow||!audit.deviceReason||audit.device==='accepted')directResponse=await direct;
+                const racing=follow&&audit.deviceReason&&audit.device!=='accepted';
+                const loser=racing&&typeof AbortController!=='undefined'?new AbortController():null;
+                const cancelDirect=()=>loser?.abort();
+                if(loser){
+                    if(options.signal?.aborted)cancelDirect();
+                    else options.signal?.addEventListener('abort',cancelDirect,{once:true});
+                }
+                const direct=fetchJsonWithTimeout(directUrl,{signal:loser?.signal||options.signal,
+                    timeoutMs:options.directTimeoutMs||10000,urgent:options.recovery});
+                if(!racing)directResponse=await direct;
                 else{
                     // Start the ordinary request immediately. A subsequent GPS
                     // observation may supply a certified plan before it finishes.
@@ -2249,7 +2261,11 @@ window.ShadowRouter = (function () {
                             directResponse=winner.plan;
                             audit.device='rechecked';
                         }else directResponse=winner?winner.response:await direct;
-                    }finally{follow.stop();}
+                    }finally{
+                        follow.stop();
+                        options.signal?.removeEventListener('abort',cancelDirect);
+                        cancelDirect();
+                    }
                 }
             } catch (error) {
                 if (options.signal?.aborted || !window.RoadPack) throw error;

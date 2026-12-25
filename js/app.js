@@ -410,6 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let verifiedRouteRequestKey = null;
     let routeCandidateCacheKey = null;
     let routeAnalysisGeneration = 0;
+    let previewRequest = null;
     let scheduleTimeRouteUpdate = null;
     let lastTimeAnalysisCommitAt = 0;
     let wakeLockSentinel = null;
@@ -656,7 +657,8 @@ document.addEventListener('DOMContentLoaded', () => {
             !drivingFixRejected && !pendingRouteRequestKey && !arrivalZone.holding(Date.now()) && Date.now() - lastRerouteTime >= 8000) {
             lastRerouteTime = Date.now();
             offRouteEvidence.lastAttempt = lastRerouteTime;
-            updateRoute(true, { reason: navigationRouteNeedsReliableOrigin ? 'gps-origin-refinement' : 'connection-recovery' });
+            updateRoute(true, { reason: navigationRouteNeedsReliableOrigin ? 'gps-origin-refinement' : 'connection-recovery',
+                decisionAt:offRouteEvidence.decisionAt });
         }
     }
     const guidanceHealthTimer = setInterval(refreshGuidanceHealth, 1000);
@@ -1096,8 +1098,44 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isEnabled && !isLiveNavActive && departureEnd && passiveGpsWatchId===null) schedulePassiveDrivingDetection(0);
     }
 
+    // An unverified preview cannot be started. Keep the recovery actions on
+    // the card, independent of the short-lived notices used while driving.
+    function renderPreviewRequest() {
+        const panel = document.getElementById('preview-request');
+        const retry = document.getElementById('preview-retry');
+        const change = document.getElementById('preview-change');
+        const label = document.getElementById('preview-request-status');
+        panel.hidden = !previewRequest || isLiveNavActive;
+        if (panel.hidden) return;
+        const {reason, kept} = previewRequest;
+        const t = (ko, en) => I18n.getLanguage().startsWith('ko') ? ko : en;
+        let message;
+        switch (reason) {
+            case 'pending': message = t('경로 계산 중…', 'Finding a route…'); break;
+            case 'offline': message = t('오프라인입니다. 저장된 도로로 이 경로를 찾을 수 없습니다.', 'Offline. Saved roads could not cover this route.'); break;
+            case 'TIMEOUT': message = t('경로 서버 응답이 늦어졌습니다.', 'The route request timed out.'); break;
+            case 'TOLL_FREE_UNAVAILABLE': message = t('통행료 없는 경로를 찾지 못했습니다.', 'No toll-free route found.'); break;
+            case 'ROUTE_UNAVAILABLE': message = t('도로로 연결되는 경로를 찾지 못했습니다.', 'No connecting road route found.'); break;
+            case 'CONFIRMED_CLOSURE': message = I18n.getText('routeClosureError'); break;
+            default: message = t('경로 서버에 연결할 수 없습니다.', 'Could not reach the routing service.');
+        }
+        label.textContent = message + (kept ? ' ' + t('이전 경로가 표시됩니다.', 'The map shows the previous route.') : '');
+        retry.hidden = change.hidden = reason === 'pending';
+        retry.textContent = t('다시 시도', 'Try again');
+        change.textContent = t('목적지 변경', 'Change destination');
+    }
+
+    function setPreviewRequest(reason, kept = false) {
+        previewRequest = reason ? {reason, kept, generation:routeAnalysisGeneration, end:currentEnd} : null;
+        renderPreviewRequest();
+    }
+
     function showRouteFailureMessage(error, keptPreviousRoute = false) {
         const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        if (!isLiveNavActive) {
+            setPreviewRequest(isOffline ? 'offline' : error?.code || 'error', keptPreviousRoute);
+            return;
+        }
         const messageKey = isOffline ? 'offlineRouteUnavailable' : (error && error.messageKey);
         const base = messageKey
             ? I18n.getText(messageKey)
@@ -1575,7 +1613,9 @@ document.addEventListener('DOMContentLoaded', () => {
             band:drivingFocus&&reliable&&autoZoomToggle.checked?driveBand:null,
             thermalStatus:runtimeHealth?.thermalStatus,
             autoZoom:autoZoomToggle.checked,panning:isUserMapPanning,reducedMotion:prefersReducedMotion(),
-            landscape,atStop:!!completedStop&&isFreeDriveMode,
+            landscape,width:wrapper.width,turnBottom:banner.bottom-wrapper.top,
+            flatZoom:drivingView.active()?null:map?.getZoom(),project:drivingView.active()?drivingView.project:null,
+            atStop:!!completedStop&&isFreeDriveMode,
             top:landscape?62:banner.bottom-wrapper.top,left:landscape?banner.right-wrapper.left+12:32,
             bottom:Math.max(0,wrapper.bottom-bottom.top),
             theme:satellite?MapProvider.SATELLITE_STYLE:currentTileLayer===darkTileLayer?MapProvider.OPENFREEMAP_STYLES.dark:MapProvider.OPENFREEMAP_STYLES.light};
@@ -1587,7 +1627,8 @@ document.addEventListener('DOMContentLoaded', () => {
         drivingView.update(view);
         updateFlatArrows(view);
         if(renderingFlat!==true && !drivingView.active() && !view.panning && view.visible && view.live && currentSmoothLat!==null &&
-            (prior?.height!==followFrame?.height || Math.round(prior?.y)!==Math.round(followFrame?.y))) followFlatMap();
+            (prior?.height!==followFrame?.height || prior?.shift!==followFrame?.shift ||
+             Math.round(prior?.y)!==Math.round(followFrame?.y))) followFlatMap();
         updateDrivingViewButton();
     }
 
@@ -1870,12 +1911,20 @@ document.addEventListener('DOMContentLoaded', () => {
         if (toast) toast.classList.add('hidden');
     }
 
+    // Do not replace text nodes on every GPS sample. Keep the last raw
+    // measurement available for a synchronous change of distance units.
+    function hudText(element,value) {
+        if(element && element.textContent!==value)element.textContent=value;
+    }
+    function hudData(element,key,value) {
+        if(element.dataset[key]!==value)element.dataset[key]=value;
+    }
     function setDistanceLabel(element, meters, long = false, prefix = '') {
         if (!element) return;
-        element.dataset.distanceMeters = String(Math.max(0, Number(meters) || 0));
-        element.dataset.distanceLong = String(long);
-        element.dataset.distancePrefix = prefix;
-        element.textContent = prefix + NavigationUnits.distance(meters, { long });
+        hudData(element,'distanceMeters',String(Math.max(0, Number(meters) || 0)));
+        hudData(element,'distanceLong',String(long));
+        hudData(element,'distancePrefix',prefix);
+        hudText(element,prefix + NavigationUnits.distance(meters, { long }));
     }
 
     function renderSpeedDisplay() {
@@ -1884,10 +1933,10 @@ document.addEventListener('DOMContentLoaded', () => {
         currentSpeedUnit = NavigationUnits.speedUnit();
         const stale=routeReference() && (drivingFixRejected || navigationRouteProgress.pending ||
             Date.now()-lastReliableFixAt>NavigationGuidance.SIGNAL_GAP_MS);
-        document.getElementById('speed-val').textContent = stale?'—':String(NavigationUnits.speed(lastDisplaySpeedKmh));
-        document.getElementById('speed-unit-val').textContent = currentSpeedUnit;
+        hudText(document.getElementById('speed-val'),stale?'—':String(NavigationUnits.speed(lastDisplaySpeedKmh)));
+        hudText(document.getElementById('speed-unit-val'),currentSpeedUnit);
         if (currentSpeedLimit !== null) {
-            for (const id of ['limit-val-us', 'limit-val-kr']) document.getElementById(id).textContent = String(NavigationUnits.speed(currentSpeedLimit));
+            for (const id of ['limit-val-us', 'limit-val-kr']) hudText(document.getElementById(id),String(NavigationUnits.speed(currentSpeedLimit)));
         }
     }
 
@@ -2100,6 +2149,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 I18n.setLanguage(nextLang);
+                renderPreviewRequest();
                 journeyControls?.refreshOfferText();
                 refreshRouteLegend();
                 TTSVoice.setLanguage(nextLang);
@@ -2408,14 +2458,14 @@ document.addEventListener('DOMContentLoaded', () => {
         delete banner.dataset.hold;
         banner.removeAttribute('data-reacquiring');
         resumeTripTotals();
-        banner.dataset.junctionPhase=junction.phase;
+        hudData(banner,'junctionPhase',junction.phase);
         let sign=document.getElementById('banner-sign');
         if(!sign){sign=document.createElement('div');sign.id='banner-sign';sign.className='banner-sign';bannerDesc.before(sign);}
-        sign.textContent=junction.sign;sign.hidden=!junction.sign||junction.compact;
+        hudText(sign,junction.sign||'');sign.hidden=!junction.sign||junction.compact;
         banner.classList.toggle('junction-close', camera.close);
         const roadElement=document.getElementById('banner-road');
         const showRoad=camera.close||(nextManeuver?.type!=='arrive'&&nextManeuver?.distanceFromCar<=500);
-        roadElement.textContent=showRoad?JunctionPresentation.road(nextManeuver,!sign.hidden,isKo):'';
+        hudText(roadElement,showRoad?JunctionPresentation.road(nextManeuver,!sign.hidden,isKo):'');
         roadElement.hidden=!roadElement.textContent;
         if (isLiveNavActive && !drivingView?.active() && !isUserMapPanning && !isPipMode && autoZoomToggle.checked && map && Date.now() - lastJunctionZoom >= (approachingEnd||camera.close?1000:5000)) {
             lastJunctionZoom = Date.now();
@@ -2433,18 +2483,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const following = /roundabout|rotary/.test(nextManeuver?.type) && /^exit (roundabout|rotary)$/.test(junction.following?.type)
             ? null : junction.following;
         followingElement.hidden = !following || following.distanceAfter > 300;
-        followingElement.textContent = followingElement.hidden ? '' : (isKo
+        const followingText = followingElement.hidden ? '' : (isKo
             ? `이어서 ${NavigationUnits.distance(following.distanceAfter)} 후 ${bannerAction(following,isKo)} · ${NavigationGuidance.shortRoad(following, true)}`
             : `Then in ${NavigationUnits.distance(following.distanceAfter)}, ${bannerAction(following,isKo)} · ${NavigationGuidance.shortRoad(following, false)}`);
-        if(!followingElement.hidden){
-            const words=document.createElement('span');words.textContent=followingElement.textContent;
-            const icon=document.createElement('span');icon.className='banner-following-icon';icon.setAttribute('aria-hidden','true');
-            icon.innerHTML=getManeuverIcon(following.type,following.modifier,following);const compact=document.createElement('span');
-            compact.className='turn-short';compact.setAttribute('aria-hidden','true');
-            compact.textContent=[NavigationUnits.distance(following.distanceAfter),NavigationGuidance.shortRoad(following,isKo)].filter(Boolean).join(' · ');
-            words.className='turn-long';
-            followingElement.replaceChildren(icon,words,compact);
-            followingElement.dataset.then=isKo?'이어서':'Then';
+        if(followingElement.hidden)hudText(followingElement,'');
+        else {
+            const graphic=getManeuverIcon(following.type,following.modifier,following);
+            const key=JSON.stringify([followingText,graphic]);
+            if(!followingElement.firstElementChild || followingElement._turnKey!==key){
+                followingElement._turnKey=key;
+                const words=document.createElement('span');words.textContent=followingText;
+                const icon=document.createElement('span');icon.className='banner-following-icon';icon.setAttribute('aria-hidden','true');
+                icon.innerHTML=graphic;const compact=document.createElement('span');
+                compact.className='turn-short';compact.setAttribute('aria-hidden','true');
+                compact.textContent=[NavigationUnits.distance(following.distanceAfter),NavigationGuidance.shortRoad(following,isKo)].filter(Boolean).join(' · ');
+                words.className='turn-long';
+                followingElement.replaceChildren(icon,words,compact);
+                followingElement.dataset.then=isKo?'이어서':'Then';
+            }
         }
         laneElement.hidden = !lanes;
         laneElement.textContent = lanes ? (isKo
@@ -2476,7 +2532,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const formattedDist = NavigationUnits.distance(dist);
             const distPrefix = isKo ? `${formattedDist} 앞` : `In ${formattedDist}`;
 
-            if (bannerDist) bannerDist.innerText = distPrefix;
+            hudText(bannerDist,distPrefix);
 
             // Turn instruction text
             const turnText = bannerAction(nextManeuver,isKo);
@@ -2499,15 +2555,17 @@ document.addEventListener('DOMContentLoaded', () => {
             if(junction.compact||camera.close)descText=instruction;
             if (glareRisk > 0.45) {
                 descText += isKo ? ' ☀️ 눈부심 예상' : ' ☀️ Glare predicted';
-                banner.classList.add('hazard');
-            } else {
-                banner.classList.remove('hazard');
             }
+            banner.classList.toggle('hazard',glareRisk > 0.45);
 
             if (liveGlareAssessment.uncertain&&AlertSettings.allows('glare','visual')) descText += isKo ? ' · 눈부심 가능 · 차폐/기상 미확인' : ' · Possible glare · shade/weather unverified';
-            if (bannerDesc) bannerDesc.innerText = instruction;
+            hudText(bannerDesc,instruction);
             const maneuverIcon=getManeuverIcon(nextManeuver.type,nextManeuver.modifier,nextManeuver);
-            if (bannerIcon) bannerIcon.innerHTML = maneuverIcon;
+            if (bannerIcon && (bannerIcon._html!==maneuverIcon || bannerIcon._node!==bannerIcon.firstChild)) {
+                bannerIcon.innerHTML=maneuverIcon;
+                bannerIcon._html=maneuverIcon;
+                bannerIcon._node=bannerIcon.firstChild;
+            }
             updatePipHud(
                 descText,
                 document.getElementById('sum-time')?.innerText || '--',
@@ -2518,7 +2576,7 @@ document.addEventListener('DOMContentLoaded', () => {
             );
         } else {
             const formattedDist = approachingEnd ? NavigationUnits.distance(matched.remainingMeters) : '—';
-            if (bannerDist) bannerDist.innerText = formattedDist;
+            hudText(bannerDist,formattedDist);
 
             if (glareRisk > 0.45) {
                 if (bannerDesc) bannerDesc.innerText = I18n.getText('turnBannerGlare');
@@ -2631,6 +2689,7 @@ document.addEventListener('DOMContentLoaded', () => {
         attribution.dataset.source = html;
         attribution.innerHTML = html;
         document.getElementById('legend-map-sources').innerHTML=html;
+        document.getElementById('home-map-sources').innerHTML=html;
         document.getElementById('launch-map-sources').innerHTML=html;
         showLaunchCredits();
         const required = document.getElementById('map-credit-required');
@@ -4211,13 +4270,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!map || !isLiveNavActive || isUserMapPanning || currentSmoothLat===null || currentSmoothLng===null)return;
         applyMapRotation(currentSmoothHeading);
         const offset=followFrame ? Math.round(followFrame.y-followFrame.height/2) : 0;
-        if(!offset || compassMode!=='heading-up'){
+        const shift=followFrame?.shift||0;
+        if((!offset&&!shift) || compassMode!=='heading-up'){
             map.panTo([currentSmoothLat, currentSmoothLng], { animate: false, noMoveStart: true });
             return;
         }
         // Convert screen-down to Leaflet's unrotated pixel space before panning.
         // The tile canvas, gesture origin and marker coordinates stay untouched.
-        const delta=RouteState.inverseRotateScreenDelta(0,offset,lastAppliedMapRotation||0);
+        const delta=RouteState.inverseRotateScreenDelta(shift,offset,lastAppliedMapRotation||0);
         const target=map.project([currentSmoothLat,currentSmoothLng]).subtract(L.point(delta.x,delta.y));
         map.panTo(map.unproject(target),{animate:false,noMoveStart:true});
     }
@@ -5002,19 +5062,20 @@ document.addEventListener('DOMContentLoaded', () => {
             {...corridorDelay.state(),...signalPressure.state(),reserve,traffic:junctionTraffic.state(),
                 inputs,corridor,original,personal:base-remainingSec},extra);
         displayedLegSeconds=seconds;
-        if (arrivalEl) arrivalEl.innerText = formatArrivalTime(seconds+extra);
-        if(arrivalEl)document.getElementById('sum-time-lbl').textContent=extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival');
+        hudText(arrivalEl,formatArrivalTime(seconds+extra));
+        if(arrivalEl)hudText(document.getElementById('sum-time-lbl'),extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival'));
         const tripMeters=remainingMeters+(itinerary?.meters||0);
         setDistanceLabel(distanceEl,tripMeters,tripMeters>=161);
         // Avoid the ambiguous single-letter "m", which is normally read as
         // metres in a driving HUD. Korean uses its full minute unit as well.
-        if (durationEl) durationEl.innerText = window.RouteState && typeof RouteState.formatRemainingDuration === 'function'
+        let durationText = window.RouteState && typeof RouteState.formatRemainingDuration === 'function'
             ? RouteState.formatRemainingDuration(seconds+extra, isKo)
             : `${Math.max(1, Math.round((seconds+extra) / 60))}${isKo ? '분' : ' min'}`;
         if(durationEl&&estimate.range){
             const low=Math.floor((remainingSec*estimate.range.lowFactor+extra)/60),high=Math.ceil((remainingSec*estimate.range.highFactor+extra)/60);
-            if(high-low>=2)durationEl.innerText=Math.max(1,low)+'–'+high+(isKo?'분':' min');
+            if(high-low>=2)durationText=Math.max(1,low)+'–'+high+(isKo?'분':' min');
         }
+        hudText(durationEl,durationText);
         if(badge&&!badge.hidden){
             badge.setAttribute('role','button');badge.tabIndex=0;
             badge.onclick=()=>showJourneyDetail(isKo?'예상 시간 근거':'Arrival estimate',
@@ -5031,17 +5092,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const uncertaintySeconds = Math.max(1, Math.round(Number(etaUncertainty.seconds)));
             const confidencePct = Number.isFinite(Number(etaUncertainty.confidenceLevel))
                 ? `${Math.round(Number(etaUncertainty.confidenceLevel) * 100)}% ` : '';
-            durationEl.dataset.gpsEtaUncertaintySec = String(uncertaintySeconds);
-            durationEl.title = isKo
+            hudData(durationEl,'gpsEtaUncertaintySec',String(uncertaintySeconds));
+            const uncertaintyTitle = isKo
                 ? `GPS 위치 정확도에 따른 ETA 영향 약 ±${uncertaintySeconds}초(${confidencePct}위치 반경만 반영; 교통 오차 제외)`
                 : `Approx. ±${uncertaintySeconds}s ETA effect from the ${confidencePct}GPS position radius only; traffic error excluded`;
+            if(durationEl.title!==uncertaintyTitle)durationEl.title=uncertaintyTitle;
         } else if (durationEl) {
             delete durationEl.dataset.gpsEtaUncertaintySec;
             durationEl.title = '';
         }
         if (destinationEl) {
-            destinationEl.innerText = destinationName || (isKo ? '목적지' : 'Destination');
-            destinationEl.title = destinationName || '';
+            hudText(destinationEl,destinationName || (isKo ? '목적지' : 'Destination'));
+            if(destinationEl.title!==(destinationName||''))destinationEl.title = destinationName || '';
         }
     }
 
@@ -5080,6 +5142,7 @@ document.addEventListener('DOMContentLoaded', () => {
         stopQuoteCancel?.();
         journeyControls?.invalidate();
         if (!currentEnd || !currentStart) {
+            setPreviewRequest(null);
             pendingRouteRequestKey = null;
             verifiedRouteRequestKey = null;
             setNavigationButtonsEnabled(false);
@@ -5183,6 +5246,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // allow it to start navigation while a different request is pending.
         setNavigationButtonsEnabled(false);
         if(!precision)markRouteCalculationPending(true);
+        if (!isLiveNavActive) setPreviewRequest('pending', !!selectedRouteObj);
         const sunPos = updateSunInfo();
 
         function abandonDestination(timedOut) {
@@ -5252,7 +5316,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
         if (isMidDrive&&!precision) {
-            FieldJournal.trace('add','reroute-start',{request:rerouteRecordId,reason:rerouteReason,elapsedMs:Date.now()-routeStartedAt});
+            FieldJournal.trace('add','reroute-start',{request:rerouteRecordId,reason:rerouteReason,
+                elapsedMs:Date.now()-routeStartedAt,decisionAt:routeOptions.decisionAt??routeStartedAt});
             DriveArchive.record('reroute-start', {id:rerouteRecordId,reason:rerouteReason});
             if (recovering) showGuidanceHold('pending');
             else JourneyUI.requestState('pending');
@@ -5411,6 +5476,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         routeRefinementPending = progress.enrichmentPending === true;
                         pendingRouteRequestKey = null;
                         verifiedRouteRequestKey = progressRequestKey;
+                        if (previewRequest) setPreviewRequest(null);
                         verifiedRouteOriginProvisional = requestOriginProvisional;
                         updateRouteOptionButtons(routeData);
                         FieldJournal.trace('candidates',routeData,currentMode,routeBudget,enrichedSelection,rerouteRecordId,validationQuote,!!routeOptions.acceptedId);
@@ -5543,6 +5609,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             }
             verifiedRouteRequestKey = completedRequestKey;
+            if (previewRequest) setPreviewRequest(null);
             verifiedRouteOriginProvisional = requestOriginProvisional;
             pendingRouteRequestKey = null;
             activeRouteRequestKey = null;
@@ -5563,14 +5630,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 // request, synthetic straight connector, or unbounded loop.
                 if(!routeOptions.reanchored&&!e.awaitExit&&isLiveNavActive&&!isFreeDriveMode&&!drivingFixRejected&&
                     lastGpsTimestamp>requestStart.timestamp&&Date.now()-lastGpsTimestamp<3000&&offRouteEvidence.confirmed){
-                    return updateRoute(true,{reason:'connection-recovery',reanchored:true});
+                    return updateRoute(true,{reason:'connection-recovery',reanchored:true,
+                        decisionAt:routeOptions.decisionAt??routeStartedAt});
                 }
                 if(follow){
                     follow.stop();
                     follow.arm(({plan,motion})=>{
                         if(pendingRouteRequestKey||requestGeneration!==routeAnalysisGeneration||
                            lastGpsTimestamp!==motion.origin.at||!offRouteEvidence.confirmed)return;
-                        updateRoute(true,{reason:'connection-recovery',reanchored:true,
+                        updateRoute(true,{reason:'connection-recovery',reanchored:true,decisionAt:routeOptions.decisionAt??routeStartedAt,
                             nativeCandidates:plan.routes,localWaypoints:plan.waypoints,localFollowup:true}).catch(()=>{});
                     });
                 }
@@ -6088,6 +6156,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* CLEAR ALL MAP POLYLINES, DESTINATION MARKERS, & BANNER WHEN GUIDANCE ENDS */
     function clearRouteFromMap(keepDestination = false) {
+        setPreviewRequest(null);
         RoadPack.auto?.reset();
         drivingSceneSegments=null;
         clearCachedPreview();
@@ -6205,7 +6274,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const t=(a,b)=>ko()?a:b;
         const searchButton=document.getElementById(inputId+'-search');
         const sheet=document.getElementById('start-search-modal');
-        let timer, controller, generation=0, active=-1, recovery=null;
+        let timer, slowTimer, controller, generation=0, active=-1, recovery=null, submission=null;
         let composing=false, lastAuto=0, touching=false, lastView='';
         input.setAttribute('role','combobox');
         input.setAttribute('aria-controls',dropdownId);
@@ -6220,6 +6289,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         function cancel() {
             clearTimeout(timer);
+            clearTimeout(slowTimer);
+            dropdown.classList.remove('search-delayed');
+            submission=null;
             generation++;
             controller?.abort();
             recovery?.remove(); recovery=null;
@@ -6239,6 +6311,7 @@ document.addEventListener('DOMContentLoaded', () => {
             input.setAttribute('aria-expanded','true');
         }
         function showRecovery() {
+            if (recovery) return;
             recovery=JourneyUI.searchRecovery(dropdown,input,{
                 submit:()=>runSearch(true),
                 recent:()=>{close();document.getElementById('recent-history-group')?.scrollIntoView({block:'nearest'});document.querySelector('#recent-history-list button')?.focus();},
@@ -6305,7 +6378,18 @@ document.addEventListener('DOMContentLoaded', () => {
         function paint(val,items,{pending=false,submitted=false,error=null}={}) {
             const results=val?items:items.slice(0,5);
             if (!val && !results.length) { close();return; }
-            dropdown.setAttribute('aria-busy',String(pending));
+            // An optional second provider must not keep a usable list marked busy.
+            const waiting=pending && !results.length;
+            dropdown.setAttribute('aria-busy',String(waiting));
+            if (!waiting) {
+                clearTimeout(slowTimer);
+                dropdown.classList.remove('search-delayed');
+            }
+            if (results.length && recovery && !recovery.contains(document.activeElement) &&
+                !recovery.querySelector('input')?.value) {
+                recovery.remove(); recovery=null;
+                dropdown.parentElement.classList.remove('search-recovery-active');
+            }
             // Keep a user's chosen row stable while a second service responds.
             if (active>=0 || touching || (dropdown.contains(document.activeElement) && document.activeElement.matches('[role=option]'))) return;
             const key=JSON.stringify([val,submitted,!!error,results.map(r=>[r.lat,r.lng,r.displayName,r.shortTitle,r.correction,r.saved]),!results.length&&pending]);
@@ -6333,17 +6417,40 @@ document.addEventListener('DOMContentLoaded', () => {
         function local(val) {
             return Geocoder.instantPlaces(val,currentStart,savedSearchPlaces());
         }
-        async function runSearch(submitted) {
+        function offerSearchHelp(val, submitted) {
+            const token=generation;
+            slowTimer=setTimeout(()=>{
+                if (token!==generation || val!==input.value.trim() || dropdown.getAttribute('aria-busy')!=='true') return;
+                const status=dropdown.querySelector('.search-result-status');
+                if (!status) return;
+                dropdown.setAttribute('aria-busy','false');
+                if (submitted) {
+                    status.textContent=t('검색 중입니다. 도시나 우편번호를 추가할 수 있습니다.', 'Still searching. You can add a city or postal code.');
+                    showRecovery();
+                    return;
+                }
+                // Keep Photon alive on slow connections. Only the user's explicit
+                // action may use the rate-limited full search service.
+                dropdown.classList.add('search-delayed');
+                status.textContent=t('추천이 늦어지고 있습니다. 아래에서 직접 검색하세요.', 'Suggestions are slow. Search directly below.');
+            },submitted ? 2300 : 1000);
+        }
+        async function runSearch(submitted, instant) {
             if (composing) return;
             const val=input.value.trim();
             if (val.length<2) { close();return; }
-            if (submitted) cancel();
-            const token=generation, initial=local(val);
+            if (submitted) {
+                if (submission===val) return;
+                cancel();
+                submission=val;
+            }
+            const token=generation, initial=instant || local(val);
             const current=()=>token===generation && val===input.value.trim() && !sheet.classList.contains('hidden');
             const combine=items=>Geocoder.rankPlaces(val,currentStart,[...initial,...items],{partial:!submitted});
             controller=new AbortController();
             if (!submitted) lastAuto=Date.now();
             paint(val,initial,{submitted,pending:true});
+            if (submitted && !initial.length) offerSearchHelp(val,true);
             try {
                 const results=await Geocoder.searchPlaces(val,currentStart,{
                     includeNominatim:submitted,signal:controller.signal,
@@ -6352,6 +6459,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (current()) paint(val,combine(results),{submitted});
             } catch (error) {
                 if (current() && error.code!=='ABORTED') paint(val,initial,{submitted,error});
+            } finally {
+                if (token===generation) submission=null;
             }
         }
         function typed() {
@@ -6366,12 +6475,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (val.length<2 && !results.length) { close();return; }
             paint(val,results,{pending:val.length>=2});
             if (val.length>=2 && !composing && navigator.onLine!==false &&
-                !results.some(r=>!r.correction && (r.source==='device-search'||r.source==='local-places') &&
+                !results.some(r=>!r.correction && (r.saved||r.source==='device-search'||r.source==='local-places') &&
                     r.displayName.toLowerCase()===val.toLowerCase())) {
                 const delay=Math.max(val.length<4?300:200,650-(Date.now()-lastAuto));
-                timer=setTimeout(()=>runSearch(false),delay);
+                if (!results.length) offerSearchHelp(val,false);
+                timer=setTimeout(()=>{if (val===input.value.trim()) runSearch(false,results);},delay);
             } else if (!composing && navigator.onLine===false && val.length>=2 && !results.length) {
-                timer=setTimeout(()=>runSearch(false),0);
+                timer=setTimeout(()=>{if (val===input.value.trim()) runSearch(false,results);},0);
             } else dropdown.setAttribute('aria-busy','false');
         }
         input.addEventListener('pointerdown', markRecentRouteEditing,{passive:true});
@@ -6688,6 +6798,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('btn-open-search-modal').addEventListener('click', openSearchModal);
     document.getElementById('btn-top-bar-change').addEventListener('click', openSearchModal);
+    document.getElementById('preview-change').addEventListener('click', openSearchModal);
+    document.getElementById('preview-retry').addEventListener('click', () => {
+        if (!previewRequest || previewRequest.reason === 'pending' || isLiveNavActive ||
+            previewRequest.generation !== routeAnalysisGeneration || previewRequest.end !== currentEnd ||
+            !currentStart || !currentEnd || pendingRouteRequestKey) return;
+        // Reuse the current itinerary, departure settings and route preference.
+        // Re-selecting the destination here would clear the rest of the trip.
+        updateRoute();
+    });
     document.getElementById('browse-search').addEventListener('click',openSearchModal);
     document.getElementById('browse-free-drive').addEventListener('click',()=>{ if (!currentEnd && !isLiveNavActive) startFreeDriveMode(); });
     document.getElementById('departure-cancel').addEventListener('click',()=>dismissDeparture(true));
@@ -7469,6 +7588,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!fixEvaluation.accepted) {
                 drivingFixRejected=true;forgetBranches();syncDrivingView();
                 offRouteEvidence = { lastAttempt: offRouteEvidence.lastAttempt, confirmed:offRouteEvidence.confirmed,
+                    decisionAt:offRouteEvidence.decisionAt,
                     attemptLat:offRouteEvidence.attemptLat,attemptLng:offRouteEvidence.attemptLng,repeats:offRouteEvidence.repeats };
                 navigationRouteProgress.fork=null;
                 if(confirming) {
@@ -7653,6 +7773,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const departureConflict=!departureChecked&&!holding&&now-navigationSessionStartedAt<90000&&
                     movingRecovery.departureConflict(activeNavigationCoords,now);
                 if(departureConflict)departureChecked=true;
+                const decisionAt=offRouteEvidence.decisionAt;
                 offRouteEvidence = RouteState.evaluateOffRoute(offRouteEvidence, {
                     timestamp: now, distanceMeters: offRouteDist, accuracy: incomingAccuracy, lat, lng, speedKmh:rawSpeedKmh,
                     matchReason:navigationSnap?.reason,fixAt:timestamp,heading:hasHwHeading?Number(coords.heading):null,
@@ -7663,6 +7784,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Only an uncommitted replacement must block a new recovery.
                     online: navigator.onLine !== false || RoadPack.hasRoads, pending: !!pendingRouteRequestKey||arrivalZone.holding(now)
                 });
+                // Keep the clock through a held/re-anchored diversion. It is
+                // diagnostic only and never contributes to the evidence score.
+                if(offRouteEvidence.confirmed)offRouteEvidence.decisionAt=decisionAt??now;
                 prepareRecovery(now,activeNavigationCoords,lastMatchedProgress,offRouteDist,upcoming?.distanceFromCar);
                 if(recoveryWindow?.active&&!offRouteEvidence.shouldReroute)void recoveryWindow.tick();
                 if(arrivalZone.near(now))FieldJournal.trace('change','arrival-zone',{
@@ -7688,7 +7812,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     navigationConsecutiveOffRouteCount = 0;
                     TTSVoice.pauseGuidance();
                     JourneyUI.junction(null,null,false);
-                    updateRoute(true, { reason: 'off-route' });
+                    updateRoute(true, { reason: 'off-route',decisionAt:offRouteEvidence.decisionAt??now });
                 }
                 if (offRouteEvidence.confirmed) {
                     if(!offRouteEvidence.shouldReroute)TTSVoice.pauseGuidance();

@@ -2763,6 +2763,55 @@ async function startTilted(page,options={}){
     await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);return state;
 }
 
+test('a stationary 3D approach keeps its fitted zoom and clears the landscape exit arrow on departure',async({page})=>{
+    await page.setViewportSize({width:390,height:800});
+    const state=await startTilted(page,{junctionExample:true});
+    await expect(page.locator('#banner-road')).toHaveText('Boylston Street');
+    const idle=await page.evaluate(()=>{
+        const map=drivingTestMap,controller=drivingTestController;
+        const base={...drivingTestState,reliable:true,panning:false,reducedMotion:true,
+            autoZoom:true,heading:0,bearing:0,speed:0};
+        const now=Date.now,jump=map.jumpTo;
+        let clock=now(),jumps=0;
+        Date.now=()=>clock;
+        try{
+            const tick=()=>{clock+=1000;controller.update(base);};
+            tick();controller.recenter();tick();
+            const zoom=map.getZoom();
+            map.jumpTo=function(...args){jumps++;return jump.apply(this,args);};
+            for(let n=0;n<15;n++)tick();
+            const held={zoom,jumps,after:map.getZoom(),requested:DrivingView.policy(base).zoom};
+            controller.resize();
+            const repair=jumps;
+            const next=[base.position[0],base.position[1]+1/111195];
+            clock+=1000;controller.update({...base,position:next,speed:3.6});
+            const error=Math.abs(map.getCenter().lat-next[1])*111195;
+            return {...held,repair,firstMove:jumps-repair,error};
+        }finally{Date.now=now;map.jumpTo=jump;}
+    });
+    expect(idle.zoom).toBeLessThan(idle.requested);
+    expect(idle.after).toBe(idle.zoom);
+    expect(idle.jumps).toBe(0);
+    expect(idle.repair).toBeGreaterThan(0);
+    expect(idle.firstMove).toBeGreaterThan(0);
+    expect(idle.error).toBeLessThan(.2);
+    await page.setViewportSize({width:844,height:390});
+    for(const meters of [0,9,18]){
+        await page.evaluate(d=>testGps.emit({latitude:42.36+d/111195,speed:9,heading:0}),meters);
+        await page.waitForTimeout(950);
+    }
+    await expect.poll(()=>page.evaluate(()=>{
+        const m=drivingTestState.maneuver;
+        if(m?.name!=='Boylston Street'||!journeyTestApi.state().snapped)return -1;
+        const map=drivingTestMap,rect=map.getContainer().getBoundingClientRect();
+        const banner=document.getElementById('mobile-turn-banner').getBoundingClientRect();
+        const points=NavigationMap.slice(drivingTestState.model,m.progressMeters,m.progressMeters+35);
+        if(points.length<2)return -1;
+        return Math.min(...points.map(c=>map.project(c).x+rect.left-banner.right));
+    })).toBeGreaterThan(4);
+    expect(state.errors).toEqual([]);
+});
+
 test('last approach fits the turn before the pin and recovers close zoom as distance falls',async({page})=>{
     const state=await startTilted(page,{holdWatchFix:true});
     const samples=await page.evaluate(()=>{

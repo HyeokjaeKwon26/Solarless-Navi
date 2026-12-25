@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="css/navigation-ui.css">
     <link rel="stylesheet" href="css/field-validation.css">
     <link rel="stylesheet" href="css/road-ui.css">
+    <link rel="stylesheet" href="css/search-recovery.css">
 </head>
 <body>
     <div id="app-container">
@@ -85,6 +86,7 @@
             <!-- Destination-First Start Search Overlay Modal -->
             <div class="start-search-overlay" id="start-search-modal">
                 <div id="home-solar" hidden><i class="fa-solid fa-sun" aria-hidden="true"></i><div><strong></strong><small></small></div></div>
+                <div id="home-map-sources" class="map-sources"></div>
                 <div class="start-search-card">
                     <div class="start-card-title">
                         <i class="fa-solid fa-compass"></i>
@@ -950,6 +952,11 @@
 
                 <!-- Floating Route Summary Card with Direct One-Tap Map Start Button -->
                 <div class="route-summary-floating" id="route-summary-box">
+                    <div id="preview-request" hidden>
+                        <span id="preview-request-status" role="status"></span>
+                        <button id="preview-retry" type="button" hidden></button>
+                        <button id="preview-change" type="button" hidden></button>
+                    </div>
                     <div class="summary-stats-wrapper">
                         <div class="summary-divider summary-page-visible" data-summary-page="0"></div>
                         <div class="summary-stat summary-page-visible" data-summary-page="0">

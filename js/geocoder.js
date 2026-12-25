@@ -8,6 +8,7 @@ window.Geocoder = (function () {
     const API_TIMEOUT_MS = 7000;
     const SEARCH_CACHE_MAX = 24;
     const searchCache = new Map();
+    let instantCache=null;
     const COUNTRY_CACHE_TTL_MS = 15 * 60 * 1000;
     const COUNTRY_NEGATIVE_CACHE_TTL_MS = 30 * 1000;
     const COUNTRY_CACHE_MAX = 64;
@@ -78,6 +79,7 @@ window.Geocoder = (function () {
     function cacheSearchResults(key, results) {
         searchCache.delete(key);
         searchCache.set(key, { results, expiresAt: Date.now() + 5 * 60 * 1000 });
+        instantCache=null;
         while (searchCache.size > SEARCH_CACHE_MAX) {
             searchCache.delete(searchCache.keys().next().value);
         }
@@ -673,14 +675,33 @@ window.Geocoder = (function () {
         return results;
     }
 
+    // Successive prefixes frequently return the same records. Build a shared
+    // pool once per cache mutation, preserving distinct branches and addresses.
+    function instantProviderRows() {
+        const now=Date.now();
+        if (instantCache && instantCache.expiresAt>now) return instantCache.rows;
+        const rows=[], seen=new Set();
+        let expiresAt=Infinity;
+        for (const [key,entry] of searchCache) {
+            if (entry.expiresAt<=now) { searchCache.delete(key); continue; }
+            expiresAt=Math.min(expiresAt,entry.expiresAt);
+            for (const item of entry.results) {
+                const signature=JSON.stringify(item);
+                if (seen.has(signature)) continue;
+                seen.add(signature);
+                rows.push(item);
+            }
+        }
+        instantCache={rows,expiresAt};
+        return rows;
+    }
+
     function instantPlaces(query,origin,saved=[]) {
         const items=saved.slice();
         if (query.trim().length>=2) {
             const info=queryInfo(query);
             if (window.PlaceLibrary) items.push(...PlaceLibrary.candidates(info));
-            for (const entry of searchCache.values()) {
-                if (entry.expiresAt>Date.now()) items.push(...entry.results);
-            }
+            items.push(...instantProviderRows());
         }
         return rankPlaces(query,origin,items,{partial:true,strict:true});
     }
@@ -752,7 +773,16 @@ window.Geocoder = (function () {
         const collected=[];
         let failed=0;
         const degraded=new Set();
-        const ranked=()=>rankPlaces(query,origin,collected,{partial:!submitted});
+        // This request only appends candidates. Reuse scoring between partial
+        // publication, rescue checks and completion, never across queries.
+        let scored=-1, matches;
+        const ranked=()=>{
+            if (scored!==collected.length) {
+                matches=rankPlaces(query,origin,collected,{partial:!submitted});
+                scored=collected.length;
+            }
+            return matches;
+        };
         const check=()=>{if(options.signal?.aborted)throw createApiError('ABORTED','searchNetworkError','cancelled');};
         check();
         if (window.RoadPack?.graph) collected.push(...window.RoadPack.search(query,origin));
@@ -845,7 +875,7 @@ window.Geocoder = (function () {
 
     return {
         searchPlaces, rankPlaces, instantPlaces, queryInfo, rescueQuery, tokens,
-        clearSearchCache(){memoryEpoch++;searchCache.clear();},
+        clearSearchCache(){memoryEpoch++;searchCache.clear();instantCache=null;},
         reverseGeocode: reverseGeocode,
         detectCountry: detectCountry,
         getCachedCountryCode: getCachedCountryCode,

@@ -1,0 +1,22 @@
+/* Keep a failed preview actionable in the space used by its unavailable ETA. */
+#preview-request:not([hidden]) {
+    display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center;
+    gap: 8px; min-width: 0; padding: 3px 0; color: var(--ink);
+}
+#preview-request-status {
+    flex: 1 1 100%; min-width: 0; text-align: center; line-height: 1.4;
+    overflow-wrap: anywhere; font-size: 15px; font-weight: 600;
+}
+#preview-request button:not([hidden]) {
+    flex: 1 1 100px; min-width: 0; min-height: 46px; padding: 9px;
+    background: var(--soft); color: var(--ink); font: inherit; font-weight: 700;
+    border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+    overflow-wrap: anywhere;
+}
+#preview-request #preview-retry { flex-grow: .6; background: var(--go); color: white; }
+body:not(.live-driving) #route-summary-box:has(#preview-request:not([hidden]))
+    :is(.summary-stats-wrapper, #btn-map-start-nav, #quick-routes, #quick-actions, #quick-sun, #eta-evidence),
+body.live-driving #preview-request { display: none !important; }
+#start-search-modal .search-results-dropdown.search-delayed .search-address-action {
+    background: var(--go) !important; color: white !important;
+}

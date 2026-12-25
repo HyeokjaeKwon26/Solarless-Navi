@@ -44,6 +44,17 @@
         const ids=new WeakMap(),drawn=new WeakMap(),shapes=new Map(),recent=new Map();
         let count=0,bytes=0,skipped=0,points=0,pending=[],view=null,activePath=null;
         let activeDecision=null;
+        // One diversion at a time. Only record timings for a committed path.
+        // Audio callbacks can arrive before the native bridge resolves the
+        // request, or after a different path replaces the original one.
+        let recovery=null;
+        function milestone(stage,at){
+            const r=recovery;
+            if(!r?.path||r.path!==activePath||r.request!==activeDecision?.request||
+                at<r.readyAt||at-r.start>120000||r[stage])return;
+            r[stage]=true;
+            add('recovery-stage',{request:r.request,path:r.path,stage,elapsedMs:at-r.start},null,at);
+        }
         const decisions=new Map();
         function bindDecision(id,request,stage){
             if(!id||!request)return;
@@ -52,6 +63,17 @@
             if(decisions.size>128)decisions.delete(decisions.keys().next().value);
         }
         function add(kind,fields={},detail,at=Date.now()){
+            if(kind==='reroute-start'){
+                const start=fields.decisionAt;
+                recovery=fields.request&&['off-route','connection-recovery'].includes(fields.reason)?
+                    {request:fields.request,start:Number.isFinite(start)&&start<=at?start:at,
+                        ids:new Map(),early:new Map()}:null;
+            }else if(recovery&&fields.request===recovery.request){
+                if(kind==='reroute-ready'){
+                    recovery.readyAt=at;
+                    recovery.path=fields.path;
+                }else if(/^reroute-(cancelled|failed|deferred)$/.test(kind))recovery=null;
+            }
             const link=activeDecision&&['map','banner','voice','turn-lead','selected'].includes(kind);
             const row={kind,at,...(link?{decision:activeDecision.request,phaseAtSelection:activeDecision.stage}:{}),...fields,...(detail?{detail}:{})};
             const size=JSON.stringify(row).length;
@@ -109,6 +131,7 @@
                 view?.request!==activeDecision?.request||view?.stage!==activeDecision?.stage)
                 add('map',{engine,path:id,alternate,index,held,selected:activePath,zoom:num(zoom),pitch:num(pitch)});
             view={engine,path:id,index,held,alternate,request:activeDecision?.request,stage:activeDecision?.stage,zoom:num(zoom),pitch:num(pitch)};
+            if(!held&&id&&id===recovery?.path)milestone('map',Date.now());
         }
         function select(route,mode,plan,source){
             const id=path(route);
@@ -217,9 +240,31 @@
         }
         function voice(v){
             const id=text(v.utteranceId||v.group).slice(0,80);
+            const at=Number.isFinite(v.timestamp)?v.timestamp:Date.now();
             add('voice',{id,source:v.source||'web',status:v.status,part:v.part,language:v.lang,
                 engineGroup:v.group,elapsedMs:num(v.elapsedMs),path:activePath,display:view?.path},
-                v.text?{text:text(v.text)}:null,Number.isFinite(v.timestamp)?v.timestamp:Date.now());
+                v.text?{text:text(v.text)}:null,at);
+            const r=recovery;
+            if(!r?.path||r.spoken||!id||r.path!==activePath||r.request!==activeDecision?.request||
+                at<r.readyAt||at-r.start>120000)return;
+            if(v.status==='requested'&&v.turn&&r.ids.size<32){
+                r.ids.set(id,id);
+                milestone('turn-request',at);
+            }else if(['denied','cancelled','error','failed'].includes(v.status)){
+                // Drop both web and engine identifiers for a failed attempt.
+                // A queued callback for it must not beat an audible retry.
+                const owner=r.ids.get(id)||r.ids.get(v.group);
+                if(owner)for(const [key,value] of r.ids){
+                    if(value===owner){r.ids.delete(key);r.early.delete(key);}
+                }
+                if(v.group)r.early.delete(v.group);
+            }else if(v.status==='accepted'&&v.group&&r.ids.has(id)){
+                r.ids.set(v.group,id);
+                if(r.early.has(v.group))milestone('spoken',r.early.get(v.group));
+            }else if(v.status==='started'){
+                if(r.ids.has(id)||r.ids.has(v.group))milestone('spoken',at);
+                else if(v.group&&r.early.size<16)r.early.set(v.group,at);
+            }
         }
         function banner(doc){
             const el=doc.getElementById('mobile-turn-banner');

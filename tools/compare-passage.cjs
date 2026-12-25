@@ -11,7 +11,8 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const {decode}=require('./analyze-validation.cjs');
 const next=require('../js/eta-progress.js');
-const reference=process.argv.includes('--against113')?'0c42a6f2a17e74ded3e0ccdbdb499a9545978f6b':
+const reference=process.argv.includes('--against118')?'app-v1.3.118':
+    process.argv.includes('--against113')?'0c42a6f2a17e74ded3e0ccdbdb499a9545978f6b':
     process.argv.includes('--against112')?'8fb5cbb8321092660f869279109630e2861eb734':
     process.argv.includes('--against109')?'app-v1.3.109':process.argv.includes('--against108')?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
 function baseline(ref=reference){
@@ -36,6 +37,9 @@ function restored(r,approximation='proportional'){
     if(!r.timing?.length||!r.controls||!r.initialSec||r.timeBreakdown?.learnedStops||
         Math.abs(sum(r.timing,t=>t.sec)-r.initialSec)>3)return null;
     const allPrior=sum(r.timing,t=>t.priorSec||0),cycle=r.timeBreakdown?.cycleSec||0;
+    // Newer exports omit empty per-step arrays. A step with a rolling
+    // demand cost but no wait must not acquire another step's cycle cost.
+    const mapped=r.timing.some(s=>s.priorWaits?.length);
     let from=0;
     const routeSteps=r.timing.map(s=>{
         const start=from;
@@ -54,7 +58,7 @@ function restored(r,approximation='proportional'){
         const shared=allPrior?cycle*(s.priorSec||0)/allPrior:0;
         // 1.3.93 lacks per-signal cycle weights. Use the original step's
         // share of total prior cost or bracket it with the limits below.
-        const priorWaits=s.priorWaits||(approximation==='proportional'&&shared?
+        const priorWaits=s.priorWaits||(!mapped&&approximation==='proportional'&&shared?
             signals.length?signals.map(c=>({at:c.at-start,seconds:shared/signals.length})):
                 [{at:s.meters,seconds:shared}]:[]);
         return {duration:s.sec,distance:s.meters,timingGroup:s.group,waits:s.waits||waits,priorWaits};

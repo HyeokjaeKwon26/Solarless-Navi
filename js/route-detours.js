@@ -4,17 +4,46 @@
     // Shared with normal routing: the public demo permits at most 1 request/s.
     // Reserve launch slots, not response completion, and skip cancelled work.
     function createRoutingFetch(fetcher,clock=()=>performance.now(),sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
-        let tail=Promise.resolve(),last=-Infinity;
-        return async function(url,options={}){
-            const previous=tail;let release;tail=new Promise(resolve=>release=resolve);
+        const waiting=[];
+        let draining=false,last=-Infinity;
+        const nextSlotMs=()=>Math.max(0,1000-(clock()-last));
+        async function drain(){
+            draining=true;
             try{
-                await previous;
-                if(options.signal?.aborted)throw Error('REQUEST_CANCELLED');
-                const delay=Math.max(0,1000-(clock()-last));if(delay)await sleep(Math.ceil(delay));
-                if(options.signal?.aborted)throw Error('REQUEST_CANCELLED');
-                last=clock();return typeof globalThis.ServiceHealth!=='undefined' ? globalThis.ServiceHealth.shared.run('routing',()=>fetcher(url,options)) : fetcher(url,options);
-            }finally{release();}
-        };
+                while(waiting.length){
+                    const delay=nextSlotMs();
+                    if(delay){await sleep(Math.ceil(delay));continue;}
+                    // Decide at launch, so even a sleeping detour quote yields
+                    // its slot to an active diversion. Never interrupt a fetch.
+                    const i=waiting.findIndex(e=>e.urgent);
+                    const [job]=waiting.splice(i<0?0:i,1);
+                    job.detach();
+                    if(job.options.signal?.aborted){job.reject(Error('REQUEST_CANCELLED'));continue;}
+                    last=clock();
+                    const launch=()=>fetcher(job.url,job.options);
+                    try {job.resolve(globalThis.ServiceHealth?.shared ? globalThis.ServiceHealth.shared.run('routing',launch) : launch());}
+                    catch(error){job.reject(error);}
+                }
+            }catch(error){
+                for(const job of waiting.splice(0)){job.detach();job.reject(error);}
+            }finally{draining=false;}
+        }
+        function request(url,options={},urgent=false){
+            return new Promise((resolve,reject)=>{
+                const signal=options.signal;
+                if(signal?.aborted)return reject(Error('REQUEST_CANCELLED'));
+                const job={url,options,urgent,resolve,reject,detach:()=>signal?.removeEventListener('abort',cancel)};
+                function cancel(){
+                    const i=waiting.indexOf(job);
+                    if(i>=0){waiting.splice(i,1);reject(Error('REQUEST_CANCELLED'));}
+                }
+                signal?.addEventListener('abort',cancel,{once:true});
+                waiting.push(job);
+                if(!draining)void drain();
+            });
+        }
+        request.nextSlotMs=nextSlotMs;
+        return request;
     }
     const routingFetch=createRoutingFetch((...args)=>fetch(...args));
     const point=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=85&&Math.abs(p.lng)<=180;
