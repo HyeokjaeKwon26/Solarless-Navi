@@ -20,9 +20,9 @@
 
 | 목적지 검색 | 예상 역광 비교 | 연속 회전 안내 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui114/home-ko.png" width="248" alt="태양과 화살표 로고가 표시된 코플리 광장 출발 화면">](docs/screenshots/ui114/home-ko.png) | [<img src="docs/screenshots/ui114/compare-ko.png" width="248" alt="하버드 광장까지 두 경로의 시간과 역광 비교">](docs/screenshots/ui114/compare-ko.png) | [<img src="docs/screenshots/ui114/drive-ko.png" width="248" alt="클래런던 스트리트 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui114/drive-ko.png) |
+| [<img src="docs/screenshots/ui120/home-ko.png" width="248" alt="태양과 화살표 로고가 표시된 코플리 광장 출발 화면">](docs/screenshots/ui120/home-ko.png) | [<img src="docs/screenshots/ui120/compare-ko.png" width="248" alt="하버드 광장까지 두 경로의 시간과 역광 비교">](docs/screenshots/ui120/compare-ko.png) | [<img src="docs/screenshots/ui120/drive-ko.png" width="248" alt="클래런던 스트리트 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui120/drive-ko.png) |
 
-1.3.114에 포함된 웹 화면에서 보스턴 코플리 광장부터 케임브리지 하버드 광장까지의 저장된 OSRM 경로와 모의 GPS를 재생했습니다. 다른 길은 2분 25초 더 걸리고 강한 역광 예상 시간은 22초에서 0초로 줄었습니다. 22초 모두 차광 자료가 제한된 구간의 추정치입니다.
+1.3.120에 포함된 웹 화면에서 보스턴 코플리 광장부터 케임브리지 하버드 광장까지의 저장된 OSRM 경로와 모의 GPS를 재생했습니다. 다른 길은 2분 25초 더 걸리고 강한 역광 예상 시간은 22초에서 0초로 줄었습니다. 22초 모두 차광 자료가 제한된 구간의 추정치입니다.
 
 지도 자료는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)에서 제공합니다.
 
@@ -42,11 +42,11 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 2. 앱을 열면 새 버전을 확인합니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.113에서 시작 알림 | Android 설치 확인 | 1.3.114 설치 후 |
+| 1.3.119에서 시작 알림 | Android 설치 확인 | 1.3.120 설치 후 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui114/update-notice.png" width="226" alt="앱 시작 시 1.3.113에서 1.3.114로 업데이트 제안">](docs/screenshots/ui114/update-notice.png) | [<img src="docs/screenshots/ui114/update-confirm.png" width="226" alt="Android의 SolarLess Navi 업데이트 승인 창">](docs/screenshots/ui114/update-confirm.png) | [<img src="docs/screenshots/ui114/update-complete.png" width="226" alt="설정에서 확인한 최신 버전 1.3.114">](docs/screenshots/ui114/update-complete.png) |
+| [<img src="docs/screenshots/ui120/update-notice.png" width="226" alt="앱 시작 시 1.3.119에서 1.3.120으로 업데이트 제안">](docs/screenshots/ui120/update-notice.png) | [<img src="docs/screenshots/ui120/update-install.png" width="226" alt="Android에서 기존 앱 업데이트 승인">](docs/screenshots/ui120/update-install.png) | [<img src="docs/screenshots/ui120/update-complete.png" width="226" alt="설정에 설치 버전과 최신 버전 모두 1.3.120으로 표시">](docs/screenshots/ui120/update-complete.png) |
 
-Android 16 에뮬레이터에서 1.3.113을 열어 시작 알림을 확인하고, [다운로드를 마친 화면](docs/screenshots/ui114/update-ready.png)에서 설치를 진행했습니다. 설치 후 최신 버전은 1.3.114로 표시됐고 허용 우회 10% 설정과 최초 설치 시각이 유지됐습니다. 화면 언어는 앱을 다시 열 때 기기 언어에 따라 정해집니다.
+Android 16 에뮬레이터에서 1.3.119를 열어 시작 알림을 확인하고, [다운로드와 검증을 마친 화면](docs/screenshots/ui120/update-ready.png)에서 설치를 진행했습니다. [업데이트 확인을 다시 눌러](docs/screenshots/ui120/update-current.png) 1.3.120이 최신 버전으로 표시되는지 확인했습니다. 한국어 설정과 [허용 우회 10%](docs/RELIABILITY_1.3.120.md#앱에서-업데이트), 최초 설치 시각이 유지됐습니다.
 
 [1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.120) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.120/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.120/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
@@ -703,7 +703,7 @@ SolarLess Navi estimates when drivers may face low sun and how long a route may 
 
 | Destination search | Glare comparison | Turn guidance |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui114/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui114/home-en.png) | [<img src="docs/screenshots/ui114/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui114/compare-en.png) | [<img src="docs/screenshots/ui114/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui114/drive-en.png) |
+| [<img src="docs/screenshots/ui120/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui120/home-en.png) | [<img src="docs/screenshots/ui120/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui120/compare-en.png) | [<img src="docs/screenshots/ui120/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui120/drive-en.png) |
 
 Version 1.3.120 displays saved stops while detours are being checked. Rows stay in place as estimates arrive. Failed favorite saves can be retried before closing the app. Road downloads can survive compatible route changes. [Benchmarks and limits](docs/RELIABILITY_1.3.120.md) · [Previous camera and ETA results](docs/UX_1.3.119.md) · [Android launcher](#13112에서-달라진-아이콘).
 
