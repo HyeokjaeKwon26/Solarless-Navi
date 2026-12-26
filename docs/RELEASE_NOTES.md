@@ -1,12 +1,11 @@
-SolarLess Navi 1.3.119
+SolarLess Navi 1.3.120
 
-- 가로 주행 화면에서 회전 후 들어갈 도로와 화살표가 안내판에 가려지면 지도를 옆으로 조정합니다. 좁은 화면에서도 안내 시작과 종료 버튼을 쉽게 누를 수 있습니다.
-- 자동완성이 느리면 직접 검색을 강조하고 먼저 찾은 결과부터 선택할 수 있습니다. 경로 계산에 실패하면 목적지와 경유지를 유지한 채 다시 시도할 수 있습니다.
-- 경로 이탈 시 새 안내 요청이 대기 중인 우회 경로 조회보다 먼저 처리됩니다. 정차 중 같은 화면을 반복해 확대하는 작업을 줄였습니다.
-- 출발 시 신호 대기와 도로 혼잡을 구분하고, 정체가 풀린 뒤 남던 지연 보정을 줄였습니다. 실시간 교통 상황에 따라 도착 시각은 달라질 수 있습니다.
-
-- 이 버전부터 직접 선택한 한국어 또는 영어를 다음 실행에도 유지합니다.
+- 경로 주변 주유소·주차장 등을 찾으면 기기에 저장된 후보부터 표시합니다. 우회시간 확인 후 목록을 섞지 않고, 비교한 곳 중 추가 시간이 가장 짧은 곳을 강조합니다.
+- 즐겨찾기 저장에 실패하면 검색 화면에서 앱을 닫기 전 다시 저장하거나 이번 변경만 버릴 수 있습니다.
+- 지도 캐시 저장 시 매번 전체 목록을 읽던 작업을 줄였습니다. 기존 캐시는 처음 한 번 자동 전환합니다.
+- 같은 목적지로 재탐색할 때 새 경로에도 필요한 도로 자료는 조건을 확인해 이어받습니다. 경로와 회전은 다시 검증합니다.
+- 서버 요청 제한을 지키고 이전 검색을 취소합니다. 서비스 상태에서 응답시간 분포와 시간 초과를 확인할 수 있습니다.
 
 기존 앱을 삭제하지 않고 업데이트하세요.
 
-Landscape guidance keeps the road after a turn in view. Slow searches highlight the direct search action. Retry failed routes without re-entering stops. Rerouting gets the next available request slot. Stationary maps avoid repeated camera adjustments. ETA estimates account for signal queues and recovering traffic. The app remembers your language selection.
+Saved stops appear while driving times are checked. The least added time is highlighted without moving the list. Retry failed favorite saves before closing the app. Map storage now uses an index. Compatible road downloads can survive replanning, with turn checks preserved. Provider cooldowns and local timing diagnostics are improved.

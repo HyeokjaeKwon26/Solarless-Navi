@@ -33,8 +33,8 @@
         for(const box of have)rest=rest.flatMap(r=>subtract(r,box));
         return rest.filter((b,i)=>!rest.some((c,j)=>j!==i&&contains(c,b)&&(j<i||!contains(b,c))));
     }
-    const inset=([s,w,n,e])=>{
-        const h=45/111195,d=h/Math.cos(Math.max(Math.abs(s),Math.abs(n))*Math.PI/180);
+    const inset=([s,w,n,e],margin=45)=>{
+        const h=margin/111195,d=h/Math.cos(Math.max(Math.abs(s),Math.abs(n))*Math.PI/180);
         return [s+h,w+d,n-h,e-d];
     };
     // For an immediate search the two areas must actually share certified
@@ -371,15 +371,42 @@
         const attempts=Math.min(2,12-rows.reduce((v,r)=>v+(r.attempts===2?2:1),0));
         return {rows,delay:Math.max(0,next-now),attempts,limit:attempts<=0||room<256*1024?0:Math.min(4*MiB,room)};
     }
+    // A preparation contains roads only. On a reroute to the same destination
+    // we can retain one job when it still covers the new window. Sample every
+    // 50 m with extra clearance beyond the normal 45 m edge guard. This is a
+    // reuse filter only; actual connectivity and each turn are checked later.
+    function reuseWindow(area,end,line,progress,compact){
+        try{
+            if(end[0]!==line.at(-1)[0]||end[1]!==line.at(-1)[1])return;
+            const w=windowAt(line,progress,compact);
+            if(!w)return;
+            const boxes=area.boxes.map(b=>inset(b,75));
+            if(P.samples(w.part,50).points.every(([x,y])=>boxes.some(b=>inside(b,x,y))))return w;
+        }catch{/* Malformed or incompatible geometry takes the ordinary cancel path. */}
+    }
+    function validPreparation({meta:m,stored:s},area,now){
+        // The worker builds the directed graph and hashes its payload. Bind
+        // the index to that payload and to the exact boxes requested. No
+        // decoding on the UI thread. The reader re-hashes before routing.
+        return m.version===1&&fresh(m,now)&&/^[a-f0-9]{64}$/.test(m.sha256)&&
+            s.savedAt===m.savedAt&&s.sha256===m.sha256&&
+            Number.isInteger(m.size)&&m.size>0&&m.size<=3*MiB&&
+            Number.isInteger(m.entryCount)&&m.entryCount>0&&m.entryCount<=30000&&
+            JSON.stringify(m.boxes)===JSON.stringify(area.boxes)&&
+            (s.codec?s.codec==='osm-gzip-1'&&s.size===m.size&&s.gzip?.byteLength===m.disk&&m.disk>0&&m.disk<=m.size:
+                s.version===1&&s.elements?.length===m.entryCount&&m.size===m.disk&&
+                JSON.stringify(s.boxes)===JSON.stringify(m.boxes));
+    }
     // No interval, polling, or additional location watch. Work runs after a
     // committed selection, a foreground resume or a long-route milestone.
     function create(env){
-        let task,timer,active,tx,epoch=0,state='idle',enabled=true;
+        let task,timer,active,tx,job,epoch=0,state='idle',enabled=true;
         const pref='solarless_auto_roads',meter='solarless_road_transfers';
         try{enabled=env.storage.getItem(pref)!=='false';}catch{enabled=false;}
         const update=x=>{state=x;env.notify?.(x);};
         function stop(drop=false){
             epoch++;
+            job=null;
             clearTimeout(timer);timer=null;
             if(active){active.terminate();active=null;}
             if(tx){try{tx.abort();}catch{}tx=null;}
@@ -394,10 +421,17 @@
         }
         async function run(id,forward){
             await env.ready();
+            // Never occupy a transfer slot during a foreground device route.
+            let busy;
+            while(id===epoch&&(busy=env.foreground?.())){
+                if(forward)return;
+                await busy;
+            }
             if(id!==epoch||!task||!enabled)return;
             if(!env.allowed()){update('paused');return;}
-            if(forward&&(active||timer||tx||env.areas()[0]!==forward.src||state!=='covered'))return;
-            const planArea=forward||plan(task.line,task.progress,task.clean?[]:env.areas(),env.now(),task.compact);
+            const sources=env.areas();
+            if(forward&&(job||active||timer||tx||sources[0]!==forward.src||state!=='covered'))return;
+            const planArea=forward||plan(task.line,task.progress,task.clean?[]:sources,env.now(),task.compact);
             if(!planArea){update('unavailable');return;}
             if(!forward)task.next=planArea.next;
             if(!planArea.need.length){update('covered');return;}
@@ -418,6 +452,7 @@
             const write=()=>env.storage.setItem(meter,JSON.stringify(rows));
             rows.push(row);write();
             const worker=active=env.worker();
+            const flight=job={area:planArea,end:task.line.at(-1),forward,owner:task};
             update('loading');
             const current=()=>epoch===id&&active===worker;
             const done=async msg=>{
@@ -444,20 +479,32 @@
                     return;
                 }
                 row.bytes=msg.length;row.attempts=msg.attempts;write();
+                // The in-flight transfer may finish while a foreground planner
+                // reads the previous snapshot. Do not replace it under the reader.
+                while(id===epoch&&(busy=env.foreground?.()))await busy;
+                if(id!==epoch)return;
                 if(!Number.isFinite(msg.meta.size)||msg.meta.size>env.room()){
                     row.failed=true;write();update('limit');return;
                 }
                 if(!env.allowed()){update('paused');return;}
+                const live=env.areas(),at=env.now();
+                if(sources[0]!==live[0]||[planArea.src,planArea.other].some(p=>p&&(!live.includes(p)||!fresh(p,at)))||
+                    !validPreparation(msg,planArea,at)){
+                    update('failed');return;
+                }
                 try{
                     const result=env.commit(msg);
                     tx=result.tx;
                     await result.done;
                     if(id!==epoch)return;
                     tx=null;task.clean=false;env.accept(msg.meta);update('covered');
-                    env.diagnostic?.({result:forward?'ahead-saved':'saved',compact:!!task.compact,bytes:msg.length,boxes:msg.meta.boxes?.length});
+                    env.diagnostic?.({result:forward?'ahead-saved':task===flight.owner?'saved':'reused',compact:!!task.compact,bytes:msg.length,boxes:msg.meta.boxes?.length});
                 }catch{if(id===epoch){tx=null;update('failed');}}
             };
-            const finish=msg=>done(msg).catch(()=>{if(id===epoch)update('failed');});
+            const finish=msg=>{
+                if(!current())return;
+                done(msg).catch(()=>{if(id===epoch)update('failed');}).finally(()=>{if(job===flight)job=null;});
+            };
             worker.onmessage=event=>finish(event.data);
             worker.onerror=worker.onmessageerror=()=>finish(null);
             timer=setTimeout(()=>finish(null),29000);
@@ -476,6 +523,13 @@
             // If a previous reservation overflowed in a dense area, an immediate
             // change of route must not lose the low-volume retry.
             const compact=!!task?.compact;
+            if(job&&!job.forward&&enabled&&env.allowed()){
+                const w=reuseWindow(job.area,job.end,line,progress,compact);
+                if(w){
+                    task={line,progress,next:w.next,compact};
+                    return;
+                }
+            }
             stop(true);task={line,progress,next:Infinity,compact};
             update('idle');schedule(3200);
         }

@@ -42,6 +42,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentEnd = null;
     let destinationName = "";
     let pendingFavoriteRequest = null;
+    const unsavedFavorites = new Map();
     let cachedPreview = null, cachedPreviewLayer = null;
     let driveBand='road';
     let drivingFocus = true;
@@ -444,10 +445,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 if(!report.open)return;
                 const ko=I18n.getLanguage().startsWith('ko');
                 report.lastChild.textContent=[['Photon','geocode:photon.komoot.io'],['Nominatim','geocode:nominatim.openstreetmap.org'],
-                    [ko?'길 찾기':'Directions','routing'],[ko?'주변 장소':'Nearby places','place-area']].map(([name,key])=>{
+                    [ko?'길 찾기':'Directions','routing'],[ko?'주변 장소':'Nearby places','place-area'],
+                    [ko?'경로 주변':'Along route','along-route'],[ko?'첫 장소 표시':'First stop','stop-first'],
+                    [ko?'우회 비교 완료':'Detours ready','stop-quoted']].map(([name,key])=>{
                     const s=ServiceHealth.shared.status(key);
-                    const perf=s.samples?s.successes+'/'+s.samples+' · '+s.latency+' ms':ko?'기록 없음':'No requests';
-                    return name+' · '+perf+(s.remainingMs?' · '+Math.ceil(s.remainingMs/1000)+(ko?'초 대기':' s cooldown'):'');
+                    const perf=s.samples?s.successes+'/'+s.samples:ko?'기록 없음':'No requests';
+                    const distribution=s.windowSamples?' · p50 '+s.p50+' ms · p95 '+s.p95+' ms (n='+s.windowSamples+')':'';
+                    const counts=[s.timeouts&&(ko?'시간 초과 ':'Timeouts ')+s.timeouts,
+                        s.cancelled&&(ko?'취소 ':'Cancelled ')+s.cancelled,s.blocked&&(ko?'제한 ':'Blocked ')+s.blocked].filter(Boolean);
+                    return name+' · '+perf+distribution+(counts.length?' · '+counts.join(' · '):'')+
+                        (s.remainingMs?' · '+Math.ceil(s.remainingMs/1000)+(ko?'초 대기':' s cooldown'):'');
                 }).join('\n');
             };
         }
@@ -2924,22 +2931,75 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* DYNAMIC FAVORITE DESTINATIONS MODULE (localStorage) */
-    function getFavorites() {
+    function getFavorites(forWrite = false) {
         try {
             const data = localStorage.getItem('solaris_favorites');
-            if (data) {
+            if (data !== null) {
                 const parsed = JSON.parse(data);
-                if (parsed && parsed.length > 0) return parsed;
+                if (!Array.isArray(parsed) || !parsed.every(f => f && typeof f.name === 'string')) throw Error('FAVORITES_INVALID');
+                if (parsed.length) return parsed;
             }
-        } catch (e) {}
-        return DEFAULT_FAVORITES;
+        } catch (e) {
+            // Defaults are safe for display, never to overwrite an unreadable list.
+            if (forWrite) throw e;
+        }
+        return DEFAULT_FAVORITES.map(fav => ({ ...fav }));
     }
 
-    function saveFavoritesList(list) {
+    function saveFavorite(favorite, matchAddress = false) {
+        // Keep only the individual edit. A retry must merge with the latest list
+        // without replaying routing, search or a previous snapshot of other edits.
+        const key = favorite.id || JSON.stringify([favorite.name, favorite.address]);
         try {
+            const list = getFavorites(true);
+            const index = list.findIndex(f => favorite.id ? f.id === favorite.id :
+                f.address === favorite.address && (matchAddress || f.name === favorite.name));
+            if (index < 0) list.push(favorite);
+            else list[index] = { ...list[index], address: favorite.address, coords: favorite.coords };
             localStorage.setItem('solaris_favorites', JSON.stringify(list));
-        } catch (e) {}
+        } catch {
+            unsavedFavorites.set(key, {favorite, matchAddress});
+            renderFavorites();
+            showApiNotice(I18n.getLanguage().startsWith('ko') ?
+                '즐겨찾기를 저장하지 못했어요. 검색 화면에서 다시 저장하세요.' :
+                'Favorite not saved. Retry on the search screen.');
+            return false;
+        }
+        unsavedFavorites.delete(key);
         renderFavorites();
+        return true;
+    }
+
+    function renderFavoriteRecovery(container, ko) {
+        document.getElementById('favorite-recovery')?.remove();
+        if (!unsavedFavorites.size) return;
+        const panel = document.createElement('div');
+        panel.id = 'favorite-recovery';
+        const notice = document.createElement('strong');
+        notice.setAttribute('role', 'alert');
+        notice.textContent = ko ? '즐겨찾기를 저장하지 못했어요. 앱을 닫기 전에 다시 저장하세요.' :
+            'Favorite not saved. Retry before closing the app.';
+        panel.append(notice);
+        for (const [key, {favorite, matchAddress}] of unsavedFavorites) {
+            const label = document.createElement('span');
+            label.textContent = favorite.name === favorite.address ? favorite.address :
+                getLocalizedFavName(favorite) + ' · ' + favorite.address;
+            const retry = document.createElement('button'), discard = document.createElement('button');
+            retry.type = discard.type = 'button';
+            retry.className = 'retry-favorite';
+            retry.textContent = ko ? '다시 저장' : 'Retry save';
+            retry.onclick = () => {
+                if (saveFavorite(favorite, matchAddress)) showApiNotice(ko ? '즐겨찾기에 저장했어요.' : 'Favorite saved.');
+            };
+            discard.textContent = ko ? '버리기' : 'Discard';
+            discard.onclick = () => {
+                unsavedFavorites.delete(key);
+                renderFavorites();
+                showApiNotice(ko ? '저장하지 않은 변경을 버렸어요.' : 'Unsaved change discarded.');
+            };
+            panel.append(label, retry, discard);
+        }
+        container.closest('.favorite-section').before(panel);
     }
 
     function getLocalizedFavName(fav) {
@@ -2966,6 +3026,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isKo = I18n.getLanguage().startsWith('ko');
         const favs = getFavorites();
+        renderFavoriteRecovery(container, isKo);
         container.innerHTML = '';
 
         favs.forEach(fav => {
@@ -2989,7 +3050,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const promptName = getLocalizedFavName(fav);
                     const place = prompt(isKo ? `'${promptName}'의 주소나 장소명을 입력하고 즐겨찾기로 등록하세요:` : `Enter address or place name to register '${promptName}':`);
                     if (place && place.trim()) {
-                        beginFavoriteSearch(place, { index: favs.indexOf(fav), name: fav.name, navigate: true });
+                        beginFavoriteSearch(place, { id: fav.id, icon: fav.icon, name: fav.name, navigate: true });
                     }
                 }
             });
@@ -4718,11 +4779,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const previousLiveDestination = captureLiveDestinationBackup();
         const nextEnd = { lat, lng, source: coords.source || 'search', entranceConfirmed: coords.entranceConfirmed === true };
         if (coords.saveFavorite) {
-            const list = getFavorites().slice();
-            const existing = list.findIndex(f => f.address === name && f.coords);
-            const favorite = { icon: 'fa-car', name, address: name, coords: nextEnd };
-            if (existing >= 0) list[existing] = { ...list[existing], coords: nextEnd }; else list.push(favorite);
-            saveFavoritesList(list);
+            saveFavorite({ icon: 'fa-car', name, address: name, coords: nextEnd }, true);
         }
         const nextName = String(name || '').trim() || (I18n.getLanguage().startsWith('ko') ? '선택한 목적지' : 'Selected destination');
         if (isLiveNavActive && previousLiveDestination) {
@@ -5140,6 +5197,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function updateRoute(isMidDrive = false, routeOptions = {}) {
         stopQuoteCancel?.();
+        if(routeOptions.reason!=='precision-refresh')cancelPlaceSearch();
         journeyControls?.invalidate();
         if (!currentEnd || !currentStart) {
             setPreviewRequest(null);
@@ -6539,11 +6597,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const request = pendingFavoriteRequest; pendingFavoriteRequest = null;
             const reviewed = await DestinationReview.show(coords, name, currentStart, { favorite: !request.navigate });
             if (!reviewed) return;
-            const list = getFavorites();
-            const favorite = { ...(Number.isInteger(request.index) ? list[request.index] : { icon: 'fa-location-dot' }), name: request.name, coords: reviewed, address: name };
-            if (Number.isInteger(request.index)) list[request.index] = favorite; else list.push(favorite);
-            saveFavoritesList(list);
-            if (request.navigate) applyDestinationSelection(reviewed, name, { reviewed: true, armDeparture:true });
+            const {lat, lng, source, entranceConfirmed} = reviewed;
+            const point = {lat, lng, source, entranceConfirmed};
+            saveFavorite({ id: request.id, icon: request.icon || 'fa-location-dot', name: request.name, coords: point, address: name });
+            if (request.navigate) applyDestinationSelection(point, name, { reviewed: true, armDeparture:true });
             return;
         }
         applyDestinationSelection(coords, name);
@@ -6709,6 +6766,74 @@ document.addEventListener('DOMContentLoaded', () => {
         finally{offers.endListening(pending);mic.disabled=false;mic.removeAttribute('aria-busy');}
     });
     let lastPlaceQuote=0,lastPlaceSearch=0,placeSearchGeneration=0,placeSearchAbort=null;
+    function cancelPlaceSearch(){
+        if(!placeSearchAbort)return;
+        ++placeSearchGeneration;
+        placeSearchAbort.abort();
+        placeSearchAbort=null;
+        const container=document.getElementById('route-place-results');
+        if(container){
+            container.removeAttribute('aria-busy');
+            container.textContent=I18n.getLanguage().startsWith('ko')?'경로 또는 위치가 변경되었습니다. 다시 검색하세요.':'Route or position changed. Search again.';
+        }
+    }
+    // Bind every row to one POI for its entire life. A late quote never moves a
+    // target under a finger or changes the point it will open.
+    function alongRouteView(container,ko,current,signal,onFirst){
+        const rows=new Map(),list=document.createElement('div'),note=document.createElement('small');
+        note.className='stop-search-note';
+        container.replaceChildren(list,note);
+        const skeleton=setTimeout(()=>{
+            if(!signal.aborted&&!rows.size)list.classList.add('loading-stops');
+        },300);
+        signal.addEventListener('abort',()=>clearTimeout(skeleton),{once:true});
+        const text=(tag,css,content)=>{
+            const el=document.createElement(tag);el.className=css;el.textContent=content;return el;
+        };
+        function show(items,pending,summary){
+            if(signal.aborted)return;
+            if(items.length||!pending){
+                clearTimeout(skeleton);
+                list.classList.remove('loading-stops');
+            }
+            const quoted=items.filter(p=>p.detour);
+            const best=quoted.length>1?quoted[0]:null;
+            for(const item of items){
+                let row=rows.get(item.id);
+                if(!row){
+                    const button=document.createElement('button');
+                    button.type='button';button.className='stop-choice';
+                    const title=text('strong','stop-title',item.shortTitle);
+                    const metrics=text('span','stop-metrics',(ko?'앞으로 ':'Ahead ')+NavigationUnits.distance(item.aheadMeters,{long:true})+
+                        (ko?' · 경로에서 ':' · Off route ')+NavigationUnits.distance(item.corridorMeters));
+                    const estimate=text('span','stop-estimate','');
+                    button.append(title,metrics,estimate);
+                    button.addEventListener('click',async()=>{
+                        if(!current()){showApiNotice(ko?'경로 또는 위치가 변경되었습니다. 다시 검색하세요.':'Route or position changed. Search again.');return;}
+                        if(row.busy||button.disabled)return;
+                        row.busy=true;button.disabled=true;
+                        try{await addTripStop({lat:item.lat,lng:item.lng},item.displayName);}
+                        finally{row.busy=false;button.disabled=row.blocked;}
+                    });
+                    row={button,estimate};rows.set(item.id,row);
+                    list.append(button);
+                    if(rows.size===1)onFirst();
+                }
+                const q=item.detour;
+                row.button.classList.toggle('best-detour',item===best);
+                row.estimate.textContent=pending?(ko?'우회 시간 확인 중…':'Checking detour…'):
+                    q?((item===best?(ko?'최소 우회 · ':'Least delay · '):'')+'+'+Math.ceil(q.extraSeconds/60)+(ko?'분':' min')+' · +'+NavigationUnits.distance(q.extraMeters)+
+                        (q.uturns?' · '+(ko?'유턴 ':'U-turns ')+q.uturns:'')):
+                        (item.blocked?(ko?'통제된 구간 포함':'Road closure'):(ko?'우회 시간 미확인':'Detour not verified'));
+                row.blocked=!!item.blocked;
+                row.button.disabled=pending||row.busy||row.blocked;
+            }
+            note.textContent=summary;
+            container.setAttribute('aria-busy',String(pending));
+        }
+        return show;
+    }
+
     async function findAlongRoute(kind){
         const generation=++placeSearchGeneration;
         placeSearchAbort?.abort();placeSearchAbort=new AbortController();
@@ -6724,7 +6849,9 @@ document.addEventListener('DOMContentLoaded', () => {
         container.replaceChildren();
         if(!route||!currentEnd||isLiveNavActive&&!navigationRouteProgress.result?.isSnapped){container.textContent=ko?'경로와 현재 위치를 먼저 확인하세요.':'Confirm a route and your position first.';return;}
         const progress=isLiveNavActive?navigationRouteProgress.snap.progressMeters:0,coords=route.analyzed.coordinates;
-        let items=RoadPack.along(coords,kind,progress),liveSearchFailed=false;
+        let items=RoadPack.along(coords,kind,progress),liveSearchFailed=false,quoteFailure=false;
+        const show=alongRouteView(container,ko,current,signal,()=>ServiceHealth.shared.observe('stop-first',Date.now()-quoteAt));
+        const unique=places=>Array.from(new Map(places.map(item=>[item.id,item])).values());
         const loaded=Object.values(roadLayerSet?.primary||{}).find(layer=>layer?._glMap)?._glMap;
         try{
             const features=loaded?.getSource('openmaptiles')?loaded.querySourceFeatures('openmaptiles',{sourceLayer:'poi'}):[];
@@ -6732,34 +6859,69 @@ document.addEventListener('DOMContentLoaded', () => {
             const local=OfflineCatalog.along(names.slice(0,200).map((p,i)=>({...p,id:'map/'+i,amenity:kind})),coords,kind,progress);
             items=[...items,...local].sort((a,b)=>a.aheadMeters-b.aheadMeters).slice(0,8);
         }catch{}
-        if(navigator.onLine!==false&&Date.now()-lastPlaceSearch>=60000){
-            lastPlaceSearch=Date.now();container.textContent=ko?'경로 주변 검색 중…':'Searching along route…';
+        items=unique(items);
+        const searched=navigator.onLine!==false&&Date.now()-lastPlaceSearch>=60000;
+        if(searched){
+            lastPlaceSearch=Date.now();
+            // Reserve three local choices. Add newly found places below, then
+            // calculate the three nearest detours without losing the pinned rows.
+            const pinned=items.slice(0,3);
+            show(pinned,true,ko?'경로 주변 검색 중…':'Searching along route…');
             const samples=TripTools.corridor(coords,progress);
             try{
                 if(!samples.length)throw Error('NO_REMAINING_ROUTE');
                 const query=`[out:json][timeout:15];(${samples.map(p=>`nwr[${kind==='convenience'?'shop':'amenity'}=${kind}](around:750,${p[1]},${p[0]});`).join('')});out center 200;`;
-                const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(20000)});
-                if(!response.ok)throw Error('POI_FETCH');const text=await response.text();if(text.length>2000000)throw Error('POI_SIZE');
-                const data=JSON.parse(text);if(!Array.isArray(data.elements)||data.remark)throw Error('POI_INCOMPLETE');
+                const {data}=await RouteDetours.bounded(signal,10000,(searchSignal,timedOut)=>
+                    ServiceHealth.shared.run('along-route',async()=>{
+                        const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:searchSignal});
+                        if(!response.ok)throw Object.assign(Error('POI_FETCH'),{status:response.status,retryAfter:response.headers.get('retry-after')});
+                        const text=await response.text();
+                        if(text.length>2000000)throw Error('POI_SIZE');
+                        const data=JSON.parse(text);
+                        if(!Array.isArray(data.elements)||data.remark)throw Error('POI_INCOMPLETE');
+                        return {ok:true,data};
+                    },{timedOut}));
                 const found=OfflineCatalog.along(OfflineCatalog.build({elements:data.elements}),coords,kind,progress);
-                const ids=new Set(items.map(i=>i.id));items=[...items,...found.filter(i=>!ids.has(i.id))].sort((a,b)=>a.aheadMeters-b.aheadMeters).slice(0,8);
+                const merged=[...items,...found].sort((a,b)=>a.aheadMeters-b.aheadMeters);
+                const pinnedIds=new Set(pinned.map(p=>p.id));
+                items=[...pinned,...unique(merged.filter(p=>!pinnedIds.has(p.id))).slice(0,8-pinned.length)]
+                    .sort((a,b)=>a.aheadMeters-b.aheadMeters);
             }catch{liveSearchFailed=true;}
         }
         if(generation!==placeSearchGeneration)return;
-        if(!current()){container.textContent=ko?'경로 또는 위치가 변경되었습니다. 다시 검색하세요.':'Route or position changed. Search again.';return;}
+        if(!current()){cancelPlaceSearch();return;}
         if(items.length&&navigator.onLine!==false&&Date.now()-lastPlaceQuote>30000){
             lastPlaceQuote=Date.now();
-            container.textContent=ko?'최대 3곳의 실제 우회 경로 비교 중…':'Comparing driving detours for up to 3 places…';
-            items=await RouteDetours.rank(items,start,end,{signal,isCurrent:current,tollFree:isTollFreeOnly,
-                heading:isLiveNavActive&&hasValidGpsHeading?currentHeading:undefined,
-                inspect:async routes=>{const feeds=await PublicTraffic.load(routes.flatMap(r=>r.geometry.coordinates));return routes.map(r=>!PublicTraffic.evaluate(r,feeds).blocked);}});
+            show(items,true,ko?'가까운 최대 3곳의 우회 시간 비교 중…':'Comparing detours for up to 3 stops…');
+            try{
+                const budget=Math.max(1,Math.min(12000,20000-(Date.now()-quoteAt)));
+                items=await RouteDetours.bounded(signal,budget,quoteSignal=>RouteDetours.rank(items,start,end,{
+                    signal:quoteSignal,isCurrent:current,tollFree:isTollFreeOnly,baseRevision:quoteGeometry,
+                    heading:isLiveNavActive&&hasValidGpsHeading?currentHeading:undefined,
+                    inspect:async routes=>{
+                        const feeds=await PublicTraffic.load(routes.flatMap(r=>r.geometry.coordinates));
+                        return routes.map(r=>!PublicTraffic.evaluate(r,feeds).blocked);
+                    }
+                }));
+            }catch{quoteFailure=true;}
         }
         if(generation!==placeSearchGeneration)return;
-        if(!current()){container.textContent=ko?'경로 또는 위치가 변경되었습니다. 다시 검색하세요.':'Route or position changed. Search again.';return;}
+        if(!current()){cancelPlaceSearch();return;}
         const range=NavigationUnits.distance(10000,{long:true});
-        container.textContent=ko?`앞쪽 최대 ${range}의 표본 구간 · 계산된 곳은 직접 경로 대비 추가 시간 순 · 기본 속도 추정, 정차 시간 제외 · 영업/차량 입구 미확인`:`Sampled sections up to ${range} ahead · quoted places sorted by added driving time vs direct route · base speeds, stop time excluded · opening/entrances unverified`;
-        if(liveSearchFailed)container.textContent+=ko?' · 온라인 검색 실패, 저장 자료만 사용':' · Online search failed; saved data only';
-        if(!items.length){container.textContent+=' · '+(ko?'사용 가능한 결과 없음':'No available results');return;}
+        const offline=navigator.onLine===false;
+        if(!items.length){
+            const empty=offline?(ko?'저장된 주변 장소가 없습니다. 연결 후 다시 검색하세요.':'No saved stops nearby. Reconnect and search again.'):
+                liveSearchFailed?(ko?'온라인 검색에 실패했습니다. 잠시 후 다시 시도하세요.':'Online search unavailable. Try again shortly.'):
+                Date.now()-lastPlaceSearch<60000&&!searched?(ko?'저장된 장소가 없습니다. 잠시 후 다시 검색하세요.':'No saved stops. Try a new search shortly.'):
+                (ko?'앞쪽 '+range+' 내에 찾은 장소가 없습니다. 다른 종류를 선택하세요.':'No stops found within '+range+' ahead. Try another category.');
+            show([],false,empty);
+            return;
+        }
+        const summary=ko?'영업·차량 입구 미확인 · 정차 시간 제외':'Hours and entrances unverified · Stops excluded';
+        const extra=offline||liveSearchFailed?(ko?'저장 자료만 표시':'Saved places only'):
+            quoteFailure?(ko?'우회 확인 시간 초과':'Detour check timed out'):'';
+        show(items,false,extra?extra+' · '+summary:summary);
+        if(items.some(p=>p.detour))ServiceHealth.shared.observe('stop-quoted',Date.now()-quoteAt);
         if((kind==='fuel'||kind==='parking')&&!isLiveNavActive&&route.analyzed?.segments?.length){
             const advice=GlareContext.rest(route.analyzed,items,progress,Number(route.analyzed.startTimestamp));
             if(advice){
@@ -6772,11 +6934,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 container.appendChild(note);
             }
         }
-        for(const item of items){const button=document.createElement('button');button.type='button';button.className='nav-btn secondary';
-            button.textContent=`${item.shortTitle} · ${ko?'경로 앞쪽':'Ahead'} ${NavigationUnits.distance(item.aheadMeters,{long:true})} · ${ko?'경로와 거리':'Distance from route'} ${NavigationUnits.distance(item.corridorMeters)}`;
-            button.textContent+=item.detour?` · +${Math.ceil(item.detour.extraSeconds/60)} ${ko?'분':'min'} · +${NavigationUnits.distance(item.detour.extraMeters)} · ${ko?'유턴':'U-turns'} ${item.detour.uturns}`:(item.blocked?(ko?' · 확인된 통제 경로':' · Verified closure on quoted route'):(ko?' · 우회 시간 미확인':' · Detour not verified'));
-            button.disabled=!!item.blocked;
-            button.addEventListener('click',()=>{if(current())addTripStop({lat:item.lat,lng:item.lng},item.displayName);else showApiNotice(ko?'경로 또는 위치가 변경되었습니다. 다시 검색하세요.':'Route or position changed. Search again.');});container.appendChild(button);}
     }
     document.getElementById('btn-route-fuel').addEventListener('click',()=>findAlongRoute('fuel'));
     document.getElementById('btn-route-parking').addEventListener('click',()=>findAlongRoute('parking'));
@@ -7303,6 +7460,7 @@ document.addEventListener('DOMContentLoaded', () => {
             etaLearning.cancel();tripEta=null;
             stopGpsWatch();
             stopQuoteCancel?.();driveBand='road';
+            cancelPlaceSearch();
             isLiveNavActive = false;
             NativeNavigation.clear(true);
             isFreeDriveMode = false;
@@ -7375,6 +7533,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         stopPassiveDrivingDetection();
+        cancelPlaceSearch();
         isLiveNavActive = true;
         updateRoutePreviewStatus();
         isFreeDriveMode = requestedFreeDrive;

@@ -21,7 +21,7 @@
                     if(job.options.signal?.aborted){job.reject(Error('REQUEST_CANCELLED'));continue;}
                     last=clock();
                     const launch=()=>fetcher(job.url,job.options);
-                    try {job.resolve(globalThis.ServiceHealth?.shared ? globalThis.ServiceHealth.shared.run('routing',launch) : launch());}
+                    try {job.resolve(globalThis.ServiceHealth?.shared ? globalThis.ServiceHealth.shared.run('routing',launch,{timedOut:()=>job.options.signal?.reason?.name==='TimeoutError'}) : launch());}
                     catch(error){job.reject(error);}
                 }
             }catch(error){
@@ -66,7 +66,7 @@
     async function request(start,end,via,options){
         const controller=new AbortController(),abort=()=>controller.abort();
         options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();
-        const timer=setTimeout(abort,10000);
+        const timer=setTimeout(()=>controller.abort(new DOMException('Route quote timeout','TimeoutError')),10000);
         try{
             const response=await (options.fetcher||routingFetch)(url(start,end,via,options),{signal:controller.signal});
             if(!response.ok)throw Error(response.status===429?'RATE_LIMIT':'NETWORK');
@@ -74,18 +74,55 @@
             return validate(JSON.parse(text),via);
         }finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort);}
     }
+    // Parent cancellation and a deadline also bound waits for a shared, non-abortable feed.
+    // Never cancel other consumers of that feed.
+    async function bounded(parent,ms,work){
+        const controller=new AbortController(),signal=controller.signal;
+        if(parent?.aborted)throw new DOMException('Cancelled','AbortError');
+        const abort=()=>controller.abort();
+        parent?.addEventListener('abort',abort,{once:true});
+        const timeout=new DOMException('Deadline expired','TimeoutError');
+        let expired=false;
+        const timer=setTimeout(()=>{expired=true;controller.abort(timeout);},ms);
+        let stop;
+        const ended=new Promise((_,reject)=>{
+            stop=()=>reject(expired?timeout:new DOMException('Cancelled','AbortError'));
+            signal.addEventListener('abort',stop,{once:true});
+        });
+        try{return await Promise.race([ended,work(signal,()=>expired)]);}
+        finally{
+            clearTimeout(timer);
+            signal.removeEventListener('abort',stop);
+            parent?.removeEventListener('abort',abort);
+        }
+    }
     function quote(base,via){return {extraSeconds:Math.max(0,via.duration-base.duration),extraMeters:Math.max(0,via.distance-base.distance),
         uturns:via.legs.reduce((n,l)=>n+(l.steps||[]).filter(s=>s.maneuver?.modifier==='uturn').length,0),baseSeconds:base.duration,viaSeconds:via.duration};}
+    // Only the last verified direct route, held in memory. Never reuse a quote
+    // across a changed route, heading, endpoint, toll policy or network adapter.
+    let lastBase=null;
+    async function direct(start,end,options){
+        if(!options.baseRevision)return request(start,end,null,options);
+        const key=url(start,end,null,options),now=Date.now(),old=lastBase;
+        if(old&&old.key===key&&old.revision===options.baseRevision&&old.adapter===options.fetcher&&
+            now>=old.at&&now-old.at<45000)return old.route;
+        const route=await request(start,end,null,options);
+        if(!options.signal?.aborted&&(!options.isCurrent||options.isCurrent())&&route.geometry.coordinates.length<20000){
+            lastBase={key,route,revision:options.baseRevision,at:now,adapter:options.fetcher};
+        }
+        return route;
+    }
     async function rank(items,start,end,options={}){
         const rows=items.map(item=>({...item,detour:null})),routes=[];
         if(!rows.length)return rows;
         const current=()=>!options.signal?.aborted&&(!options.isCurrent||options.isCurrent());
         let base;
-        try{base=await request(start,end,null,options);}catch{return rows;}
+        if(!current())return [];
+        try{base=await direct(start,end,options);}catch{return rows;}
         for(const row of rows.slice(0,3)){
             if(!current())return [];
             try{const r=await request(start,end,row,options);routes.push({row,r});}
-            catch(e){if(e.message==='RATE_LIMIT'||options.signal?.aborted)break;}
+            catch(e){if(e.code==='SERVICE_COOLDOWN'||e.message==='RATE_LIMIT'||options.signal?.aborted)break;}
         }
         if(!current())return [];
         let allowed;
@@ -95,5 +132,5 @@
         routes.forEach(({row,r},i)=>{if(allowed[i+1])row.detour={...quote(base,r),...(r.legs[0]?.duration>0?{arriveSec:r.legs[0].duration}:{})};else row.blocked=true;});
         return rows.sort((a,b)=>(a.detour?.extraSeconds??Infinity)-(b.detour?.extraSeconds??Infinity)||(a.detour?.uturns??Infinity)-(b.detour?.uturns??Infinity));
     }
-    return {url,validate,quote,rank,request,routingFetch,createRoutingFetch};
+    return {url,validate,quote,rank,request,routingFetch,createRoutingFetch,bounded};
 });

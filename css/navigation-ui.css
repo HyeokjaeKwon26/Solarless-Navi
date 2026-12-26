@@ -682,3 +682,25 @@ body.battery-saver-active.live-driving:not(.pip-mode) #drive-status-layer #api-s
     body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner,
     body.live-driving:not(.pip-mode) #drive-status-layer #api-status-banner.active {transition:none}
 }
+
+/* Pinned place cards. Updating a quote changes neither the action nor its hit box. */
+#route-place-results {min-width:0;overflow-wrap:anywhere}
+#route-place-results .loading-stops {
+    display:block;height:92px;margin-top:10px;border-radius:14px;background:
+        linear-gradient(var(--line),var(--line)) 14px 18px/62% 13px no-repeat,
+        linear-gradient(var(--line),var(--line)) 14px 42px/75% 10px no-repeat,
+        linear-gradient(var(--line),var(--line)) 14px 63px/39% 10px no-repeat,var(--mint);
+}
+#sidebar-panel #route-place-results button.stop-choice {
+    width:100%;display:grid;grid-template-columns:minmax(0,1fr);align-items:start;text-align:start;
+    gap:3px;margin:8px 0 0;min-height:92px;height:auto;padding:12px 14px;border-radius:15px;
+    color:var(--ink);background:var(--paper);border:1px solid var(--line);line-height:1.35;
+    white-space:normal;opacity:1;font-size:15px;overflow-wrap:anywhere;
+}
+#sidebar-panel #route-place-results button.stop-choice:disabled {cursor:default;background:var(--mint)}
+#sidebar-panel #route-place-results .stop-metrics {font-size:.88em;color:var(--secondary)}
+#sidebar-panel #route-place-results .stop-estimate {min-height:2.7em;line-height:1.35;font-size:.94em;color:var(--secondary);font-weight:600}
+#sidebar-panel #route-place-results button.best-detour {border-color:var(--select);background:var(--tint)}
+#sidebar-panel #route-place-results .best-detour .stop-estimate {color:var(--select)}
+#sidebar-panel #route-place-results .stop-search-note {display:block;margin:8px 0;color:var(--secondary)}
+#service-report div {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

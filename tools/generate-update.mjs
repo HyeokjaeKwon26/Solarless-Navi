@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { verifyPackagedWeb } from './check-apk-assets.mjs';
 
 export function validateApkMetadata(config, certificateOutput, badging) {
     if (!/^\d+\.\d+\.\d+$/.test(config.versionName) || !Number.isSafeInteger(config.versionCode) ||
@@ -35,6 +36,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     const badging = execFileSync(path.join(buildTools, process.platform === 'win32' ? 'aapt.exe' : 'aapt'), ['dump', 'badging', apkPath], { encoding: 'utf8' });
     validateApkMetadata(config, certificates, badging);
     const apk = fs.readFileSync(apkPath);
+    verifyPackagedWeb(apk);
     const notes = fs.readFileSync('docs/RELEASE_NOTES.md', 'utf8');
     const manifest = buildManifest(config, apk, notes);
     fs.mkdirSync(outputFolder, { recursive: true });

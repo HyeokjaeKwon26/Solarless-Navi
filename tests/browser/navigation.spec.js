@@ -1052,7 +1052,7 @@ test('starting guidance discards a delayed place quote from planning',async({pag
     expect(state.errors).toEqual([]);
 });
 
-test('along-route places rank by quoted driving time and require destination review',async({page})=>{
+test('along-route places mark the least added driving time without moving rows and require destination review',async({page})=>{
     const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
     await page.route('https://overpass.private.coffee/api/interpreter',route=>route.fulfill({json:{elements:[
         {type:'node',id:991,lat:42.364,lon:-71.068,tags:{amenity:'fuel',name:'Long detour'}},
@@ -1065,10 +1065,12 @@ test('along-route places rank by quoted driving time and require destination rev
         return route.fulfill({json:{code:'Ok',waypoints:points.map(location=>({location,distance:0})),routes:[{duration,distance:duration*8,geometry:{coordinates:points},legs:points.slice(1).map(()=>({steps:[]}))}]}});
     });
     await page.locator('#mobile-toggle-panel').click();await page.locator('#btn-route-fuel').click();
-    await expect(page.locator('#route-place-results button').first()).toContainText('Easy stop',{timeout:10000});
-    await expect(page.locator('#route-place-results button').first()).toContainText('+1 min');expect(requests).toBe(3);
+    const best=page.locator('#route-place-results button.best-detour');
+    await expect(best).toContainText('Easy stop',{timeout:10000});
+    await expect(page.locator('#route-place-results button').first()).toContainText('Long detour');
+    await expect(best).toContainText('+1 min');expect(requests).toBe(3);
     await page.locator('#route-place-results').screenshot({path:test.info().outputPath('detour-results.png')});
-    await page.locator('#route-place-results button').first().click();await expect(page.locator('#destination-review-modal')).toBeVisible();
+    await best.click();await expect(page.locator('#destination-review-modal')).toBeVisible();
     expect(state.errors).toEqual([]);
 });
 
@@ -3989,7 +3991,7 @@ test('map cache serves real vector resources offline and can be cleared',async({
     const style=await page.evaluate(()=>mapDetailBase.theme);
     expect(style).toMatch(/^https:\/\/tiles\.openfreemap\.org\/styles\/(liberty|dark)$/);
     await expect.poll(()=>page.evaluate(url=>new Promise((resolve,reject)=>{
-        const open=indexedDB.open('solarless-map-cache-v1',1);
+        const open=indexedDB.open('solarless-map-cache-v1');
         open.onerror=()=>reject(open.error);open.onsuccess=()=>{
             const db=open.result,tx=db.transaction('data'),read=tx.objectStore('data').get(url);
             let exists=false;read.onsuccess=()=>{exists=!!read.result;};
@@ -5674,5 +5676,38 @@ test('failed, cancelled and retried ZIP exports preserve pre-update drives and l
     expect(await page.evaluate(()=>window.zipOptions)).toEqual(Array(3).fill('SolarLess-Validation-'+original.before.trip.started+'.zip'));
     expect(await page.evaluate(id=>FieldJournal.load(id),original.before.trip.started)).toEqual(original.before);
     expect(await page.locator('#field-panel').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(state.errors).toEqual([]);
+});
+
+test('saved route stops appear before the network, stay in place and cancel on a category switch',async({page})=>{
+    const state=await fixtures(page,{brokenMap:true});
+    await page.setViewportSize({width:360,height:760});
+    await page.goto('./');await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.evaluate(()=>{
+        const local=OfflineCatalog.build({elements:[{type:'node',id:987,lat:42.366,lon:-71.067,
+            tags:{amenity:'fuel',name:'Elm Street Fuel'}}]});
+        RoadPack.along=(coords,kind,progress)=>OfflineCatalog.along(local,coords,kind,progress);
+        const real=window.fetch;
+        window.fetch=(url,opts)=>{
+            if(!String(url).includes('overpass.private.coffee')||!String(opts?.body).includes('fuel'))return real(url,opts);
+            window.searchActive=true;
+            return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>{
+                window.searchAborted=true;reject(new DOMException('Cancel','AbortError'));
+            }));
+        };
+    });
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#btn-route-fuel').click();
+    const list=page.locator('#route-place-results'),local=list.locator('button').first();
+    await expect(local).toContainText('Elm Street Fuel');
+    await expect(local).toBeDisabled();
+    await expect(list).toHaveAttribute('aria-busy','true');
+    expect(await page.evaluate(()=>window.searchActive)).toBe(true);
+    await page.locator('#btn-route-parking').click();
+    await expect(list.locator('button')).toHaveCount(0);
+    await expect(list).toHaveAttribute('aria-busy','false');
+    expect(await page.evaluate(()=>window.searchAborted)).toBe(true);
+    expect(await page.evaluate(()=>ServiceHealth.shared.status('along-route').cancelled)).toBe(1);
     expect(state.errors).toEqual([]);
 });

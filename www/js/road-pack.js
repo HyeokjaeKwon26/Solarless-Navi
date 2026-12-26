@@ -316,7 +316,10 @@
     function commitAutomatic({stored,meta}){
         const tx=db.transaction('packs','readwrite'),store=tx.objectStore('packs');
         const done=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
-        store.put(stored,'automatic');store.put(meta,'automatic-index');
+        // Request errors already abort the IDB transaction. A synchronous
+        // DataCloneError on the second put must roll back the first as well.
+        try{store.put(stored,'automatic');store.put(meta,'automatic-index');}
+        catch{tx.abort();}
         return {tx,done};
     }
     function useAutomatic(meta){
@@ -345,6 +348,11 @@
         ready:init,now:()=>Date.now(),allowed:()=>typeof Worker==='function'&&canWarm()&&
             root.navigator?.onLine!==false&&!['slow-2g','2g'].includes(root.navigator?.connection?.effectiveType),
         areas:()=>[automatic,valid()&&complete(pack)?pack:null],room,key:storedKey,
+        foreground:()=>{
+            if(!planner?.finish)return null;
+            const active=planner;
+            return active.settled??=new Promise(resolve=>{active.release=resolve;});
+        },
         worker:()=>new Worker('js/road-network-worker.js'),
         notify:updateAutomatic,commit:commitAutomatic,accept:useAutomatic,
         diagnostic:data=>root.FieldJournal?.trace?.('add','road-coverage',data)
@@ -566,6 +574,7 @@
             const finish=(value,reason,trace)=>{
                 if(active.finish!==finish)return;
                 active.finish=null;
+                active.release?.();active.release=active.settled=null;
                 clearTimeout(timer);
                 signal?.removeEventListener('abort',abort);
                 active.worker.onmessage=active.worker.onerror=active.worker.onmessageerror=null;

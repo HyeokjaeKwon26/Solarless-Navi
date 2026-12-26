@@ -7,6 +7,11 @@ const small=(boxes,savedAt=now)=>({savedAt,sha256:'dummy',boxes});
 const point=(id,lon,lat)=>({type:'node',id,lon,lat});
 const way=(id,nodes)=>({type:'way',id,nodes,tags:{name:'Thru',highway:'primary'}});
 const body={elements:[point(1,0,0),point(2,.018,0),point(3,.036,0),way(7,[1,2,3])]};
+function complete(w,savedAt){
+    const stored={version:1,savedAt,sha256:'a'.repeat(64),boxes:w.req.prepare.boxes,elements:body.elements};
+    const {elements,...meta}=stored;
+    w.onmessage({data:{length:200,attempts:1,stored,meta:{...meta,size:200,disk:200,entryCount:elements.length}}});
+}
 const more={elements:[point(2,.018,0),point(4,.018,.018),point(5,.018,.036),way(8,[2,4,5]),
     {type:'relation',id:9,tags:{type:'restriction',restriction:'no_left_turn'},
         members:[{type:'way',ref:7,role:'from'},{type:'node',ref:2,role:'via'},{type:'way',ref:8,role:'to'}]}]};
@@ -104,11 +109,11 @@ test('only the newest visible route may commit, aborted requests cannot replace 
     const workers=[],cache=new Map(),accepted=[];
     let allowed=true,clock=now;
     const c=A.create({now:()=>clock,allowed:()=>allowed,ready:async()=>{},key:p=>p,areas:()=>[],
-        worker:()=>{const w={postMessage(){},terminate(){this.dead=true;}};workers.push(w);return w;},
+        worker:()=>{const w={postMessage(req){this.req=req;},terminate(){this.dead=true;}};workers.push(w);return w;},
         room:()=>4*MiB,storage:{setItem:(k,v)=>cache.set(k,v),getItem:k=>cache.get(k)},
         commit:()=>({done:Promise.resolve()}),accept:meta=>accepted.push(meta)});
     const tick=async ms=>{clock+=ms;t.mock.timers.tick(ms);await new Promise(r=>setImmediate(r));};
-    const respond=w=>w.onmessage({data:{length:200,attempts:1,meta:{size:200},stored:{}}});
+    const respond=w=>complete(w,clock);
     c.select(east);await tick(2000);c.select(north);await tick(1300);
     assert.equal(workers.length,0);
     await tick(2100);assert.equal(workers.length,1);
@@ -133,7 +138,7 @@ test('paused or failed transfers replan from latest progress and retry only once
     const tick=async ms=>{clock+=ms;t.mock.timers.tick(ms);await new Promise(r=>setImmediate(r));};
     const line=Array.from({length:361},(_,i)=>[i*.001,0]);
     c.select(line);await tick(3300);
-    workers[0].onmessage({data:{length:200,attempts:1,meta:{size:200},stored:{}}});await tick(10);
+    complete(workers[0],clock);await tick(10);
     allowed=false;c.refresh();c.advance(7100);await tick(150000);c.advance(20000);
     allowed=true;c.refresh();await tick(2000);
     const start=w=>Math.min(...w.req.prepare.boxes.map(b=>b[1]))*111.195;

@@ -43,7 +43,7 @@ window.ShadowRouter = (function () {
         if (controller) {
             timeoutId = setTimeout(() => {
                 timedOut = true;
-                controller.abort();
+                controller.abort(new DOMException('Routing timeout','TimeoutError'));
             }, timeoutMs);
             if (externalSignal) {
                 abortHandler = () => controller.abort();
@@ -56,20 +56,20 @@ window.ShadowRouter = (function () {
             const request = window.RouteDetours?.routingFetch || fetch;
             const response = await request(url, controller ? { signal: controller.signal } : {}, options.urgent===true);
             if (!response.ok) {
-                throw createApiError('HTTP_ERROR', 'routeNetworkError', `${response.status} ${url}`);
+                throw createApiError('HTTP_ERROR', 'routeNetworkError', String(response.status));
             }
             try {
                 return await response.json();
             } catch (e) {
-                throw createApiError('INVALID_JSON', 'routeNetworkError', url, e);
+                throw createApiError('INVALID_JSON', 'routeNetworkError', 'routing', e);
             }
         } catch (e) {
             if (externalSignal && externalSignal.aborted) throw e;
             if (timedOut || (e && e.name === 'AbortError')) {
-                throw createApiError('TIMEOUT', 'routeNetworkError', url, e);
+                throw createApiError('TIMEOUT', 'routeNetworkError', 'routing', e);
             }
             if (e && e.code) throw e;
-            throw createApiError('NETWORK_ERROR', 'routeNetworkError', url, e);
+            throw createApiError('NETWORK_ERROR', 'routeNetworkError', 'routing', e);
         } finally {
             if (timeoutId) clearTimeout(timeoutId);
             if (externalSignal && abortHandler) externalSignal.removeEventListener('abort', abortHandler);

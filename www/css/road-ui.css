@@ -635,3 +635,14 @@ body:not(.live-driving) #launch-map-sources {display:none}
     body:not(.live-driving) #route-summary-box .summary-stats-wrapper {min-width:0; width:100%}
     body:not(.live-driving) #route-summary-box #btn-map-start-nav {min-width:110px; min-height:44px}
 }
+#start-search-modal #favorite-recovery {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;
+    background:var(--warn); color:var(--brown); border-radius:14px;
+    padding:12px; font-size:14px; line-height:1.4; text-align:left;
+}
+#favorite-recovery :is(strong,span) {grid-column:1/-1; overflow-wrap:anywhere}
+#start-search-modal #favorite-recovery button {
+    min-width:0; min-height:44px; border:0; border-radius:11px; padding:8px;
+    background:var(--paper); color:var(--ink); font:inherit; font-weight:650;
+}
+#start-search-modal #favorite-recovery button.retry-favorite {background:var(--action);color:white}

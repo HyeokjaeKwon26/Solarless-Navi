@@ -29,6 +29,7 @@
             });
             return result;
         }
+        if (typeof value === 'string' && (/https?:\/\//i.test(value) || /^(?:address|query|url|displayname|destinationname|originname)$/i.test(key))) return '[redacted]';
         if (typeof value === 'string' && value.length > 300) return value.slice(0, 300) + '…';
         return value;
     }

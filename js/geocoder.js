@@ -61,15 +61,14 @@ window.Geocoder = (function () {
                 try{return {ok:true,data:await response.json()};}
                 catch(error){if(error.name==='AbortError')throw error;throw createApiError('INVALID_JSON',options.messageKey,'invalid response',error);}
             };
-            try{return (await (window.ServiceHealth?window.ServiceHealth.shared.run(key,transfer):transfer())).data;}
-            catch(error){if(timedOut&&error.name==='AbortError')window.ServiceHealth?.shared.failure(key,0);throw error;}
+            return (await (window.ServiceHealth?window.ServiceHealth.shared.run(key,transfer,{timedOut:()=>timedOut}):transfer())).data;
         } catch (e) {
             if (externalSignal && externalSignal.aborted) throw e;
             if (timedOut || (e && e.name === 'AbortError')) {
-                throw createApiError('TIMEOUT', options.messageKey, url, e);
+                throw createApiError('TIMEOUT', options.messageKey, 'geocode', e);
             }
             if (e && e.code) throw e;
-            throw createApiError('NETWORK_ERROR', options.messageKey, url, e);
+            throw createApiError('NETWORK_ERROR', options.messageKey, 'geocode', e);
         } finally {
             if (timeoutId) clearTimeout(timeoutId);
             if (externalSignal && abortHandler) externalSignal.removeEventListener('abort', abortHandler);
