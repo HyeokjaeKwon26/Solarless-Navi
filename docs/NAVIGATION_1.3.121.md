@@ -71,6 +71,13 @@ node tools/phone-regression-121.cjs PRIVATE_ZIPS
 node tools/phone-regression-121.cjs --baseline 1.3.120 --candidate 1.3.121 PRIVATE_ZIPS
 ```
 
+## 앱 배포와 검증
+
+- JavaScript 단위 테스트 1,026건과 Android 단위 테스트 95건을 통과했다. Android Lint 오류는 0건, 경고는 11건이다. npm 의존성 감사 결과는 취약점 0건이다.
+- 변경 영역을 골라 브라우저에서 원본과 앱용 웹 파일을 시험했다. 116건 중 첫 실행의 112건이 통과했다. 초기 검색과 추가 검색이 겹치는 경우, 초기 안내 전환 중 시험 위치 공급이 끊기는 경우를 분리하고 4건을 다시 실행해 통과했다. 별도 모의 도로망 2,400건에서 모두 경로를 찾았다.
+- [공개 릴리스](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.121)의 APK, 업데이트 정보와 체크섬을 다시 내려받았다. 앱 패키지와 서명을 확인하고 APK 안의 JavaScript 파일 141개를 빌드 입력과 대조했다.
+- Android 16 에뮬레이터에서 1.3.120을 실행해 [알림](screenshots/ui121/startup.png), [파일 검증](screenshots/ui121/downloaded.png), [설치 승인](screenshots/ui121/android-install.png), [최신 버전 재확인](screenshots/ui121/current-version.png)을 진행했다. 최초 설치 시각이 유지됐고 설치 파일의 SHA-256도 배포본과 일치했다. 밝은 배경에서 업데이트 창의 설치 버전 글씨가 옅은 문제는 남아 있다.
+
 ## 실제 폰과 주행에서 확인할 항목
 
 1. 같은 기기에서 밝기, 내비 화면, 충전 여부를 맞추고 30분 이상 비충전 주행을 반복해 배터리 감소, 발열, 위치 공백, 음성 지연을 확인한다.
