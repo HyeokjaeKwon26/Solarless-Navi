@@ -15,3 +15,19 @@ test('release refuses private files and stale web bundles before publishing upda
     assert.throws(()=>verifyPackagedWeb(fixture('current',{'file.jks':strToU8('test')}),root),/Private/);
     assert.throws(()=>checkPublicFile('assets/test.js',strToU8('ghp_'+'x'.repeat(40))),/Possible credential/);
 });
+
+test('each fresh release job installs the APK inspection dependencies before verification',()=>{
+    for(const [file,job] of [['apk-release','publish'],['verify-published-apk','verify']]){
+        const workflow=fs.readFileSync(require.resolve('../.github/workflows/'+file+'.yml'),'utf8').replace(/\r\n/g,'\n');
+        const section=workflow.split('\n  '+job+':\n')[1]?.split(/\n  [\w-]+:\n/)[0];
+        assert.ok(section,job+' job missing');
+        const verify=section.indexOf('node tools/verify-existing-apk.mjs');
+        const install=section.match(/^      - run: npm ci --include=dev(?: --ignore-scripts)?$/m);
+        assert.ok(install&&install.index<verify,job+' must install fflate before opening the APK');
+        assert.doesNotMatch(section.slice(install.index+install[0].length).split('\n      - ')[0],/\bif:/);
+        if(job==='verify'){
+            assert.match(workflow,/contents: read/);
+            assert.doesNotMatch(workflow,/contents: write|secrets\.|gh release (create|edit|upload)/);
+        }
+    }
+});

@@ -103,6 +103,9 @@ jobs:
         with:
           cmdline-tools-version: 13114758
       - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      # Both publication paths inspect the APK via check-apk-assets.mjs (fflate).
+      # Each job has a clean workspace. Install before the existing-release check.
+      - run: npm ci --include=dev
       - name: Validate release identity and monotonic version
         id: release
         env:
@@ -138,8 +141,6 @@ jobs:
           done
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/solarless-release.keystore"
-      - run: npm ci
-        if: steps.release.outputs.existing != 'true'
       - run: npx cap sync android
         if: steps.release.outputs.existing != 'true'
       - name: Build signed release
