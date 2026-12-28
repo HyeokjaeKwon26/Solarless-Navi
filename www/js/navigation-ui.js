@@ -204,12 +204,20 @@ window.NaviUI = (() => {
         if (data?.enrichmentPending) why=t('기상·차폐 분석 중','Checking weather and shade');
         else if(same&&['glareFree','shade'].includes(mode)&&ShadowRouter.sensitivity?.(route)?.overcast)
             why=t('직사광이 약해 최단시간 경로 유지','Weak direct sun · keeping fastest route');
+        else if(same&&mode==='shade')why=RoutePresentation.shadeFallbackText(data,I18n.getLanguage());
+        else if(!same&&mode==='shade'&&route.tradeoff?.weightedSunSaved>=30)
+            why=t('가림을 반영한 환산 노출 −','Weighted sun exposure −')+elapsed(route.tradeoff.weightedSunSaved);
         else if(!same&&mode==='shade'&&route.tradeoff?.sunlitTimeReductionSec>0)
             why=t('직사광 예상 시간 −','Direct sun −')+elapsed(route.tradeoff.sunlitTimeReductionSec);
         else if(mode==='glareFree' && same) why=RoutePresentation.fallbackText(
             ShadowRouter.glareAlternativeReason(data.routes,base,budget), I18n.getLanguage());
         else if(gained!==null && Math.abs(gained)>=1) why=t('최단시간 대비 ','vs fastest ')+(gained>0?'−':'+')+elapsed(Math.abs(gained));
         else if(same) why=t('최단시간과 같은 경로','Same as fastest');
+        if(!same&&!data?.enrichmentPending){
+            const note=mode==='glareFree'?RoutePresentation.glareCheckText(route.tradeoff?.glareCheck,I18n.getLanguage()):
+                mode==='shade'&&route.tradeoff?.shadeCheck?RoutePresentation.shadeCheckText(route.tradeoff.shadeCheck,I18n.getLanguage()):'';
+            if(note)why=[why,note].filter(Boolean).join(' · ');
+        }
         const uncertain=timeline.uncertainSeconds>0?t('가능성만 추정 ','Possible only ')+elapsed(timeline.uncertainSeconds):'';
         return {duration:elapsed(timeline.strongSeconds),why,uncertain};
     }
@@ -277,7 +285,7 @@ window.NaviUI = (() => {
         const timing=mode==='glareFree'?trade?.timingGlare:mode==='shade'?trade?.timingShade:null;
         const extra=(quoted?.seconds??route.durationSec)-(quote?.(data.routes.fastest)?.seconds??data.routes.fastest.durationSec);
         const speed=extra>0?t('우회 +','Detour +')+elapsed(extra):'';
-        const stability=extra>0&&timing&&!data.enrichmentPending?
+        const stability=extra>0&&timing&&!data.enrichmentPending&&!(mode==='glareFree'&&trade?.glareCheck)?
             (timing.stable?t('통과 시각이 달라도 이득 예상','Benefit holds at both tested times'):
                 t('통과 시각에 따라 이득 변동','Benefit varies with timing')):'';
         const origin=route.raw?.device&&!shared?t('기기에서 계산','On device'):'';

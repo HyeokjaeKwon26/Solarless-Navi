@@ -1,11 +1,9 @@
-SolarLess Navi 1.3.120
+SolarLess Navi 1.3.121
 
-- 경로 주변 주유소·주차장 등을 찾으면 기기에 저장된 후보부터 표시합니다. 우회시간 확인 후 목록을 섞지 않고, 비교한 곳 중 추가 시간이 가장 짧은 곳을 강조합니다.
-- 즐겨찾기 저장에 실패하면 검색 화면에서 앱을 닫기 전 다시 저장하거나 이번 변경만 버릴 수 있습니다.
-- 지도 캐시 저장 시 매번 전체 목록을 읽던 작업을 줄였습니다. 기존 캐시는 처음 한 번 자동 전환합니다.
-- 같은 목적지로 재탐색할 때 새 경로에도 필요한 도로 자료는 조건을 확인해 이어받습니다. 경로와 회전은 다시 검증합니다.
-- 서버 요청 제한을 지키고 이전 검색을 취소합니다. 서비스 상태에서 응답시간 분포와 시간 초과를 확인할 수 있습니다.
+- 평행도로에서 최근 위치와 도로의 연결 방향을 함께 확인합니다. GPS가 반복해서 흔들릴 때만 지도 위 차량 표시를 보정합니다.
+- 역광을 피해 돌아갈 때 방향, 통과 시각, 햇빛 세기가 달라져도 이득이 유지되는지 확인합니다. 그늘 추정에 필요한 자료가 부족하면 경로 비교에서 알려 드립니다.
+- 휴대폰에 저장된 도로 자료를 이용해 생활도로를 거치는 대안도 찾습니다. 주행 중에는 분기점에서 이용할 수 있는 방향의 경로를 먼저 준비합니다.
+- 대체 경로의 이득이 잠시 줄면 다시 확인하고, 분기를 지나거나 유효하지 않으면 제안을 닫습니다. 경로는 운전자가 수락할 때만 바뀝니다.
+- 교차로 주변 정차와 실제 이동을 구분합니다. 검증 모드에서는 눈부심 버튼을 누르기 전의 예측과 화면 표시, 위치 기록 간격과 배터리 온도를 비교할 수 있습니다.
 
 기존 앱을 삭제하지 않고 업데이트하세요.
-
-Saved stops appear while driving times are checked. The least added time is highlighted without moving the list. Retry failed favorite saves before closing the app. Map storage now uses an index. Compatible road downloads can survive replanning, with turn checks preserved. Provider cooldowns and local timing diagnostics are improved.

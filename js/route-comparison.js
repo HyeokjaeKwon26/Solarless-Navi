@@ -1,5 +1,57 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./journey-policy'),require('./road-network'));else root.RouteComparison=factory(root.JourneyPolicy,root.RoadGraph);})(typeof window!=='undefined'?window:globalThis,function(Journey,Roads){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./journey-policy'),require('./road-network'),require('./solar-physics'));else root.RouteComparison=factory(root.JourneyPolicy,root.RoadGraph,root.SolarPhysics);})(typeof window!=='undefined'?window:globalThis,function(Journey,Roads,Solar){
     'use strict';
+    // Sensitivity checks reuse the analysed rays. No new weather, shadow or
+    // route requests. These nine cases are stress tests, not probabilities.
+    const glareCache=new WeakMap();
+    function glareScenarios(route){
+        const a=route?.analyzed,segments=a?.segments,origin=segments?.[0]?.p1;
+        const seconds=route?.passage?.durationSec??route?.durationSec;
+        if(!Solar?.spaPosition||!Solar.drivingGlare||!origin||!Number.isFinite(a.startTimestamp)||
+            !Number.isFinite(origin[0])||!Number.isFinite(origin[1])||!(Number.isFinite(seconds)&&seconds>0))return null;
+        const mid=a.startTimestamp+seconds*500;
+        const cached=glareCache.get(a);
+        if(cached?.mid===mid&&cached.segments===segments)return cached.scores;
+        const [sun,early,late]=[0,-180000,180000].map(ms=>Solar.spaPosition(mid+ms,origin[0],origin[1]));
+        if([sun,early,late].some(p=>p.model==='UNAVAILABLE'||!Number.isFinite(p.azimuth)||!Number.isFinite(p.altitude)))return null;
+        const settings=[[0,sun,1],[-10,sun,1],[10,sun,1],[0,early,1],[0,late,1],
+            [0,sun,.35],[0,sun,1.25],[-10,late,.35],[10,late,.35]].map(([heading,p,scale])=>
+            ({heading,scale,azimuth:p.azimuth-sun.azimuth,altitude:p.altitude-sun.altitude}));
+        const scores=settings.map(()=>0);
+        let probes=0,total=0;
+        for(const s of segments){
+            const dt=s.segmentDurationSec,dni=s.irradiance?.dni;
+            if(dt===0)continue;
+            if(!Number.isFinite(dt)||dt<0||!Number.isFinite(dni)||dni<0||!Number.isFinite(s.sunAltitude)||
+                !Number.isFinite(s.sunAzimuth)||!Number.isFinite(s.heading))return null;
+            total+=dt;
+            if(!dni||s.occlusionRatio===1)continue;
+            const pitch={pitchDeg:s.roadPitch||0};
+            for(let i=0;i<settings.length;i++){
+                const c=settings[i],altitude=s.sunAltitude+c.altitude,azimuth=(s.sunAzimuth+c.azimuth+360)%360;
+                const heading=(s.heading+c.heading+360)%360;
+                // At <=1200 W/m² and road pitch <=7°, neither direct nor
+                // peripheral glare crosses .45 outside this broad cone.
+                if(altitude<=0||altitude>55||Math.abs((azimuth-heading+540)%360-180)>55)continue;
+                // Never report a truncated long-route test as a success.
+                if(++probes>12288){glareCache.set(a,{segments,mid,scores:null});return null;}
+                const light={dni:Math.min(1200,dni*c.scale),model:s.irradiance.model};
+                if(Solar.drivingGlare(heading,{azimuth,altitude},light,s.occlusionRatio??0,pitch).glareRisk>.45)scores[i]+=dt;
+            }
+        }
+        if(!total)return null;
+        glareCache.set(a,{segments,mid,scores});
+        return scores;
+    }
+    function glareCheck(base,candidate){
+        const a=glareScenarios(base),b=a&&glareScenarios(candidate);
+        if(!a||!b)return {status:'insufficient'};
+        const gains=a.map((v,i)=>v-b[i]),worstSec=Math.min(...gains);
+        const supporting=gains.filter(n=>n>=10).length;
+        // A dimmer beam can eliminate glare on both roads. A material
+        // increase on the detour is a different reason to keep the baseline.
+        const status=worstSec< -10?'reversal':gains[0]>=10&&supporting>=5?'stable':'sensitive';
+        return {status,worstSec,supporting,scenarios:gains.length,weakSun:gains[5]<10};
+    }
     function overlap(a,b){
         const points=a?.analyzed?.coordinates||[],other=b?.analyzed?.coordinates||[];
         if(points.length<2||other.length<2)return null;
@@ -62,5 +114,5 @@
         }
         return null;
     }
-    return {overlap,rows,groups,differences,avoidedPoint};
+    return {overlap,rows,groups,differences,avoidedPoint,glareCheck};
 });

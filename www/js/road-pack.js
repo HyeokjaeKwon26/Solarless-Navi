@@ -608,6 +608,7 @@
                     expandedSearch:!options.observation,endpointAccess:options.endpointAccess===true,
                     endpointExact:exactEnd(end,options),
                     streetSearch:limit>=500&&!options.recovery&&!options.observation&&canWarm(),
+                    streetExpansion:options.streetExpansion!==false,
                 solarDeadline:Date.now()+Math.max(0,limit-65)}};
             if(!options.observation)try{searchPriors(request,limit,options.disableWeatherRefinement!==true);}catch{/* optional */}
             const track=recentTrack(start,options.track);

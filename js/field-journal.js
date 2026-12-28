@@ -369,7 +369,7 @@
                 components:root.EtaProgress?.contributions?.(base,hud,delta,pace,extra,policy),
                 signalReserveSec:E.n(policy?.reserve,1),signalBlocked:!!policy?.signalBlocked,signalClusters:policy?.signalClusters};
     }
-    function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy}){
+    function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy,paused}){
         const s=active;
         if(!s||hidden()||!Number.isFinite(at)||at<=s.lastAt+800||s.count>=limit)return;
         s.lastAt=at;
@@ -378,7 +378,7 @@
             const valid=!blocked&&(!route||!!snap?.isSnapped)&&Number.isFinite(accuracy)&&accuracy>0&&accuracy<=35&&Math.abs(Date.now()-at)<4000;
             const index=valid&&route?E.lookup(route.analyzed?.segments,snap.segmentIndex):null;
             const planned=s.forecast?.[index]||null;
-            const row={id:s.id,seq:s.count++,at,resumed:s.resumed||undefined,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
+            const row={id:s.id,seq:s.count++,at,paused:paused===true||undefined,resumed:s.resumed||undefined,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
                 accuracy:E.n(accuracy,1),heading:E.n(heading,1),valid,reason:blocked?'held':snap?.reason||null,
                 screen:s.trace?.sample(),route:s.index,segment:index,geometryIndex:valid&&route?snap.segmentIndex:null,
                 snapDistance:valid?E.n(snap?.distMeters,1):null,progress:valid?E.n(snap?.progressMeters,1):null,

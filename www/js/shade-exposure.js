@@ -467,17 +467,39 @@
             seat,profile:seat?JSON.stringify(profile):'',weighted:Math.max(0,outdoor-tree-roof-glass)};
     }
     // Use a common evidence tier. Partial coverage cannot buy a detour.
-    function comparable(routes){
+    function evidence(routes){
         const estimates=routes.map(r=>r.analyzed?.shadeEstimate);
-        if(!estimates.length||!estimates.every(e=>e&&e.outdoor>0&&Number.isFinite(e.weighted)&&
-            e.profile===estimates[0].profile))return null;
+        if(!estimates.length||!estimates.every(e=>e&&Number.isFinite(e.outdoor)&&e.outdoor>0&&
+            Number.isFinite(e.weighted)&&e.weighted>=0&&e.weighted<=e.outdoor&&
+            e.profile===estimates[0].profile&&e.seat===estimates[0].seat))return 'missing';
         const coverage=estimates.map(e=>e.coverage);
-        const aerial=Math.min(...coverage)>=.70&&Math.max(...coverage)-Math.min(...coverage)<=.15;
-        if(!aerial&&!estimates[0].seat)return null;
+        if(coverage.every(n=>Number.isFinite(n)&&n>=.70&&n<=1)&&Math.max(...coverage)-Math.min(...coverage)<=.15)return 'aerial';
+        if(estimates[0].seat&&estimates.every(e=>Number.isFinite(e.glassOnly)&&e.glassOnly>=0&&e.glassOnly<=e.outdoor))return 'seat';
+        return 'limited';
+    }
+    function comparable(routes,tier=evidence(routes)){
+        if(tier!=='aerial'&&tier!=='seat')return null;
         return route=>{
             const e=route.analyzed.shadeEstimate;
-            return aerial?e.weighted:e.outdoor-e.glassOnly;
+            return tier==='aerial'?e.weighted:e.outdoor-e.glassOnly;
         };
+    }
+    // Compare each proposal with the baseline. A third route's missing tile
+    // must not discard an otherwise well-covered pair. This is a conservative
+    // allowance for lane variation and unclassified obstacles, not a CI.
+    function comparison(base,route){
+        const pair=[base,route],tier=evidence(pair),score=comparable(pair,tier);
+        if(!score)return {status:tier};
+        const savedSec=score(base)-score(route);
+        let uncertaintySec=0;
+        if(tier==='aerial')for(const r of pair){
+            const {spread=0,unknownSec=0}=r.analyzed.shadeEstimate;
+            if(![spread,unknownSec].every(v=>Number.isFinite(v)&&v>=0))return {status:'limited'};
+            uncertaintySec+=spread+unknownSec;
+        }
+        const marginSec=savedSec-uncertaintySec;
+        const status=marginSec>=30?'stable':savedSec>=30?'uncertain':'comparable';
+        return {status,tier,savedSec,marginSec,uncertaintySec};
     }
     // Coarse edge screening is proposal-only. Final decisions still compare
     // complete routes with common evidence and the existing detour ceiling.
@@ -506,5 +528,5 @@
         }
         return {savings,stable:Math.min(...savings)>0,reversed:Math.max(...savings)<-10};
     }
-    return {corridor,paired,locate,tileKeys,preload,reader,cabin,ray,probe,observer,summarize,comparable,approaches,laneCount,foliage,crowns};
+    return {corridor,paired,locate,tileKeys,preload,reader,cabin,ray,probe,observer,summarize,comparable,comparison,approaches,laneCount,foliage,crowns};
 });

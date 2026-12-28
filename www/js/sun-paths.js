@@ -117,7 +117,10 @@
         const ok=e=>(graph.solarAllowed?graph.solarAllowed(e):!e.service)&&!(tollFree&&e.toll)&&inside(e.a,graph.pack.bounds)&&inside(e.b,graph.pack.bounds);
         // Paired searches may share an identical road mask, end positions
         // and deadline. The memo belongs to this plan and never outlives it.
-        const reverse=opt.paired?.reverse??lowerBounds(graph,ends,ok,maxSeconds);
+        // The foreground device planner can lend its completed reverse table
+        // for these exact snaps. It ignores turn delays, so it only prunes.
+        const roadBounds=opt.roadBounds;
+        const reverse=roadBounds?null:opt.paired?.reverse??lowerBounds(graph,ends,ok,maxSeconds);
         if(opt.paired)opt.paired.reverse=reverse;
         // Only re-order exploration of optional alternatives. The exact
         // time bound above and the certified fastest route are unchanged.
@@ -132,13 +135,13 @@
             const angle=prev?Math.abs((e.heading-prev.edge.heading+540)%360-180):0;
             const turn=angle>40,travel=(b-a)*e.seconds,elapsed=prev?.time||0;
             const time=elapsed+travel+(turn?3:0);
-            const remaining=goal?0:reverse?reverse.get(e.to):distance(e.b,end)/31;
-            if(remaining===undefined||time>maxSeconds||reverse&&time+remaining>maxSeconds+1e-6)return;
+            const remaining=goal?0:roadBounds?roadBounds[e.id]:reverse?reverse.get(e.to):distance(e.b,end)/31;
+            if(remaining===undefined||time>maxSeconds||(roadBounds||reverse)&&time+remaining>maxSeconds+1e-6)return;
             const light=lightAt(e,a,b,elapsed,travel);
             const risk=bounds(light.glare),run=risk>.45?(prev?.run||0)+travel:0;
             // Keep a candidate that leaves the exposed part of the fastest
             // route. Never bill diversification as travel time or shade.
-            const sharedLight=(prev?.sharedLight||0)+(opt.baseline?.has(e.id)?
+            const sharedLight=(prev?.sharedLight||0)+(opt.streetPenalty?travel*opt.streetPenalty(e):opt.baseline?.has(e.id)?
                 travel*(opt.streetDiversity?1:mode==='shade'?bounds(light.direct):risk*weight/75):0);
             const l={prev,edge:e,a,b,time,run,restriction,longest:Math.max(prev?.longest||0,run),
                 sharedLight,
@@ -181,7 +184,9 @@
         // junction from a different street. Defer these until every simple
         // approach fails. Never add a loop to a viable route to buy shade.
         let junctionReturn=false;
-        for(let n=0;n<3500;n++){
+        const limit=opt.streetPenalty?1050:3500;
+        let examined=0;
+        searchLoop:for(let n=0;n<limit;n++){
             if((n&63)===0&&Date.now()>=opt.solarDeadline)break;
             if(!deck.items.length||n===2000&&!results.length&&junctionReturn&&!recovering){
                 if(results.length||!junctionReturn||recovering)break;
@@ -196,6 +201,7 @@
             if(!labels.get(p.key)?.includes(p))continue;
             if(recovering&&results.length&&reverse&&p.cost>=results[0].time)break;
             for(const e of graph.outgoing(p.edge.to)){
+                if(opt.streetPenalty&&(++examined>3750||(examined&63)===0&&Date.now()>=opt.solarDeadline))break searchLoop;
                 if(!graph.permitted(p.edge,e))continue;
                 if(!recovering){
                     let ancestor=p;
@@ -620,5 +626,5 @@
         return {reversed:bestDelta<-10,stable:worstDelta>0,worstDelta,bestDelta,overcast:a.overcast&&b.overcast,
             ...(queueDelta!=null?{queueDelta}:{}),...(cloudDelta!=null?{cloudDelta}:{})};
     }
-    return {search,windows,probes,verify,dominates,section,obstacles,sensitivity,compare,signalShock,createAtlas,sceneProbe};
+    return {search,windows,probes,verify,dominates,section,clearanceTest,obstacles,sensitivity,compare,signalShock,createAtlas,sceneProbe};
 });

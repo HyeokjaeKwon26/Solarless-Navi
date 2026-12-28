@@ -6,7 +6,8 @@ const regionOnly=process.argv.find(v=>v.startsWith('--region='))?.slice(9);
 if(regionOnly)assert.ok(['NE','SO','WE','MW','KR'].includes(regionOnly));
 const dir=path.resolve(process.argv[2]||'dist-release/ui79');
 const base=process.argv.includes('--before');
-const current=process.argv.includes('--audit101');
+const audit121=process.argv.includes('--audit121');
+const current=audit121||process.argv.includes('--audit101');
 const audit=current||process.argv.includes('--audit100');
 const world=audit||process.argv.includes('--shade99');
 const capture=world&&process.argv.includes('--capture-work');
@@ -16,8 +17,8 @@ const seat=shade&&process.argv.includes('--left');
 const seasons=shade&&process.argv.includes('--seasons98');
 const noLidar=seasons&&!base&&process.argv.includes('--no-lidar');
 if(seasons)assert.equal(regionOnly,'NE','Seasonal sensitivity uses --region=NE');
-const prefix=current?((base?'100':'101')+(seat?'L':'')):audit?((base?'99':'100')+(seat?'L':'')):shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
-const out=current?'dist-release/audit101':audit?'dist-release/audit100':world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
+const prefix=audit121?(base?'120':'121')+(seat?'L':''):current?((base?'100':'101')+(seat?'L':'')):audit?((base?'99':'100')+(seat?'L':'')):shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
+const out=audit121?(process.argv.includes('--final')?'dist-release/qa121/final':'dist-release/qa121/solar'):current?'dist-release/audit101':audit?'dist-release/audit100':world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
 const tileRoot=audit?'dist-release/shade99':world&&base?'dist-release/shade98':out;
 const tileDir=world&&(!base||audit)&&fs.existsSync(path.join(tileRoot,'verified-tiles','shade.json'))?'verified-tiles':'assets';
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
@@ -29,7 +30,7 @@ global.fflate=require('fflate');
 for(const name of [...(timing?['control-index','road-controls','road-timing','road-network','detour-policy','sun-paths','us-fine-index','us-fine','ma-roads-index']:[]),'brookline-grid','grade-index','grade-tiles','ma-terrain-index','us-terrain-index','regional-terrain-index','regional-terrain','road-terrain-index','road-terrain',
     'world-terrain-index','world-terrain','road-light','glare-motion','nrel-spa','solar-physics','suncalc',
     'weather-radiation','shadow-router','scene-shadow',...(base&&!shade?[]:['glare-history','glare-context']),'journey-upgrades','departure-window',
-    ...(current&&!base?['canopy-light','shade-horizon']:[]),
+    ...(current&&(!base||audit121)?['canopy-light','shade-horizon']:[]),
     ...(shade&&(!base||world)?['shade-index','shade-exposure']:[]),...(seat?['driver-profile']:[]),
     'departure-shadows','route-comparison']){
     vm.runInThisContext(read(name),{filename:name});
@@ -132,6 +133,7 @@ function metrics(route, timing=false) {
         energy:route.analyzed.directSolarEnergyWhM2,mode:route.analyzed.analysisMode,
         estimate:route.analyzed.shadeEstimate,glare:glare.strongSeconds,timing:route.tradeoff?.timingShade,
         weightedSaved:route.tradeoff?.weightedSunSaved,
+        ...(audit121?{glareCheck:route.tradeoff?.glareCheck,shadeCheck:route.tradeoff?.shadeCheck}:{}),
         line:route.analyzed.segments.map(s=>[s.p1,s.p2,s.segmentDurationSec,s.heading,s.sunAltitude,s.sunAzimuth,
             s.occlusionRatio,s.irradiance?.dni,s.shadeSource,s.directSolarEnergyWhM2,s.roadPitch||0])};
     return {id,line:route.analyzed.segments.map(s=>[s.p1,s.p2,s.segmentDurationSec,s.heading,s.sunAltitude,s.sunAzimuth,s.glareRisk,s.occlusionRatio,s.irradiance?.dni]),seconds:route.durationSec,sun:route.analyzed.sunlitTimeSeconds,...(timing?{base:route.baseDurationSec,extra:route.controlSeconds,breakdown:route.timeBreakdown,controls:route.controls.map(h=>h.kind)}:{}),strong:round(glare.strongSeconds),longest:round(glare.longestSeconds),

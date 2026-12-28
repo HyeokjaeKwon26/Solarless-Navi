@@ -655,7 +655,8 @@
             if(test){
                 const evidence=test.overcast?t('예보상 직사광 약함','Weak direct sun forecast'):test.weather?t('기상 예보 반영','Forecast available'):t('기상 자료 제한','Limited weather data');
                 details.push(evidence+' · '+t('차폐 불확실 ','Uncertain shade ')+Math.round(test.uncertain*100)+'%');
-                const paired=route.tradeoff?.timingGlare;
+                const check=route.tradeoff?.glareCheck;
+                const paired=value?.comparable&&(!check||check.status==='stable')&&route.tradeoff?.timingGlare;
                 if(paired) details.push(t('통과 시각 ±','Passage ±')+duration(test.shiftSec)+' · '+
                     (paired.stable?t('두 경우 모두 역광 감소','Less glare in both scenarios'):t('역광 감소 불확실','Glare benefit uncertain')));
             }
@@ -678,7 +679,9 @@
                     details.push(t('역광은 경로 계산 시점 기준','Glare uses the original passage estimate'));
                 const trade=route.tradeoff;
                 const margin=trade?.timingGlare;
-                if(margin&&!margin.overcast&&Number.isFinite(margin.worstDelta)){
+                if(trade?.glareCheck){
+                    details.push(root.RoutePresentation.glareCheckText(trade.glareCheck,root.I18n.getLanguage(),true));
+                }else if(margin&&!margin.overcast&&Number.isFinite(margin.worstDelta)){
                     details.push(margin.stable?t('빠르게 도착해도 늦게 도착해도 역광 감소 예상',
                         'Less glare in both early and late scenarios'):
                         t('통과 시각에 따라 역광 감소 효과가 달라져요','Glare benefit varies with crossing time'));
@@ -691,6 +694,19 @@
                 details.push(t('직사광 노출 시간 예상 ','Predicted direct sun ') + (saved > 0 ? '−' : saved < 0 ? '+' : '') + duration(Math.abs(saved)));
             } else details.push(t('분석 조건이 달라 햇빛 비교 불가','Sun estimates use different data'));
             const shade=route.analyzed.shadeEstimate;
+            if(route.id!==baseline.id&&value?.comparable&&route.tradeoff?.shadeCheck){
+                const {shadeCheck:check,timingShade:timing}=route.tradeoff;
+                const note=root.RoutePresentation.shadeCheckText(check,root.I18n.getLanguage());
+                if(note)details.push(note);
+                if(check.savedSec>=30){
+                    details.push(t('가림 반영 환산 노출 예상 −','Estimated weighted exposure −')+duration(check.savedSec));
+                    if(check.uncertaintySec>=.5)details.push(t('차로 차이·미확인 구간 합계 ','Lane variation and unclassified areas ')+duration(check.uncertaintySec));
+                    if(timing?.queueDelta< -5)details.push(t('신호 대기가 길어지면 노출이 늘 수 있음','A signal delay could increase exposure'));
+                    else if(timing?.cloudDelta< -5)details.push(t('구름 변화로 노출이 늘 수 있음','Changing cloud cover could increase exposure'));
+                }
+            }else if(!shade&&route.analyzed.sunlitTimeSeconds>0){
+                details.push(t('수목·지붕 자료 없음 · 직사광 추정치만 표시','Tree and roof data unavailable · direct sun estimate only'));
+            }
             if(shade){
                 if(shade.covered>0)details.push(t('수목·지붕 자료 범위 ','Tree and roof coverage ')+
                     Math.round(shade.coverage*100)+t('% · 예상 직사광 시간 기준','% of predicted sun time'));
@@ -701,7 +717,7 @@
                 if(shade.updatedSec>shade.citySec)details.push(t('케임브리지시 수목 자료 · 2024','City of Cambridge trees · 2024'));
                 if(shade.spread>=1)details.push(t('교차로 접근 차로에 따라 그늘이 달라질 수 있음',
                     'Shade may vary by approach lane'));
-                if(shade.seat||shade.tree+shade.roof>0)details.push(
+                if(Number.isFinite(shade.weighted)&&(shade.seat||shade.tree+shade.roof>0))details.push(
                     t('가림을 반영한 환산 노출 ','Weighted sun exposure ')+duration(shade.weighted)+
                     t(' · 실제 그늘은 다를 수 있음',' · actual shade may vary'));
             }
@@ -784,6 +800,7 @@
                 const offer=groups.map(({route:r},index)=>{
                     if(!root.JourneyUpgrades.canChoose(baseline,r,detourMinutes)||r.analysisMode!==baseline.analysisMode||
                         r.analyzed.startTimestamp!==baseline.analyzed.startTimestamp||r.weatherMode!==baseline.weatherMode)return null;
+                    if(r.tradeoff?.glareCheck&&r.tradeoff.glareCheck.status!=='stable')return null;
                     const extra=travel(r)-travel(baseline)-detourMinutes*60;
                     const grade=root.ShadowRouter.glareMetrics(r.analyzed), gain=initial.strongSeconds-grade.strongSeconds;
                     return extra>0&&gain>=30&&grade.longestSeconds<=initial.longestSeconds&&grade.burden<initial.burden?

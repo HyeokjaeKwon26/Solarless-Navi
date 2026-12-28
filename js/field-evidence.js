@@ -315,6 +315,114 @@
                     (r.live.previousRisk>.45)!==(r.live.trialRisk>.45))},
             planned:metrics(rows,'planned'),live:metrics(rows,'live'),guidance:metrics(rows,'guidance')};
     }
+    // Compare signal onsets, not every frame of a persistent cue. The screen
+    // observation has its own clock. Never infer that a prediction was rendered.
+    function markTiming(rows,marks=[]){
+        const index=new Map(),events=[],contexts=new Map();
+        let prev=null,channel=null,display=null,block=0;
+        for(const r of rows){
+            if(!r.valid||!Number.isFinite(r.at)||!Number.isInteger(r.route)||r.route<0){
+                prev=null;continue;
+            }
+            if(!prev||r.route!==prev.route||r.at<=prev.at||r.at-prev.at>2500){
+                block++;channel=display=null;
+            }
+            const kind=r.warningRisk>.45?'strong':r.motion?.cue?'visual':null;
+            if(kind&&kind!==channel)events.push({kind,at:r.at,block});
+            channel=kind;
+            const d=r.display;
+            const visible=d&&Number.isFinite(d.at)&&d.at>=r.at&&d.at-r.at<=2500&&
+                typeof d.kind==='string'&&!['off','none',''].includes(d.kind);
+            const shown=visible?(d.kind==='warning'?'strong':'visual'):null;
+            if(shown&&display!==shown)events.push({kind:shown,at:d.at,block,screen:true});
+            display=shown;
+            if(Number.isInteger(r.seq))index.set(r.seq,{r,block});
+            if(d)contexts.set(block,true);
+            prev=r;
+        }
+        const samples=marks.slice(0,600).map((m,i)=>({m,i})).sort((a,b)=>a.m.at-b.m.at);
+        const matched=new Array(samples.length),used=new Set();
+        for(const {m,i} of samples){
+            const item=index.get(m.seq),r=item?.r;
+            if(!r||r.glare!==true||r.live?.evidence!==true||!Number.isFinite(m.at)||m.at<r.at||m.at-r.at>2500){
+                matched[i]={eligible:false};continue;
+            }
+            const pair=screen=>{
+                let best;
+                for(const e of events){
+                    if(!!e.screen!==screen||e.block!==item.block||used.has(e)||m.at<e.at||m.at-e.at>8000)continue;
+                    if(!best||e.at>best.at)best=e;
+                }
+                if(!best)return null;
+                used.add(best);return {kind:best.kind,leadMs:Math.round(m.at-best.at)};
+            };
+            matched[i]={eligible:true,predicted:pair(false),rendered:pair(true),screenRecorded:contexts.has(item.block)};
+        }
+        const eligible=matched.filter(x=>x.eligible);
+        const windows=[2000,4000,8000].map(ms=>{
+            const count=k=>eligible.filter(x=>x[k]&&x[k].leadMs<=ms);
+            return {ms,strong:count('predicted').filter(x=>x.predicted.kind==='strong').length,
+                signals:count('predicted').length,shown:count('rendered').length};
+        });
+        return {eligible:eligible.length,matched,windows};
+    }
+    // Mutually exclusive measured time, not a prediction. Do not turn a
+    // disconnected stop or a missing fix into assumed road congestion.
+    function elapsedParts(rows,plans=[]){
+        const totals={moving:0,junction:0,stopped:0,pause:0,gap:0};
+        let previous=null,controls=null,index=0;
+        for(const r of rows){
+            const list=plans[r.route]?.controls;
+            if(controls!==list||r.progress<previous?.progress){controls=list;index=0;}
+            let near=r.eta?.inputs?.nearControl;
+            if(near==null&&Number.isFinite(r.progress)&&Array.isArray(list)){
+                while(index<list.length&&list[index].at<r.progress-5)index++;
+                for(let j=index;j<list.length&&list[j].at<=r.progress+55;j++){
+                    if(['signal','stop','all','rail','yield'].includes(list[j].kind)){near=true;break;}
+                }
+            }
+            const sample={at:r.at,route:r.route,valid:r.valid,speed:r.speed,progress:r.progress,
+                nearControl:!!near,interrupted:r.paused===true||r.reason==='temporary-stop'};
+            if(previous&&r.at>previous.at){
+                const part=r.resumed||!eta?.interval?'gap':eta.interval(previous,sample);
+                totals[part]+=r.at-previous.at;
+            }
+            previous=sample;
+        }
+        return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k+'Sec',n(v/1000,1)]));
+    }
+    // Derived only at review/export. No polling, wake lock, new sensor or
+    // periodic work. Gaps include the recording policy and are not GNSS rates.
+    function deviceSummary(rows,events=[]){
+        const intervals=[],age=[],accuracy=[];
+        let last=null,high=null,thermal=null,first=null,previous=null,drain=0,seconds=0;
+        for(const r of rows){
+            if(!Number.isFinite(r.at))continue;
+            if(!r.resumed&&last!==null&&r.at>last)intervals.push(r.at-last);
+            last=r.at;
+            if(r.valid&&r.accuracy>0&&Number.isFinite(r.accuracy))accuracy.push(r.accuracy);
+            if(r.valid&&Number.isFinite(r.display?.at)&&r.display.at>=r.at)age.push(r.display.at-r.at);
+        }
+        function flush(){
+            if(first&&previous.at-first.at>=300000&&first.percent>=previous.percent){
+                seconds+=(previous.at-first.at)/1000;drain+=first.percent-previous.percent;
+            }
+            first=previous=null;
+        }
+        for(const e of events){
+            if(e.kind!=='power'||!Number.isFinite(e.at))continue;
+            if(Number.isFinite(e.temperatureC))high=Math.max(high??-Infinity,e.temperatureC);
+            if(Number.isInteger(e.thermal))thermal=Math.max(thermal??0,e.thermal);
+            if(e.plugged!==false||e.charging!==false||!Number.isFinite(e.percent)||e.percent<0||e.percent>100){flush();continue;}
+            if(previous&&(e.at<previous.at||e.at-previous.at>120000||e.percent>previous.percent))flush();
+            first??=e;previous=e;
+        }
+        flush();
+        const p95=xs=>xs.length?n(xs.sort((a,b)=>a-b)[Math.ceil(xs.length*.95)-1],1):null;
+        return {intervalP95Ms:p95(intervals),accuracyP95M:p95(accuracy),displayP95Ms:p95(age),
+            displaySamples:age.length,peakTemperatureC:high,peakThermal:thermal,
+            unpluggedSec:Math.round(seconds),batteryDropPoints:seconds?n(drain,1):null};
+    }
     // Compare the seconds leading up to each mark, allowing a short reaction
     // delay. Unlabelled samples are not negatives. Keep only non-location data.
     function review(rows,marks=[]){
@@ -343,7 +451,7 @@
             if(!Number.isFinite(r.warningRisk)||r.motion?.visual!==true){labels.unknown++;continue;}
             labels[r.glare?(high?'hit':'miss'):(high?'falseAlarm':'correctNegative')]++;
         }
-        return {events,labels,possible,warning};
+        return {events,labels,possible,warning,timing:markTiming(rows,marks)};
     }
     // Summarize observations without using the phone sensor as a substitute for
     // a person. Count the UI state and TTS requests separately from delivery.
@@ -434,6 +542,7 @@
             validation:validation(rows),calibration:calibration(rows),reviewErrors:reviewErrors(rows),
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
+            elapsedParts:elapsedParts(rows,trip.routes),deviceSummary:deviceSummary(rows,trip.guidance?.events),
             summary:summary(rows),exposureReview:review(rows,trip.marks),channels:channels(rows)};
         if(trip.guidance)session.guidance={...trip.guidance,events:trip.guidance.events.map(({detail,...event})=>
             precise&&detail?{...event,detail}:event)};
@@ -461,5 +570,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {reviewErrors,type,schema,n,ambient,frame,channels,calibration,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
+    return {elapsedParts,markTiming,deviceSummary,reviewErrors,type,schema,n,ambient,frame,channels,calibration,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
 });

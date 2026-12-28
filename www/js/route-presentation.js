@@ -105,6 +105,9 @@
         const text = ko ? {
             'no-candidates': '비교 가능한 다른 경로를 받지 못했습니다.',
             incomparable: '후보는 있지만 같은 기준의 기상·차폐 자료가 부족해 비교할 수 없습니다.',
+            'glare-reversal': '진행 방향이나 햇빛 조건이 달라지면 우회 시 역광이 더 길어질 수 있습니다.',
+            'glare-sensitive': '조건에 따라 역광 감소 효과가 작아 우회를 추천하지 않습니다.',
+            'glare-insufficient': '우회 시 역광이 줄어드는지 판단할 자료가 부족합니다.',
             budget: '눈부심 감소 후보가 설정한 추가 시간 한도를 넘었습니다.',
             'over-limit': '다른 경로는 모두 설정한 우회 시간 한도를 넘었습니다.',
             ratio: '받은 우회 후보가 최단시간 대비 35% 한도를 넘었습니다.',
@@ -112,12 +115,58 @@
         } : {
             'no-candidates': 'No comparable alternative was returned.',
             incomparable: 'Alternatives exist, but compatible weather/shade data is missing.',
+            'glare-reversal': 'The detour could increase glare if the heading or sunlight changes.',
+            'glare-sensitive': 'Too few scenarios showed a clear reduction in glare.',
+            'glare-insufficient': 'Insufficient data to verify the glare benefit of a detour.',
             budget: 'Glare-reducing alternatives exceed your extra-time limit.',
             'over-limit': 'All other routes exceed your detour limit.',
             ratio: 'Returned alternatives exceed the 35% detour limit.',
             'no-improvement': 'No comparable alternative met both the glare-reduction and detour limits.'
         };
         return reason === 'alternative' ? '' : (ko ? '최단시간 경로와 동일 · ' : 'Same as fastest · ') + text[reason];
+    }
+    function glareCheckText(check,language,detail=false){
+        if(!check)return '';
+        const ko=String(language).startsWith('ko');
+        if(check.status==='insufficient')return ko?'역광 감소 효과를 비교할 자료 부족':'Glare sensitivity unavailable';
+        if(check.status==='reversal'){
+            const loss=elapsedLabel(-check.worstSec,language);
+            return ko?'참고용 · 모의 조건에서 역광이 최대 '+loss+' 늘어남':
+                'For comparison only · up to '+loss+' more glare in tested scenarios';
+        }
+        const summary=check.status==='sensitive'?(ko?'참고용 · 역광 감소 불확실':'For comparison only · glare benefit uncertain'):
+            check.weakSun?(ko?'햇빛이 약하면 차이가 줄어들 수 있음':'Less benefit in weak sunlight'):
+            (ko?'여러 조건에서 역광 감소 예상':'Less glare across multiple scenarios');
+        if(!detail)return summary;
+        return summary+' · '+(ko?'진행 방향·시각·일사량을 바꾼 '+check.scenarios+'개 조건 중 '+check.supporting+'개에서 10초 이상 감소':
+            'At least 10 s less in '+check.supporting+' of '+check.scenarios+' tests varying heading, time and sunlight');
+    }
+    function shadeCheckText(check,language){
+        const ko=String(language).startsWith('ko');
+        if(!check||check.status==='missing')return ko?'수목·지붕 그늘 비교 자료 없음':'No comparable tree and roof shade data';
+        if(check.status==='limited')return ko?'수목·지붕 자료 범위가 부족하거나 서로 다름':'Limited or unequal tree and roof coverage';
+        if(check.status==='uncertain')return ko?'차로 차이와 미확인 구간을 고려하면 그늘 이득 불확실':
+            'Shade benefit uncertain after allowing for lane differences and unknown areas';
+        if(check.tier==='seat')return ko?'수목·지붕 자료 제한 · 운전석 가림만 반영':'Limited tree and roof coverage · seat estimate only';
+        return '';
+    }
+    function shadeFallbackText(data,language){
+        const ko=String(language).startsWith('ko'),base=data.routes.fastest;
+        const prefix=ko?'최단시간 경로와 동일 · ':'Same as fastest · ';
+        if(data.enrichmentPending)return prefix+(ko?'그늘 분석 중':'Checking shade');
+        if(base.isNight)return prefix+(ko?'야간':'Night');
+        const cap=(data.preferenceBudgetMinutes??5)*60;
+        const candidates=(data.routes.all||[]).filter(r=>r.id!==base.id&&!r.traffic?.blocked&&
+            (!data.comparisonIds||data.comparisonIds.includes(r.id))&&r.tradeoff?.extraDurationSec<=cap+.001);
+        const checks=candidates.map(r=>r.tradeoff?.shadeCheck).filter(Boolean);
+        const uncertain=checks.find(c=>c.status==='uncertain');
+        if(uncertain)return prefix+shadeCheckText(uncertain,language);
+        if(candidates.some(r=>r.tradeoff.shadeCheck?.status==='stable'&&r.tradeoff.timingShade?.worstDelta< -5))
+            return prefix+(ko?'통과 시각에 따라 그늘 이득이 달라집니다.':'Shade benefit varies with crossing time.');
+        if(checks.length&&checks.every(c=>!c.tier))
+            return prefix+shadeCheckText(checks.find(c=>c.status==='limited')||checks[0],language);
+        return prefix+(ko?'우회 한도 안에서 햇빛 노출이 뚜렷하게 줄어드는 경로가 없습니다.':
+            'No clear sun reduction within the detour limit.');
     }
     function labels(language) {
         return String(language).startsWith('ko') ? {
@@ -139,5 +188,6 @@
         };
     }
     return { colors, guidanceInk, screenedColor, segmentColor, segmentStyle, segmentRuns, assessment, fallbackText, labels,
+        glareCheckText,shadeCheckText,shadeFallbackText,
         elapsedLabel, glareTimeline, sampleAt };
 });

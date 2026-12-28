@@ -506,9 +506,13 @@ test('directional road cue includes distant signals and STOP without distance ba
     await page.locator('#btn-map-start-nav').click();
     await establishMapFix(page);
     await expect.poll(()=>page.evaluate(()=>{
+        // The first preview can precede the route swap. Keep the simulated
+        // receiver live through both the swap and the first rendered cue.
         testGps.emit({heading:20,speed:0});
-        return journeyTestApi.state().route.controls.length;
-    })).toBe(3);
+        const state=journeyTestApi.state();
+        return [state.busy,state.snapped,state.route.controls.length,
+            !!document.querySelector('#map .kind-signal .signal-housing')];
+    }),{timeout:15000}).toEqual([false,true,3,true]);
     const badge=page.locator('#road-control-hud');
     await expect(badge).toBeHidden();
     await expect(page.locator('#map .kind-signal .signal-housing').first()).toBeVisible();
@@ -1217,8 +1221,12 @@ test('along-route fuel becomes a reviewed stop and retains the final destination
 });
 
 test('extra alternatives use four bounded via requests and a cooldown',async({page})=>{
-    const state=await fixtures(page,{brokenMap:true});await page.goto('./');await selectDestination(page,'Alpha');
-    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();await page.locator('#mobile-toggle-panel').click();
+    const state=await fixtures(page,{brokenMap:true});await captureJourneyControls(page);
+    await page.goto('./');await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    // The preview enables Start while the initial, independent via search is in flight.
+    await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy),{timeout:20000}).toBe(false);
+    await page.locator('#mobile-toggle-panel').click();
     const urls=[];page.on('request',r=>{if(r.url().includes('/route/v1/driving/'))urls.push(r.url());});
     await page.locator('#btn-more-routes').click();await expect(page.locator('#btn-more-routes')).toBeEnabled({timeout:20000});
     const via=urls.filter(url=>new URL(url).pathname.split(';').length===3);
@@ -2727,10 +2735,10 @@ test('settings remain accessible from search and option labels cannot shrink swi
 
 async function captureDrivingMap(page){
     await page.route('**/js/map-provider.js',async route=>{
-        const response=await route.fetch();await route.fulfill({response,body:await response.text()+`\nconst createDrivingRoads=MapProvider.createRoadLayers;MapProvider.createRoadLayers=(...args)=>window.drivingRoadLayers=createDrivingRoads(...args);`});
+        const response=await route.fetch({maxRetries:2});await route.fulfill({response,body:await response.text()+`\nconst createDrivingRoads=MapProvider.createRoadLayers;MapProvider.createRoadLayers=(...args)=>window.drivingRoadLayers=createDrivingRoads(...args);`});
     });
     await page.route('**/js/driving-view.js',async route=>{
-        const response=await route.fetch();await route.fulfill({response,body:await response.text()+`\nconst createDrivingView=DrivingView.create;DrivingView.create=options=>{const NativeMap=options.library.Map; options.library={...options.library,Map:class extends NativeMap{constructor(config){super(config);window.drivingTestMap=this;window.drivingMapErrors=[];this.on('error',e=>drivingMapErrors.push(String(e.error?.message||e.error)));}}};const controller=createDrivingView(options);window.drivingTestController=controller;const update=controller.update;controller.update=s=>{window.drivingTestState=s;return update(s);};return controller;};`});
+        const response=await route.fetch({maxRetries:2});await route.fulfill({response,body:await response.text()+`\nconst createDrivingView=DrivingView.create;DrivingView.create=options=>{const NativeMap=options.library.Map; options.library={...options.library,Map:class extends NativeMap{constructor(config){super(config);window.drivingTestMap=this;window.drivingMapErrors=[];this.on('error',e=>drivingMapErrors.push(String(e.error?.message||e.error)));}}};const controller=createDrivingView(options);window.drivingTestController=controller;const update=controller.update;controller.update=s=>{window.drivingTestState=s;return update(s);};return controller;};`});
     });
 }
 test('queued vector resize cannot access a removed or replaced Leaflet map',async({page})=>{
@@ -4180,14 +4188,17 @@ test('Korean glare review switches between real Chicago itineraries without chan
     const state=await fixtures(page,{brokenMap:true});
     await page.goto('./');
     await page.locator('#btn-toggle-lang').click();
-    const times=await page.evaluate(async candidates=>{
+    const {times,held,check,index}=await page.evaluate(async candidates=>{
         const c=candidates[0].geometry.coordinates, point=([lng,lat])=>({lat,lng});
         const result=await ShadowRouter.fetchAndAnalyzeRoutes(point(c[0]),point(c.at(-1)),
             new Date('2026-12-21T15:00:00Z'),false,{candidates,disableWeatherRefinement:true,disableLiveSceneFallback:true,
                 preferredRouteRole:'glareFree',maxExtraSeconds:120});
         const {all,fastest,glareFree}=JourneyUpgrades.apply(result,2).routes;
         RouteCompareView.show(all,fastest,glareFree);
-        return [fastest,glareFree].map(r=>[Math.round(r.baseDurationSec),Math.round(r.timeBreakdown.turnSec),r.durationSec]);
+        const alternative=all.find(r=>r.durationSec===1094);
+        return {held:glareFree===fastest,check:alternative.tradeoff.glareCheck,
+            index:RouteComparison.groups(all).findIndex(g=>g.route===alternative),
+            times:[fastest,alternative].map(r=>[Math.round(r.baseDurationSec),Math.round(r.timeBreakdown.turnSec),r.durationSec])};
     },require('../../docs/data/us-route-candidates.json').routes['MW-S']);
     // The alternate includes a 124 m left-to-right transfer across two lanes.
     const steps=require('../../docs/data/us-route-candidates.json').routes['MW-S'].find(r=>r.duration===1057.8).legs.flatMap(l=>l.steps);
@@ -4195,10 +4206,14 @@ test('Korean glare review switches between real Chicago itineraries without chan
     expect(require('../../js/turn-effort').assess(steps[i],steps[i+1])).toMatchObject({weave:true,span:2});
     expect(times).toEqual([[972,8,980],[1058,36,1094]]);
     expect(times[1][2]-times[0][2]).toBeLessThanOrEqual(120);
+    expect(held).toBe(true);
+    expect(check.status).toBe('reversal');
+    expect(check.worstSec).toBeLessThan(-10);
+    await expect(page.locator('#compare-cards .fastest-card')).toHaveAttribute('aria-pressed','true');
+    await page.locator('#compare-cards button[value="'+index+'"]').click();
     await expect(page.locator('#route-compare-title')).toContainText('경로별 눈부심 비교');
     await expect(page.locator('#route-compare-summary')).toContainText('+1분 54초');
-    // Turn delays now accrue at their actual junctions, not across the whole approach.
-    await expect(page.locator('#compare-details')).toContainText('두 경우 모두 역광 감소');
+    await expect(page.locator('#compare-details')).toContainText('참고용 · 모의 조건에서 역광이 최대');
     await expect(page.locator('#compare-details')).toContainText('강한 역광 예상 9분 → 1분 36초 (−7분 24초)');
     await expect(page.locator('#compare-details')).toContainText('최장 연속 역광 3분 35초 → 1분 4초 (−2분 31초)');
     await expect(page.locator('#glare-total')).toContainText('1분 36초 · −7분 24초');

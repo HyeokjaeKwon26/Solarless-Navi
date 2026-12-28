@@ -142,11 +142,21 @@ test('device client supplies warmed priors and in-memory weather only on eligibl
         return calls.at(-1).options;
     };
     const first=await run();
+    assert.equal(first.streetSearch,true);
+    assert.equal(first.streetExpansion,true);
+    assert.equal((await run({streetExpansion:false})).streetExpansion,false);
+    for(const options of [{timeoutMs:280},{recovery:true},{observation:true}]){
+        assert.equal((await run(options)).streetSearch,false);
+    }
     assert(first.solarScene);assert.equal(first.eye,1.85);assert.equal(first.solarWeather.dni,450);
     assert.equal((await run({disableWeatherRefinement:true})).solarWeather,undefined);
     volatile=true;assert.equal((await run()).solarWeather,undefined);
     assert.equal((await run({timeoutMs:280})).solarScene,undefined);
     assert.equal((await run({mode:'fastest'})).solarScene,undefined);
-    for(style of ['thermal-reduced','battery-saver-active','pip-mode'])assert.equal((await run()).solarScene,undefined);
+    for(style of ['thermal-reduced','battery-saver-active','pip-mode']){
+        const reduced=await run();
+        assert.equal(reduced.solarScene,undefined);
+        assert.equal(reduced.streetSearch,false);
+    }
     assert.equal(fetches,1);
 });

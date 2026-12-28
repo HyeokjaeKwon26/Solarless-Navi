@@ -297,6 +297,26 @@
                 '\n경로 비교 '+n('candidates')+'회 · 재탐색 시작 '+n('reroute-start')+'회 · 음성 이벤트 '+n('voice')+'건'+(cut?' · 일부 기록 생략':''),
                 '\nComparisons '+n('candidates')+' · Reroutes '+n('reroute-start')+' · Voice events '+n('voice')+(cut?' · Partial log':''));
         }
+        const parts=root.FieldEvidence.elapsedParts(loaded.rows,loaded.trip.routes);
+        field('stats').textContent+=t(
+            '\n이동 '+parts.movingSec+'초 · 교차로 주변 정차 '+parts.junctionSec+'초 · 기타 정차 '+parts.stoppedSec+'초 · 일시정차 '+parts.pauseSec+'초 · 분류 불가 '+parts.gapSec+'초',
+            '\nMoving '+parts.movingSec+' s · Stopped near controls '+parts.junctionSec+' s · Other stops '+parts.stoppedSec+' s · Paused '+parts.pauseSec+' s · Unknown '+parts.gapSec+' s');
+        const device=root.FieldEvidence.deviceSummary(loaded.rows,g?.events);
+        const timing=root.FieldEvidence.markTiming(loaded.rows,loaded.trip.marks);
+        loaded.markTiming=timing.matched;
+        if(timing.eligible){
+            const counts=k=>timing.windows.map(w=>w[k]).join(' / ');
+            field('stats').textContent+=t(
+                '\n표시 전 2·4·8초 이내 · 평가 가능 '+timing.eligible+'건\n강한 경고 '+counts('strong')+' · 시각 신호 포함 '+counts('signals'),
+                '\nWithin 2 / 4 / 8 s before tap · '+timing.eligible+' eligible\nStrong warnings '+counts('strong')+' · Including cues '+counts('signals'));
+        }
+        if(device.intervalP95Ms!=null)field('stats').textContent+=t(
+            '\n기록 간격 p95 '+device.intervalP95Ms+' ms','\nRecording interval p95 '+device.intervalP95Ms+' ms');
+        if(device.peakTemperatureC!=null)field('stats').textContent+=t(
+            ' · 최고 배터리 온도 '+device.peakTemperatureC+'°C',' · Peak battery temperature '+device.peakTemperatureC+'°C');
+        if(device.unpluggedSec>0)field('stats').textContent+=t(
+            '\n전원 미연결 '+Math.round(device.unpluggedSec/60)+'분 · 기기 잔량 '+device.batteryDropPoints+'%p 감소',
+            '\nUnplugged '+Math.round(device.unpluggedSec/60)+' min · Device battery down '+device.batteryDropPoints+' pp');
         const report=root.FieldEvidence.calibration(loaded.rows);
         const ctrl=report.interval;
         const compared=ctrl.hit+ctrl.miss+ctrl.falseAlarm+ctrl.correctNegative;
@@ -390,6 +410,13 @@
             seek(idx,'mark');
             set('mark-detail','누르기 '+(m.ageMs/1000).toFixed(1)+'초 전 GPS 지점 · 주차 후 평가를 수정할 수 있습니다.',
                 'Fix '+(m.ageMs/1000).toFixed(1)+' s before the tap. You can correct the rating once parked.');
+            const aligned=loaded.markTiming?.[Number(choice)];
+            if(aligned?.eligible){
+                const lead=e=>!e?t('8초 내 새 신호 없음','No new cue in 8 s'):
+                    (e.kind==='strong'?t('경고','Warning'):t('시각 신호','Cue'))+' '+(e.leadMs/1000).toFixed(1)+t('초 전',' s earlier');
+                field('mark-detail').textContent+=t(' · 예측 ',' · Prediction ')+lead(aligned.predicted)+
+                    t(' · 화면 ',' · Screen ')+(aligned.screenRecorded?lead(aligned.rendered):t('기록 없음','Not recorded'));
+            }
         }
     }
     field('mark-select').onchange=()=>{

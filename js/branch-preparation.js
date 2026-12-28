@@ -156,6 +156,30 @@
         return !turn||turn.meters-advance>=M.requiredLead(r,turn);
     }
 
+    // A shallow fork may be a short dead end. Only discard a branch when
+    // its forced continuation has no legal exit and cannot contain the
+    // destination, including a mapped vehicle entrance up to 90 m away.
+    // Unknown or branching continuations still require the normal planner.
+    function deadEnd(g,p,r,seed){
+        const mask=r.tollFree?3:1;
+        let e=g.edges[seed.edgeId],state=null,work=0;
+        for(let i=0;i<6;i++){
+            if(G.projection(r.end,e.a,e.b).distance<=90||Date.now()>=r.deadline)return false;
+            let next,restriction;
+            for(const x of g.outgoing(e.to)){
+                if(++work>24)return false;
+                if(p.extended[x.id]&mask||!g.permitted(e,x))continue;
+                const pending=g.advance?.(state,e,x);
+                if(pending===false)continue;
+                if(next)return false;
+                next=x;restriction=pending;
+            }
+            if(!next)return true;
+            e=next;state=restriction;
+        }
+        return false;
+    }
+
     function prepare(g,r={},held=[]){
         let attempts=0,reason='no-branch';
         const candidates=[];
@@ -169,14 +193,14 @@
         if(!prior)return done('unstable-motion');
         const p=D.branchContext(g);
         if(!p?.covered(r.start)||!p.covered(r.end)||!p.covered(point(prior)))return done('no-coverage');
-        const choices=discover(g,p,r,prior).slice(0,2);
+        const choices=discover(g,p,r,prior).slice(0,8);
         // A second direction or longer lead may borrow the other slot
         // only while there is no live prediction of the other kind.
         const limit=held.some(h=>h.kind!==choices[0]?.kind)?1:2;
         // The spare can share the first search at exactly the same origin.
         const batch={};
         for(const seed of choices){
-            if(candidates.length>=limit)break;
+            if(candidates.length>=limit||attempts>=2)break;
             if(Date.now()>=r.deadline)return done('time-limit');
             if(!seed.reserveM){
                 const matches=held.filter(h=>sameDirection(g,r,seed,h));
@@ -185,6 +209,11 @@
                     continue;
                 }
             }
+            // A reusable direction occupies a slot, not a search attempt.
+            // When a higher-ranked arm fails, spend any remaining attempt
+            // on another road instead of leaving the second slot empty.
+            if(choices.length>2&&deadEnd(g,p,r,seed))continue;
+            if(Date.now()>=r.deadline)return done('time-limit');
             attempts++;
             const plan=D.plan(g,seed.anchor,r.end,{
                 heading:seed.heading,track:seed.kind==='drift'?r.track:undefined,

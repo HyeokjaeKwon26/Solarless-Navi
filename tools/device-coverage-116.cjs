@@ -30,13 +30,13 @@ function modules(dir) {
 }
 
 // Load the historical CommonJS files unchanged. Never check out or patch working files.
-function previous() {
+function previous(ref = baseline, extra = []) {
     const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'solarless-coverage-'));
     const files = [];
     try {
-        for (const name of ['road-network', 'device-routing', 'detour-policy', 'sun-paths', 'solar-physics']) {
+        for (const name of ['road-network', 'device-routing', 'detour-policy', 'sun-paths', 'solar-physics', ...extra]) {
             const file = path.join(dir, name + '.js');
-            const bytes = execFileSync('git', ['show', baseline + ':js/' + name + '.js'], {cwd: root});
+            const bytes = execFileSync('git', ['show', ref + ':js/' + name + '.js'], {cwd: root});
             fs.writeFileSync(file, bytes);
             files.push(file);
         }
@@ -206,11 +206,10 @@ function inspect(area) {
     };
 }
 
-function verify(context,pair,out) {
-    const {g,graph,policy,inspectEdge,isOld,bounds} = context;
+function inspectRoute(context,pair,route,visit) {
+    const {g,graph,inspectEdge,isOld,bounds} = context;
     const {a,b,distance,heading} = pair;
-    const route = out.routes[0], line = route.geometry.coordinates, steps = route.legs[0].steps;
-    assert.equal(out.routes.length,1,'base route test must not include comparison candidates');
+    const line = route.geometry.coordinates, steps = route.legs[0].steps;
     assert(near(line[0],a) && near(line.at(-1),b));
     assert.equal(steps[0].maneuver.type,'depart');
     assert.equal(steps.at(-1).maneuver.type,'arrive');
@@ -234,6 +233,7 @@ function verify(context,pair,out) {
         visited.add(edge.from);
         inspectEdge(edge,prev,chain,conflicts);
         const meters = graph.distance(p,q);
+        visit?.(edge,meters);
         total += meters;
         seconds += meters / edge.length * edge.seconds + (prev ? turn(prev,edge) : 0);
         if (route.directedDetour) {
@@ -252,6 +252,14 @@ function verify(context,pair,out) {
         const lower = reference(g,graph.Heap,pair,true);
         assert(lower >= Math.max(distance*2.4,total/1.1)-.05 && lower <= total + .05);
     }
+    return {line,conflicts};
+}
+
+function verify(context,pair,out) {
+    const {g,graph,policy,isOld} = context;
+    const route=out.routes[0];
+    assert.equal(out.routes.length,1,'base route test must not include comparison candidates');
+    const {line,conflicts}=inspectRoute(context,pair,route);
     const ref = reference(g,graph.Heap,pair), retry = out.corridorRetry;
     assert(Math.abs((retry?.referenceSec ?? route.duration) - ref) < .001,'Dijkstra baseline');
     if (retry) {
@@ -335,6 +343,10 @@ function summarize(results,base,ctx,rows) {
         } : null};
 }
 
+if (require.main !== module) {
+    module.exports={previous,modules,samples,pairs,create,inspectRoute,digest};
+    return;
+}
 const old = previous(), live = modules(path.join(root,'js'));
 const {dc,dcPad,bos,bosPad} = samples();
 const used = new Set();

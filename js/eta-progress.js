@@ -5,6 +5,19 @@
     else root.EtaProgress=api;
 })(globalThis,function(){
     'use strict';
+    // The road clock contains expected waits. Keep an independent elapsed
+    // clock for motion. Only remove an observed stop from the pace sample at
+    // a mapped approach, and never turn that removal into a faster ETA.
+    function interval(a,b){
+        const dt=b&&a?(b.at-a.at)/1000:NaN;
+        if(!Number.isFinite(dt)||dt<=0||dt>4||a.route!==b.route)return 'gap';
+        if(a.interrupted||b.interrupted)return 'pause';
+        if(!a.valid||!b.valid||![a.speed,b.speed,a.progress,b.progress].every(Number.isFinite)||
+           a.speed<0||b.speed<0||b.progress<a.progress-5||b.progress-a.progress>dt*50+15)return 'gap';
+        if(a.speed<=3&&b.speed<=3&&Math.abs(b.progress-a.progress)<=Math.max(3,dt*1.5))
+            return b.nearControl?'junction':'stopped';
+        return 'moving';
+    }
     function tracker(){
         let key=null,rows=[],stationary=null,delay=0,departed=false;
         let pressure=false,seen=[],creep=0,lastMotion=0,controlIndex=0,controlList=null,expires=0;
@@ -27,9 +40,9 @@
         }
         function observe(route,now,base,meters,eligible,nearControl=false,ctx=null){
             if(!eligible||!route||ctx&&(!(ctx.accuracy>0&&ctx.accuracy<=35)||!Number.isFinite(ctx.speed))||![now,base,meters].every(Number.isFinite)||base<0||meters<0){reset();return 0;}
-            const last=rows.at(-1);
+            let last=rows.at(-1);
             if(route!==key||last&&(now<last.now||now-last.now>12000||meters>last.meters+25||
-                base>last.base+20||last.meters-meters>50+(now-last.now)*.055))reset();
+                base>last.base+20||last.meters-meters>50+(now-last.now)*.055)){reset();last=null;}
             else if(last&&now-last.now<950)return delay;
             key=route;
             if(!stationary||Math.abs(meters-stationary.meters)>8)stationary={now,meters};
@@ -43,7 +56,10 @@
             }
             if(!trusted){pressure=false;expires=0;seen=[];creep=0;}
             rows=rows.filter(p=>now-p.now<=150000);
-            rows.push({now,base,meters});
+            const sample={now,at:now,base,meters,valid:trusted,route,speed:ctx?.speed,progress:ctx?.progress,
+                nearControl:nearControl||lights?.nearest<=55,dwell:last?.dwell||0};
+            if(interval(last,sample)==='junction')sample.dwell+=(now-last.now)/1000;
+            rows.push(sample);
             // Ignore the departure queue until continuous progress is established.
             if(!departed){
                 if(rows[0].meters-meters<35)return 0;
@@ -60,7 +76,11 @@
                 if(gain>4&&early>1&&late>1){
                     target=-Math.min(100,base*.22,gain/planned*Math.min(base,300)*Math.min(1,dt/90));
                 }else if(gain< -5&&early< -1&&late< -1){
-                    target=Math.min(90,base*.25,(-gain-Math.min(stopped,nearControl?60:20))*.65);
+                    // A single red is handled by the approach model. Repeated
+                    // queues can still trigger pressure on independent evidence.
+                    const dwell=sample.dwell-start.dwell;
+                    const hold=Math.max(dwell,Math.min(stopped,nearControl?60:20));
+                    target=Math.min(90,base*.25,(-gain-hold)*.65);
                     target=Math.max(0,target);
                 }
             }
@@ -771,5 +791,5 @@
             release:!!q.release,approachM:Number.isFinite(q.approach?.at)?round(q.approach.at):null,
             linkSec:round(q.link||0),currentSec:round(q.local||0),downstreamSec:round(q.downstream||0),spillbackSec:round(q.spillback||0),densitySec:round(q.density||0)};
     }
-    return {queueClock,linkQueue,estimateFix,arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
+    return {interval,queueClock,linkQueue,estimateFix,arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
 });

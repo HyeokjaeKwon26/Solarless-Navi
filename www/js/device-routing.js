@@ -930,6 +930,64 @@
             Number.isFinite(options.maxExtraSec)?options.maxExtraSec:Infinity);
     }
 
+    function searchArea(g,prepared,starts,ends,start,tollFree){
+        const access=starts.some(h=>h.edge.service)||ends.some(h=>h.edge.service);
+        const mask=tollFree?3:1;
+        return {...g,snap:p=>p===start?starts:ends,solarAllowed:e=>{
+            if(prepared.flags[e.id]&mask||e.service&&!access)return false;
+            const memo=prepared.coverageMemo;
+            if(!memo[e.id])memo[e.id]=prepared.covered.segment(e.a,e.b)?1:2;
+            return memo[e.id]===1;
+        }};
+    }
+
+    // Different way IDs alone can mean another lane or a split at a junction.
+    // Require at least three of sixteen equal-distance samples to be clear
+    // of *every* previous route, independent of OSM vertex density.
+    function independent(route,clearances,deadline){
+        const line=route.geometry.coordinates,step=route.distance/16;
+        let mark=step/2,offset=0,clear=0;
+        for(let i=1;i<line.length;i++){
+            const a=line[i-1],b=line[i],length=G.distance(a,b);
+            for(;mark<offset+length;mark+=step){
+                if(Date.now()>=deadline)return false;
+                const t=(mark-offset)/length;
+                const p=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
+                if(clearances.every(distance=>distance(p)>25)&&++clear>=3)return true;
+            }
+            offset+=length;
+        }
+        return false;
+    }
+
+    // Equal lighting can eliminate a whole street from the solar frontier.
+    // Spend only spare foreground time after all existing candidates have
+    // been certified. Prefer ordinary local roads for this one extra pass, without
+    // making a narrow road, driveway or parking aisle a preferred shortcut.
+    function addStreets(g,prepared,starts,ends,start,end,options,lower,ceiling,routes,used,check){
+        const deadline=Math.min(Date.now()+18,options.solarDeadline-30);
+        const scoped=searchArea(g,prepared,starts,ends,start,options.tollFree);
+        const clearance=r=>S.clearanceTest(r.geometry.coordinates,25);
+        const clearances=routes.map(clearance);
+        const streetPenalty=e=>used.has(e.id)?1.5:
+            !e.constrained&&(e.highway==='residential'||e.highway==='unclassified')?0:.5;
+        // Reserve a few milliseconds for the whole-route proof and geometry.
+        const labels=S.search(scoped,start,end,()=>({}),{streetPenalty,roadBounds:lower,
+            heading:options.heading,tollFree:options.tollFree,maxSeconds:ceiling,
+            includeEdgeIds:true,focus:1.25,solarDeadline:deadline-4});
+        const limit=Math.min(5,routes.length+2);
+        for(const l of labels){
+            if(routes.length>=limit||Date.now()>=deadline)return;
+            if(!l.edgeIds.some(id=>!used.has(id)))continue;
+            const route=check(l.edgeIds);
+            if(!route||Math.abs(route.duration-l.time)>.001||route.duration<routes[0].duration-.001||
+                route.duration>ceiling||!independent(route,clearances,deadline)||Date.now()>=deadline)continue;
+            routes.push(route);
+            for(const id of l.edgeIds)used.add(id);
+            clearances.push(clearance(route));
+        }
+    }
+
     function alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest,report) {
         const {mode,weight,heading,tollFree,dateMs}=options;
         if (Date.now()+35>=options.solarDeadline)return [];
@@ -961,14 +1019,7 @@
             return {glare:physics.drivingGlare(e.heading,sun,light,shaded).glareRisk,
                 direct:Math.min(1,light.dni/600)*(1-shaded)};
         };
-        const access=starts.some(h=>h.edge.service)||ends.some(h=>h.edge.service);
-        const mask=tollFree?3:1;
-        const scoped={...g,snap:p=>p===start?starts:ends,solarAllowed:e=>{
-            if(prepared.flags[e.id]&mask||e.service&&!access)return false;
-            const memo=prepared.coverageMemo;
-            if(!memo[e.id])memo[e.id]=prepared.covered.segment(e.a,e.b)?1:2;
-            return memo[e.id]===1;
-        }};
+        const scoped=searchArea(g,prepared,starts,ends,start,tollFree);
         const parameters={mode,heading,tollFree,weight,maxSeconds:base.duration+extra,
             robust:true,shiftSec:300,scoreBucketSec:15,includeEdgeIds:true,
             solarDeadline:options.solarDeadline,focus:mode==='shade'?2.8:1.65,
@@ -1305,6 +1356,10 @@
         const labels=alternatives(g,starts,ends,start,entry?.point||end,options,base,retry,prepared,fastest,solarSearch);
         const priorIds=[];
         const ceiling=retry?.ceiling??base.duration+allowance(options,base.duration);
+        const streets=options.streetSearch===true&&options.streetExpansion!==false&&!options.recovery&&!options.retainEdges&&!timed&&
+            !options.observation&&!fix&&lower&&S&&ceiling>base.duration&&
+            Number.isFinite(options.solarDeadline)&&Date.now()+70<options.solarDeadline;
+        const used=streets?new Set(fastest.ids):null;
         for (const l of labels) {
             if(!l.refined&&routes.length>=3)continue;
             if(l.refined&&(Date.now()>=options.solarDeadline||priorIds.length>=2))break;
@@ -1316,9 +1371,17 @@
             if (!route||Math.abs(route.duration-l.time)>.001||route.duration<base.duration-.001||
                 route.duration>ceiling) continue;
             routes.push(route);keys.add(l.edgeIds.join(','));
+            if(used)for(const id of l.edgeIds)used.add(id);
             if(l.refined)priorIds.push(new Set(l.edgeIds));
         }
         if(solarSearch.prior)solarSearch.additional=priorIds.length;
+        if(used&&routes.length<5&&Date.now()+70<options.solarDeadline){
+            const count=routes.length;
+            try{
+                addStreets(g,prepared,starts,ends,start,entry?.point||end,options,lower,ceiling,routes,used,check);
+            }catch{/* Optional exploration must not invalidate a certified plan. */}
+            stats.streetAdded=routes.length-count;
+        }
         if(hardDeadline&&stopped())return reject('time-limit');
         const coords=base.geometry.coordinates;
         if(entry)for(const r of routes)r.mappedVehicleEntry=true;

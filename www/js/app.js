@@ -943,6 +943,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const confirmed = NavigationGuidance.confirmMatch(candidate, fix, previous);
         candidate = confirmed.result;
+        candidate.marker=NearbyRoads.marker(route,candidate,nearby,NavigationGuidance.next);
         // Keep raw route distance independent of continuity/heading rejection.
         candidate.rawDistanceMeters = candidate.isSnapped ? candidate.distMeters :
             ShadowRouter.distanceToRoute(lat, lng, route.analyzed.coordinates);
@@ -971,7 +972,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }else if(isRealTimeMode)etaLearning.sample(route,{...candidate,accuracy:fix.accuracy,speedKmh:fix.speedKmh});
             else etaLearning.cancel();
             if(fix.diagnostics){
-                const label=candidate.reason+'|'+nearby.status+'|'+(candidate.stationary?'anchor':'');
+                const label=[candidate.reason,nearby.status,candidate.stationary,nearby.resolved,
+                    nearby.motion?.active,!!candidate.marker,nearby.preferred!==nearby.way].join('|');
                 if(label!==previous.contextKey||candidate.skipTo!==previous.snap?.skipTo||
                    (!candidate.isSnapped&&!stop.held&&fix.timestamp-previous.contextAt>=15000)){
                     FieldJournal.trace('add','match-context',DriveContinuity.context(candidate,nearby,stop));
@@ -4568,8 +4570,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (sampleTimestamp >= lastVehicleTargetTimestamp) lastVehicleTargetTimestamp = sampleTimestamp;
         }
 
-        targetSnapLat = snapResult.lat;
-        targetSnapLng = snapResult.lng;
+        targetSnapLat = snapResult.marker?.lat ?? snapResult.lat;
+        targetSnapLng = snapResult.marker?.lng ?? snapResult.lng;
         targetSnapHeading = snapResult.heading;
         targetSnapSpeedKmh = Math.max(0, Number(speedKmh) || 0);
 
@@ -5829,6 +5831,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const analyzed = route && route.analyzed || {};
             const mode = route && (route.analysisMode || analyzed.analysisMode);
             if (['scene', 'hybrid-scene'].includes(mode)) {
+                if(!Number.isFinite(analyzed.confirmedShadeRatio)||analyzed.confirmedSceneTimeRatio===0)
+                    return isKo?'그늘 확인 자료 부족':'Insufficient shade data';
                 const confirmed = Math.round(Math.max(0, Math.min(1, Number(analyzed.confirmedShadeRatio) || 0)) * 100);
                 const uncertain = Math.round(Math.max(0, Math.min(1, Number(analyzed.uncertainOcclusionDistanceRatio) || 0)) * 100);
                 const uncertaintyText = uncertain > 0
@@ -5836,12 +5840,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     : '';
                 return (isKo ? `확인된 그늘 ${confirmed}%` : `Confirmed shade ${confirmed}%`) + uncertaintyText;
             }
+            if(!Number.isFinite(analyzed.estimatedShadeRatio??analyzed.avgShadeCoverage))
+                return isKo?'그늘 추정 자료 없음':'Shade estimate unavailable';
             const estimated = Math.round(Math.max(0, Math.min(1, Number(analyzed.estimatedShadeRatio ?? analyzed.avgShadeCoverage) || 0)) * 100);
             return isKo ? `추정 그늘 가능성 ${estimated}%` : `Estimated shade potential ${estimated}%`;
         };
         const routeSunlitTimeText = route => {
             const analyzed = route && route.analyzed || {};
-            const seconds = Number.isFinite(Number(analyzed.sunlitTimeSeconds))
+            if(!Number.isFinite(analyzed.sunlitTimeSeconds)&&!Number.isFinite(analyzed.sunlitTimeRatio))
+                return isKo?'직사광 노출 자료 없음':'Direct sun estimate unavailable';
+            const seconds = Number.isFinite(analyzed.sunlitTimeSeconds)
                 ? Math.max(0, Number(analyzed.sunlitTimeSeconds))
                 : Math.max(0, Number(analyzed.sunlitTimeRatio) || 0) * Math.max(0, Number(JourneyUpgrades.seconds(route)) || 0);
             const totalSeconds = Number.isFinite(Number(analyzed.totalTimeSeconds)) && Number(analyzed.totalTimeSeconds) > 0
@@ -5889,6 +5897,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (glrDesc) {
             const metrics = ShadowRouter.glareMetrics(glr.analyzed);
+            const note=RoutePresentation.glareCheckText(glr.tradeoff?.glareCheck,I18n.getLanguage());
+            if(note)glrDesc.innerText=note+' · '+glrDesc.innerText;
             const minutes = seconds => Math.round(seconds / 6) / 10;
             glrDesc.innerText += isKo
                 ? ` | 강한 눈부심 가능 구간 약 ${minutes(metrics.strongSeconds)}분 · 최장 연속 ${minutes(metrics.longestSeconds)}분 (추정)`
@@ -5897,7 +5907,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 3. Shade Route (estimated shade possibility and solar exposure)
         const shdDiffText = shd.id === fst.id
-            ? (isKo ? '최단시간 경로와 동일 · 탐색한 후보 중 허용 우회시간 내 햇빛 노출 감소 기준을 충족한 경로가 없습니다.' : 'Same as fastest · No explored alternative met the sun-exposure and detour limits.')
+            ? RoutePresentation.shadeFallbackText(routeData,I18n.getLanguage())
             : formatRouteDetourText(shdMin, shd.distanceMeters, fstMin, fst.distanceMeters);
         document.getElementById('eta-shade').innerText = `⏱️ ${shdMin}${isKo ? '분' : ' min'} (${NavigationUnits.distance(shd.distanceMeters, { long: true })})`;
         for(const [id,route] of [['eta-fastest',fst],['eta-glare',glr],['eta-shade',shd]]){
@@ -6000,12 +6010,9 @@ document.addEventListener('DOMContentLoaded', () => {
         [[fstDesc, fst], [glrDesc, glr], [shdDesc, shd]].forEach(([element, route]) => {
             if (element) element.innerText += ` | ${weatherLabel(route)} · ${sceneLabel(route)}`;
         });
-        if (shdDesc && shd && fst) {
-            const tradeoff = ShadowRouter.calculateRouteTradeoff(fst, shd);
-            const extra = Math.round(tradeoff.extraDurationSec / 60);
-            const saved = Math.round(tradeoff.sunlitTimeReductionSec / 60);
-            shdDesc.innerText += isKo ? ` | 후보 내 비교: 우회 +${extra}분 · 햇빛 노출 추정 ${saved}분 감소`
-                : ` | Among candidates: +${extra} min travel · estimated ${saved} min less sun`;
+        if (shdDesc && shd.id!==fst.id && shd.tradeoff?.shadeCheck) {
+            const note=RoutePresentation.shadeCheckText(shd.tradeoff.shadeCheck,I18n.getLanguage());
+            if(note)shdDesc.innerText+=' · '+note;
         }
         [[fstDesc, fst], [glrDesc, glr], [shdDesc, shd]].forEach(([element, route]) => {
             if (element && route && route.arrivalAccess && route.arrivalAccess.kind === "inferred-road-access") {
@@ -7820,7 +7827,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const blocked=!!(navigationRouteNeedsReliableOrigin||liveDestinationBackup||offRouteRecoveryController||offRouteEvidence.confirmed);
                 FieldJournal.sample({at:timestamp,lat,lng,speed:rawSpeedKmh,accuracy:incomingAccuracy,heading,
                     altitude:coords.altitude,altitudeAccuracy:coords.altitudeAccuracy,
-                    route:isFreeDriveMode?null:selectedRouteObj,snap:navigationSnap,mode:currentMode,blocked});
+                    route:isFreeDriveMode?null:selectedRouteObj,snap:navigationSnap,mode:currentMode,blocked,paused:temporaryStop.status().held});
             }
             if (navigationSnap) driveRecorder.annotate(timestamp, {
                 snapReason: navigationSnap.reason, snapped: navigationSnap.isSnapped,

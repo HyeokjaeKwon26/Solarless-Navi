@@ -92,6 +92,9 @@
         const round=n=>Number.isFinite(n)?Math.round(n*10)/10:null;
         return {reason:snap.reason,offsetM:round(snap.rawDistanceMeters),match:snap.evidence?.reason,
             candidates:snap.evidence?.candidates||[],nearby:nearby?.status||'unavailable',
+            paths:nearby?.paths?.length||0,pathMarginM:nearby?.margin??null,
+            pathAgrees:nearby?.paths?.length?nearby.preferred===nearby.way:null,resolved:!!nearby?.resolved,
+            noisy:!!nearby?.motion?.active,markerShiftM:round(snap.marker?.offset),
             roads:(nearby?.candidates||[]).slice(0,3).map(c=>({kind:c.kind,distanceM:round(c.distance),
                 angle:round(c.difference),score:round(c.score),connected:c.connected})),
             stop:stop?.held?stop.reason:null,resuming:!!stop?.resuming,skipToM:round(snap.skipTo)};

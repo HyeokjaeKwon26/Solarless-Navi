@@ -57,7 +57,8 @@ window.JourneyControls={create(api){
         bubble.dataset.detail=context[0]||'';
         if(bubble.classList.contains('on-route'))bubble.lastElementChild.textContent=bubble.dataset.detail;
         $('alternative-keep').textContent=text('유지','Keep');
-        $('alternative-switch').textContent=text('변경','Switch');
+        $('alternative-switch').disabled=!!displayedChoice.rechecking;
+        $('alternative-switch').textContent=displayedChoice.rechecking?text('확인 중','Checking'):text('변경','Switch');
         return [gain,reason==='time'?'':time].filter(Boolean).join(', ').replace('~',text('약 ','About '));
     }
     function showAlternative(choice,coordinates){
@@ -95,7 +96,7 @@ window.JourneyControls={create(api){
             const turn=NavigationGuidance.next(r,snap);
             return !!turn&&turn.distanceFromCar>Math.max(250,s.speed/3.6*16)&&turn.modifier!=='uturn';
         },
-        display:showAlternative,commit:(data,r)=>api.commit(data,r),
+        display:showAlternative,refresh:refreshOfferText,commit:(data,r)=>api.commit(data,r),
         failed:e=>window.DebugLogger?.log('alternative-unavailable',{code:e?.code||'unavailable'})
     });
     $('alternative-keep').addEventListener('click',alternatives.clear);

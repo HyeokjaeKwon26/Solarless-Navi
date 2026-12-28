@@ -103,9 +103,10 @@
         const shorterStretch=continuous>=60 && continuous>=.3*a.longestSeconds &&
             glare>=-15 && b.burden<a.burden;
         const shadeMetric=s.mode==='shade'?globalThis.ShadeExposure?.comparable?.([base,r]):null;
+        const shade=s.mode==='shade'?globalThis.ShadeExposure?.comparison?.(base,r):null;
         const weighted=shadeMetric?shadeMetric(base)-shadeMetric(r):null;
         const cooler=energy>0&&sun>=0&&((sun>=120&&after<=energy*.8&&!(weighted<0))||
-            (weighted>=90&&after<=energy&&continuous>=-10&&glare>=-10));
+            ((shade?.marginSec??weighted)>=90&&after<=energy&&continuous>=-10&&glare>=-10));
         // Personal time estimates must still save a minute at the conservative
         // ends of the observed ranges before a time-only offer is shown.
         const robustSaving=(times?.lowCurrent??current)-(times?.highAlternative??alternative);
@@ -122,11 +123,61 @@
             if(w===0||(a.burden-b.burden+continuous)*w<=Math.max(0,-saved)*(100-w))reason=faster?'time':null;
         }
         if(!reason)return reject('insufficient-gain');
+        if(saved<0&&reason!=='time'){
+            const status=s.mode==='shade'?shade?.status:globalThis.RouteComparison?.glareCheck?.(base,r)?.status;
+            if(status&&status!=='stable')return reject('uncertain-benefit');
+        }
         const friction=globalThis.JourneyUpgrades?.friction?.(base,r)||0;
         const benefit=reason==='continuous'?continuous:reason==='sun'?(weighted??sun):glare;
         if(reason!=='time'&&benefit+Math.min(0,saved)*.25<=friction)return reject('driving-complexity');
         return {route:r,reason,saved,glare,sun,weighted,continuous,personal:!!times?.personal,
             score:(reason==='time'?saved:600+benefit+saved*.25)-friction};
+    }
+    // The initial rank still requires the full margin. Do not re-probe the network,
+    // count repeated timer ticks as new observations, or keep a stale benefit alive.
+    function retention(minimum){
+        let weak=0,last=-Infinity,since=null;
+        return (gain,fix,now)=>{
+            if(!Number.isFinite(gain)||gain<=minimum/2)return false;
+            if(gain>=minimum){weak=0;since=null;}
+            else{
+                if(since===null)since=now;
+                if(fix>last)weak++;
+            }
+            last=Math.max(last,fix);
+            return weak<3&&(since===null||now-since<5000);
+        };
+    }
+    function monitorGain(best,base,metrics){
+        const {reason,route}=best;
+        const weighted=reason==='sun'&&best.weighted>=90;
+        const min=reason==='time'?(base.congested?90:120):reason==='sun'?(weighted?90:120):60;
+        const key=reason==='time'?'saved':reason==='sun'?(weighted?'weighted':'sun'):reason;
+        const initial=best[key],keep=retention(min);
+        let forecast=base.route.remainingForecast,gain=initial;
+        return (s,now)=>{
+            // A disappearing delay cannot still be credited as a time saving.
+            if(reason==='time'&&Number.isFinite(base.delay)&&Number.isFinite(s.delay)){
+                gain=initial-Math.max(0,base.delay-s.delay);
+            }else if(reason!=='time'&&s.route.remainingForecast!==forecast){
+                forecast=s.route.remainingForecast;
+                const a=forecast?.analyzed,b=route.analyzed;
+                if(!a||forecast.at<base.fixAt||forecast.progressMeters<base.progress-15)return null;
+                if(reason==='sun'){
+                    if(weighted){
+                        const check=globalThis.ShadeExposure?.comparison?.({analyzed:a},route);
+                        gain=check?.status==='stable'?check.marginSec:null;
+                    }else gain=a.sunlitTimeSeconds-b.sunlitTimeSeconds;
+                }else{
+                    const field=reason==='continuous'?'longestSeconds':'strongSeconds';
+                    gain=metrics(a)[field]-metrics(b)[field];
+                }
+                // Reassess only on an existing forecast refresh. No credit for a
+                // larger gain from two routes with slightly different start points.
+                gain=Number.isFinite(gain)?Math.min(initial,gain):null;
+            }
+            return keep(gain,s.fixAt,now)?{key,gain,actionable:gain>=min}:null;
+        };
     }
     function create(api){
         let session,started,lastProbeMeters=-Infinity,lastTrigger='',last=-Infinity,request,offer,voice=null,failed=0;
@@ -144,11 +195,18 @@
                 s.toll===base.toll&&s.budget===base.budget&&s.end.lat===base.end.lat&&s.end.lng===base.end.lng&&
                 (!base.congested||s.congested)&&s.progress>=base.progress-15&&s.progress-base.progress<=650;
         }
-        function current(){
+        function current(forAction=true){
             if(!offer)return false;
-            const s=api.state();
-            return api.now()<offer.until&&valid(s,offer.base)&&api.aligned(offer.route,s,offer.base)&&
-                (!offer.split||watch.safe(offer.split,offer.base,{...s,observedAt:api.now()}));
+            const s=api.state(),now=api.now();
+            if(now>=offer.until||!valid(s,offer.base)||!api.aligned(offer.route,s,offer.base)||
+                (offer.split&&!watch.safe(offer.split,offer.base,{...s,observedAt:now})))return false;
+            const result=offer.benefit(s,now);
+            if(!result)return false;
+            const {key,gain}=result;
+            if(Math.round(offer[key])!==Math.round(gain)||offer.rechecking!==!result.actionable){
+                offer[key]=gain;offer.rechecking=!result.actionable;api.refresh?.();
+            }
+            return !forAction||result.actionable;
         }
         function listen(){
             if(!current())return null;
@@ -176,7 +234,9 @@
                 clear(evidence.clearing?'queue-cleared':'sky-changed');return;
             }
             if(offer){
-                if(!listening()&&!current())clear(now>=offer.until?'expired':'stale');
+                if(now>=offer.until)clear('expired');
+                else if(!listening()&&!current(false))clear('stale');
+                else if(listening()&&offer.split&&!watch.safe(offer.split,offer.base,{...s,observedAt:now}))clear('stale');
                 return;
             }
             if(request){if(!valid(s,request.base))clear();return;}
@@ -260,7 +320,7 @@
                 if(split)split.progress=base.progress;
                 seen.set(split?.key??api.key(best.route),now);
                 while(seen.size>128)seen.delete(seen.keys().next().value);
-                offer={...best,split,data,base,id:'offer-'+now,until:api.now()+25000};
+                offer={...best,split,data,base,rechecking:false,benefit:monitorGain(best,base,api.metrics),id:'offer-'+now,until:api.now()+25000};
                 api.display(offer,remaining.coordinates);
             }catch(error){
                 if(request===controller){failed=Math.min(4,failed+1);if(!controller.signal.aborted)api.failed?.(error);}
@@ -293,5 +353,5 @@
         const common=(available-local)*overlap+local*(same?1:overlap);
         return Math.round(Math.max(0,common-Math.max(0,prior-included)));
     }
-    return {create,eligible,rank,glareAhead,commonApproach,sharedDelay};
+    return {create,eligible,rank,glareAhead,commonApproach,sharedDelay,retention,monitorGain};
 });

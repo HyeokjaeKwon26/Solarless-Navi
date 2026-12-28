@@ -126,7 +126,7 @@
                 }
                 if(role==='shade'&&same(group.route,routes.fastest)){
                     const note=root.document.createElement('small');note.className='route-choice-reason';
-                    note.textContent=t('그늘 우선: 확인한 후보에서 우회 한도와 햇빛 감소 조건을 함께 충족한 다른 경로가 없습니다.','Shade preference: no other evaluated candidate met both detour and sun-reduction requirements.');wrapper.append(note);
+                    note.textContent=root.RoutePresentation.shadeFallbackText(data,root.I18n.getLanguage());wrapper.append(note);
                 }
             });fragment.append(wrapper);
         }
