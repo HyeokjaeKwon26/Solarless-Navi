@@ -81,20 +81,20 @@ function index({bounds,elements}){
     };
 }
 
-function engine(before){
-    const src=before?execFileSync('git',['show',tag+':js/auto-roads.js'],{cwd:__dirname,encoding:'utf8',windowsHide:true}):
+function engine(before,baselineTag=tag){
+    const src=before?execFileSync('git',['show',baselineTag+':js/auto-roads.js'],{cwd:__dirname,encoding:'utf8',windowsHide:true}):
         fs.readFileSync(require.resolve('../js/auto-roads'),'utf8');
-    const get=before?tool.baseline():name=>require('../js/'+name.replace(/^\.\//,''));
+    const get=before?prior.baseline(baselineTag,['branch-preparation','branch-schedule']):name=>require('../js/'+name.replace(/^\.\//,''));
     const factory=vm.compileFunction(src,['module','require','setTimeout','clearTimeout','Date','fetch']);
-    return {get,factory};
+    return {get,factory,before};
 }
 
 const flush=()=>new Promise(done=>setImmediate(done));
-async function run({session,routes,rows},{get,factory},delay,crop){
+async function run({session,routes,rows},{get,factory,before},delay,crop){
     const G=get('road-network'),D=get('device-routing'),motion=get('moving-recovery').create();
     const timers=new Map(),storage=new Map(),prepared=new WeakMap();
     const stats={requests:0,commits:0,fails:0,bytes:0,accepted:0,canceled:0,fallback:0};
-    const outcomes=[];
+    const outcomes=[],timings=[];
     let clock=session.started,meta,pack,enabled=true,graph,index=0,payload;
     const schedule=(f,dt)=>{const k=++index;timers.set(k,{at:clock+dt,f});return k;};
     const mod={exports:{}};
@@ -128,6 +128,9 @@ async function run({session,routes,rows},{get,factory},delay,crop){
                         assert.equal(body.sha256,msg.meta.sha256);
                         prepared.set(msg.meta,body);
                         stats.bytes+=msg.length;
+                        stats.compressed=(stats.compressed||0)+msg.meta.disk;
+                        if(msg.escape)stats.identified=(stats.identified||0)+1;
+                        if(prepare.escape)stats.extensions=(stats.extensions||0)+1;
                         if(prepare.fallback&&JSON.stringify(msg.meta.boxes)===JSON.stringify(prepare.fallback))stats.fallback++;
                     }catch(e){
                         if(!['ROAD_PACK_TOO_LARGE','EMPTY_ROAD_PACK','INCOMPLETE_ROAD_PACK','CONFLICTING_ROAD_PACK']
@@ -181,8 +184,12 @@ async function run({session,routes,rows},{get,factory},delay,crop){
                 const wall=Date.now();
                 graph=G.build({...pack,savedAt:wall},wall,{device:true});D.prime(graph);
             }
-            const decision=graph?prior.evaluate(D,graph,fix,clock,end,motion.request(clock),true,null):
+            const tail=!before?get('branch-schedule').remainder?.(line,progress):null;
+            const route=tail?{plan:(g,a,b,o)=>D.plan(g,a,b,{...o,rejoinLine:tail})}:D;
+            const decision=graph?prior.evaluate(route,graph,fix,clock,end,motion.request(clock),true,null):
                 {accepted:false,why:'pack-unavailable'};
+            if(Number.isFinite(decision.ms))timings.push(decision.ms);
+            if(decision.trace?.rejoinEdges)stats.rejoined=(stats.rejoined||0)+1;
             const ok=decision.accepted;
             if(!ok){
                 const key='declined-'+(decision.denied||decision.why);
@@ -192,19 +199,20 @@ async function run({session,routes,rows},{get,factory},delay,crop){
         }else pending=false;
     }
     ctrl.reset();
-    return {stats,outcomes};
+    return {stats,outcomes,timings};
 }
 
-async function compare(trips,data,delays=[5000,10000,20000]){
+async function compare(trips,data,delays=[5000,10000,20000],baselineTag=tag){
     initSpa();
-    const engines=[engine(true),engine(false)],crop=index(data),results=[];
+    const engines=[engine(true,baselineTag),engine(false)],crop=index(data),results=[];
     for(const delay of delays){
-        const totals=[{},{}];
+        const totals=[{},{}],times=[[],[]];
         let gained=0,lost=0,paired=0;
         for(const trip of trips){
             const rows=[];
             for(const [i,arm] of engines.entries()){
-                const {stats,outcomes}=await run(trip,arm,delay,crop);
+                const {stats,outcomes,timings}=await run(trip,arm,delay,crop);
+                times[i].push(...timings);
                 for(const [k,v] of Object.entries(stats))totals[i][k]=(totals[i][k]||0)+v;
                 rows.push(outcomes);
             }
@@ -218,11 +226,15 @@ async function compare(trips,data,delays=[5000,10000,20000]){
         const [before,after]=totals;
         for(const arm of totals)assert.equal(paired,arm.accepted+Object.entries(arm)
             .reduce((sum,[key,n])=>sum+(key.startsWith('declined-')?n:0),0));
+        for(const [i,t] of times.entries()){
+            t.sort((a,b)=>a-b);
+            totals[i].p95ms=Math.round(t[Math.ceil(t.length*.95)-1]*10)/10;
+        }
         results.push({delay,paired,before,after,gained,lost});
     }
-    return {tag,asOf:data.asOf,trips:trips.length,results};
+    return {tag:baselineTag,asOf:data.asOf,trips:trips.length,results};
 }
-module.exports={compare,region};
+module.exports={compare,region,engine,index,run};
 if(require.main===module){
     (async()=>{
         const [source,...inputs]=process.argv.slice(2),trips=tool.load(inputs);

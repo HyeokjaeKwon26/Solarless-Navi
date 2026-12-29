@@ -89,6 +89,22 @@
             !e.bridge&&!e.tunnel&&!e.layer&&e.highway!=='motorway'&&(e.highway!=='trunk'||directed(e))&&
             !via.has(e.way)&&g.advance?.(null,null,e)==null;
         const legal=(a,b)=>a.to===b.from&&g.permitted(a,b)&&g.advance?.(null,a,b)==null&&allowed(b);
+        // A short shape segment at the mouth of a road should not hide the
+        // branch. Cross only an unbroken, legal continuation of that same
+        // physical way, never another decision or the start of a via relation.
+        function landing(approach,arm){
+            let skipped=0,hops=0;
+            while(arm.length<7){
+                skipped+=arm.length;
+                if(++hops>5||skipped>15||entry.has(arm.to)||!p.covered.segment(arm.a,arm.b))return;
+                const exits=g.outgoing(arm.to).filter(e=>e.to!==arm.from);
+                const next=exits[0];
+                if(exits.length!==1||next.way!==arm.way||angle(next.heading,arm.heading)>12||
+                    !legal(arm,next))return;
+                approach=arm;arm=next;
+            }
+            return {approach,arm};
+        }
         const hits=g.nearby(r.start),first=hits[0];
         if(!first||first.distance>8)return [];
         const snap=hits.find(h=>h.distance<=first.distance+.1&&angle(h.edge.heading,r.heading)<=30&&
@@ -104,11 +120,27 @@
             // Early drift is a hint only once motion follows the *new*
             // physical road, away from the route. A single lateral outlier
             // or a nearby parallel alignment cannot trigger a plan.
-            const old=G.projection(point(prior),edge.a,edge.b);
-            if(entry.has(edge.from)||snap.distance>5||old.distance>6||old.t>=snap.t||
-                pos.distance<line.nearest(point(prior)).distance+5)return [];
+            const then=point(prior),old=G.projection(then,edge.a,edge.b);
+            if(entry.has(edge.from)||snap.distance>5||pos.distance<line.nearest(then).distance+5)return [];
+            let approachId=null;
+            if(old.distance>6||old.t>=snap.t){
+                // The last two observations can straddle an OSM shape node.
+                // Accept only a unique forward continuation of the same way.
+                // A fork, reverse motion or adjacent carriageway is not proof.
+                if(old.t!==0||old.distance>35||snap.t*edge.length<2)return [];
+                const before=g.nearby(then);
+                const hit=before.find(h=>h.edge.way===edge.way&&h.edge.to===edge.from&&h.distance<=4&&
+                    h.distance<=before[0].distance+.1&&(1-h.t)*h.edge.length>2&&angle(h.edge.heading,edge.heading)<=12);
+                if(!hit||!allowed(hit.edge)||!legal(hit.edge,edge)||
+                    g.outgoing(edge.from).some(x=>x!==edge&&x.to!==hit.edge.from)||
+                    before.some(h=>h.distance<hit.distance+4&&h.edge.way!==edge.way)||
+                    !p.covered.segment(hit.point,edge.a)||!p.covered.segment(edge.a,snap.point))return [];
+                const along=(1-hit.t)*hit.edge.length+snap.t*edge.length;
+                if(Math.abs(along-G.distance(then,r.start))>4)return [];
+                approachId=hit.edge.id;
+            }
             return [{kind:'drift',anchor:r.start,heading:r.heading,edgeId:edge.id,way:edge.way,
-                approachId:null,junction:edge.a,turn:0,distanceToJunction:0}];
+                approachId,junction:edge.a,turn:0,distanceToJunction:0}];
         }
         const horizon=Math.min(210,Math.max(45,r.speed/3.6*15));
         const result=[],seen=new Set();
@@ -124,21 +156,33 @@
             const main=arms[0];
             if(!main||angle(main.heading,ahead)>30||!legal(edge,main))break;
             if(arms.length>1&&angle(arms[1].heading,ahead)<angle(main.heading,ahead)+12)break;
-            for(const arm of arms.slice(1)){
-                const turn=diff(arm.heading,edge.heading);
-                if(Math.abs(turn)>112||angle(arm.heading,main.heading)<25||
-                    arm.length<7||!legal(edge,arm)||seen.has(arm.to))continue;
+            for(const outgoing of arms.slice(1)){
+                const turn=diff(outgoing.heading,edge.heading);
+                if(Math.abs(turn)>112||angle(outgoing.heading,main.heading)<25||
+                    !legal(edge,outgoing)||seen.has(outgoing.to))continue;
+                const target=landing(edge,outgoing);
+                if(!target||seen.has(target.arm.to))continue;
+                const {approach,arm}=target;
                 const anchor=between(arm.a,arm.b,Math.min(.6,Math.max(8,r.speed/3.6)/arm.length));
                 if(!p.covered.segment(arm.a,anchor))continue;
                 // Prioritize continuing straight past a scheduled turn and
                 // shallow forks, then the nearest remaining legal side turns.
                 const rank=meters/horizon+Math.abs(turn)/100-angle(main.heading,edge.heading)/140;
                 result.push({kind:'branch',junction:edge.b,anchor,heading:arm.heading,edgeId:arm.id,
-                    approachId:edge.id,way:arm.way,turn,distanceToJunction:meters,rank});
+                    approachId:approach.id,way:arm.way,turn,distanceToJunction:meters,rank});
             }
             edge=main;meters+=edge.length;start=edge.a;
         }
-        return result.sort((a,b)=>a.rank-b.rank);
+        result.sort((a,b)=>a.rank-b.rank);
+        // With only two slots, avoid two nearly parallel predictions at the
+        // same junction if the opposite arm is comparably close and legal.
+        const firstChoice=result[0];
+        if(result.length>2&&angle(firstChoice.heading,result[1].heading)<30){
+            const other=result.findIndex(x=>x.approachId===firstChoice.approachId&&
+                angle(firstChoice.heading,x.heading)>=45&&x.rank<=result[1].rank+.35);
+            if(other>1)result.splice(1,0,result.splice(other,1)[0]);
+        }
+        return result;
     }
 
     // This only suppresses a repeated speculative search. The live planner

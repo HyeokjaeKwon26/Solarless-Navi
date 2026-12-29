@@ -1,0 +1,67 @@
+{
+  "baseline": "app-v1.3.122",
+  "coverage": "fixed-initial-window-1.3.122",
+  "asOf": "2026-12-13T21:20:59Z",
+  "trips": 10,
+  "events": 44,
+  "paired": 42,
+  "unpaired": 2,
+  "fixes": 11421,
+  "before": {
+    "accepted": 32,
+    "offered": 13,
+    "hits": 10,
+    "acceptedHits": 10,
+    "calls": 366,
+    "attempts": 156,
+    "candidates": 78,
+    "maxRollingCalls": 4,
+    "threadCpuMs": 563,
+    "wallMsPerMinute": 2.87,
+    "foregroundMs": {
+      "count": 42,
+      "total": 152.47,
+      "p50": 1.88,
+      "p95": 12.13,
+      "max": 36.23
+    }
+  },
+  "after": {
+    "accepted": 32,
+    "offered": 15,
+    "hits": 12,
+    "acceptedHits": 12,
+    "calls": 366,
+    "attempts": 183,
+    "candidates": 100,
+    "maxRollingCalls": 4,
+    "threadCpuMs": 640,
+    "wallMsPerMinute": 2.73,
+    "foregroundMs": {
+      "count": 42,
+      "total": 124.63,
+      "p50": 1.73,
+      "p95": 11.78,
+      "max": 20.43
+    }
+  },
+  "sameDurationAsFresh": 12,
+  "expandedFreshOnHits": 1229,
+  "expandedWarmOnHits": 0,
+  "invalidReuseTests": {
+    "probes": {
+      "jitter": 12,
+      "inaccurate": 12,
+      "stale": 12,
+      "gap": 12,
+      "reversed": 12
+    },
+    "hits": {}
+  },
+  "delta": {
+    "readyGained": 0,
+    "readyLost": 0,
+    "acceptedGained": 0,
+    "acceptedLost": 0
+  }
+}

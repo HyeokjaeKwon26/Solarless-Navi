@@ -64,7 +64,7 @@
         let glare=0,direct=0,strong=0,run=0,longest=0;
         for(let p=label;p;p=p.prev){
             const dt=(p.b-p.a)*p.edge.seconds;
-            const value=light(p.edge,p.a,p.b,(p.prev?.time||0)+delta,dt);
+            const value=light(p.edge,p.a,p.b,p.time-dt+delta,dt);
             const risk=bounds(value.glare);
             glare+=risk*dt;
             direct+=bounds(value.direct)*dt;
@@ -128,7 +128,27 @@
         const weight=Number.isFinite(opt.weight)?Math.min(100,Math.max(0,opt.weight)):75;
         const order=(a,b)=>strength(a,mode,weight)-strength(b,mode,weight);
         const lightAt=lighting(score,opt.scoreBucketSec,opt.offsetSec||0);
-        function visit(prev,e,a,b,goal){
+        // At a merge, reaching the same edge later may put a downstream
+        // street in shade. Keep one spare prefix per directed turn state in
+        // the foreground only. It never enters the primary search queue.
+        const later=opt.timeAlternatives&&Number.isFinite(maxSeconds)&&opt.scoreBucketSec>0?new Map():null;
+        function retain(bucket,l){
+            if(bucket.some(other=>covers(other,l)))return;
+            for(let i=bucket.length-1;i>=0;i--)if(dominates(l,bucket[i]))bucket.splice(i,1);
+            bucket.push(l);
+            if(bucket.length>6){
+                // Keep the quickest arrival and the least exposed label.
+                const quickest=bucket.reduce((a,b)=>a.time<b.time?a:b);
+                const exposure=x=>mode==='shade'?x.direct:x.glare+x.longest;
+                const least=bucket.reduce((a,b)=>exposure(a)<=exposure(b)?a:b);
+                bucket.sort(order);
+                let drop=bucket.length-1;
+                while(bucket[drop]===quickest||bucket[drop]===least)drop--;
+                bucket.splice(drop,1);
+            }
+            return bucket.includes(l);
+        }
+        function visit(prev,e,a,b,goal,replay=false){
             if(!ok(e)||b<a)return;
             const restriction=graph.advance?.(prev?.restriction,prev?.edge,e);
             if(restriction===false)return;
@@ -137,7 +157,9 @@
             const time=elapsed+travel+(turn?3:0);
             const remaining=goal?0:roadBounds?roadBounds[e.id]:reverse?reverse.get(e.to):distance(e.b,end)/31;
             if(remaining===undefined||time>maxSeconds||(roadBounds||reverse)&&time+remaining>maxSeconds+1e-6)return;
-            const light=lightAt(e,a,b,elapsed,travel);
+            // The turn belongs before entry into this edge. Keep the clock
+            // independent of the accumulated sunlight and diversity scores.
+            const light=lightAt(e,a,b,time-travel,travel);
             const risk=bounds(light.glare),run=risk>.45?(prev?.run||0)+travel:0;
             // Keep a candidate that leaves the exposed part of the fastest
             // route. Never bill diversification as travel time or shade.
@@ -150,26 +172,21 @@
                 difficulty:(prev?.difficulty||0)+(turn?3:0)+(e.constrained?travel*.25:0)};
             const key=restriction?e.id+'|'+restriction.key:e.id;
             l.key=key;
+            if(replay)return l;
             const bucket=goal?results:labels.get(key)||[];
             if(recovering){
                 if(bucket.length&&bucket[0].time<=time)return;
                 bucket.length=0;
             }
-            if(bucket.some(other=>covers(other,l)))return;
-            for(let i=bucket.length-1;i>=0;i--)if(dominates(l,bucket[i]))bucket.splice(i,1);
-            bucket.push(l);
-            if(bucket.length>6){
-                // Keep the quickest arrival even when the solar objective is expensive.
-                const quickest=bucket.reduce((a,b)=>a.time<b.time?a:b);
-                // Keep a low-exposure extreme as well as the fastest label.
-                const exposure=x=>mode==='shade'?x.direct:x.glare+x.longest;
-                const least=bucket.reduce((a,b)=>exposure(a)<=exposure(b)?a:b);
-                bucket.sort(order);
-                let drop=bucket.length-1;
-                while(bucket[drop]===quickest||bucket[drop]===least)drop--;
-                bucket.splice(drop,1);
+            if(later&&!goal&&!recovering){
+                for(const other of bucket){
+                    const [early,late]=time<other.time?[l,other]:[other,l];
+                    if(late.time-early.time<opt.scoreBucketSec||!covers(early,late))continue;
+                    const saved=later.get(key);
+                    if(saved?order(late,saved)<0:later.size<192)later.set(key,late);
+                }
             }
-            if(goal||!bucket.includes(l))return;
+            if(!retain(bucket,l)||goal)return;
             labels.set(key,bucket);
             l.cost=recovering?time+remaining:strength(l,mode,weight)+focus*remaining;
             deck.push(l);
@@ -209,6 +226,36 @@
                     if(ancestor){junctionReturn=true;continue;}
                 }
                 step(p,e,0);
+            }
+        }
+        // Replay the existing suffix on its new clock, bounded separately
+        // from expansion. Never simulate a wait or a loop to miss sunlight.
+        if(!recovering&&later?.size){
+            let work=0;
+            const cutoff=opt.solarDeadline-25;
+            replay:for(const goal of results.slice().sort(order)){
+                const tail=[];
+                for(let q=goal;q.prev;q=q.prev){
+                    if(++work>480||Date.now()>=cutoff)break replay;
+                    tail.push(q);
+                    let at=later.get(q.prev.key);
+                    if(!at||at.time-q.prev.time<opt.scoreBucketSec||
+                        goal.time+at.time-q.prev.time>maxSeconds+1e-6)continue;
+                    const seen=new Set();
+                    for(let v=at;v;v=v.prev){
+                        if(++work>480)break replay;
+                        seen.add(v.edge.from);
+                    }
+                    for(let i=tail.length-1;i>=0;i--){
+                        if(++work>480||Date.now()>=cutoff)break replay;
+                        const s=tail[i],e=s.edge;
+                        seen.add(at.edge.to);
+                        if(seen.has(e.to)||at.edge.to!==e.from||!graph.permitted(at.edge,e)){at=null;break;}
+                        at=visit(at,e,s.a,s.b,i===0,true);
+                        if(!at||at.key!==s.key){at=null;break;}
+                    }
+                    if(at)retain(results,at);
+                }
             }
         }
         const selected=recovering?results.sort((a,b)=>a.time-b.time).slice(0,1):results.sort(order);

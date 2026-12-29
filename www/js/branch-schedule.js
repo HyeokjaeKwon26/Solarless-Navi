@@ -82,7 +82,20 @@
             if(finite(now)&&(!result||result.elapsedMs>65))defer=now+30000;
             else if(finite(now)&&result.reason==='time-limit')defer=now+Math.min(30000,allocated*450);
         }
-        return {sample,complete,reset};
+        // Reuse the active distance index on the navigation thread. A cold
+        // request still uses the same validated path as the offline replay.
+        return {sample,complete,reset,remainder:(line,progress)=>
+            remainder(line,progress,shape===line?meters:undefined)};
     }
-    return {create};
+    // Forward only. A route hint ends at the existing leg's destination.
+    // Even for an unusually long journey the worker gets at most 512 pairs.
+    function remainder(line,progress,known){
+        if(!finite(progress)||progress<0)return;
+        const meters=known||index(line);
+        if(!meters)return;
+        const from=Math.max(line.length-512,lowerBound(meters,progress+15));
+        if(line.length-from<3)return;
+        return line.slice(from);
+    }
+    return {create,remainder};
 });

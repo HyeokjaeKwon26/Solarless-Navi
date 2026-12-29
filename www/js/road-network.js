@@ -242,23 +242,53 @@
     }
     // Enforce the original memory cap on decoded bytes, independent of gzip.
     const maxBytes=12*1024*1024;
-    async function encodePack(pack,bytes){
+    // On automatic snapshots only. Delta-code ordinary OSM nodes at native
+    // 1e-7 degree precision. Keep uncommon shapes, ways, relations and tags
+    // verbatim, including key order (the payload digest covers JSON bytes).
+    function transform(pack,restore){
+        let id=0,y=0,x=0;
+        if(!Array.isArray(pack.elements)||pack.elements.length>30000)throw Error('CORRUPT_PACK');
+        const elements=pack.elements.map(p=>{
+            if(restore){
+                if(!Array.isArray(p))return p;
+                if((p.length!==3&&p.length!==4)||!p.slice(0,3).every(Number.isSafeInteger))throw Error('CORRUPT_PACK');
+                id+=p[0];y+=p[1];x+=p[2];
+                if(!Number.isSafeInteger(id)||id<1||Math.abs(y)>900000000||Math.abs(x)>1800000000)throw Error('CORRUPT_PACK');
+                return {type:'node',id,lat:y/1e7,lon:x/1e7,...(p.length===4?{tags:p[3]}:{})};
+            }
+            if(p.type!=='node'||!Number.isSafeInteger(p.id)||p.id<1)return p;
+            const keys=Object.keys(p).join(',');
+            if(keys!=='type,id,lat,lon'&&keys!=='type,id,lat,lon,tags')return p;
+            const lat=Math.round(p.lat*1e7),lon=Math.round(p.lon*1e7);
+            if(lat/1e7!==p.lat||lon/1e7!==p.lon)return p;
+            const row=[p.id-id,lat-y,lon-x];
+            if(p.tags!==undefined)row.push(p.tags);
+            id=p.id;y=lat;x=lon;
+            return row;
+        });
+        return {...pack,elements};
+    }
+    async function encodePack(pack,bytes,automatic=false){
         if(!bytes||bytes.byteLength>maxBytes)throw Error('ROAD_PACK_TOO_LARGE');
         if(bytes.byteLength<32768||typeof CompressionStream!=='function'||typeof DecompressionStream!=='function')return pack;
         try{
-            const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+            const tuples=automatic&&pack.boxes?new TextEncoder().encode(JSON.stringify(transform(pack,false))):null;
+            const delta=tuples&&tuples.byteLength<bytes.byteLength*.9;
+            const stream=new Blob([delta?tuples:bytes]).stream().pipeThrough(new CompressionStream('gzip'));
             const gzip=await new Response(stream).arrayBuffer();
             if(gzip.byteLength+256<bytes.byteLength)
-                return {codec:'osm-gzip-1',gzip,size:bytes.byteLength,savedAt:pack.savedAt,sha256:pack.sha256};
+                return {codec:delta?'osm-delta-2':'osm-gzip-1',...(delta?{encoded:tuples.length}:{}),gzip,size:bytes.byteLength,savedAt:pack.savedAt,sha256:pack.sha256};
         }catch{} // Old WebViews can keep using the plain representation.
         return pack;
     }
     async function decodePack(value){
         if(!value?.codec)return value;
-        if(value.codec!=='osm-gzip-1'||!Number.isInteger(value.size)||value.size<=0||value.size>maxBytes||
+        const delta=value.codec==='osm-delta-2';
+        if(delta?(!Number.isInteger(value.encoded)||value.encoded<1||value.encoded>=value.size||value.size>3145728):value.codec!=='osm-gzip-1')throw Error('CORRUPT_PACK');
+        if(!Number.isInteger(value.size)||value.size<=0||value.size>maxBytes||
             !(value.gzip instanceof ArrayBuffer)||value.gzip.byteLength>maxBytes||!value.sha256)throw Error('CORRUPT_PACK');
         const stream=new Blob([value.gzip]).stream().pipeThrough(new DecompressionStream('gzip'));
-        const reader=stream.getReader(),data=new Uint8Array(value.size);
+        const reader=stream.getReader(),data=new Uint8Array(delta?value.encoded:value.size);
         let pos=0;
         for(;;){
             const {done,value:chunk}=await reader.read();
@@ -267,7 +297,11 @@
             data.set(chunk,pos);pos+=chunk.length;
         }
         if(pos!==data.length)throw Error('CORRUPT_PACK');
-        const result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
+        let result=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
+        if(delta){
+            result=transform(result,true);
+            if(new TextEncoder().encode(JSON.stringify(result)).length!==value.size)throw Error('CORRUPT_PACK');
+        }
         if(result.savedAt!==value.savedAt||result.sha256!==value.sha256||result.codec)throw Error('CORRUPT_PACK');
         return result;
     }

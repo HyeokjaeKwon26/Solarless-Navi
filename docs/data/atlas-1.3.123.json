@@ -1,0 +1,87 @@
+{
+  "sourceUTC": "2026-12-13T21:20:59Z",
+  "pairs": 200,
+  "reachableReference": 180,
+  "v122FirstWindowBothEndpoints": 0,
+  "advisoryMatches": 180,
+  "noReferenceAndNoAdvisory": 20,
+  "maxErrorM": 0,
+  "visitedCells": {
+    "p50": 25,
+    "p95": 45,
+    "max": 53
+  },
+  "atlasBytes": 1251817,
+  "packageBytes": 6900536,
+  "coldBytes": {
+    "p50": 1511083,
+    "p95": 1522887,
+    "max": 1528968
+  },
+  "uncachedEndpointsBytes": {
+    "p50": 259266,
+    "p95": 271070,
+    "max": 277151
+  },
+  "uniqueBytesAcross200": 7679638,
+  "desktopDecodeAndPlanMs": {
+    "p50": 72.86,
+    "p95": 234.41,
+    "max": 475.86
+  },
+  "uncappedFollowupOpportunities": {
+    "windows": 2672,
+    "offers": 270,
+    "pairsWithOffer": 131,
+    "firstOnly": 25
+  },
+  "scope": "Directional distance hints only. No traffic, turns, driving certification or measured network.",
+  "reloaded": {
+    "unpackedMatches": 180,
+    "unavailable": 20,
+    "maxErrorM": 0,
+    "directedCutEdges": 28953
+  },
+  "desktop": {
+    "fresh": 12,
+    "requests": 15,
+    "ready": 24,
+    "hits": 12,
+    "maxBytes": 1519350,
+    "elapsedMs": [
+      99,
+      69,
+      72,
+      74,
+      75,
+      64,
+      79,
+      64,
+      63,
+      70,
+      60,
+      63
+    ]
+  },
+  "androidEmulator": {
+    "fresh": 12,
+    "requests": 15,
+    "ready": 24,
+    "hits": 12,
+    "maxBytes": 1519350,
+    "elapsedMs": [
+      297,
+      134,
+      96,
+      97,
+      159,
+      81,
+      135,
+      113,
+      75,
+      109,
+      119,
+      126
+    ]
+  }
+}

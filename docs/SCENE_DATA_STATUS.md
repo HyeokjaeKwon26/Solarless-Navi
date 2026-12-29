@@ -1,5 +1,7 @@
 # 지도 장면 데이터 현황
 
+**2026-12-29 · 매사추세츠 도로 연결 색인 v1**. 미국 북동부 장면 manifest와 이전 점검 기록을 확인했다. 별도 도로 색인은 Geofabrik Massachusetts OSM 2026-12-13 21:20:59 UTC 추출본이다. 장면·고도 ZIP은 변경하지 않았다. 도로 자료 56개와 manifest, 방향 연결 200쌍을 검사했다. 이 색인은 사전 저장 구역 선택에만 쓴다. [별도 배포](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/road-atlas-ma-v1) · [검증 범위](NAVIGATION_1.3.123.md)
+
 **2026-12-19 00:03:05 UTC · 1.3.101 저고도 태양과 수목.** [shade-horizon-v1](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/shade-horizon-v1)에 [기존 26개 부분 표본의 방향별 차폐각](LIDAR_101.md)을 공개했다. 같은 날 UTC 기준 320개 파일과 색인 1개의 크기 및 SHA-256을 확인했다. 총 20,059,655바이트다. 기존 shade-world-v1, shade-ma-v1과 촬영일을 유지했다. 보스턴·브루클라인 일대의 원본은 2021년 자료다. [케임브리지 시 대장과 2024년 수관을 대조한 12,121셀](CANOPY_101.md)만 앱에 수종 구분을 넣었다. 그 밖의 지역에서는 수종을 미상으로 둔다. 미국 4권역 OSM 추출 시각은 2026-12-14 21:21:21 UTC, 한국은 2026-12-13 21:20:59 UTC로 변동이 없다. [주행기록 및 도로 비교](LIGHT_1.3.101.md)
 
 **2026-12-17 02:22 UTC · 지역별 LiDAR 및 케임브리지 수관 갱신.** [shade-world-v1](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/shade-world-v1)을 02:21:42 UTC에 공개하고 타일 110개(11,700,732바이트)와 색인, 출처 파일을 다시 받아 크기와 해시를 확인했다. [매사추세츠 2개 구역과 2024년 케임브리지 수관](CANOPY_MA_99.md), [미국 추가 18개 구역](LIDAR_US_99.md), [해외 6개 구역](LIDAR_INTL_99.md)은 지역별 부분 표본이다. 브루클라인은 기존 2021년 기반을 유지했다. 보스턴시 자료는 재배포에서 제외했다. 촬영 시기는 출처별로 다르다. 미국 4권역 OSM은 2026-12-14 21:21:21 UTC, 한국은 2026-12-13 21:20:59 UTC 추출본으로 변경이 없다. 기존 shade-ma-v1과 지도 자산을 보존했다. [배포 범위](data/shade-coverage-1.3.99.json) · [동일 도로 및 센서 비교](data/shade-replay-1.3.99.json)

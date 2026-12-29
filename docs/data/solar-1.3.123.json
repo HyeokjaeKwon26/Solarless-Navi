@@ -1,0 +1,188 @@
+[
+  {
+    "name": "dc",
+    "pairs": 200,
+    "mode": "glareFree",
+    "old": {
+      "plans": 131,
+      "routes": 456,
+      "distinct": 421,
+      "withChoice": 108,
+      "withLocalChoice": 36,
+      "minExposure": 1224.89,
+      "p50ms": 8.06,
+      "p95ms": 29,
+      "totalMs": 2158
+    },
+    "current": {
+      "plans": 131,
+      "routes": 457,
+      "distinct": 422,
+      "withChoice": 108,
+      "withLocalChoice": 36,
+      "minExposure": 1224.89,
+      "p50ms": 6.78,
+      "p95ms": 29.88,
+      "totalMs": 2004
+    },
+    "gained": 0,
+    "lost": 0,
+    "exposureLower": 1,
+    "exposureHigher": 0
+  },
+  {
+    "name": "dc",
+    "pairs": 200,
+    "mode": "shade",
+    "old": {
+      "plans": 131,
+      "routes": 475,
+      "distinct": 435,
+      "withChoice": 108,
+      "withLocalChoice": 34,
+      "minExposure": 7217.2,
+      "p50ms": 7.17,
+      "p95ms": 27.52,
+      "totalMs": 1827
+    },
+    "current": {
+      "plans": 131,
+      "routes": 475,
+      "distinct": 435,
+      "withChoice": 108,
+      "withLocalChoice": 34,
+      "minExposure": 7217.2,
+      "p50ms": 6.38,
+      "p95ms": 26.84,
+      "totalMs": 1773
+    },
+    "gained": 0,
+    "lost": 0,
+    "exposureLower": 0,
+    "exposureHigher": 0
+  },
+  {
+    "name": "dc-holdout",
+    "pairs": 1000,
+    "mode": "glareFree",
+    "old": {
+      "plans": 644,
+      "routes": 2327,
+      "distinct": 2125,
+      "withChoice": 527,
+      "withLocalChoice": 172,
+      "minExposure": 5190.96,
+      "p50ms": 8.11,
+      "p95ms": 28.21,
+      "totalMs": 10226
+    },
+    "current": {
+      "plans": 644,
+      "routes": 2348,
+      "distinct": 2145,
+      "withChoice": 528,
+      "withLocalChoice": 174,
+      "minExposure": 5190.18,
+      "p50ms": 6.98,
+      "p95ms": 27.2,
+      "totalMs": 9530
+    },
+    "gained": 1,
+    "lost": 0,
+    "exposureLower": 9,
+    "exposureHigher": 0
+  },
+  {
+    "name": "dc-holdout",
+    "pairs": 1000,
+    "mode": "shade",
+    "old": {
+      "plans": 644,
+      "routes": 2445,
+      "distinct": 2191,
+      "withChoice": 536,
+      "withLocalChoice": 174,
+      "minExposure": 34489.73,
+      "p50ms": 7.46,
+      "p95ms": 31.03,
+      "totalMs": 10385
+    },
+    "current": {
+      "plans": 644,
+      "routes": 2444,
+      "distinct": 2192,
+      "withChoice": 536,
+      "withLocalChoice": 176,
+      "minExposure": 34489.73,
+      "p50ms": 6.83,
+      "p95ms": 29.26,
+      "totalMs": 9823
+    },
+    "gained": 0,
+    "lost": 0,
+    "exposureLower": 0,
+    "exposureHigher": 0
+  },
+  {
+    "name": "boston",
+    "pairs": 200,
+    "mode": "glareFree",
+    "old": {
+      "plans": 76,
+      "routes": 209,
+      "distinct": 198,
+      "withChoice": 57,
+      "withLocalChoice": 35,
+      "minExposure": 1035.86,
+      "p50ms": 2.32,
+      "p95ms": 14.07,
+      "totalMs": 892
+    },
+    "current": {
+      "plans": 76,
+      "routes": 210,
+      "distinct": 199,
+      "withChoice": 58,
+      "withLocalChoice": 35,
+      "minExposure": 1035.86,
+      "p50ms": 2.14,
+      "p95ms": 12.35,
+      "totalMs": 790
+    },
+    "gained": 1,
+    "lost": 0,
+    "exposureLower": 0,
+    "exposureHigher": 0
+  },
+  {
+    "name": "boston",
+    "pairs": 200,
+    "mode": "shade",
+    "old": {
+      "plans": 76,
+      "routes": 214,
+      "distinct": 196,
+      "withChoice": 60,
+      "withLocalChoice": 38,
+      "minExposure": 9932.74,
+      "p50ms": 2.28,
+      "p95ms": 14.54,
+      "totalMs": 897
+    },
+    "current": {
+      "plans": 76,
+      "routes": 214,
+      "distinct": 196,
+      "withChoice": 60,
+      "withLocalChoice": 38,
+      "minExposure": 9932.74,
+      "p50ms": 2.22,
+      "p95ms": 13.32,
+      "totalMs": 830
+    },
+    "gained": 0,
+    "lost": 0,
+    "exposureLower": 0,
+    "exposureHigher": 0
+  }
+]

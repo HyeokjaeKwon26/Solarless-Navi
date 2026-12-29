@@ -176,6 +176,19 @@ public class PipPlugin extends Plugin {
                 result.put("batteryTemperatureC", battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0);
             }
         }
+        // Do not infer an unmetered connection from signal quality or speed.
+        boolean wifi = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+                android.net.NetworkCapabilities net = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+                wifi = net != null && net.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                    && net.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                    && net.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            } catch (SecurityException ignored) { /* Optional prefetch stays off. */ }
+        }
+        result.put("unmeteredWifi", wifi);
         result.put("device", Build.MANUFACTURER + " " + Build.MODEL);
         try {
             result.put("brightness", android.provider.Settings.System.getInt(getContext().getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS));

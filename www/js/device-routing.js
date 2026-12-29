@@ -645,6 +645,68 @@
         return match;
     }
 
+    // Reconstruct the remaining active leg backwards from its exact terminal
+    // snap. The display line is evidence of intent, never a routable edge.
+    // Only actual shared OSM nodes can become joins. Stop at a geometry change,
+    // ambiguous continuation, repeated node or incomplete pack.
+    function activeTail(g,p,ends,options,budget){
+        const line=options.rejoinLine;
+        if(!budget.confirmed||options.observation||!Array.isArray(line)||line.length<3||
+            line.length>512||!line.every(valid)||typeof g.around!=='function'||
+            budget.deadline-Date.now()<40)return;
+        const near=(a,b)=>G.distance(a,b)<=1;
+        const terminals=ends.filter(h=>h.t*h.edge.length>.1&&near(h.point,line.at(-1))&&near(h.edge.a,line.at(-2)));
+        if(terminals.length!==1)return;
+        const stop=Date.now()+4,reverse=[],anchors=new Map(),mask=options.tollFree?3:1;
+        const goal=terminals[0];
+        let e=goal.edge,seconds=0,meters=0;
+        for(let i=line.length-2;i>=0&&e&&Date.now()<stop;i--){
+            if(e.service||p.extended[e.id]&mask||anchors.has(e.from))break;
+            const next=reverse.at(-1),fraction=next?1:goal.t;
+            if(!p.covered.segment(e.a,next?e.b:goal.point)||next&&!g.permitted(e,next))break;
+            seconds+=fraction*e.seconds+(next?delay(e,next):0);
+            meters+=fraction*e.length;
+            reverse.push(e);
+            anchors.set(e.from,{e,seconds,meters,count:reverse.length});
+            if(!i)break;
+            // The bounded grid lookup must see every contender in this cell.
+            const nearby=g.around(e.a,0,128);
+            if(nearby.length>=128)break;
+            const incoming=nearby.filter(x=>x.to===e.from&&near(x.a,line[i-1]));
+            e=incoming.length===1?incoming[0]:null;
+        }
+        if(reverse.length<2||meters<50)return;
+        // Collect joins during the ordinary A* walk, including arrivals from
+        // side streets. Never prune A* or infer that the old leg is optimal.
+        const choices=[];
+        function offer(item){
+            const a=anchors.get(item.edge.to);
+            if(!a||a.meters<50||a.count<2||item.lead<0||!g.permitted(item.edge,a.e)||
+                g.advance?.(item.restriction,item.edge,a.e)===false)return;
+            const time=item.time+delay(item.edge,a.e)+a.seconds;
+            if(choices.length===3&&time>=choices[2].time)return;
+            const same=choices.findIndex(v=>v.count===a.count);
+            if(same!==-1){
+                if(choices[same].time<=time)return;
+                choices.splice(same,1);
+            }
+            choices.push({time,item,count:a.count});
+            choices.sort((x,y)=>x.time-y.time||y.count-x.count);
+            if(choices.length>3)choices.pop();
+        }
+        function path(choice){
+            const ids=[];
+            for(let item=choice.item;item;item=item.previous){
+                if(ids.length+choice.count>=1800)return;
+                ids.push(item.edge.id);
+            }
+            ids.reverse();
+            for(let i=choice.count-1;i>=0;i--)ids.push(reverse[i].id);
+            return ids;
+        }
+        return {offer,path,choices};
+    }
+
     // Directed A*. State includes the incoming edge so reaching the same
     // junction from a different street cannot bypass a turn restriction.
     // Scale longitude at the graph's most extreme latitude, then use the
@@ -723,6 +785,7 @@
             if (retry&&(time+bound>retry.ceiling||!retry.inside(edge,origin,edge.b)))return;
             const item={time,rank,cost:priority,previous,edge,restriction,key};
             if(fix)item.lead=lead+edge.length*(1-t);
+            if(!retry&&budget?.active)budget.active.offer(item);
             if(retry?.recovering){
                 item.street=previous?.street||!edge.service;
                 item.access=edge.service?(previous?.access||0)+edge.length*(1-t):0;
@@ -1054,7 +1117,7 @@
         }
     }
 
-    function alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest,report) {
+    function alternatives(g,starts,ends,start,end,options,base,retry,prepared,fastest,report,lower) {
         const {mode,weight,heading,tollFree,dateMs}=options;
         if (Date.now()+35>=options.solarDeadline)return [];
         const streets=options.streetSearch===true&&!options.recovery&&!!S&&
@@ -1098,15 +1161,22 @@
                 robust:false,focus:1.25,solarDeadline:Math.min(Date.now()+80,options.solarDeadline)});}
             catch{return [];}
         }
+        // The completed fastest-route bound uses these same endpoint snaps.
+        // Reuse it rather than building a second reverse tree for daylight.
+        if(lower)parameters.roadBounds=lower;
+        const weather=options.solarWeather;
+        const forecast=weather?.dateMs===dateMs&&weather.coverSec>=base.duration+extra&&
+            Number.isFinite(weather.dni)&&weather.dni>=0&&weather.dni<=1500&&!weather.volatile;
+        const temporal=streets&&extra>=parameters.scoreBucketSec&&
+            !options.retainEdges&&!options.observation&&!Number.isFinite(options.searchDeadline)&&
+            !(forecast&&weather.maxDni<80)&&Date.now()+110<options.solarDeadline;
+        parameters.timeAlternatives=temporal&&probes.some(v=>v.sun.altitude>0&&v.sun.altitude<25);
         const labels=S.search(scoped,start,end,score,parameters);
         // The fastest route and original alternatives always have first claim
         // on the deadline. A missing cache must never delay the next maneuver.
         if(!options.solarScene&&!options.rasterShade)return labels;
         report.prior='skipped';
         if(Date.now()+45>=options.solarDeadline||probes.every(v=>v.sun.altitude>=70))return labels;
-        const weather=options.solarWeather;
-        const forecast=weather?.dateMs===dateMs&&weather.coverSec>=base.duration+extra&&
-            Number.isFinite(weather.dni)&&weather.dni>=0&&weather.dni<=1500&&!weather.volatile;
         report.forecast=forecast?'cached':'clear-sky';
         if(forecast&&weather.maxDni<80){report.prior='overcast';return labels;}
         try{
@@ -1123,16 +1193,19 @@
                 return {glare:physics.drivingGlare(e.heading,sun,forecast?{...light,dni}:light,shaded).glareRisk,
                     direct:Math.min(1,dni/600)*(1-shaded)};
             };
+            parameters.timeAlternatives=temporal&&Date.now()+110<options.solarDeadline;
             const expanded=S.search(scoped,start,end,estimate,parameters);
             Object.assign(report,{prior:'evaluated',buildings:probe?.roofs||0,trees:probe?.trees||0,
                 terrain:probe?.terrain||0,raster:!!options.rasterShade});
-            // Preserve the robust choice, then an exposure extreme and a
-            // distinct low-effort option on the surviving Pareto frontier.
+            // A short peak does not imply low cumulative exposure. Reserve
+            // a separate candidate for each objective, behind the stable
+            // choice. Existing direction, overlap and detour checks apply.
             if(expanded.length>2){
                 const exposure=x=>mode==='shade'?x.direct:x.glare+x.longest;
                 const extreme=expanded.reduce((p,q)=>exposure(p)<=exposure(q)?p:q);
+                const dose=mode==='shade'?extreme:expanded.reduce((p,q)=>p.glare<=q.glare?p:q);
                 const easy=expanded.reduce((p,q)=>p.time+p.difficulty<=q.time+q.difficulty?p:q);
-                expanded.unshift(...new Set([expanded[0],extreme,easy]));
+                expanded.unshift(...new Set([expanded[0],dose,extreme,easy]));
             }
             return [...labels,...Array.from(new Set(expanded),l=>({...l,refined:true}))];
         }catch{
@@ -1326,6 +1399,8 @@
         const ends=entry?.hits||attach(g,end,null,false,reject);
         if(!ends?.length)return null;
         const reused=reuseBranch(g,prepared,starts,ends,options,fix,budget,stats);
+        if(!reused&&hardDeadline&&fix?.accuracy<=10&&starts.length===1&&starts[0].distance<=8)
+            budget.active=activeTail(g,prepared,ends,options,budget);
         stage=reused?'branch-hit':'search';
         let retry=reused?.retry,reason=reused?.reason,detail;
         if(reused){
@@ -1367,6 +1442,33 @@
             return route;
         };
         const fail=(why,what)=>{reason=why;detail=what;return null;};
+        // The join must pass the same directed route, via-way, coverage,
+        // movement and detour checks as a fresh recovery. Reprice from the
+        // live partial origin and never use the old route's stale ETA.
+        function rejoin(current){
+            if(!budget.active?.choices.length||budget.deadline-Date.now()<25)return;
+            const reference=retry?.referenceSec??fastest.time;
+            const cap=Math.min(120,.25*reference,allowance(options,reference));
+            const limit=Math.min(reference+cap,retry?.ceiling??Infinity);
+            const stop=Math.min(budget.deadline-15,Date.now()+5);
+            for(const choice of budget.active.choices){
+                if(choice.time>limit||Date.now()>=stop)break;
+                const ids=budget.active.path(choice);
+                if(!ids)continue;
+                if(current&&ids.length===fastest.ids.length&&ids.every((id,i)=>id===fastest.ids[i])){
+                    stats.rejoinEdges=Math.max(stats.rejoinEdges||0,choice.count);
+                    stats.rejoinResult='same';
+                    continue;
+                }
+                const route=check(ids,()=>null,{...budget,deadline:stop});
+                if(!route||Math.abs(route.duration-choice.time)>.001||route.duration>limit||
+                    route.duration<(current?.duration??reference)-.001||
+                    !moving.assess(route,fix,fix,Date.now()).allowed)continue;
+                stats.rejoinResult=current?'candidate':'fallback';
+                stats.rejoinEdges=choice.count;
+                return {route,ids};
+            }
+        }
         if(!reused)stage='certify';
         let base=reused?.route||check(fastest.ids,fail);
         if(!base&&expanded){
@@ -1415,6 +1517,14 @@
                 if(detail==='unclear-circle')base=attempt(true);
                 else if(detail==='unproven-detour'&&!retry.short)base=attempt(false,true);
             }
+            if(!base&&retry&&!retry.avoidCircle&&!stopped()){
+                const joined=rejoin(null);
+                if(joined){
+                    base=joined.route;
+                    fastest={ids:joined.ids,time:base.duration};
+                    stage='rejoin';
+                }
+            }
             if(!base)return (expanded||hardDeadline)&&stopped()?reject('time-limit','retry-budget'):reject(reason,detail);
             reason=originReason;
         }
@@ -1422,8 +1532,13 @@
         if(hardDeadline&&stopped())return reject('time-limit');
         if(options.retainEdges===true)base.edgeIds=fastest.ids.slice();
         const routes=[base],keys=new Set([fastest.ids.join(',')]);
+        const joined=stats.rejoinResult==='fallback'?null:rejoin(base);
+        if(joined){
+            routes.push(joined.route);
+            keys.add(joined.ids.join(','));
+        }
         const solarSearch={};
-        const labels=alternatives(g,starts,ends,start,entry?.point||end,options,base,retry,prepared,fastest,solarSearch);
+        const labels=alternatives(g,starts,ends,start,entry?.point||end,options,base,retry,prepared,fastest,solarSearch,lower);
         const priorIds=[];
         const ceiling=retry?.ceiling??base.duration+allowance(options,base.duration);
         const streets=options.streetSearch===true&&options.streetExpansion!==false&&!options.recovery&&!options.retainEdges&&!timed&&

@@ -1,0 +1,85 @@
+name: Massachusetts road atlas candidate
+on:
+  schedule:
+    - cron: '41 8 4 * *'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild even if the pinned PBF hash matches (review only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ma-road-atlas-review
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Compare upstream source to pinned routing extract
+        id: source
+        env:
+          FORCE_REBUILD: ${{ inputs.rebuild }}
+        run: |
+          set -euo pipefail
+          mkdir -p qa-atlas/candidate
+          node -p "JSON.stringify(require('./js/road-atlas-index'))" > qa-atlas/previous.json
+          current=$(node -p "require('./js/road-atlas-index').sourceSHA256")
+          url='https://download.geofabrik.de/north-america/us/massachusetts-latest.osm.pbf'
+          curl --fail --location --retry 3 --max-time 60 "$url.md5" -o qa-atlas/source.md5
+          checksum=$(awk 'NR==1 {print $1}' qa-atlas/source.md5)
+          [[ "$checksum" =~ ^[a-fA-F0-9]{32}$ ]]
+          curl --fail --location --retry 3 --max-time 480 "$url" -o qa-atlas/source.pbf
+          printf '%s  qa-atlas/source.pbf\n' "$checksum" | md5sum -c -
+          new=$(sha256sum qa-atlas/source.pbf | awk '{print $1}')
+          echo "Downloaded Geofabrik Massachusetts SHA-256 $new" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$new" != "$current" || "$FORCE_REBUILD" == true ]]; then
+            echo "build=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo 'Same PBF as the pinned source. No candidate created.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Generate a separate version and check availability of all payloads
+        if: steps.source.outputs.build == 'yes'
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          set -euo pipefail
+          python -m pip install 'numpy>=2,<3' 'scipy>=1.16,<2' 'osmium>=4.1,<5'
+          python -m pip freeze > qa-atlas/candidate/python.txt
+          python tools/test_road_atlas_123.py
+          next=$(node -p "Number(require('./js/road-atlas-index').tag.split('-v').at(-1))+1")
+          python tools/build-road-atlas.py qa-atlas/source.pbf qa-atlas/candidate/assets \
+            --tag "road-atlas-ma-v$next" --previous qa-atlas/previous.json \
+            --index qa-atlas/candidate/road-atlas-index.js --benchmark qa-atlas/od.json \
+            --changes qa-atlas/candidate/changes.json
+          node -e "const m=require('./qa-atlas/candidate/road-atlas-index');require('node:assert')(Date.parse(m.sourceUTC)>=Date.parse(require('./js/road-atlas-index').sourceUTC));"
+      - name: Verify 200 public pairs in the production reader and restore selected cells
+        if: steps.source.outputs.build == 'yes'
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin tag app-v1.3.122
+          node --test tests/road-atlas123.test.js
+          node tools/compare-atlas-123.cjs qa-atlas/candidate/assets qa-atlas/od.json \
+            qa-atlas/selected.json qa-atlas/candidate/road-atlas-index.js > qa-atlas/candidate/benchmark.json
+          python tools/check-atlas-123.py qa-atlas/candidate/assets qa-atlas/od.json \
+            qa-atlas/selected.json > qa-atlas/candidate/verification.json
+          cat qa-atlas/candidate/{benchmark,verification}.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.source.outputs.build == 'yes'
+        with:
+          name: ma-road-atlas-review
+          path: qa-atlas/candidate/
+          retention-days: 10
+          if-no-files-found: error

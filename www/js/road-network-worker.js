@@ -55,7 +55,7 @@ async function readStored(key) {
     });
     const db=await get(indexedDB.open('solarless-road-pack',1));
     let value;
-    try { value=await get(db.transaction('packs').objectStore('packs').get(key.auto?'automatic':'local')); }
+    try { value=await get(db.transaction('packs').objectStore('packs').get(Number.isInteger(key.slot)&&key.slot>=0&&key.slot<6?'district-'+key.slot:key.auto?'automatic':'local')); }
     finally { db.close(); }
     if (!value||value.savedAt!==key.savedAt||value.sha256!==key.sha256) throw Error('STALE_ROAD_PACK');
     if(value.codec)value=await RoadGraph.decodePack(value);

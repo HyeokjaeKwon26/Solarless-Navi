@@ -140,7 +140,7 @@
         const w=windowAt(line,progress,compact);
         if(!w)return null;
         let best=null;
-        const valid=areas.filter(p=>fresh(p,now)&&known(p).some(b=>w.boxes.some(t=>overlaps(t,b)))).slice(0,2);
+        const valid=areas.filter(p=>fresh(p,now)&&known(p).some(b=>w.boxes.some(t=>overlaps(t,b)))).slice(0,8);
         const {points}=P.samples(w.part,100);
         // Avoid repeated slivers after a new snap, ETA refinement or
         // reroute which stays well inside the existing corridor.
@@ -148,9 +148,15 @@
             const h=(compact?55:175)/111195,d=h/Math.cos(y*Math.PI/180);
             return old.some(b=>contains(b,[y-h,x-d,y+h,x+d]));
         });
+        // Check all six archived districts before spending network budget.
+        // Bound rectangle subtraction and merging to the first two sources.
         for(const src of valid){
             const old=known(src);
             if(covers(old))return {next:w.next,boxes:old,need:[],src};
+        }
+        valid.length=Math.min(valid.length,2);
+        for(const src of valid){
+            const old=known(src);
             const need=missing(w.boxes,old);
             const cost=need.reduce((sum,[s,l,n,r])=>sum+(n-s)*(r-l),0);
             if(!best||cost<best.cost)best={need,src,cost};
@@ -227,6 +233,55 @@
         const need=missing([box],src.boxes);
         if(!need.length||need.length>16||!validBox(box))return;
         return {src,need,boxes:[...src.boxes,box]};
+    }
+    // A divided highway can offer a wrong-way-out branch which does not
+    // have a single usable exit before the edge of the downloaded graph.
+    // Identify it during worker preparation. It is never itself a route.
+    function escapeHint(graph,boxes,part){
+        if(!part||boxes.length>=32)return;
+        const points=P.samples(part,30).points,seen=new Set(),candidates=[];
+        const insideSaved=p=>boxes.some(b=>inside(inset(b,65),...p));
+        let checks=0;
+        for(let i=5;i<points.length-8;i++){
+            const heading=G.bearing(points[i],points[i+6]);
+            for(const hit of graph.nearby(points[i])){
+                const e=hit.edge;
+                if(!/^(trunk|motorway)(_link)?$/.test(e.highway)||hit.distance>24||seen.has(e.id)||
+                   Math.abs((heading-e.heading+540)%360-180)<55)continue;
+                let length=0,v=e;
+                const path=[];
+                while(v&&checks++<3500&&length<1600&&path.length<160&&!seen.has(v.id)){
+                    path.push(v.id);length+=v.length;
+                    const next=graph.outgoing(v.to).filter(w=>graph.permitted(v,w)&&!w.service);
+                    if(!next.length){
+                        const dist=G.distance(hit.point,v.b);
+                        if(dist>=290&&dist<=1300&&dist>=length*.75&&!insideSaved(v.b)){
+                            for(const id of path)seen.add(id);
+                            candidates.push({at:i*30,p:hit.point,bearing:G.bearing(hit.point,v.b),dist});
+                        }
+                        break;
+                    }
+                    v=next.length===1?next[0]:null;
+                }
+                if(checks>=3500)break;
+            }
+            if(checks>=3500)break;
+        }
+        const best=candidates.sort((a,b)=>b.dist-a.dist)[0];
+        if(!best)return;
+        const {at,p,bearing}=best,a=bearing*Math.PI/180,dy=111195,dx=dy*Math.cos(p[1]*Math.PI/180);
+        const x=p[0]+570*Math.sin(a)/dx,y=p[1]+570*Math.cos(a)/dy;
+        // Only retain a coarse box and progress marker. No location trace.
+        const box=[y-1300/dy,x-1100/dx,y+1300/dy,x+1100/dx].map((v,j)=>(j<2?Math.floor:Math.ceil)(v*2000)/2000);
+        if(validBox(box)&&missing([box],boxes).length<=48)return {at,box};
+    }
+    function edgePatch(src,hint,now){
+        if(!fresh(src,now)||!hint||!validBox(hint.box)||!src.boxes||src.boxes.length>=32||
+           !src.boxes.some(b=>overlaps(inset(b),inset(hint.box)))||
+           hint.box[2]-hint.box[0]>.026||hint.box[3]-hint.box[1]>.08)return;
+        const need=missing([hint.box],src.boxes);
+        if(!need.length||need.length>48)return;
+        return {src,need,boxes:[...src.boxes,hint.box],escape:true};
     }
     function query(need,entries=false){
         if(!need.length||need.length>128||!need.every(validBox))throw Error('INVALID_BOXES');
@@ -398,10 +453,15 @@
             if(error.message!=='ROAD_PACK_TOO_LARGE'||!job.fallback)throw error;
             return fit(job.fallback);
         });
-        if(!G.build(pack,now,{device:true}).edges.length)throw Error('EMPTY_ROAD_PACK');
-        const stored=await G.encodePack(pack,raw);
+        const checked=G.build(pack,now,{device:true});
+        if(!checked.edges.length)throw Error('EMPTY_ROAD_PACK');
+        let escape;
+        if(job.lookAhead&&!job.compact&&raw.length<2*MiB)try{
+            escape=escapeHint(checked,pack.boxes,job.lookAhead);
+        }catch{/* Optional hints cannot invalidate an otherwise usable snapshot. */}
+        const stored=await G.encodePack(pack,raw,true);
         const {elements,...meta}=pack;
-        return {stored,length,attempts,meta:{...meta,entryCount:elements.length,size:raw.byteLength,
+        return {stored,length,attempts,escape,meta:{...meta,entryCount:elements.length,size:raw.byteLength,
             disk:stored.gzip?.byteLength||raw.byteLength}};
     }
     function allowance(ledger,now){
@@ -434,7 +494,7 @@
             Number.isInteger(m.entryCount)&&m.entryCount>0&&m.entryCount<=30000&&
             (JSON.stringify(m.boxes)===JSON.stringify(area.boxes)||
              area.fallback&&JSON.stringify(m.boxes)===JSON.stringify(area.fallback))&&
-            (s.codec?s.codec==='osm-gzip-1'&&s.size===m.size&&s.gzip?.byteLength===m.disk&&m.disk>0&&m.disk<=m.size:
+            (s.codec?['osm-gzip-1','osm-delta-2'].includes(s.codec)&&s.size===m.size&&s.gzip?.byteLength===m.disk&&m.disk>0&&m.disk<=m.size:
                 s.version===1&&s.elements?.length===m.entryCount&&m.size===m.disk&&
                 JSON.stringify(s.boxes)===JSON.stringify(m.boxes));
     }
@@ -451,7 +511,8 @@
             clearTimeout(timer);timer=null;
             if(active){active.terminate();active=null;}
             if(tx){try{tx.abort();}catch{}tx=null;}
-            if(drop)task=null;
+            if(drop){task=null;env.atlas?.stop();}
+            else env.atlas?.select(task?.line);
         }
         function schedule(ms){
             clearTimeout(timer);
@@ -472,10 +533,25 @@
             if(!env.allowed()){update('paused');return;}
             const sources=env.areas();
             if(forward&&(job||active||timer||tx||sources[0]!==forward.src||state!=='covered'))return;
-            const planArea=forward||plan(task.line,task.progress,task.clean?[]:sources,env.now(),task.compact);
+            let planArea=forward||plan(task.line,task.progress,task.clean?[]:sources,env.now(),task.compact);
+            if(!forward&&planArea&&!task.compact&&env.supplement)
+                planArea=env.supplement(planArea,task.line)||planArea;
             if(!planArea){update('unavailable');return;}
             if(!forward)task.next=planArea.next;
-            if(!planArea.need.length){update('covered');return;}
+            if(!planArea.need.length){
+                update('covered');
+                env.atlas?.warm(task.line);
+                if(!forward&&planArea.src===sources[0]&&env.localArea?.(planArea.src,task.line[0],env.now())){
+                    const owner=task;
+                    timer=setTimeout(()=>{
+                        timer=null;
+                        if(id!==epoch||task!==owner||task.progress>300||!env.allowed())return;
+                        const extra=env.localArea(planArea.src,task.line[0],env.now());
+                        if(extra)run(id,extra).catch(()=>{if(epoch===id)update('covered');});
+                    },47000);
+                }
+                return;
+            }
             const room=env.room();
             if(room<256*1024){update('limit');return;}
             const now=env.now();
@@ -483,17 +559,19 @@
             if(forward){
                 // Yield to ordinary route coverage. Two opportunities a day,
                 // debited from the same byte and request allowance.
+                if(forward.home&&rows.some(r=>r.home))return;
                 if(delay||limit<768*1024||attempts<2||rows.filter(r=>r.ahead).length>=2||
                     rows.reduce((n,r)=>n+r.bytes,0)>11*MiB||rows.reduce((n,r)=>n+(r.attempts||1),0)>7)return;
-                limit=768*1024;attempts=1;
+                limit=(forward.escape||forward.home)?Math.min(limit,MiB):768*1024;attempts=1;
             }
             if(!limit||delay>300000){update('limit');return;}
             if(delay){update('waiting');schedule(delay+10);return;}
-            const row={at:now,bytes:limit,attempts,...(forward?{ahead:true}:{})};
+            if(forward?.escape)task.patch=null;
+            const row={at:now,bytes:limit,attempts,...(forward?{ahead:true}:{}),...(forward?.home?{home:true}:{})};
             const write=()=>env.storage.setItem(meter,JSON.stringify(rows));
             rows.push(row);write();
             const worker=active=env.worker();
-            const flight=job={area:planArea,end:task.line.at(-1),forward,owner:task};
+            const flight=job={area:planArea,end:task.line.at(-1),forward,owner:task,start:Math.floor(task.progress/500)*500};
             update('loading');
             const current=()=>epoch===id&&active===worker;
             const done=async msg=>{
@@ -542,11 +620,16 @@
                     update('waiting');schedule(10);return;
                 }
                 try{
+                    if(forward?.home||planArea.src?.regular)msg.meta.regular=true;
                     const result=env.commit(msg);
                     tx=result.tx;
                     await result.done;
                     if(id!==epoch)return;
                     tx=null;task.clean=false;env.accept(msg.meta);update('covered');
+                    if(!forward)env.atlas?.warm(task.line);
+                    if(!forward&&task===flight.owner&&msg.escape&&Number.isFinite(msg.escape.at)){
+                        task.patch={src:msg.meta,hint:msg.escape,at:flight.start+msg.escape.at};
+                    }
                     env.diagnostic?.({result:forward?'ahead-saved':task===flight.owner?'saved':'reused',compact:!!task.compact,bytes:msg.length,boxes:msg.meta.boxes?.length});
                 }catch{if(id===epoch){tx=null;update('failed');}}
             };
@@ -559,7 +642,8 @@
             timer=setTimeout(()=>finish(null),29000);
             try{
                 worker.postMessage({prepare:{need:planArea.need,boxes:planArea.boxes,fallback:planArea.fallback,
-                    limit,room,attempts,compact:!!task.compact},
+                    limit,room,attempts,compact:!!task.compact,escape:!!forward?.escape,
+                    ...(!forward&&!task.compact?{lookAhead:windowAt(task.line,task.progress)?.part}:{} )},
                     stored:planArea.src?env.key(planArea.src):null,
                     other:planArea.other?env.key(planArea.other):null});
             }catch{finish(null);}
@@ -576,11 +660,11 @@
             if(job&&!job.forward&&enabled&&env.allowed()){
                 const w=reuseWindow(job.area,job.end,line,progress,compact);
                 if(w){
-                    task={line,progress,next:w.next,compact};
+                    task={line,progress,next:w.next,compact};env.atlas?.select(line);
                     return;
                 }
             }
-            stop(true);task={line,progress,next:Infinity,compact};
+            stop(true);task={line,progress,next:Infinity,compact};if(enabled)env.atlas?.select(line);
             update('idle');schedule(3200);
         }
         let lastConsidered=-Infinity;
@@ -597,6 +681,21 @@
         function advance(progress){
             if(!task||!Number.isFinite(progress)||progress<0)return;
             task.progress=progress;
+            const patch=task.patch;
+            if(enabled&&patch&&progress<task.next&&progress+1400>=patch.at&&state==='covered'&&!active&&!timer&&!tx&&env.allowed()){
+                if(progress>patch.at+80||patch.src!==env.areas()[0])task.patch=null;
+                else if(!patch.next||progress>=patch.next){
+                    patch.next=progress+150;
+                    const extra=edgePatch(patch.src,patch.hint,env.now());
+                    if(extra){
+                        const id=epoch;
+                        timer=setTimeout(()=>{
+                            timer=null;
+                            run(id,extra).catch(()=>{if(epoch===id)update('failed');});
+                        },50);
+                    }
+                }
+            }
             if(!enabled||progress<task.next)return;
             // A late worker must not overwrite a newer coverage window.
             stop();task.next=Infinity;task.retried=false;task.clean=false;
@@ -605,15 +704,25 @@
         function refresh(){
             if(!enabled||!task)return;
             if(!env.allowed()){
-                stop();update('paused');
-            }else if(state==='paused'&&!active&&!timer&&!tx)schedule(1800);
+                stop();env.atlas?.stop();update('paused');
+            }else if(state==='paused'&&!active&&!timer&&!tx){env.atlas?.select(task.line);schedule(1800);}
         }
         function toggle(on){
             env.storage.setItem(pref,String(!!on));
-            enabled=!!on;stop();update('idle');if(enabled)schedule(800);
+            enabled=!!on;stop();update('idle');if(enabled)schedule(800);else env.atlas?.stop();
         }
-        return {select,advance,ahead,refresh,toggle,reset(){stop(true);update('idle');},
+        // Reserve before the first asset, even on cancellation. Deduct each
+        // HTTP request from the same daily quota; ordinary preparations win.
+        function reserve(assets){
+            if(!task||!enabled||active||tx||state!=='covered'||!env.allowed()||!assets.length)return false;
+            const now=env.now(),{rows}=allowance(JSON.parse(env.storage.getItem(meter)||'[]'),now);
+            if(rows.some(r=>r.atlas)||rows.reduce((n,r)=>n+(r.attempts||1),0)+assets.length>8||
+               rows.reduce((n,r)=>n+r.bytes,0)+assets.reduce((n,a)=>n+a.bytes,0)>11*MiB)return false;
+            env.storage.setItem(meter,JSON.stringify([...rows,...assets.map(a=>({at:now,bytes:a.bytes,attempts:1,atlas:true}))]));
+            return true;
+        }
+        return {select,advance,ahead,refresh,toggle,reserve,reset(){stop(true);update('idle');},
             get enabled(){return enabled;},get state(){return state;}};
     }
-    return {fresh,missing,windowAt,plan,forwardArea,query,merge,jointBoxes,join,receive,prepare,allowance,create};
+    return {fresh,missing,windowAt,plan,escapeHint,edgePatch,forwardArea,query,merge,jointBoxes,join,receive,prepare,allowance,create};
 });
