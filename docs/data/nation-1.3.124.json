@@ -704,6 +704,7 @@
   },
   "replay": {
     "tag": "app-v1.3.123",
+    "targetTag": "app-v1.3.124",
     "asOf": "2026-12-13T21:20:59Z",
     "trips": 10,
     "results": [
@@ -726,9 +727,18 @@
           "declined-unsupported-road": 1,
           "declined-distant-road": 1,
           "declined-await-public-exit": 2,
+          "rejoined": 17,
           "declined-distance-limit": 1,
           "declined-turn-ambiguity": 1,
-          "p95ms": 24.2
+          "p95ms": 16.65,
+          "roundP95ms": [
+            16.5,
+            16.2,
+            19.2,
+            14.3,
+            16.8,
+            17.5
+          ]
         },
         "after": {
           "requests": 39,
@@ -749,7 +759,15 @@
           "rejoined": 17,
           "declined-distance-limit": 1,
           "declined-turn-ambiguity": 1,
-          "p95ms": 19.8
+          "p95ms": 14.45,
+          "roundP95ms": [
+            11.6,
+            12.1,
+            20.5,
+            14.7,
+            18.8,
+            14.2
+          ]
         },
         "gained": 0,
         "lost": 0
@@ -773,9 +791,18 @@
           "declined-unsupported-road": 1,
           "declined-distant-road": 1,
           "declined-await-public-exit": 2,
+          "rejoined": 17,
           "declined-distance-limit": 1,
           "declined-turn-ambiguity": 1,
-          "p95ms": 14.9
+          "p95ms": 11.25,
+          "roundP95ms": [
+            10.2,
+            11.4,
+            12.4,
+            12.2,
+            10.9,
+            11.1
+          ]
         },
         "after": {
           "requests": 38,
@@ -796,7 +823,15 @@
           "rejoined": 17,
           "declined-distance-limit": 1,
           "declined-turn-ambiguity": 1,
-          "p95ms": 17.6
+          "p95ms": 11.45,
+          "roundP95ms": [
+            11.9,
+            10.1,
+            16,
+            9.9,
+            12.2,
+            11
+          ]
         },
         "gained": 0,
         "lost": 0
@@ -820,9 +855,18 @@
           "declined-unsupported-road": 1,
           "declined-distant-road": 1,
           "declined-await-public-exit": 2,
+          "rejoined": 17,
           "declined-distance-limit": 1,
           "declined-turn-ambiguity": 1,
-          "p95ms": 14.1
+          "p95ms": 11.6,
+          "roundP95ms": [
+            12.4,
+            11.2,
+            11.9,
+            10.1,
+            13.1,
+            11.3
+          ]
         },
         "after": {
           "requests": 37,
@@ -843,11 +887,169 @@
           "rejoined": 17,
           "declined-distance-limit": 1,
           "declined-turn-ambiguity": 1,
-          "p95ms": 23.4
+          "p95ms": 10.65,
+          "roundP95ms": [
+            9.5,
+            10.5,
+            11.5,
+            11.6,
+            10.8,
+            8.7
+          ]
         },
         "gained": 0,
         "lost": 0
       }
+    ],
+    "method": "Both release tags loaded via the same VM. Alternating order across six paired rounds. p95ms is the median of round p95s. Same drives reused."
+  },
+  "city": [
+    {
+      "group": "dc",
+      "range": "base",
+      "count": 200,
+      "keys": "f789b8d98677da133a60ef56411d34a87512cbdfd481975f5143a2fa56a6f220",
+      "before": 104,
+      "after": 104,
+      "changed": 0
+    },
+    {
+      "group": "dc",
+      "range": "expanded",
+      "count": 200,
+      "keys": "f789b8d98677da133a60ef56411d34a87512cbdfd481975f5143a2fa56a6f220",
+      "before": 131,
+      "after": 131,
+      "changed": 0
+    },
+    {
+      "group": "dc-holdout",
+      "range": "base",
+      "count": 1000,
+      "keys": "a5c39b8e8b5b7d74ace8d5315da4997602c694bf93a80fe67714d5b8b40a214f",
+      "before": 516,
+      "after": 516,
+      "changed": 0
+    },
+    {
+      "group": "dc-holdout",
+      "range": "expanded",
+      "count": 1000,
+      "keys": "a5c39b8e8b5b7d74ace8d5315da4997602c694bf93a80fe67714d5b8b40a214f",
+      "before": 644,
+      "after": 644,
+      "changed": 0
+    },
+    {
+      "group": "boston",
+      "range": "base",
+      "count": 200,
+      "keys": "8cfe5f4ba63d77cecf163ba979408efea4cc3b767c09e702446d4ca0a34e4057",
+      "before": 56,
+      "after": 56,
+      "changed": 0
+    },
+    {
+      "group": "boston",
+      "range": "expanded",
+      "count": 200,
+      "keys": "8cfe5f4ba63d77cecf163ba979408efea4cc3b767c09e702446d4ca0a34e4057",
+      "before": 76,
+      "after": 76,
+      "changed": 0
+    }
+  ],
+  "publicWebView": {
+    "note": "Separate debug app on Android 16 emulator, same Capacitor bridge and cache worker, using live public GitHub files on synthetic lines. Eligibility mocked. Not a measurement of mobile data or real drive latency.",
+    "fresh": 12,
+    "requests": 18,
+    "ready": 24,
+    "hits": 12,
+    "maxBytes": 680995,
+    "elapsedMs": [
+      1794,
+      256,
+      275,
+      439,
+      556,
+      35,
+      201,
+      747,
+      42,
+      338,
+      30,
+      631
     ]
+  },
+  "release": {
+    "tag": "app-v1.3.124",
+    "publicationUTC": "2026-12-29T15:55:16Z",
+    "dataPublicationUTC": "2026-12-29T15:54:29Z",
+    "verifiedUpdate": "1.3.123 to 1.3.124 on Android 16 emulator",
+    "apk": "89ae12e6f617eeecb538480651c16901f55d6d02a9e30ea23b9fffd314cf96ff"
+  },
+  "sourcesChecked": {
+    "utcDate": "2026-12-29",
+    "upstreamMD5": {
+      "ak": "2f36f828c980f6ec72cb8282dc17b966",
+      "hi": "adfa04515dc8ba667492494b62298aaa",
+      "kr": "66ab71f61defa572404733dd0b108143",
+      "midwest": "db523f2b3718f5696741e3aa75429673",
+      "ne": "084c7b6aa1de2de477e60e83db765451",
+      "south": "fb62063e45ca8fde51177879b478c428",
+      "west": "9c12785ae328bb8ded864b1f87123900"
+    },
+    "pinnedManifest": "72f559d9a3b4899418ce367d95606f92dafc3b1f18ed03a41857d9e0f843820f"
+  },
+  "inputCountsByExtract": {
+    "kr": {
+      "acceptedWays": 767026,
+      "acceptedSegments": 6982864,
+      "crossingSegments": 287462,
+      "sourceBytes": 294124416,
+      "osmTimestamp": "2026-12-13T21:20:59Z"
+    },
+    "ak": {
+      "acceptedWays": 41046,
+      "acceptedSegments": 490447,
+      "crossingSegments": 42508,
+      "sourceBytes": 144481492,
+      "osmTimestamp": "2026-12-14T21:21:21Z"
+    },
+    "hi": {
+      "acceptedWays": 32943,
+      "acceptedSegments": 296192,
+      "crossingSegments": 11710,
+      "sourceBytes": 27870830,
+      "osmTimestamp": "2026-12-14T21:21:21Z"
+    },
+    "ne": {
+      "acceptedWays": 1748243,
+      "acceptedSegments": 22076711,
+      "crossingSegments": 958771,
+      "sourceBytes": 1818744183,
+      "osmTimestamp": "2026-12-14T21:21:21Z"
+    },
+    "midwest": {
+      "acceptedWays": 3212601,
+      "acceptedSegments": 36466754,
+      "crossingSegments": 2664807,
+      "sourceBytes": 2555769989,
+      "osmTimestamp": "2026-12-14T21:21:21Z"
+    },
+    "south": {
+      "acceptedWays": 5813708,
+      "acceptedSegments": 68978415,
+      "crossingSegments": 3598227,
+      "sourceBytes": 4181145873,
+      "osmTimestamp": "2026-12-14T21:21:21Z"
+    },
+    "west": {
+      "acceptedWays": 3016050,
+      "acceptedSegments": 33486839,
+      "crossingSegments": 1858583,
+      "sourceBytes": 3449949914,
+      "osmTimestamp": "2026-12-14T21:21:21Z"
+    }
   }
 }

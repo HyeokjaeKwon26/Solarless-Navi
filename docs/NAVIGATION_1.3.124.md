@@ -15,8 +15,11 @@
 | 서명된 APK | 5,851,876 B | 5,934,289 B |
 
 - 기존 매사추세츠 전용 색인을 우선한 뒤 새 색인을 검사했다. 정해 둔 양방향 490개 방향의 격자 경계 통과 23,165개를 대조했다. 해외·단거리·섬 등 보류 대상 51쌍과 비정상 입력 14개에서 잘못 연결된 사례는 없었다. 표본은 개발 중 사용했다.
-- 재탐색은 도로 응답 지연 5초, 10초, 20초를 각각 가정했다. 성공과 보류 모두 동일했다. 재생 중 처리시간 p95는 각각 24.2→19.8 ms, 14.9→17.6 ms, 14.1→23.4 ms였다. 일부 조건에서 느려졌으며 단일 재생으로 실기기 속도 개선을 판단할 수 없다. 각 지연 가정에서 기존 도로 요청 횟수와 바이트 수는 이전과 같았다.
-- GPS 수집과 음성 안내 주기는 그대로다. Android 16 에뮬레이터의 WebView에서 로컬 서버로 색인을 제공한 12건은 49~275 ms, 최대 680,995 B였다. 같은 12건을 반복할 때 추가 요청은 없었다. 실제 통신망 지연과 배터리는 측정하지 않았다.
+- 5초, 10초, 20초의 도로 응답 지연을 가정했다. 두 버전 모두 기존 경로에 17회 합류했고 승인·보류는 같았다. 각 조건의 도로 요청 횟수와 바이트 수도 동일했다.
+- 검증 도구의 초기 비교는 이전 버전의 합류 기능을 생략했다. 이를 고치고 양쪽 릴리스 태그를 같은 방식으로 불러 실행 순서를 바꿔 가며 6회 비교했다. 지연 가정 순서대로 PC 재탐색 계산시간 p95의 중앙값은 16.65→14.45 ms, 11.25→11.45 ms, 11.6→10.65 ms였다. 같은 42건을 반복한 값으로, 서버 대기와 음성 재생은 빠져 있다. 실제 폰의 속도 차이를 확정할 수 없다.
+- GPS 수집과 음성 안내 주기는 그대로다. Android 16 에뮬레이터의 WebView에서 네트워크 없이 로컬 파일로 색인을 제공한 12건은 49~275 ms, 최대 680,995 B였다. 같은 12건을 반복할 때 추가 요청은 없었다. 실제 배터리와 주행 중 데이터 사용량은 측정하지 않았다.
+- 공개 후 별도 Android 16 시험 앱에서 다운로드 조건을 허용하고 같은 Capacitor·저장소·작업 스레드로 GitHub에 직접 연결했다. 12개 합성 경로의 파일 요청 18개가 모두 HTTP 200이었다. 첫 실행은 30~1,794 ms였고, 각각 즉시 재실행한 12건은 추가 요청이 없었다.
+- 공개 파일 207개를 전부 재다운로드해 원본과 바이트 단위로 대조하고 별도 표본과 예산 검사를 다시 실행했다. 정식 APK에서 [시작 알림](screenshots/ui124/startup.png), [서명 확인](screenshots/ui124/downloaded.png), [Android 설치](screenshots/ui124/android-install.png), [설치 후 확인](screenshots/ui124/current-version.png)을 검증했다. 최초 설치 시각과 앱 언어가 유지됐고 설치된 APK의 SHA-256이 공개본과 일치했다.
 
 ## 따로 뽑은 공개 지명으로 다시 검사
 
@@ -39,7 +42,7 @@
 
 ## 재현 방법
 
-서로 다른 폴더에 두 릴리스의 파일을 받는다. 기존 공개 주행 ZIP은 포함하지 않는다.
+서로 다른 폴더에 두 릴리스의 파일을 받는다. 비공개 주행 ZIP은 저장소에 포함하지 않는다. 도심 비교는 app-v1.3.115, app-v1.3.123, app-v1.3.124 태그를 로컬에 가져와 실행한다.
 
 ```sh
 gh release download road-atlas-ma-v1 -D ma
@@ -48,9 +51,12 @@ node tools/check-nation124.cjs nation
 node tools/nation-compare124.cjs ma nation
 node tools/nation-holdout124.cjs nation
 node tools/nation-probes124.cjs nation
+node tools/nation-city124.cjs
 ```
 
 도로 자료는 [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 데이터를 [Geofabrik](https://download.geofabrik.de/)에서 받아 가공했다([ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)). 경계는 [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 5.1.2, 테스트 지명과 좌표는 [GeoNames](https://www.geonames.org/export/) 자료를 표본 추출하고 변환했다([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+GitHub Actions의 [공개본 검사](https://github.com/HyeokjaeKwon26/Solarless-Navi/actions/workflows/nation-atlas.yml)에서 audit_only를 켜면 대용량 원본을 받지 않고 공개 파일과 고정 표본을 검사한다. 실제 기록 재생은 개인 PC에서 `node tools/replay-refresh-124.cjs 지역원본.osm.pbf 비공개ZIP폴더`로 실행한다.
 
 ## 실기기와 실제 도로에서 남은 검사
 

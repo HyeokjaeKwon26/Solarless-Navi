@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '33 9 8 * *'
   workflow_dispatch:
+    inputs:
+      audit_only:
+        description: Check the published indexes without downloading any new PBFs
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -11,7 +16,55 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  published:
+    if: github.event_name == 'workflow_dispatch' && inputs.audit_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /js/
+            /tests/fixtures/nation*124.json
+            /tools/nation-*.cjs
+            /tools/check-nation124.cjs
+            /tools/check-nation-sources124.py
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Check pinned public release files, directional hints and holdouts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 tools/check-nation-sources124.py plan
+          a=$(node -p "require('./js/road-atlas-index').tag")
+          b=$(node -p "require('./js/nation-index').tag")
+          [[ "$a" =~ ^road-atlas-ma-v[0-9]+$ && "$b" =~ ^road-atlas-nation-v[0-9]+$ ]]
+          gh release download "$a" -D ma
+          gh release download "$b" -D nation
+          node tools/check-nation124.cjs nation > grid.json
+          node tools/nation-compare124.cjs ma nation > sample.json
+          node tools/nation-holdout124.cjs nation > holdout.json
+          node tools/nation-probes124.cjs nation > budget.json
+          node tools/nation-audit124.cjs nation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: published-road-index-audit
+          path: |
+            grid.json
+            sample.json
+            holdout.json
+            budget.json
+          retention-days: 5
+          if-no-files-found: error
+
   candidate:
+    if: github.event_name == 'schedule' || !inputs.audit_only
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:

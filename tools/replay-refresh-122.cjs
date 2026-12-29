@@ -90,7 +90,7 @@ function engine(before,baselineTag=tag){
 }
 
 const flush=()=>new Promise(done=>setImmediate(done));
-async function run({session,routes,rows},{get,factory,before},delay,crop){
+async function run({session,routes,rows},{get,factory},delay,crop){
     const G=get('road-network'),D=get('device-routing'),motion=get('moving-recovery').create();
     const timers=new Map(),storage=new Map(),prepared=new WeakMap();
     const stats={requests:0,commits:0,fails:0,bytes:0,accepted:0,canceled:0,fallback:0};
@@ -184,7 +184,8 @@ async function run({session,routes,rows},{get,factory,before},delay,crop){
                 const wall=Date.now();
                 graph=G.build({...pack,savedAt:wall},wall,{device:true});D.prime(graph);
             }
-            const tail=!before?get('branch-schedule').remainder?.(line,progress):null;
+            // Snapshot capabilities belong to each engine, regardless of which side runs first.
+            const tail=get('branch-schedule').remainder?.(line,progress);
             const route=tail?{plan:(g,a,b,o)=>D.plan(g,a,b,{...o,rejoinLine:tail})}:D;
             const decision=graph?prior.evaluate(route,graph,fix,clock,end,motion.request(clock),true,null):
                 {accepted:false,why:'pack-unavailable'};
@@ -202,19 +203,21 @@ async function run({session,routes,rows},{get,factory,before},delay,crop){
     return {stats,outcomes,timings};
 }
 
-async function compare(trips,data,delays=[5000,10000,20000],baselineTag=tag){
+async function compare(trips,data,delays=[5000,10000,20000],baselineTag=tag,reverse=false,targetTag){
     initSpa();
-    const engines=[engine(true,baselineTag),engine(false)],crop=index(data),results=[];
+    // For release comparisons load both tagged snapshots through the same VM.
+    const engines=[engine(true,baselineTag),engine(!!targetTag,targetTag)],crop=index(data),results=[];
     for(const delay of delays){
         const totals=[{},{}],times=[[],[]];
         let gained=0,lost=0,paired=0;
         for(const trip of trips){
             const rows=[];
-            for(const [i,arm] of engines.entries()){
+            for(const i of reverse?[1,0]:[0,1]){
+                const arm=engines[i];
                 const {stats,outcomes,timings}=await run(trip,arm,delay,crop);
                 times[i].push(...timings);
                 for(const [k,v] of Object.entries(stats))totals[i][k]=(totals[i][k]||0)+v;
-                rows.push(outcomes);
+                rows[i]=outcomes;
             }
             const [a,b]=rows;
             assert.equal(a.length,b.length);
@@ -232,7 +235,7 @@ async function compare(trips,data,delays=[5000,10000,20000],baselineTag=tag){
         }
         results.push({delay,paired,before,after,gained,lost});
     }
-    return {tag:baselineTag,asOf:data.asOf,trips:trips.length,results};
+    return {tag:baselineTag,...(targetTag?{targetTag}:{}),asOf:data.asOf,trips:trips.length,results};
 }
 module.exports={compare,region,engine,index,run};
 if(require.main===module){
