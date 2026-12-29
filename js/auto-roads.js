@@ -52,7 +52,7 @@
     // start/end in the middle of a long trip is not such an intersection.
     function padExits(part,area,departure,arrival){
         const {points}=P.samples(part,500),last=points.length-1;
-        const candidates=[];
+        const candidates=[],bends=[];
         function request(i,heading){
             const r=heading*Math.PI/180,x=Math.sin(r),y=Math.cos(r);
             if(Math.abs(x)>.55)candidates.push([i,x>0?3:1]);
@@ -62,8 +62,12 @@
         if(departure)request(0,G.bearing(part[1],part[0]));
         for(let i=1;i<last;i++){
             const before=G.bearing(points[i-1],points[i]),after=G.bearing(points[i],points[i+1]);
-            if(Math.abs((before-after+540)%360-180)>=40&&G.distance(points[i],points[i+1])>80)
+            const angle=Math.abs((before-after+540)%360-180),length=G.distance(points[i],points[i+1]);
+            if(angle>=40&&length>80){
                 request(i,before);
+                if(angle<140&&length>=250&&G.distance(points[i-1],points[i])>=250)
+                    bends.push({i,angle});
+            }
         }
         // A side is nominally 700 m. Spend up to ~12% of the strip length
         // on extensions, preserving the original count and all byte caps.
@@ -78,6 +82,13 @@
             // Do not extend a face already covered by a neighboring sample.
             if(area.boxes.some(b=>inside(b,side%2?edge:x,side%2?y:edge)))continue;
             box[side]=edge;budget-=distance;
+        }
+        // A missed turn can require a block on both sides of a corner.
+        // Budget one bend per 3 km within the same coarse-grid request.
+        const count=Math.min(4,Math.round(area.total/3000));
+        for(const {i} of bends.sort((a,b)=>Math.abs(a.angle-90)-Math.abs(b.angle-90)).slice(0,count)){
+            const extended=inset(area.boxes[i],-100);
+            if(validBox(extended)&&extended[3]<179.9995)area.boxes[i]=extended;
         }
     }
     // Keep the window anchored to progress along the accepted line. Long
@@ -161,13 +172,31 @@
         }
         const need=best?.need??w.boxes;
         if(need.length>128)return null;
-        const boxes=w.boxes.slice();
-        const src=best&&known(best.src).some(b=>boxes.some(t=>overlaps(t,b)))?best.src:null;
+        const boxes=w.boxes.slice(),src=best?.src??null,other=best?.other;
+        // Preserve the original corridor order first. When the 32 slots fill,
+        // reordering overlapping boxes could evict the next reachable exit.
         if(src)for(const b of known(src)){
             if(boxes.length>=32)break;
             if(boxes.some(c=>overlaps(c,b))&&!boxes.some(c=>contains(c,b)))boxes.push(b);
         }
-        return {next:w.next,boxes,need,src,other:best?.other};
+        // If a reroute crosses the end of the old strip, fill spare slots
+        // walking back through verified overlap. Never carry a chain of old
+        // windows behind a long drive or a compact retry.
+        if(src&&!compact&&progress<500&&boxes.length<32){
+            const pending=[src,other].filter(Boolean).flatMap(known).map(b=>({b,inner:inset(b)}))
+                .filter(p=>validBox(p.inner));
+            for(let i=0;i<boxes.length&&boxes.length<32;i++){
+                const current=inset(boxes[i]);
+                for(const p of pending){
+                    if(p.used||!overlaps(current,p.inner))continue;
+                    p.used=true;
+                    if(!boxes.some(c=>contains(c,p.b)))boxes.push(p.b);
+                    if(boxes.length>=32)break;
+                }
+            }
+        }
+        const fallback=boxes.length>w.boxes.length?w.boxes:undefined;
+        return {next:w.next,boxes,need,src,other,fallback};
     }
     // A single quantized patch straddles the current corridor boundary.
     // Only the missing rectangles are fetched, never the fix or its track.
@@ -353,12 +382,23 @@
         // and compact retries after an oversized response.
         const sites=!job.compact&&job.need.length<=16&&job.limit>=3*MiB&&job.room>=MiB;
         const {data,length,attempts}=await receive(job.need,job.limit,fetch,job.attempts,sites);
-        const pack=merge(previous,data,job.boxes,Date.now(),other);
         const encode=x=>new TextEncoder().encode(JSON.stringify(x));
-        const hash=await crypto.subtle.digest('SHA-256',encode([pack.bounds,pack.elements,pack.boxes]));
-        pack.sha256=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
-        const raw=encode(pack);
-        if(raw.byteLength>job.room||raw.byteLength>3*MiB)throw Error('ROAD_PACK_TOO_LARGE');
+        const now=Date.now();
+        async function fit(boxes){
+            const pack=collect(previous,data,boxes,now,other);
+            const hash=await crypto.subtle.digest('SHA-256',encode([pack.bounds,pack.elements,pack.boxes]));
+            pack.sha256=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+            const raw=encode(pack);
+            if(raw.byteLength>job.room||raw.byteLength>3*MiB)throw Error('ROAD_PACK_TOO_LARGE');
+            return {pack,raw};
+        }
+        // Retaining old branches must never force a second network request.
+        // Re-clip the same response to the new route only on size pressure.
+        const {pack,raw}=await fit(job.boxes).catch(error=>{
+            if(error.message!=='ROAD_PACK_TOO_LARGE'||!job.fallback)throw error;
+            return fit(job.fallback);
+        });
+        if(!G.build(pack,now,{device:true}).edges.length)throw Error('EMPTY_ROAD_PACK');
         const stored=await G.encodePack(pack,raw);
         const {elements,...meta}=pack;
         return {stored,length,attempts,meta:{...meta,entryCount:elements.length,size:raw.byteLength,
@@ -392,7 +432,8 @@
             s.savedAt===m.savedAt&&s.sha256===m.sha256&&
             Number.isInteger(m.size)&&m.size>0&&m.size<=3*MiB&&
             Number.isInteger(m.entryCount)&&m.entryCount>0&&m.entryCount<=30000&&
-            JSON.stringify(m.boxes)===JSON.stringify(area.boxes)&&
+            (JSON.stringify(m.boxes)===JSON.stringify(area.boxes)||
+             area.fallback&&JSON.stringify(m.boxes)===JSON.stringify(area.fallback))&&
             (s.codec?s.codec==='osm-gzip-1'&&s.size===m.size&&s.gzip?.byteLength===m.disk&&m.disk>0&&m.disk<=m.size:
                 s.version===1&&s.elements?.length===m.entryCount&&m.size===m.disk&&
                 JSON.stringify(s.boxes)===JSON.stringify(m.boxes));
@@ -492,6 +533,14 @@
                     !validPreparation(msg,planArea,at)){
                     update('failed');return;
                 }
+                // A reselected route can legitimately use the retained blocks.
+                // Only recheck it if the worker actually had to drop them.
+                // Later reselects during the transaction see the fitted extent.
+                flight.area=msg.meta;
+                if(task!==flight.owner&&msg.meta.boxes.length<planArea.boxes.length&&
+                    !reuseWindow(flight.area,flight.end,task.line,task.progress,task.compact)){
+                    update('waiting');schedule(10);return;
+                }
                 try{
                     const result=env.commit(msg);
                     tx=result.tx;
@@ -509,7 +558,8 @@
             worker.onerror=worker.onmessageerror=()=>finish(null);
             timer=setTimeout(()=>finish(null),29000);
             try{
-                worker.postMessage({prepare:{need:planArea.need,boxes:planArea.boxes,limit,room,attempts,compact:!!task.compact},
+                worker.postMessage({prepare:{need:planArea.need,boxes:planArea.boxes,fallback:planArea.fallback,
+                    limit,room,attempts,compact:!!task.compact},
                     stored:planArea.src?env.key(planArea.src):null,
                     other:planArea.other?env.key(planArea.other):null});
             }catch{finish(null);}

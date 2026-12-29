@@ -260,7 +260,13 @@
            seconds<240||base<=0||route.durationSec<=0||!(b.signals>=2||b.priorSec>0||b.typicalCoverage>0))return null;
         const spread=Math.min(seconds*.30,b.uncertaintySec*Math.min(1,base/route.durationSec));
         if(spread<60)return null;
-        return {low:Math.max(60,Math.round(seconds-spread)),high:Math.round(seconds+spread+Math.min(seconds*.1,Math.max(0,Number(b.queueTailSec)||0)*Math.min(1,base/route.durationSec)))};
+        const share=Math.min(1,base/route.durationSec);
+        const peak=peakPlan(route);
+        // Keep the unadjusted case inside the lower envelope. The 30-second
+        // stress case and the existing queue tail describe overlapping delays.
+        const tail=Math.max(Math.max(0,Number(b.queueTailSec)||0),peak?peak.upper-peak.extra:0);
+        return {low:Math.max(60,Math.round(seconds-Math.max(spread,(peak?.extra||0)*share))),
+            high:Math.round(seconds+spread+Math.min(seconds*.1,tail*share))};
     }
     // Keep a statistical allowance separate from the routing clock: observed
     // delays must not be learned twice or added on top of a personal estimate.
@@ -493,13 +499,54 @@
         const seconds=Math.min(270,route.durationSec*.20,residual);
         return seconds>0?{seconds,weight,charges}:null;
     }
-    function departureReserve(route,progress=0){
+    function ordinaryReserve(route,progress=0){
         if(!route||fullyPriced(route)||
             !(route.durationSec>0)||!Number.isFinite(route.durationSec))return 0;
         const base=route.durationSec;
         return Math.max(allowance(base,remainingCycles(route.routeSteps,progress)),
             progress===0?arterialPlan(route)?.seconds||0:0,
             progress===0?junctionReserve({base,meters:route.distanceMeters,controls:route.controls,steps:route.routeSteps}):0);
+    }
+    // Treat peak delay as a bounded shortfall in a whole-leg budget. It is
+    // neither a red light prediction nor a wait to add at every intersection.
+    const peakPlans=new WeakMap();
+    function peakPlan(route){
+        const b=route?.timeBreakdown,h=b?.departureHour,meters=route?.distanceMeters;
+        if(!Number.isInteger(h)||!(h>=7&&h<10||h>=14&&h<19)||
+           !Number.isFinite(meters)||meters<2000||!Number.isFinite(route.durationSec)||route.durationSec<480||
+           b.learnedStops||b.typicalCoverage>0||route.traffic?.coverage>0||fullyPriced(route)||
+           !Number.isFinite(b.controlSec)||b.controlSec<=0||!Number.isFinite(b.queueSec)||b.queueSec<0||
+           b.queueSec>b.controlSec||!Array.isArray(route.controls)||!Array.isArray(route.routeSteps))return null;
+        // The planner replaces timing arrays on refresh. Check mutable
+        // traffic coverage before consulting the immutable geometry cache.
+        const cached=peakPlans.get(route);
+        if(cached&&cached.b===b&&cached.controls===route.controls&&cached.steps===route.routeSteps&&
+           cached.duration===route.durationSec&&cached.meters===meters)return cached.plan;
+        let n=0,last=-Infinity;
+        for(const light of route.controls){
+            if(light.kind!=='signal')continue;
+            if(!Number.isFinite(light.at)||light.at<last||light.at>meters+2||light.measured||light.typical||light.samples>0)return null;
+            if(light.at<=0||light.at-last<48)continue;
+            if(!Number.isFinite(light.seconds)||light.seconds<=0)return null;
+            last=light.at;n++;
+        }
+        let plan=null;
+        if(n>=6&&n>=meters/1000&&b.signals===n){
+            const ordinary=ordinaryReserve(route),quoted=Math.round(route.durationSec+ordinary);
+            const paid=b.controlSec+quoted-route.durationSec;
+            const gap=k=>Math.floor(clip92(n*k-paid,0,Math.min(180,quoted*.10)));
+            // The urban queue prior already saturates at 8 s per signal.
+            // Taper the extra allowance as that prior fills up.
+            const lower=gap(27),upper=gap(30);
+            const extra=gap(27+clip92(8-b.queueSec/n,0,3));
+            plan={ordinary,lower,upper,extra};
+        }
+        peakPlans.set(route,{plan,b,controls:route.controls,steps:route.routeSteps,duration:route.durationSec,meters});
+        return plan;
+    }
+    function departureReserve(route,progress=0){
+        const plan=progress===0&&peakPlan(route);
+        return plan?plan.ordinary+plan.extra:ordinaryReserve(route,progress);
     }
     // The display reserve belongs to particular crossings. Apply it once to a
     // separate solar clock. The unmodified step durations still drive learning,
@@ -635,8 +682,20 @@
         const original=paceAdjustment({...data,delay:corridor});
         const evidence={...data,eligible:valid&&!sourceRoute?.offline,delay:original};
         const reserve=pressure.observe(evidence);
-        const delay=traffic.observe({...evidence,reserve,sourceRoute});
-        return {pace,corridor,original,reserve,delay,seconds:Math.max(30,base+delay)};
+        const observed=traffic.observe({...evidence,reserve,sourceRoute});
+        const plan=valid&&Number.isFinite(meters)&&meters>50&&Number.isFinite(progress)&&progress>=0&&
+            accuracy>0&&accuracy<=25&&Number.isFinite(base)&&base>0?peakPlan(sourceRoute):null;
+        const share=plan?clip92(meters/sourceRoute.distanceMeters,0,1)*clip92((meters-50)/200,0,1):0;
+        // Use only the unpaid part. Never turn a measured recovery into
+        // a new slowdown or feed the departure allowance into pace learning.
+        // The first matched fix must agree with the quote for the *new*
+        // geometry. Hand its ordinary allowance to the rolling model over
+        // the first 150 m, never copying a previous leg's queue.
+        const start=plan?clip92(1-progress/150,0,1):0;
+        const target=plan?Math.min((base+plan.ordinary*start)*.1,plan.extra*share)+plan.ordinary*start:0;
+        const prior=plan&&observed>=0&&!traffic.state?.()?.release?Math.max(0,target-observed):0;
+        const delay=observed+prior;
+        return {pace,corridor,original,reserve,observed,prior,delay,seconds:Math.max(30,base+delay)};
     }
     // Project only the excess of repeated *distinct* approaches onto the
     // near part of this corridor. Expire by both distance and clock time.
@@ -784,12 +843,13 @@
         if(!p?.traffic||![base,hud,delta,pace,extra,p.personal,p.corridor,p.original,p.reserve].every(Number.isFinite))return;
         const q=p.traffic,round=n=>Math.round(n*10)/10;
         const parts={personal:p.personal,pace,corridor:p.corridor-pace,paceLimit:p.original-p.corridor,
-            signals:p.reserve,queuePolicy:delta-p.original-p.reserve,otherLegs:extra,
+            signals:p.reserve,queuePolicy:delta-p.original-p.reserve-(p.prior||0),otherLegs:extra,
+            ...(p.prior>0?{peak:p.prior}:{}),
             minimum:hud-base-p.personal-delta-extra};
         return {seconds:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,round(v)])),
             observedWaitSec:round(q.wait||0),rollingSec:round(q.slow||0),flowSec:round(q.flow||0),
             release:!!q.release,approachM:Number.isFinite(q.approach?.at)?round(q.approach.at):null,
             linkSec:round(q.link||0),currentSec:round(q.local||0),downstreamSec:round(q.downstream||0),spillbackSec:round(q.spillback||0),densitySec:round(q.density||0)};
     }
-    return {interval,queueClock,linkQueue,estimateFix,arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,passage,passageScale,congestion,contributions};
+    return {interval,queueClock,linkQueue,estimateFix,arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,peakPlan,passage,passageScale,congestion,contributions};
 });

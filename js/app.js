@@ -5096,17 +5096,17 @@ document.addEventListener('DOMContentLoaded', () => {
         const inputs={progress:context.progress,accuracy:context.accuracy,speed:context.speed,wall:at,
             at:snap?.timestamp||at,base,nearControl:roadCue?.distance<55,snap:snap?.distMeters,
             interrupted:temporaryStop.status().held||temporaryStop.status().resuming};
-        const {pace,corridor,original,reserve,delay}=EtaProgress.estimateFix(
+        const {pace,corridor,original,reserve,delay,observed,prior}=EtaProgress.estimateFix(
             {recent:recentDelay,queue:corridorDelay,pressure:signalPressure,traffic:junctionTraffic},
             {...inputs,controls:context.controls,route,sourceRoute:selectedRouteObj,meters:remainingMeters,eligible,steps:selectedRouteObj?.routeSteps});
-        recentDelaySeconds=delay;
+        recentDelaySeconds=observed;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = !isLiveNavActive && selectedRouteObj ? etaQuote(selectedRouteObj,savedEstimate).seconds
             : Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
 
         const band=!estimate.applied&&!estimate.range&&!remainingItinerary?
             EtaProgress.scenario(selectedRouteObj,seconds,Number(remainingSec)):null;
-        JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,delay,!isFreeDriveMode&&!!selectedRouteObj,band);
+        JourneyUI.etaEvidence(Number(remainingSec)||0,estimate,observed,!isFreeDriveMode&&!!selectedRouteObj,band);
         const badge=document.getElementById('eta-learning-badge');
         badge.hidden=!estimate.applied;
         badge.textContent=estimate.basis==='weekdays'?(isKo?'평일 같은 시간대 기록 반영':'Based on weekday history'):estimate.segmentCount?(isKo?`공유 구간 ${estimate.segmentCount}개 · 기록 ${estimate.count}회`:`${estimate.segmentCount} shared sections · ${estimate.count} trips`):(isKo?`내 기록 ${estimate.count}회 보정`:`Adjusted · ${estimate.count} trips`);
@@ -5119,7 +5119,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible,
             {...corridorDelay.state(),...signalPressure.state(),reserve,traffic:junctionTraffic.state(),
-                inputs,corridor,original,personal:base-remainingSec},extra);
+                inputs,corridor,original,prior,personal:base-remainingSec},extra);
         displayedLegSeconds=seconds;
         hudText(arrivalEl,formatArrivalTime(seconds+extra));
         if(arrivalEl)hudText(document.getElementById('sum-time-lbl'),extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival'));
@@ -5610,6 +5610,13 @@ document.addEventListener('DOMContentLoaded', () => {
                                 routeOptions.onLegCommit?.();
                             }
                             if (rerouteReason === 'gps-origin-refinement') {
+                                // A provisional route must not leak its speed or
+                                // queue into the first accepted GPS origin.
+                                corridorDelay.reset();signalPressure.reset();junctionTraffic.reset();
+                                const quote=etaQuote(selectedRouteObj,tripEta);
+                                FieldJournal.trace('add','eta-origin',{request:rerouteRecordId,
+                                    provisional:!!requestOriginProvisional,seconds:quote.seconds,
+                                    signalSec:Math.round(quote.signalSec),personal:quote.personal});
                                 // A reroute response is not enough by itself:
                                 // its frozen origin must also be recent and
                                 // accurate. If the provider returned another
@@ -7827,7 +7834,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const blocked=!!(navigationRouteNeedsReliableOrigin||liveDestinationBackup||offRouteRecoveryController||offRouteEvidence.confirmed);
                 FieldJournal.sample({at:timestamp,lat,lng,speed:rawSpeedKmh,accuracy:incomingAccuracy,heading,
                     altitude:coords.altitude,altitudeAccuracy:coords.altitudeAccuracy,
-                    route:isFreeDriveMode?null:selectedRouteObj,snap:navigationSnap,mode:currentMode,blocked,paused:temporaryStop.status().held});
+                    route:isFreeDriveMode?null:selectedRouteObj,snap:navigationSnap,mode:currentMode,blocked,
+                    paused:temporaryStop.status().held,pauseReason:temporaryStop.status().reason});
             }
             if (navigationSnap) driveRecorder.annotate(timestamp, {
                 snapReason: navigationSnap.reason, snapped: navigationSnap.isSnapped,

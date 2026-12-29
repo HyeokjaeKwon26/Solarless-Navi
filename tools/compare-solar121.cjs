@@ -3,6 +3,7 @@
 // Keep raw geometries local. Match each plan by coordinate digest, never rank.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const dir=process.argv[2]||'dist-release/qa121';
+const audit122=process.argv.includes('--audit122');
 const read=(folder,name)=>JSON.parse(fs.readFileSync(path.join(dir,folder,name+'.json'),'utf8'));
 const cases=new Set(),groups=new Set(),paths=new Set();
 const summary={cases:0,groups:0,uniquePaths:0,candidates:0,fastChanged:0,
@@ -11,7 +12,7 @@ const summary={cases:0,groups:0,uniquePaths:0,candidates:0,fastChanged:0,
 function add(counts,key){if(key)counts[key]=(counts[key]||0)+1;}
 const planList=r=>r.all.map(p=>[p.id,p.seconds]).sort();
 for(const region of ['NE','SO','WE','MW','KR']){
-    const before=read('solar','120-'+region),after=read('final','121-'+region);
+    const before=read('solar',(audit122?'121-':'120-')+region),after=read('final',(audit122?'122-':'121-')+region);
     assert.equal(before.length,18);assert.equal(after.length,before.length);
     for(const a of before){
         const b=after.find(r=>r.id===a.id&&r.when===a.when);
@@ -21,6 +22,11 @@ for(const region of ['NE','SO','WE','MW','KR']){
         assert.deepEqual(planList(a),planList(b),key);
         summary.candidates+=a.all.length;
         for(const p of b.all){
+            if(audit122){
+                const old=a.all.find(q=>q.id===p.id);
+                assert.ok(Number.isFinite(old.quoted)&&Number.isFinite(p.quoted));
+                summary.quoteChanges=(summary.quoteChanges||0)+Number(p.quoted!==old.quoted);
+            }
             paths.add(p.id);
             add(summary.glareChecks,p.glareCheck?.status);
             add(summary.shadeChecks,p.shadeCheck?.status||p.shadeCheck?.tier);
@@ -33,8 +39,19 @@ for(const region of ['NE','SO','WE','MW','KR']){
         const test=b.all.find(p=>p.id===a.choice.id).glareCheck;
         if(a.choice.id!==a.fast.id)add(summary.oldSelections,test?.status||'notEvaluated');
         if(a.choice.id!==b.choice.id||a.shade.id!==b.shade.id){
+            // Separate the cost of changing paths from the effect of a new
+            // passage clock on the same geometry. Both options use B's clock.
+            const previousGlare=b.all.find(p=>p.id===a.choice.id);
+            const previousShade=b.all.find(p=>p.id===a.shade.id);
             summary.changed.push({key,glareChanged:a.choice.id!==b.choice.id,shadeChanged:a.shade.id!==b.shade.id,
                 secondsSaved:a.choice.seconds-b.choice.seconds,extraNominalGlareSec:b.choice.glare-a.choice.glare,
+                ...(audit122?{sameClock:{
+                    glareQuotedSecSaved:previousGlare.quoted-b.choice.quoted,
+                    extraStrongSec:b.choice.glare-previousGlare.glare,
+                    shadeQuotedSecSaved:previousShade.quoted-b.shade.quoted,
+                    extraSunlitSec:b.shade.sun-previousShade.sun,
+                    previousShadeStatus:previousShade.shadeCheck?.status
+                }}:{}),
                 previousGlareCheck:test,nowFastest:b.choice.id===b.fast.id});
         }
     }

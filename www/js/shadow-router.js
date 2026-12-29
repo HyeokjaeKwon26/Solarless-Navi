@@ -2212,6 +2212,11 @@ window.ShadowRouter = (function () {
             // adjacent public street. Resume on a fresh public-road fix.
             throw Object.assign(new Error('Awaiting public exit'),{movingHold:true,awaitExit:true});
         }
+        if(!rawCandidates&&options.recovery&&options.moving&&audit.deviceReason==='await-road-course'){
+            // Sending this same lateral jump to the remote router would
+            // bypass the course check. A newer fix may retry immediately.
+            throw Object.assign(new Error('Awaiting road course'),{movingHold:true});
+        }
         if (!rawCandidates) {
             // Direct OSRM is intentionally awaited before exploratory
             // via-point requests. The caller can render a usable first route

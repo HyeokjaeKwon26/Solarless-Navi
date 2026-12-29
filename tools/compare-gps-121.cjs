@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {decode}=require('./analyze-validation.cjs');
 const {baseline,roadPacks}=require('./replay-branches-117.cjs');
 const G=require('../js/road-network');
-const tag='app-v1.3.120';
+const tag=process.argv.includes('--against121')?'app-v1.3.121':'app-v1.3.120';
 
 function compare(trips,records,reference){
     const before={guidance:reference('navigation-guidance'),nearby:reference('nearby-roads'),rules:reference('route-state')};
@@ -113,4 +113,4 @@ function main(folder,cache){
     }
     console.log(JSON.stringify(report,null,2));
 }
-if(require.main===module)main(...process.argv.slice(2));
+if(require.main===module)main(...process.argv.slice(2).filter(s=>s!=='--against121'));

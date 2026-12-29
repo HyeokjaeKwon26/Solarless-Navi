@@ -112,6 +112,41 @@ test('recognized parking never moves the start to a guessed exit or widens the 1
     assert.equal(run(parking({access:'yes'}),pt(-100),pt(160,50)).plan,null);
 });
 
+function movingFrom(from,to,age=1000){
+    const at=Date.now();
+    const sample=(point,time)=>({at:time,lng:point[0],lat:point[1],speed:22,accuracy:3,heading:90});
+    return {heading:90,recovery:true,minLead:sample(to,at),
+        track:[sample(from,at-age),sample(to,at)]};
+}
+test('an exit needs a fresh public course after a restricted fix and never uses a private connector',()=>{
+    for(const service of ['driveway','parking_aisle',undefined]){
+        const g=build(parking({service,access:'private'}));
+        const enter=pt(0,7),gate=pt(4),road=pt(10);
+        const near=run(g,enter,pt(160),{heading:90,recovery:true});
+        assert.equal(near.decision.reason,'await-public-exit');
+        const wait=run(g,gate,pt(160),movingFrom(enter,gate));
+        assert.equal(wait.decision.reason,'await-public-exit');
+        assert.equal(wait.decision.attempts,0);
+        const again=run(g,road,pt(160),movingFrom(gate,road));
+        assert(G.distance(again.route.geometry.coordinates[0],road)<.001);
+        assert.equal(run(g,gate,pt(160),movingFrom(enter,gate,3000)).decision.reason,'ready');
+        assert.equal(run(g,road,pt(180,50),movingFrom(gate,road)).plan,null);
+    }
+});
+test('one lateral GPS jump cannot switch to an overlapping parallel street, even with the same name',()=>{
+    const g=build([node(1,-130),node(2,200),node(3,-130,8),node(4,200,8),
+        way(10,[1,2],{name:'River'}),way(11,[3,4],{name:'River'})]);
+    const from=pt(-8,8),jump=pt(0),point=pt(7);
+    const wait=run(g,jump,pt(160),movingFrom(from,jump));
+    assert.equal(wait.decision.reason,'await-road-course');
+    assert.equal(wait.decision.attempts,0);
+    assert.ok(run(g,point,pt(160),movingFrom(jump,point)).route);
+    const two=movingFrom(from,jump);
+    two.minLead.previous=two.track[0];
+    delete two.track;
+    assert.equal(run(g,jump,pt(160),two).decision.reason,'await-road-course');
+});
+
 function acute({side=1,approach,exit,extra=[],width=10,height=5}={}){
     const arm=side===1?'left':'right';
     return [node(1,-320),node(2,-6),node(3,0),node(4,-width,side*height),
@@ -137,6 +172,21 @@ test('two-way, same-road, parallel, unsigned, restricted and competing exits do 
         {width:20,height:2},{extra:[node(7,20,55),way(40,[3,7],{name:'Other left'})]},
         {extra:[rule(10,3,20)]},{extra:[rule(10,3,20,'no_u_turn')]}
     ])assert.equal(bend(change).plan,null,JSON.stringify(change));
+});
+test('marked acute turns can prove separation across a mapping seam, never a fork or restriction',()=>{
+    const split=(a={},b={},extras=[])=>[
+        ...acute().filter(x=>![10,20].includes(x.id)),
+        way(10,[2,3],{name:'First',lanes:'2','turn:lanes':'left|through'}),
+        way(11,[1,2],{name:'First',...a}),
+        way(20,[3,4],{name:'Second'}),way(21,[4,5],{name:'Second',...b}),...extras];
+    const go=el=>run(el,pt(-240),pt(-60,30));
+    const pass=go(split());
+    assert.equal(pass.steps[1].maneuver.modifier,'sharp left');
+    assert.equal(pass.steps[1].name,'Second');
+    assert.deepEqual(pass.route.geometry.coordinates.slice(1,-1),[pt(-6),pt(0),pt(-10,5)]);
+    for(const elements of [split({name:'Different'}),split({},{oneway:'no'}),split({},{layer:'1'}),
+        split({},{motor_vehicle:'private'}),split({},{},[rule(20,4,21,'no_straight_on')]),
+        split({},{},[node(8,0,90),way(31,[4,8],{name:'Rival'})])])assert.equal(go(elements).plan,null);
 });
 test('an unmarked island cannot justify a sharp reversal onto the paired one-way arm even below 145°',()=>{
     const el=[node(1,-320),node(2,-20),node(3,0),node(4,-10,8),node(5,-100,80),

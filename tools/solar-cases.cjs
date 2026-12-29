@@ -6,7 +6,8 @@ const regionOnly=process.argv.find(v=>v.startsWith('--region='))?.slice(9);
 if(regionOnly)assert.ok(['NE','SO','WE','MW','KR'].includes(regionOnly));
 const dir=path.resolve(process.argv[2]||'dist-release/ui79');
 const base=process.argv.includes('--before');
-const audit121=process.argv.includes('--audit121');
+const audit122=process.argv.includes('--audit122');
+const audit121=audit122||process.argv.includes('--audit121');
 const current=audit121||process.argv.includes('--audit101');
 const audit=current||process.argv.includes('--audit100');
 const world=audit||process.argv.includes('--shade99');
@@ -17,8 +18,8 @@ const seat=shade&&process.argv.includes('--left');
 const seasons=shade&&process.argv.includes('--seasons98');
 const noLidar=seasons&&!base&&process.argv.includes('--no-lidar');
 if(seasons)assert.equal(regionOnly,'NE','Seasonal sensitivity uses --region=NE');
-const prefix=audit121?(base?'120':'121')+(seat?'L':''):current?((base?'100':'101')+(seat?'L':'')):audit?((base?'99':'100')+(seat?'L':'')):shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
-const out=audit121?(process.argv.includes('--final')?'dist-release/qa121/final':'dist-release/qa121/solar'):current?'dist-release/audit101':audit?'dist-release/audit100':world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
+const prefix=audit121?(audit122?(base?'121':'122'):(base?'120':'121'))+(seat?'L':''):current?((base?'100':'101')+(seat?'L':'')):audit?((base?'99':'100')+(seat?'L':'')):shade?((world?(base?'98':'99'):(base?'97':'98'))+(seat?'L':'')):(base?'95':'96');
+const out=audit122?'dist-release/qa122/'+(base?'solar':'final'):audit121?(process.argv.includes('--final')?'dist-release/qa121/final':'dist-release/qa121/solar'):current?'dist-release/audit101':audit?'dist-release/audit100':world?'dist-release/shade99':shade?'dist-release/shade98':'dist-release/compare96';
 const tileRoot=audit?'dist-release/shade99':world&&base?'dist-release/shade98':out;
 const tileDir=world&&(!base||audit)&&fs.existsSync(path.join(tileRoot,'verified-tiles','shade.json'))?'verified-tiles':'assets';
 const file=(group,name)=>fs.readFileSync(path.join(dir,group,name));
@@ -31,6 +32,7 @@ for(const name of [...(timing?['control-index','road-controls','road-timing','ro
     'world-terrain-index','world-terrain','road-light','glare-motion','nrel-spa','solar-physics','suncalc',
     'weather-radiation','shadow-router','scene-shadow',...(base&&!shade?[]:['glare-history','glare-context']),'journey-upgrades','departure-window',
     ...(current&&(!base||audit121)?['canopy-light','shade-horizon']:[]),
+    ...(audit122?['road-demand-data','road-demand','eta-progress']:[]),
     ...(shade&&(!base||world)?['shade-index','shade-exposure']:[]),...(seat?['driver-profile']:[]),
     'departure-shadows','route-comparison']){
     vm.runInThisContext(read(name),{filename:name});
@@ -129,6 +131,7 @@ function metrics(route, timing=false) {
     const glare = ShadowRouter.glareMetrics(route.analyzed);
     const id = crypto.createHash('sha256').update(JSON.stringify(route.analyzed.coordinates)).digest('hex').slice(0,16);
     if(shade)return {id,seconds:route.durationSec,sun:route.analyzed.sunlitTimeSeconds,
+        ...(audit122?{quoted:route.passage?.durationSec}:{}),
         fixed:fixed.get(hash(JSON.stringify(ShadowRouter.buildPrecisionAnalysisGeometry(route.raw,{steps:route.routeSteps}).coordinates))),
         energy:route.analyzed.directSolarEnergyWhM2,mode:route.analyzed.analysisMode,
         estimate:route.analyzed.shadeEstimate,glare:glare.strongSeconds,timing:route.tradeoff?.timingShade,
@@ -159,6 +162,10 @@ async function compareDetours(region,manifestUrl,timing=false) {
             WE:'America/Los_Angeles',SO:row.id==='SO-M'?'America/Chicago':'America/New_York'})[region];
         const result = await ShadowRouter.fetchAndAnalyzeRoutes(point(line[0]),point(line.at(-1)),new Date(row.when),false,{
             preferredRouteRole:shade?'shade':'glareFree', candidates:structuredClone(candidates), adaptiveLight:true,
+            ...(audit122?{passageQuote:r=>{
+                const signalSec=EtaProgress.departureReserve(r);
+                return {seconds:Math.round(r.durationSec+signalSec),signalSec};
+            }}:{}),
             reviewExtra:true, detourLimit:t=>DetourPolicy.limit("auto",t), precomputedManifestUrl:manifestUrl,
             disableLiveSceneFallback:true, disableWeatherRefinement:true, sceneConcurrency:1, scenePackConcurrency:2,
             precomputedPackTimeoutMs:60000, precomputedPackRetryCount:0, onProgress:()=>{}

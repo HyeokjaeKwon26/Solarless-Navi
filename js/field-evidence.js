@@ -391,6 +391,32 @@
         }
         return Object.fromEntries(Object.entries(totals).map(([k,v])=>[k+'Sec',n(v/1000,1)]));
     }
+    // Count only the observed stationary portion at a recognised off-road
+    // stop. A long wait, access road or missing GPS alone proves nothing.
+    function etaAudit(session,rows){
+        const {started,ended}=session;
+        if(!Number.isFinite(started)||!Number.isFinite(ended)||ended<=started)return;
+        const stopped=r=>r.paused===true&&(r.pauseReason==='fuel'||r.pauseReason==='parking')&&
+            r.speed>=0&&r.speed<=4.5&&Number.isFinite(r.speed)&&r.accuracy>0&&r.accuracy<=10;
+        let last,personalMs=0,bin=-1,samples=0,withPrior=0,withoutPrior=0;
+        const arrival=session.reason==='arrived'&&!session.guidance?.events?.some(e=>
+            e.kind==='reroute-start'&&e.reason==='destination-change');
+        for(const r of rows){
+            if(!Number.isFinite(r.at)||r.at<started||r.at>ended||last&&r.at<=last.at)continue;
+            if(last&&!r.resumed&&r.at-last.at<=4000&&last.route===r.route&&
+               last.pauseReason===r.pauseReason&&stopped(last)&&stopped(r))personalMs+=r.at-last.at;
+            last=r;
+            const value=r.eta,t=Math.floor((r.at-started)/10000);
+            if(!arrival||bin===t||!r.valid||!value?.paceEligible||value.laterLegSec>0||
+               !Number.isFinite(value.beforePeakSec)||!Number.isFinite(value.hudSec))continue;
+            bin=t;samples++;
+            const truth=(ended-r.at)/1000;
+            withPrior+=Math.abs(value.hudSec-truth);withoutPrior+=Math.abs(value.beforePeakSec-truth);
+        }
+        return {elapsedSec:n((ended-started)/1000,1),observedPersonalSec:n(personalMs/1000,1),
+            excludingObservedSec:n((ended-started-personalMs)/1000,1),
+            ...(samples?{live:{samples,withPeakMae:n(withPrior/samples,1),withoutPeakMae:n(withoutPrior/samples,1)}}:{})};
+    }
     // Derived only at review/export. No polling, wake lock, new sensor or
     // periodic work. Gaps include the recording policy and are not GNSS rates.
     function deviceSummary(rows,events=[]){
@@ -542,7 +568,7 @@
             validation:validation(rows),calibration:calibration(rows),reviewErrors:reviewErrors(rows),
             validationThreshold:.45,units:'Unix ms, degrees, meters, km/h, lux, hPa, vertical impulse m/s², Y 0-255, exposure ns',
             source:'foreground GPS; rear camera statistics; live marks and post-trip observations',
-            elapsedParts:elapsedParts(rows,trip.routes),deviceSummary:deviceSummary(rows,trip.guidance?.events),
+            elapsedParts:elapsedParts(rows,trip.routes),etaAudit:etaAudit(trip,rows),deviceSummary:deviceSummary(rows,trip.guidance?.events),
             summary:summary(rows),exposureReview:review(rows,trip.marks),channels:channels(rows)};
         if(trip.guidance)session.guidance={...trip.guidance,events:trip.guidance.events.map(({detail,...event})=>
             precise&&detail?{...event,detail}:event)};
@@ -570,5 +596,5 @@
         return zip.zipSync({'session.json':json(session),'routes.json':json(routes),'samples.json':json(samples),
             'timeline.csv':zip.strToU8(csv.map(a=>a.join(',')).join('\n')+'\n')},{level:3});
     }
-    return {elapsedParts,markTiming,deviceSummary,reviewErrors,type,schema,n,ambient,frame,channels,calibration,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
+    return {elapsedParts,etaAudit,markTiming,deviceSummary,reviewErrors,type,schema,n,ambient,frame,channels,calibration,validation,rearSignal,plan,storePlan,prediction,freezeCells,matchPoint,lookup,mark,classify,impulseCandidate,impulsePassages,summary,review,archive};
 });

@@ -11,7 +11,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {execFileSync}=require('node:child_process');
 const {decode}=require('./analyze-validation.cjs');
 const next=require('../js/eta-progress.js');
-const reference=process.argv.includes('--against120')?'app-v1.3.120':process.argv.includes('--against118')?'app-v1.3.118':
+const reference=process.argv.includes('--against121')?'app-v1.3.121':process.argv.includes('--against120')?'app-v1.3.120':process.argv.includes('--against118')?'app-v1.3.118':
     process.argv.includes('--against113')?'0c42a6f2a17e74ded3e0ccdbdb499a9545978f6b':
     process.argv.includes('--against112')?'8fb5cbb8321092660f869279109630e2861eb734':
     process.argv.includes('--against109')?'app-v1.3.109':process.argv.includes('--against108')?'app-v1.3.108':'7c4a34e1dc40e6c11cfeedd9f218a2a6aa93f9b3';
@@ -33,7 +33,13 @@ function paired(points){
     return {before:stats(points.map(p=>p.before)),after:stats(points.map(p=>p.after))};
 }
 const fill=process.argv.includes('--fill-priors');
+// Older validation files do not contain the planner's local hour. Rebuild
+// only if the caller knows the road timezone, never from the replay machine.
+const zone=process.argv.find(s=>s.startsWith('--clock-zone='))?.slice(13);
+const clock=zone&&new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',hour:'2-digit'});
 function restored(r,approximation='proportional'){
+    if(clock&&Number.isFinite(r.at)&&r.timeBreakdown&&r.timeBreakdown.departureHour==null)
+        r={...r,timeBreakdown:{...r.timeBreakdown,departureHour:Number(clock.format(r.at))}};
     if(!r.timing?.length||!r.controls||!r.initialSec||r.timeBreakdown?.learnedStops||
         Math.abs(sum(r.timing,t=>t.sec)-r.initialSec)>3)return null;
     const allPrior=sum(r.timing,t=>t.priorSec||0),cycle=r.timeBreakdown?.cycleSec||0;
@@ -128,6 +134,12 @@ function replay(trip,old,approximation='proportional'){
     if(!models[0])return;
     const truth=(s.ended-s.started)/1000;
     const departure={before:initial(old,models[0])-truth,after:initial(next,models[0])-truth};
+    // Require a recorded handoff, not just a second plan (it may instead
+    // be a weather refresh, an offer or a later deviation).
+    const ready=s.guidance?.events?.find(e=>e.kind==='reroute-ready'&&e.reason==='gps-origin-refinement');
+    const origin=ready&&models[1]&&routes[1].at>=s.started&&Math.abs(ready.at-routes[1].at)<=250?
+        {before:initial(old,models[1])-(s.ended-routes[1].at)/1000,
+            after:initial(next,models[1])-(s.ended-routes[1].at)/1000}:null;
     const signals=[],live=[];
     for(const [i,r] of models.entries()){
         if(!r)continue;
@@ -154,13 +166,14 @@ function replay(trip,old,approximation='proportional'){
         const actual=(s.ended-p.at)/1000;
         live.push({before:x-actual,after:y-actual});bin=t;
     }
-    return {departure,signals,live};
+    return {departure,origin,signals,live};
 }
 function compare(trips,omit){
     const old=baseline();
     function run(mode){
         const pairs=trips.map(t=>replay(t,old,mode)).filter(Boolean).filter((_,i)=>i+1!==omit);
-        return {departure:paired(pairs.map(r=>r.departure)),signals:paired(pairs.flatMap(r=>r.signals)),
+        return {departure:paired(pairs.map(r=>r.departure)),gpsOrigin:paired(pairs.map(r=>r.origin).filter(Boolean)),
+            signals:paired(pairs.flatMap(r=>r.signals)),
             live:paired(pairs.flatMap(r=>r.live)),liveTrips:pairs.filter(r=>r.live.length).length,
             byTrip:pairs.map(r=>({departureErrorSec:[round(r.departure.before),round(r.departure.after)],
                 signal:paired(r.signals),live:paired(r.live)}))};

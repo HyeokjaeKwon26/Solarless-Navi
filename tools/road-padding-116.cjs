@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Isolate the production AutoRoads.windowAt footprint from routing changes.
+// Pass --against121 to isolate the 1.3.122 change to selected bends.
 // Same frozen DC OD sequence as device-route-gate.cjs. Only the subset with a
 // legacy reference polyline can simulate preparing a corridor. For the stress
 // case, start on the aligned edge closest to 400 m BEHIND that polyline. This
@@ -13,7 +14,7 @@ const {execFileSync}=require('node:child_process'),{gunzipSync}=require('node:zl
 const {createHash}=require('node:crypto');
 const A=require('../js/auto-roads'),G=require('../js/road-network'),P=require('../js/journey-preparation');
 const D=require('../js/device-routing');
-const previous='a04911845fa879e25c2fa3d155ac61ceee621e74';
+const previous=process.argv.includes('--against121')?'app-v1.3.121':'a04911845fa879e25c2fa3d155ac61ceee621e74';
 const snapshot=Date.parse('2026-12-16T23:40:05Z');
 const ctx={RoadGraph:G,JourneyPreparation:P};
 vm.runInNewContext(execFileSync('git',['show',previous+':js/auto-roads.js'],{cwd:__dirname,encoding:'utf8'}),ctx);

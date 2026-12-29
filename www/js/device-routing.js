@@ -237,16 +237,36 @@
     }
 
     const groundLevel=t=>(!t.layer||t.layer==='0')&&(!t.level||t.level==='0');
+    // One conservative 12 m envelope per excluded way. Most are far from
+    // both fixes, so avoid projecting every driveway segment twice.
+    function accessBounds(g,way){
+        let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;
+        for(const id of way.nodes){
+            const p=g.nodes.get(id);
+            if(!p)continue;
+            west=Math.min(west,p[0]);east=Math.max(east,p[0]);
+            south=Math.min(south,p[1]);north=Math.max(north,p[1]);
+        }
+        const dy=12.01/111195,dx=dy/Math.cos(76*Math.PI/180);
+        return {way,west:west-dx,east:east+dx,south:south-dy,north:north+dy};
+    }
     // Restricted parking ways cannot be routed. Retain their
     // geometry solely as negative origin evidence: a closer driveway can
     // otherwise disappear from nearby() and snap the car onto a public road.
-    function waitingForExit(g,point,best) {
-        for(const way of prepare(g).restrictedAccess){
+    function waitingForExit(g,point,best,prior=false) {
+        for(const {way,west,east,south,north} of prepare(g).restrictedAccess){
             if(way.id===best?.edge.way&&best.distance<=12)return true;
+            if(point[0]<west||point[0]>east||point[1]<south||point[1]>north)continue;
             for(let i=1;i<way.nodes.length;i++){
                 const a=g.nodes.get(way.nodes[i-1]),b=g.nodes.get(way.nodes[i]);
                 if(!a||!b)continue;
                 const hit=G.projection(point,a,b);
+                // Only strong negative evidence can carry over to another
+                // sample. A public-road fix at a shared gate is not enough.
+                if(prior){
+                    if(hit.distance<=4&&(!best||hit.distance+4<best.distance))return true;
+                    continue;
+                }
                 if(hit.distance>12)continue;
                 if(!best||best.distance>12||hit.distance+.1<best.distance)return true;
                 // At the shared exit the public projection can coincide
@@ -257,6 +277,36 @@
             }
         }
         return false;
+    }
+
+    // The current fix must already have passed attach(). A preceding fix can
+    // veto a jump but never select a different start, infer an exit or draw
+    // travel through a private way. No state survives the movement history.
+    function courseConflict(g,start,hit,fix,options){
+        const track=options.track;
+        if(!fix||options.retainEdges||hit.edge.service)return;
+        let prev=options.minLead.previous;
+        if(Array.isArray(track)&&track.length>=2){
+            const end=track.at(-1);
+            if(end?.at!==fix.at||end.lng!==fix.lng||end.lat!==fix.lat)return;
+            prev=track.at(-2);
+        }
+        if(!prev||!(fix.at>prev.at&&fix.at-prev.at<=2500)||!(prev.accuracy>0&&prev.accuracy<=10)||
+            !(prev.speed>=7&&prev.speed<160)||!Number.isFinite(prev.heading)||!valid([prev.lng,prev.lat]))return;
+        const pt=[prev.lng,prev.lat],p=prepare(g);
+        if(!p.covered(pt))return;
+        const nearest=g.nearby(pt)[0];
+        if(waitingForExit(g,pt,nearest,true))return 'await-public-exit';
+        // A lateral jump between two overlapping, disconnected carriageways
+        // is not evidence of a turn. Check actual segment interiors to keep
+        // adjacent pieces of a bend and real junctions out of this guard.
+        if(!nearest||nearest.distance>4||hit.distance>4)return;
+        const a=nearest.edge,b=hit.edge;
+        if(a.from===b.from||a.from===b.to||a.to===b.from||a.to===b.to||
+            Math.abs(Math.sin(turn(a,b)*Math.PI/180))>.25)return;
+        const across=G.projection(pt,b.a,b.b),back=G.projection(start,a.a,a.b);
+        if([nearest,hit,across,back].every(h=>h.t>0&&h.t<1)&&
+            across.distance>nearest.distance+4&&back.distance>hit.distance+4)return 'await-road-course';
     }
 
     function prepare(g) {
@@ -284,9 +334,9 @@
                 const fast=t.highway==='motorway'||t.highway==='trunk'&&!urbanSpeed;
                 const conflictingAccess=['access','vehicle','motor_vehicle','motorcar'].some(k=>
                     t[k]&&!['yes','permissive','designated'].includes(t[k]));
-                if(local&&conflictingAccess&&/^(driveway|parking_aisle)$/.test(t.service)&&
+                if(local&&conflictingAccess&&(!t.service||/^(driveway|parking_aisle)$/.test(t.service))&&
                     Array.isArray(item.nodes)&&groundLevel(t)&&
-                    (!t.bridge||t.bridge==='no')&&(!t.tunnel||t.tunnel==='no'))restrictedAccess.push(item);
+                    (!t.bridge||t.bridge==='no')&&(!t.tunnel||t.tunnel==='no'))restrictedAccess.push(accessBounds(g,item));
                 const directions=[t.oneway,t['oneway:motor_vehicle'],t['oneway:motorcar']].filter(Boolean);
                 const conflictingDirection=directions.length>1&&new Set(directions.map(v=>
                     ['no','false','0'].includes(v)?0:['yes','true','1'].includes(v)?1:v)).size>1;
@@ -756,9 +806,9 @@
             a.nodes.at(-1)!==e.from||b.nodes[0]!==e.from)return false;
         if(!markedTurn(a.tags,side)||
             g.outgoing(e.from).some(x=>x!==e&&g.permitted(previous,x)&&turn(previous,x)*Math.sign(angle)>20))return false;
-        function along(ns,way,backward){
-            let left=25;
-            for(let i=1;i<ns.length&&i<=16;i++){
+        function along(road,backward){
+            let left=25,ns=road.nodes,way=road.id;
+            for(let i=1,hops=0;hops<16;hops++,i++){
                 const j=backward?ns.length-i:i;
                 const link=g.outgoing(ns[j-1]).find(x=>x.to===ns[j]&&x.way===way);
                 if(!link||p.flags[link.id]||!p.covered.segment(link.a,link.b))return null;
@@ -767,10 +817,26 @@
                     return link.a.map((v,k)=>v+(link.b[k]-v)*t);
                 }
                 left-=link.length;
+                if(i<ns.length-1)continue;
+                // The lane-marked approach or its exit can end at a map
+                // split just short of the 25 m proof. Cross one seam only,
+                // never a junction, grade change or restricted movement.
+                if(way!==road.id)return null;
+                const node=backward?link.from:link.to;
+                const other=g.nearby(g.nodes.get(node)).map(h=>h.edge)
+                    .filter(x=>x!==link&&(x.from===node||x.to===node));
+                if(other.length!==1)return null;
+                const next=other[0],part=p.ways.get(next.way),[from,to]=backward?[next,link]:[link,next];
+                if(next.way===way||from.to!==to.from||!ordinary(next,part.tags)||
+                    next.name!==link.name||next.ref!==link.ref||next.highway!==link.highway||
+                    next.layer!==link.layer||Math.abs(turn(link,next))>=12||
+                    !g.permitted(from,to)||g.advance?.(null,null,from)!=null||g.advance?.(null,from,to)!=null||
+                    (backward?part.nodes.at(-1):part.nodes[0])!==node)return null;
+                ns=part.nodes;way=part.id;i=0;
             }
             return null;
         }
-        const before=along(a.nodes,a.id,true),after=along(b.nodes,b.id,false);
+        const before=along(a,true),after=along(b,false);
         if(!before||!after||G.distance(before,after)<9)return false;
         const sweep=turn({heading:G.bearing(before,e.a)},{heading:G.bearing(e.a,after)});
         return Math.sign(sweep)===Math.sign(angle)&&Math.abs(sweep)<158;
@@ -1250,6 +1316,10 @@
             },prepared);
         }
         if(!starts)return reject(startReason);
+        if(expanded&&starts.length===1){
+            const conflict=courseConflict(g,start,starts[0],fix,options);
+            if(conflict)return reject(conflict);
+        }
         stage='arrival';
         const entry=options.endpointAccess===true&&endpoints?.arrival(g,end,options,prepared);
         if(entry&&!entry.hits.length)return reject('unsupported-road',entry.kind);

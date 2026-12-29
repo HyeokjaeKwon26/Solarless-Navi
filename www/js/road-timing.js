@@ -317,6 +317,9 @@
             groups[i].push(h);
         }
         const out={humps:0,humpSec:0,roadSec:0,controlSec:0,turnSec:0,queueSec:0,learnedStops:0,arterialSec:0,localSec:0,signals};
+        // Freeze the same local time as the road model, including simulated
+        // departures. Repainting the HUD must never move a trip into rush hour.
+        if(date!=null&&Number.isFinite(+date))out.departureHour=new Date(+date).getHours();
         let cursor=0,elapsed=0,first=0,last=0,priorLight=null;
         const timed=steps.map((step,j)=>{
             const seconds=Number(step.duration),meters=Number(step.distance),hits=groups[j];

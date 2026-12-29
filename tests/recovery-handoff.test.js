@@ -15,8 +15,11 @@ function router({blocked=false,reason='short-lead',offline=false}={}){
     let finish,calls=0,adopted=0,checks=0;
     const sandbox={console:{warn(){},log(){},error(){}},AbortController,setTimeout,clearTimeout,URLSearchParams,
         navigator:{onLine:!offline},
-        RoadPack:{devicePlan:async(s,e,o)=>{o.onDecision(reason,{stage:'origin',detail:reason});return null;}},
-        PublicTraffic:{snapshot:()=>({feeds:[]}),evaluate:r=>({blocked:blocked&&r.device})},
+        RoadPack:{devicePlan:async(s,e,o)=>{
+            const result=typeof reason==='function'?reason():reason;
+            o.onDecision(result,{stage:'origin',detail:result});return null;
+        }},
+        PublicTraffic:{load:async()=>[],snapshot:()=>({feeds:[]}),evaluate:r=>({blocked:blocked&&r.device})},
         fetch:url=>{
             if(!url.includes('route/v1/driving'))throw Error('Unexpected remote call');
             calls++;return new Promise(resolve=>{finish=()=>resolve({ok:true,status:200,
@@ -51,6 +54,21 @@ test('a response before the next fix prevents a late local request',async()=>{
 test('an identified restricted driveway holds recovery even when stationary',async()=>{
     const r=router({reason:'await-public-exit'}),p=await r.run({moving:null});
     assert.ok(p.movingHold&&p.awaitExit);assert.deepEqual(r.stats(),[0,0,0]);
+});
+test('a parallel jump holds only the disputed live request and cannot bypass the check online',async()=>{
+    let reason='await-road-course';
+    const r=router({reason:()=>reason}),held=await r.run();
+    assert.ok(held.movingHold&&!held.awaitExit);assert.deepEqual(r.stats(),[0,0,0]);
+    reason='no-coverage';
+    const next=r.run();await turn();r.finish();
+    assert.equal((await next).search.source,'osrm');
+    assert.deepEqual(r.stats(),[1,0,0]);
+});
+test('explicit routing can still use a remote path without movement evidence',async()=>{
+    const r=router({reason:'await-road-course'}),job=r.run({recovery:false,moving:null,follow:null});
+    await turn();r.finish();
+    const p=await job;assert.equal(p.search?.source,'osrm',p.stack);
+    assert.deepEqual(r.stats(),[1,0,0]);
 });
 test('a deferred device plan retains its offline and arrival metadata',async()=>{
     const r=router({offline:true}),p=await r.run({candidates:[route(true)],localWaypoints:waypoints});
