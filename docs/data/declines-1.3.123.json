@@ -1,0 +1,61 @@
+{
+  "source": "node tools/device-coverage-116.cjs (liveExpanded)",
+  "grouped": [
+    {
+      "label": "dc",
+      "pairs": 200,
+      "odDigest": "f789b8d98677da133a60ef56411d34a87512cbdfd481975f5143a2fa56a6f220",
+      "accepted": 131,
+      "declined": {
+        "no-connected-path": 12,
+        "unsupported-road": 35,
+        "partial-circle": 5,
+        "turn-ambiguity": 6,
+        "route-loop": 3,
+        "ambiguous-road": 6,
+        "distance-limit": 2
+      }
+    },
+    {
+      "label": "dc-holdout",
+      "pairs": 1000,
+      "odDigest": "a5c39b8e8b5b7d74ace8d5315da4997602c694bf93a80fe67714d5b8b40a214f",
+      "accepted": 644,
+      "declined": {
+        "unsupported-road": 148,
+        "distance-limit": 36,
+        "turn-ambiguity": 44,
+        "ambiguous-road": 48,
+        "no-connected-path": 57,
+        "route-coverage": 4,
+        "route-loop": 5,
+        "partial-circle": 14
+      }
+    },
+    {
+      "label": "boston",
+      "pairs": 200,
+      "odDigest": "8cfe5f4ba63d77cecf163ba979408efea4cc3b767c09e702446d4ca0a34e4057",
+      "accepted": 76,
+      "declined": {
+        "no-connected-path": 33,
+        "unsupported-road": 36,
+        "turn-ambiguity": 10,
+        "ambiguous-road": 30,
+        "distance-limit": 4,
+        "route-coverage": 7,
+        "route-loop": 4
+      }
+    }
+  ],
+  "total": {
+    "no-connected-path": 102,
+    "unsupported-road": 219,
+    "partial-circle": 19,
+    "turn-ambiguity": 60,
+    "route-loop": 12,
+    "ambiguous-road": 84,
+    "distance-limit": 42,
+    "route-coverage": 11
+  }
+}
