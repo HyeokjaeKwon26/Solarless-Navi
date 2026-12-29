@@ -1981,8 +1981,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('offline-area-label').textContent=ko?'선택 저장 영역 · APK에 미포함':'Optional saved area · not bundled in APK';
         document.getElementById('auto-road-label').textContent=ko?'경로 주변 도로 자동 저장':'Save roads along my route automatically';
         document.getElementById('auto-road-help').textContent=ko?
-            '경로 주변 도로를 Overpass에서 받습니다. 충전 중 비종량제 Wi-Fi에서는 생활권 도로와 매사추세츠 장거리 색인(GitHub)을 추가로 준비합니다. 24시간 최대 16MB · 7일 보관 · 끄면 자동 저장분만 삭제합니다.':
-            'Uses Overpass for nearby roads. On unmetered Wi-Fi while plugged in, adds local roads and a Massachusetts routing index from GitHub. Up to 16 MB per 24 h, kept for 7 days. Switching off clears only automatic saves.';
+            '경로 주변 도로를 Overpass에서 받습니다. 충전 중 비종량제 Wi-Fi에서는 생활권 도로와 미국·대한민국 장거리 도로 색인(GitHub)을 추가로 준비합니다. 24시간 최대 16MB · 7일 보관 · 끄면 자동 저장분만 삭제합니다.':
+            'Uses Overpass for nearby roads. On unmetered Wi-Fi while plugged in, adds local roads and a US or South Korea road index from GitHub. Up to 16 MB per 24 h, kept for 7 days. Switching off clears only automatic saves.';
         RoadPack.updateAutomatic?.();
         document.getElementById('offline-simpler-label').textContent=ko?'오프라인에서 회전·연결도로가 적은 경로 선호':'Prefer fewer turns and service roads offline';
         document.getElementById('btn-close-journey-detail').textContent = ko ? '닫기' : 'Close';

@@ -1,0 +1,70 @@
+name: US and Korea prefetch atlas candidate
+on:
+  schedule:
+    - cron: '33 9 8 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: nation-atlas-review
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /js/nation-*.js
+            /tests/fixtures/nation124.json
+            /tools/*nation*124.*
+            /tools/extract-grid124.py
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check seven upstream checksums against the pinned release
+        id: sources
+        run: python tools/check-nation-sources124.py plan
+
+      # Cache only compact crossing records. Never retain PBFs or node indexes.
+      - uses: actions/cache@v4
+        if: steps.sources.outputs.build == 'yes'
+        with:
+          path: qa-nation/raw
+          key: nation-raw-${{ hashFiles('tools/extract-grid124.py') }}-${{ hashFiles('qa-nation/checksums.json') }}
+          restore-keys: |
+            nation-raw-${{ hashFiles('tools/extract-grid124.py') }}-
+      - name: Process one extract at a time and build a separate candidate
+        if: steps.sources.outputs.build == 'yes'
+        env:
+          NEXT_TAG: ${{ steps.sources.outputs.next }}
+        run: |
+          set -euo pipefail
+          python -m pip install --no-cache-dir 'numpy>=2,<3' 'scipy>=1.16,<2' 'osmium>=4.4,<5'
+          python tools/check-nation-sources124.py prepare
+          mkdir -p qa-nation/candidate
+          python -m pip freeze > qa-nation/candidate/python.txt
+          python tools/build-nation124.py qa-nation/raw qa-nation/candidate/assets \
+            --index qa-nation/candidate/nation-index.js \
+            --previous qa-nation/previous.json --tag "$NEXT_TAG"
+          python tools/check-nation-sources124.py verify
+          node tools/check-nation124.cjs qa-nation/candidate/assets > qa-nation/candidate/check.json
+      - uses: actions/upload-artifact@v4
+        if: steps.sources.outputs.build == 'yes'
+        with:
+          name: nation-atlas-review
+          path: qa-nation/candidate/
+          retention-days: 5
+          if-no-files-found: error

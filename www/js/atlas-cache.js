@@ -22,16 +22,34 @@
         const d=await crypto.subtle.digest('SHA-256',data);
         return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')===asset.sha256;
     }
+    async function readBounded(response,size){
+        if(!response.body?.getReader)return response.arrayBuffer();
+        const reader=response.body.getReader(),out=new Uint8Array(size);
+        let length=0;
+        try{
+            for(;;){
+                const {value,done}=await reader.read();
+                if(done)return length===size?out.buffer:null;
+                if(value.length>size-length)return null;
+                out.set(value,length);length+=value.length;
+            }
+        }finally{reader.cancel().catch(()=>{});}
+    }
     function create(env){
-        let pending=null,current=null,points=null,attempted=false;
+        let pending=null,current=null,points=null,attempted=false,transferring=false;
         function stop(){
             current=null;points=null;attempted=false;
             pending?.abort();pending=null;
         }
         async function start(line){
             if(!line||line!==current||pending||attempted||!env.allowed()||!env.db())return;
-            const chosen=assets(env.api,env.index,line);
+            // Existing Massachusetts portals take precedence. Never mix two
+            // atlases or silently debit a second batch after a failed download.
+            let chosen=assets(env.api,env.index,line);
+            const national=!chosen.length;
+            if(national)chosen=env.nation?.assets(env.nationIndex,line)||[];
             if(!chosen.length)return;
+            const tag=(national?env.nationIndex:env.index).tag;
             const ctrl=pending=new AbortController(),signal=ctrl.signal;
             const ready=()=>!signal.aborted&&line===current&&env.allowed()&&env.db();
             let worker;
@@ -47,19 +65,37 @@
                 if(!ready())return;
                 const need=chosen.filter(a=>!good.has(a));
                 if(need.length&&(!env.downloadAllowed()||!env.reserve(need)))return;
-                attempted=true;
+                attempted=true;transferring=!!need.length;
                 for(const a of need){
                     if(!ready()||!env.downloadAllowed())return;
-                    const url='https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/'+env.index.tag+'/'+a.name;
+                    const url='https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/'+tag+'/'+a.name;
                     const res=await env.fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
                     if(!res.ok||Number(res.headers?.get?.('content-length'))>a.bytes)return;
-                    const data=await res.arrayBuffer();
+                    const data=await readBounded(res,a.bytes);
                     if(!await verified(data,a))return;
                     good.set(a,{at:now,sha256:a.sha256,data});
                 }
                 if(!ready())return;
+                if(need.length&&!env.downloadAllowed())return;
+                transferring=false;
+                // Transfer verified bytes to the worker. Retain only a bounded
+                // snapshot until a successful walk warrants changing the cache.
+                const blocks=Object.fromEntries(chosen.map(a=>[a.name,need.length?
+                    good.get(a).data.slice(0):good.get(a).data]));
+                worker=env.worker();
+                const result=await new Promise(resolve=>{
+                    signal.addEventListener('abort',()=>resolve(null),{once:true});
+                    worker.onmessage=e=>resolve(e.data);
+                    worker.onerror=worker.onmessageerror=()=>resolve(null);
+                    worker.postMessage({start:line[0],end:line.at(-1),blocks,
+                        ...(national?{national:true,line:line.slice(0,4096)}:{})},Object.values(blocks));
+                });
+                if(!ready()||!result?.advisory||!Array.isArray(result.points)||!result.points.length||
+                    result.points.length>5000||!result.points.every(p=>Array.isArray(p)&&p.length===2&&
+                    p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90))return;
                 if(need.length){
                     const tx=db.transaction('packs','readwrite'),out=tx.objectStore('packs');
+                    signal.addEventListener('abort',()=>{try{tx.abort();}catch{}},{once:true});
                     const count={bytes:chosen.reduce((s,a)=>s+a.bytes,0),at:Math.min(...chosen.map(a=>good.get(a).at))};
                     const done=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
                     try{
@@ -71,24 +107,15 @@
                     if(!ready())return;
                     env.saved(count);
                 }
-                const blocks=Object.fromEntries(chosen.map(a=>[a.name,good.get(a).data]));
-                worker=env.worker();
-                const result=await new Promise(resolve=>{
-                    signal.addEventListener('abort',()=>resolve(null),{once:true});
-                    worker.onmessage=e=>resolve(e.data);
-                    worker.onerror=worker.onmessageerror=()=>resolve(null);
-                    worker.postMessage({start:line[0],end:line.at(-1),blocks},Object.values(blocks));
-                });
-                if(ready()&&result?.advisory&&Array.isArray(result.points)&&result.points.length<=5000){
-                    points=result.points;
-                    env.ready?.(result.cells?.length||0);
-                }
+                points=result.points;
+                env.ready?.(result.cells?.length||0);
             }finally{
                 clearTimeout(timer);worker?.terminate();
-                if(pending===ctrl)pending=null;
+                if(pending===ctrl){pending=null;transferring=false;}
             }
         }
-        return {stop,select(line){if(current!==line){stop();current=line;}},
+        return {stop,networkChanged(){if(transferring&&!env.downloadAllowed())pending?.abort();},
+            select(line){if(current!==line){stop();current=line;}},
             use(line){return current===line?points:null;},
             warm(line=current){return start(line).catch(()=>{});}};
     }

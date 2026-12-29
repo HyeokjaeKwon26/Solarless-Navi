@@ -4,6 +4,30 @@
     const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=180&&Math.abs(p[1])<=85;
     const distance=(a,b)=>Math.hypot((a[0]-b[0])*Math.cos((a[1]+b[1])*Math.PI/360),a[1]-b[1])*111195;
     const bearing=(a,b)=>(Math.atan2((b[0]-a[0])*Math.cos((a[1]+b[1])*Math.PI/360),b[1]-a[1])*180/Math.PI+360)%360;
+    // Missing directions may have a class default. Unknown or conflicting
+    // directions never do. Compare equivalent OSM values before rejecting.
+    const directionKeys=['oneway','oneway:vehicle','oneway:motor_vehicle','oneway:motorcar'];
+    function motorcarDirection(tags){
+        let value;
+        for(const key of directionKeys){
+            const raw=tags[key];
+            if(raw===undefined)continue;
+            const next=['yes','true','1'].includes(raw)?'yes':['no','false','0'].includes(raw)?'no':raw==='-1'?'-1':null;
+            if(next===null||value!==undefined&&value!==next)return null;
+            value=next;
+        }
+        return value;
+    }
+    const turnKeys=['restriction','restriction:vehicle','restriction:motor_vehicle','restriction:motorcar'];
+    function motorcarTurn(tags){
+        let kind;
+        for(const key of turnKeys){
+            if(tags[key]===undefined)continue;
+            if(typeof tags[key]!=='string'||kind!==undefined&&kind!==tags[key])return null;
+            kind=tags[key];
+        }
+        return kind;
+    }
     function projection(p,a,b){const c=Math.cos(p[1]*Math.PI/180),x=(b[0]-a[0])*c,y=b[1]-a[1];const t=Math.max(0,Math.min(1,((p[0]-a[0])*c*x+(p[1]-a[1])*y)/(x*x+y*y||1)));const point=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];return {t,point,distance:distance(p,point)};}
     class Heap {
         constructor(){this.items=[];}
@@ -22,23 +46,31 @@
         const byWay=options.device?new Map(ways.map(w=>[w.id,w.nodes])):null;
         const straightIn=new Map(),straightOut=new Map(),viaTurns=new Map();
         for(const e of pack.elements.filter(e=>e.type==='relation'&&String(e.tags?.type).startsWith('restriction'))){
-            const keys=Object.keys(e.tags).filter(k=>k==='restriction'||k.startsWith('restriction:'));
+            const keys=Object.keys(e.tags).filter(k=>e.tags[k]!==undefined&&(k==='restriction'||k.startsWith('restriction:')));
             if(options.device&&e.tags.type==='restriction'&&keys.length&&
                 keys.every(k=>k==='restriction:hgv'||k==='restriction:hgv:conditional')){
                 viaHandled.add(e);
                 continue;
             }
             const from=(e.members||[]).filter(m=>m.role==='from'&&m.type==='way'),to=(e.members||[]).filter(m=>m.role==='to'&&m.type==='way'),via=(e.members||[]).filter(m=>m.role==='via');
-            let kind=e.tags['restriction:motorcar']||e.tags['restriction:motor_vehicle']||e.tags.restriction;
-            let conditional=Object.keys(e.tags).some(k=>k.includes('conditional'));
+            // A vehicle-only mandatory turn also needs the device planner's
+            // exit-direction check. Legacy manual packs with no such check
+            // continue to withhold the member ways.
+            let kind=!options.device&&e.tags['restriction:vehicle']!==undefined?null:motorcarTurn(e.tags);
+            const conditions=Object.keys(e.tags).filter(k=>k.includes('conditional'));
+            let conditional=conditions.length>0;
+            if(keys.some(k=>/^restriction:(vehicle|motor_vehicle|motorcar):/.test(k)&&!k.endsWith(':conditional')))kind=null;
+            // Only a single, explicitly applicable prohibition is safe to
+            // enforce permanently. Never let a timed key hide another rule.
+            const timed=options.device&&kind===undefined&&keys.length===1&&conditions.length===1&&typeof e.tags[keys[0]]==='string'&&
+                turnKeys.some(k=>keys[0]===k+':conditional')&&
+                /^(no_(?:left_turn|right_turn|u_turn|straight_on))\s*@\s*\([^@()]+\)$/.exec(e.tags[keys[0]]);
             // Some extracts have just the approach OR the exit of a side-turn
             // ban. Treat a timed ban as permanent. Never infer a missing arm:
             // require continuity in road name, class, level and bearing.
             if(options.device&&from.length+to.length===1&&via.length<=1&&e.members.length===1+via.length){
-                const timed=!kind&&Object.keys(e.tags).filter(k=>k.includes('conditional')).length===1&&
-                    /^no_(left|right)_turn\s*@\s*\([^@()]+\)$/.test(e.tags['restriction:conditional']);
                 const way=(from[0]||to[0]).ref,ns=byWay.get(way),at=via[0]?.ref;
-                if((!conditional&&/^no_(left|right)_turn$/.test(kind)||timed)&&
+                if(/^no_(left|right)_turn$/.test(conditional?timed?.[1]:kind)&&
                     ns?.length>=2&&ns.every(n=>nodes.has(n))&&(!via.length||via[0].type==='node'&&ns.includes(at))){
                     const table=from.length?straightOut:straightIn;
                     if(!table.has(way))table.set(way,new Set());
@@ -72,8 +104,6 @@
                 // A single timed prohibition can be enforced at *all* times.
                 // Preserve access to each street without relying on a timezone,
                 // a public-holiday calendar, or a guessed arrival time.
-                const timed=!kind&&Object.keys(e.tags).filter(k=>k.includes('conditional')).length===1&&
-                    /^(no_(?:left_turn|right_turn|u_turn|straight_on))\s*@\s*\([^@()]+\)$/.exec(e.tags['restriction:conditional']);
                 if(timed){kind=timed[1];conditional=false;}
                 const incoming=from[0].ref,exit=to[0].ref;
                 const chain=[incoming,...via.map(m=>m.ref),exit];
@@ -135,9 +165,9 @@
         for(const way of ways){
             const t=way.tags||{},access=t.motorcar||t.motor_vehicle||t.vehicle||t.access;
             if(excludedWays.has(way.id)||!allowed.test(t.highway||'')||access&&!['yes','permissive','designated'].includes(access)||Object.keys(t).some(k=>k.includes('conditional'))||!Array.isArray(way.nodes))continue;
-            const oneway=t['oneway:motorcar']||t['oneway:motor_vehicle']||t.oneway;
-            if(oneway&&!['yes','1','true','no','0','false','-1'].includes(oneway))continue;
-            const forward=oneway!=='-1',backward=['no','0','false'].includes(oneway)||!oneway&&t.junction!=='roundabout'&&t.highway!=='motorway'||oneway==='-1';
+            const oneway=motorcarDirection(t);
+            if(oneway===null)continue;
+            const forward=oneway!=='-1',backward=oneway==='no'||!oneway&&t.junction!=='roundabout'&&t.highway!=='motorway'||oneway==='-1';
             for(let i=1;i<way.nodes.length;i++){if(forward)add(way.nodes[i-1],way.nodes[i],way.id,t);if(backward)add(way.nodes[i],way.nodes[i-1],way.id,t);}
         }
         if(!edges.length)throw Error('ROAD_PACK_EMPTY');
@@ -305,5 +335,5 @@
         if(result.savedAt!==value.savedAt||result.sha256!==value.sha256||result.codec)throw Error('CORRUPT_PACK');
         return result;
     }
-    return {build,distance,bearing,projection,Heap,encodePack,decodePack};
+    return {build,distance,bearing,projection,Heap,encodePack,decodePack,motorcarDirection,motorcarTurn};
 });

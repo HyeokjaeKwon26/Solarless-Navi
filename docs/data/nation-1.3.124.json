@@ -1,0 +1,853 @@
+{
+  "version": "1.3.124",
+  "date": "2026-12-29",
+  "description": "Preload indices are advisory only. Replay uses previously collected local road and GPS data. No private tracks are included.",
+  "check": {
+    "sample": {
+      "places": 255,
+      "uniquePairs": 296,
+      "longPairs": 245,
+      "negativePairs": 51,
+      "states": 50,
+      "dc": true,
+      "koreanRegions": 17,
+      "credit": "GeoNames geographical database, https://www.geonames.org/export/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)."
+    },
+    "assets": {
+      "us": {
+        "bytes": 302763,
+        "sha256": "a69572cf9ff7f086d56e826a39b319f2bbe8ce3b9a8efd65d4af38a9a0f36edb"
+      },
+      "kr": {
+        "bytes": 3337,
+        "sha256": "eee3b09fc36c8132d5f70ed79e1abd6a1b908cdc440475a4a6168e7e443e0d6a"
+      },
+      "ak": {
+        "bytes": 10620,
+        "sha256": "471f26a574552afc65f19db6fd059fc3fb1e5c8058131fdc4cd4407b7b388b9b"
+      },
+      "hi": {
+        "bytes": 1241,
+        "sha256": "dd819fd2ca5685632e0be6126dedd50e43952ccfb57ce6faa9eebacfbf5437f0"
+      }
+    },
+    "checkedManifest": "road-atlas-nation-v1",
+    "scope": "Directed advisory hints only. No driving, turn, ETA or detailed road validation.",
+    "expectedHintDirections": 490,
+    "verifiedGridHints": 490,
+    "verifiedCrossingOccurrences": 23165,
+    "expectedNullDirections": 116,
+    "observedExpectedNulls": 116,
+    "categories": {
+      "withinState": {
+        "expected": "hint",
+        "tested": 190,
+        "hints": 190,
+        "held": 0
+      },
+      "interstate": {
+        "expected": "hint",
+        "tested": 118,
+        "hints": 118,
+        "held": 0
+      },
+      "transcontinental": {
+        "expected": "hint",
+        "tested": 20,
+        "hints": 20,
+        "held": 0
+      },
+      "korea": {
+        "expected": "hint",
+        "tested": 100,
+        "hints": 100,
+        "held": 0
+      },
+      "jeju": {
+        "expected": "hint",
+        "tested": 6,
+        "hints": 6,
+        "held": 0
+      },
+      "alaska": {
+        "expected": "hint",
+        "tested": 20,
+        "hints": 20,
+        "held": 0
+      },
+      "hawaii": {
+        "expected": "hint",
+        "tested": 20,
+        "hints": 20,
+        "held": 0
+      },
+      "bridgeAndTunnel": {
+        "expected": "hint",
+        "tested": 16,
+        "hints": 16,
+        "held": 0
+      },
+      "disconnected": {
+        "expected": "null",
+        "tested": 42,
+        "hints": 0,
+        "held": 42
+      },
+      "nearWater": {
+        "expected": "null",
+        "tested": 6,
+        "hints": 0,
+        "held": 6
+      },
+      "crossAtlas": {
+        "expected": "null",
+        "tested": 12,
+        "hints": 0,
+        "held": 12
+      },
+      "abroad": {
+        "expected": "null",
+        "tested": 16,
+        "hints": 0,
+        "held": 16
+      },
+      "border": {
+        "expected": "null",
+        "tested": 10,
+        "hints": 0,
+        "held": 10
+      },
+      "short": {
+        "expected": "null",
+        "tested": 16,
+        "hints": 0,
+        "held": 16
+      },
+      "synthetic": {
+        "expected": "null",
+        "tested": 14,
+        "hints": 0,
+        "held": 14
+      }
+    },
+    "positiveDirectionsByOrigin": {
+      "KR.01": {
+        "tested": 6,
+        "hints": 6
+      },
+      "KR.03": {
+        "tested": 6,
+        "hints": 6
+      },
+      "KR.05": {
+        "tested": 5,
+        "hints": 5
+      },
+      "KR.06": {
+        "tested": 12,
+        "hints": 12
+      },
+      "KR.10": {
+        "tested": 8,
+        "hints": 8
+      },
+      "KR.11": {
+        "tested": 10,
+        "hints": 10
+      },
+      "KR.12": {
+        "tested": 6,
+        "hints": 6
+      },
+      "KR.13": {
+        "tested": 7,
+        "hints": 7
+      },
+      "KR.14": {
+        "tested": 8,
+        "hints": 8
+      },
+      "KR.15": {
+        "tested": 6,
+        "hints": 6
+      },
+      "KR.16": {
+        "tested": 7,
+        "hints": 7
+      },
+      "KR.17": {
+        "tested": 6,
+        "hints": 6
+      },
+      "KR.18": {
+        "tested": 5,
+        "hints": 5
+      },
+      "KR.19": {
+        "tested": 5,
+        "hints": 5
+      },
+      "KR.20": {
+        "tested": 8,
+        "hints": 8
+      },
+      "KR.21": {
+        "tested": 4,
+        "hints": 4
+      },
+      "KR.22": {
+        "tested": 3,
+        "hints": 3
+      },
+      "US.AK": {
+        "tested": 20,
+        "hints": 20
+      },
+      "US.AL": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.AR": {
+        "tested": 5,
+        "hints": 5
+      },
+      "US.AZ": {
+        "tested": 5,
+        "hints": 5
+      },
+      "US.CA": {
+        "tested": 11,
+        "hints": 11
+      },
+      "US.CO": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.CT": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.DC": {
+        "tested": 2,
+        "hints": 2
+      },
+      "US.DE": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.FL": {
+        "tested": 10,
+        "hints": 10
+      },
+      "US.GA": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.HI": {
+        "tested": 20,
+        "hints": 20
+      },
+      "US.IA": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.ID": {
+        "tested": 8,
+        "hints": 8
+      },
+      "US.IL": {
+        "tested": 9,
+        "hints": 9
+      },
+      "US.IN": {
+        "tested": 5,
+        "hints": 5
+      },
+      "US.KS": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.KY": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.LA": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.MA": {
+        "tested": 9,
+        "hints": 9
+      },
+      "US.MD": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.ME": {
+        "tested": 9,
+        "hints": 9
+      },
+      "US.MI": {
+        "tested": 8,
+        "hints": 8
+      },
+      "US.MN": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.MO": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.MS": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.MT": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.NC": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.ND": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.NE": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.NH": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.NJ": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.NM": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.NV": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.NY": {
+        "tested": 11,
+        "hints": 11
+      },
+      "US.OH": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.OK": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.OR": {
+        "tested": 9,
+        "hints": 9
+      },
+      "US.PA": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.RI": {
+        "tested": 4,
+        "hints": 4
+      },
+      "US.SC": {
+        "tested": 8,
+        "hints": 8
+      },
+      "US.SD": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.TN": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.TX": {
+        "tested": 8,
+        "hints": 8
+      },
+      "US.UT": {
+        "tested": 8,
+        "hints": 8
+      },
+      "US.VA": {
+        "tested": 7,
+        "hints": 7
+      },
+      "US.VT": {
+        "tested": 6,
+        "hints": 6
+      },
+      "US.WA": {
+        "tested": 9,
+        "hints": 9
+      },
+      "US.WI": {
+        "tested": 8,
+        "hints": 8
+      },
+      "US.WV": {
+        "tested": 5,
+        "hints": 5
+      },
+      "US.WY": {
+        "tested": 7,
+        "hints": 7
+      }
+    },
+    "foreignBounds": {
+      "CA/Montreal": "us",
+      "CA/Toronto": "us",
+      "CA/Vancouver": "us",
+      "CA/Windsor": "us",
+      "MX/Monterrey": "us",
+      "MX/Tijuana": "us"
+    },
+    "foreignAdmitted": [],
+    "withheldDespiteGridConnection": [],
+    "misses": [],
+    "failures": []
+  },
+  "compare": {
+    "scope": "Both directions. Optional prefetch only, no road access or guidance inferred. Endpoints only.",
+    "ma": "road-atlas-ma-v1",
+    "nation": "road-atlas-nation-v1",
+    "positive": 245,
+    "oldBoth": 2,
+    "newBoth": 245,
+    "negative": 51,
+    "unexpected": 0
+  },
+  "holdout124": {
+    "scope": "Post-development, stratified public place probes. Absence of a hint may be appropriate for islands, borders and remote settlements. Grid connectivity does not establish driving access, accuracy, or ETA.",
+    "source": {
+      "credit": "GeoNames geographical database, https://www.geonames.org/export/ (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).",
+      "url": "https://download.geonames.org/export/dump/cities1000.zip",
+      "zipSHA256": "f648a874195cc7c2456f8224b4bd27b3016a3c35682a85c351b3de2940b027cc",
+      "lastModifiedUTC": "2026-12-29T02:54:58.000Z",
+      "exclusionFixtureSHA256": "949e38d7fc7e1acb78afdaacf669c0c42ad6b9041425b4f5798d579a1512e2f8",
+      "excludedIDs": 255,
+      "manifestTag": "road-atlas-nation-v1",
+      "manifestSHA256": "72f559d9a3b4899418ce367d95606f92dafc3b1f18ed03a41857d9e0f843820f",
+      "plannerSHA256": "7d9086c7387ed330130285bd2899a61135c76fce045f2790209deb615b539c6b",
+      "boundsSHA256": "d66b0f9937d79fc152fa8b4076a7a272e090b12ad708fdc62327d9604a310f0f",
+      "runnerSHA256": "adbc66187074506146576c18515e1ff35285f11ef1f6b2773335a5fa615eafcd"
+    },
+    "selection": {
+      "seed": "nation124-holdout-v1",
+      "digest": "694217e4e4eafa50ebd244ebc911d8084439a3399acbd2da71db9ae3018fa7a7",
+      "eligiblePlaces": 16559,
+      "distinctPlaces": 1189,
+      "criteria": "GeoNames US/KR populated places with positive population except PPLX, PPLL, PPLH and all fixture IDs. SHA-256 pseudorandom draws on ID-sorted lists before opening atlas. Distinct unordered pairs at least 12 km apart, tested both ways. Endpoints may recur. Four per contiguous state and 130 in Korea with at least one place <=10,000. Different states within 75 km or at least 500 km apart. Alaska and Hawaii sampled independently without filtering islands.",
+      "reasons": "First applicable per direction: area rejects endpoint(s), same grid cell, no outbound/inbound grid crossing, no directed grid connection by independent BFS, or reachable grid missed by planner. No individual coordinates recorded."
+    },
+    "all": {
+      "pairs": 752,
+      "directions": 1504,
+      "hints": 1216,
+      "withheld": 288,
+      "bothWithheld": 144,
+      "oneWithheld": 0,
+      "reasons": {
+        "outsideAdmission": 14,
+        "sameCell": 0,
+        "absentEndpointCrossing": 12,
+        "disconnectedGrid": 262,
+        "missedReachableGrid": 0
+      },
+      "withheldPct": 19.15
+    },
+    "groups": {
+      "smallTownWithinState": {
+        "pairs": 192,
+        "directions": 384,
+        "hints": 384,
+        "withheld": 0,
+        "bothWithheld": 0,
+        "oneWithheld": 0,
+        "reasons": {
+          "outsideAdmission": 0,
+          "sameCell": 0,
+          "absentEndpointCrossing": 0,
+          "disconnectedGrid": 0,
+          "missedReachableGrid": 0
+        },
+        "withheldPct": 0
+      },
+      "nearStateLine": {
+        "pairs": 180,
+        "directions": 360,
+        "hints": 360,
+        "withheld": 0,
+        "bothWithheld": 0,
+        "oneWithheld": 0,
+        "reasons": {
+          "outsideAdmission": 0,
+          "sameCell": 0,
+          "absentEndpointCrossing": 0,
+          "disconnectedGrid": 0,
+          "missedReachableGrid": 0
+        },
+        "withheldPct": 0
+      },
+      "longInterstate": {
+        "pairs": 130,
+        "directions": 260,
+        "hints": 260,
+        "withheld": 0,
+        "bothWithheld": 0,
+        "oneWithheld": 0,
+        "reasons": {
+          "outsideAdmission": 0,
+          "sameCell": 0,
+          "absentEndpointCrossing": 0,
+          "disconnectedGrid": 0,
+          "missedReachableGrid": 0
+        },
+        "withheldPct": 0
+      },
+      "koreaSmallTown": {
+        "pairs": 130,
+        "directions": 260,
+        "hints": 128,
+        "withheld": 132,
+        "bothWithheld": 66,
+        "oneWithheld": 0,
+        "reasons": {
+          "outsideAdmission": 0,
+          "sameCell": 0,
+          "absentEndpointCrossing": 0,
+          "disconnectedGrid": 132,
+          "missedReachableGrid": 0
+        },
+        "withheldPct": 50.77
+      },
+      "alaska": {
+        "pairs": 60,
+        "directions": 120,
+        "hints": 44,
+        "withheld": 76,
+        "bothWithheld": 38,
+        "oneWithheld": 0,
+        "reasons": {
+          "outsideAdmission": 14,
+          "sameCell": 0,
+          "absentEndpointCrossing": 12,
+          "disconnectedGrid": 50,
+          "missedReachableGrid": 0
+        },
+        "withheldPct": 63.33
+      },
+      "hawaii": {
+        "pairs": 60,
+        "directions": 120,
+        "hints": 40,
+        "withheld": 80,
+        "bothWithheld": 40,
+        "oneWithheld": 0,
+        "reasons": {
+          "outsideAdmission": 0,
+          "sameCell": 0,
+          "absentEndpointCrossing": 0,
+          "disconnectedGrid": 80,
+          "missedReachableGrid": 0
+        },
+        "withheldPct": 66.67
+      }
+    },
+    "koreaSensitivity": {
+      "note": "Only two eligible small towns remained in Korea, concentrating the original draw. The extra 130 pairs drop the 10,000 cap, exclude every primary pair and are post hoc. Neither cohort represents national usage.",
+      "eligiblePlaces": 108,
+      "eligibleSmallPlaces": 2,
+      "original": {
+        "distinctEndpoints": 100,
+        "maxUsesOfOneEndpoint": 66,
+        "jejuToOtherRegionPairs": 66,
+        "jejuToOtherRegionBothWithheld": 66
+      },
+      "additional": {
+        "distinctEndpoints": 97,
+        "maxUsesOfOneEndpoint": 10,
+        "jejuToOtherRegionPairs": 8,
+        "jejuToOtherRegionBothWithheld": 8,
+        "pairs": 130,
+        "directions": 260,
+        "hints": 244,
+        "withheld": 16,
+        "bothWithheld": 8,
+        "oneWithheld": 0,
+        "reasons": {
+          "outsideAdmission": 0,
+          "sameCell": 0,
+          "absentEndpointCrossing": 0,
+          "disconnectedGrid": 16,
+          "missedReachableGrid": 0
+        },
+        "withheldPct": 6.15
+      }
+    }
+  },
+  "probes": {
+    "assumptions": "Straight synthetic lines, no network, no routing or GPS assertions",
+    "regions": {
+      "us": {
+        "planned": 338,
+        "inputs": 338,
+        "withFeeders": 338,
+        "windows": 2026,
+        "supplemented": 1746,
+        "offered": 334,
+        "bytes": {
+          "n": 338,
+          "p50": 545466,
+          "p95": 803097,
+          "max": 834577
+        },
+        "ms": {
+          "n": 338,
+          "p50": 15,
+          "p95": 26.9,
+          "max": 36.11
+        }
+      },
+      "kr": {
+        "planned": 112,
+        "inputs": 112,
+        "withFeeders": 112,
+        "windows": 578,
+        "supplemented": 502,
+        "offered": 111,
+        "bytes": {
+          "n": 112,
+          "p50": 194612,
+          "p95": 260308,
+          "max": 260308
+        },
+        "ms": {
+          "n": 112,
+          "p50": 4.67,
+          "p95": 10.05,
+          "max": 15.79
+        }
+      },
+      "ak": {
+        "planned": 20,
+        "inputs": 20,
+        "withFeeders": 20,
+        "windows": 120,
+        "supplemented": 39,
+        "offered": 13,
+        "bytes": {
+          "n": 20,
+          "p50": 30131,
+          "p95": 46661,
+          "max": 46661
+        },
+        "ms": {
+          "n": 20,
+          "p50": 6.1,
+          "p95": 8.42,
+          "max": 8.62
+        }
+      },
+      "hi": {
+        "planned": 20,
+        "inputs": 20,
+        "withFeeders": 20,
+        "windows": 80,
+        "supplemented": 42,
+        "offered": 15,
+        "bytes": {
+          "n": 20,
+          "p50": 9199,
+          "p95": 16371,
+          "max": 16371
+        },
+        "ms": {
+          "n": 20,
+          "p50": 2.16,
+          "p95": 3.16,
+          "max": 10.03
+        }
+      }
+    }
+  },
+  "webview": {
+    "fresh": 12,
+    "requests": 18,
+    "ready": 24,
+    "hits": 12,
+    "maxBytes": 680995,
+    "elapsedMs": [
+      275,
+      101,
+      125,
+      151,
+      142,
+      49,
+      69,
+      134,
+      75,
+      95,
+      61,
+      124
+    ]
+  },
+  "replay": {
+    "tag": "app-v1.3.123",
+    "asOf": "2026-12-13T21:20:59Z",
+    "trips": 10,
+    "results": [
+      {
+        "delay": 5000,
+        "paired": 42,
+        "before": {
+          "requests": 39,
+          "commits": 39,
+          "fails": 0,
+          "bytes": 26142714,
+          "accepted": 34,
+          "canceled": 0,
+          "fallback": 1,
+          "compressed": 8587676,
+          "identified": 9,
+          "extensions": 4,
+          "declined-no-connected-path": 1,
+          "declined-ambiguous-road": 1,
+          "declined-unsupported-road": 1,
+          "declined-distant-road": 1,
+          "declined-await-public-exit": 2,
+          "declined-distance-limit": 1,
+          "declined-turn-ambiguity": 1,
+          "p95ms": 24.2
+        },
+        "after": {
+          "requests": 39,
+          "commits": 39,
+          "fails": 0,
+          "bytes": 26142714,
+          "accepted": 34,
+          "canceled": 0,
+          "fallback": 1,
+          "compressed": 8587676,
+          "identified": 9,
+          "extensions": 4,
+          "declined-no-connected-path": 1,
+          "declined-ambiguous-road": 1,
+          "declined-unsupported-road": 1,
+          "declined-distant-road": 1,
+          "declined-await-public-exit": 2,
+          "rejoined": 17,
+          "declined-distance-limit": 1,
+          "declined-turn-ambiguity": 1,
+          "p95ms": 19.8
+        },
+        "gained": 0,
+        "lost": 0
+      },
+      {
+        "delay": 10000,
+        "paired": 42,
+        "before": {
+          "requests": 38,
+          "commits": 38,
+          "fails": 0,
+          "bytes": 25967824,
+          "accepted": 34,
+          "canceled": 0,
+          "fallback": 1,
+          "compressed": 8385213,
+          "identified": 9,
+          "extensions": 4,
+          "declined-no-connected-path": 1,
+          "declined-ambiguous-road": 1,
+          "declined-unsupported-road": 1,
+          "declined-distant-road": 1,
+          "declined-await-public-exit": 2,
+          "declined-distance-limit": 1,
+          "declined-turn-ambiguity": 1,
+          "p95ms": 14.9
+        },
+        "after": {
+          "requests": 38,
+          "commits": 38,
+          "fails": 0,
+          "bytes": 25967824,
+          "accepted": 34,
+          "canceled": 0,
+          "fallback": 1,
+          "compressed": 8385213,
+          "identified": 9,
+          "extensions": 4,
+          "declined-no-connected-path": 1,
+          "declined-ambiguous-road": 1,
+          "declined-unsupported-road": 1,
+          "declined-distant-road": 1,
+          "declined-await-public-exit": 2,
+          "rejoined": 17,
+          "declined-distance-limit": 1,
+          "declined-turn-ambiguity": 1,
+          "p95ms": 17.6
+        },
+        "gained": 0,
+        "lost": 0
+      },
+      {
+        "delay": 20000,
+        "paired": 42,
+        "before": {
+          "requests": 37,
+          "commits": 37,
+          "fails": 0,
+          "bytes": 25718762,
+          "accepted": 34,
+          "canceled": 0,
+          "fallback": 1,
+          "compressed": 8169884,
+          "identified": 9,
+          "extensions": 4,
+          "declined-no-connected-path": 1,
+          "declined-ambiguous-road": 1,
+          "declined-unsupported-road": 1,
+          "declined-distant-road": 1,
+          "declined-await-public-exit": 2,
+          "declined-distance-limit": 1,
+          "declined-turn-ambiguity": 1,
+          "p95ms": 14.1
+        },
+        "after": {
+          "requests": 37,
+          "commits": 37,
+          "fails": 0,
+          "bytes": 25718762,
+          "accepted": 34,
+          "canceled": 0,
+          "fallback": 1,
+          "compressed": 8169884,
+          "identified": 9,
+          "extensions": 4,
+          "declined-no-connected-path": 1,
+          "declined-ambiguous-road": 1,
+          "declined-unsupported-road": 1,
+          "declined-distant-road": 1,
+          "declined-await-public-exit": 2,
+          "rejoined": 17,
+          "declined-distance-limit": 1,
+          "declined-turn-ambiguity": 1,
+          "p95ms": 23.4
+        },
+        "gained": 0,
+        "lost": 0
+      }
+    ]
+  }
+}

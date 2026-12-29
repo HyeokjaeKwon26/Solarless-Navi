@@ -13,6 +13,7 @@ module.exports=async function exercise(sample){
     });
     const cache=AtlasCache.create({
         allowed:()=>true,db:()=>db,req,api:RoadAtlas,index:RoadAtlasIndex,
+        nation:globalThis.NationAtlas,nationIndex:globalThis.NationIndex,
         downloadAllowed:()=>true,reserve:()=>true,
         fetch:async(url,opts)=>{
             requests++;return fetch('/'+url.split('/').at(-1),opts);

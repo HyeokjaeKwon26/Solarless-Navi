@@ -15,20 +15,24 @@ const run=(bin,...args)=>exec(bin,args,{cwd:temp,encoding:'utf8',timeout:90000})
 const adb=(...args)=>run('adb','-s',serial,...args);
 const write=(f,s)=>fs.writeFileSync(path.join(temp,f),s);
 const root=path.resolve(__dirname,'..');
-const lines=JSON.parse(fs.readFileSync(cases)).filter(a=>a.expectedM).slice(0,12).map(({start,end})=>[start,end]);
+const national=cases==='--national';
+const lines=national?require('./nation-probes124.cjs').sample():
+    JSON.parse(fs.readFileSync(cases)).filter(a=>a.expectedM).slice(0,12).map(({start,end})=>[start,end]);
 assert.equal(lines.length,12);
 assert.equal(adb('shell','getprop','ro.kernel.qemu'),'1');
 const exercise=require('./atlas-webview-exercise.cjs').toString();
 let installed=false;
 try {
     for(const dir of ['assets','classes'])fs.mkdirSync(path.join(temp,dir));
-    for(const f of ['road-atlas-index.js','road-atlas.js','atlas-cache.js','atlas-worker.js'])
+    const scripts=['road-atlas-index.js','road-atlas.js','atlas-cache.js'];
+    if(national)scripts.push('nation-bounds.js','nation-index.js','nation-atlas.js');
+    for(const f of [...scripts,'atlas-worker.js'])
         fs.copyFileSync(path.join(root,'js',f),path.join(temp,'assets',f));
     // AAPT transparently inflates assets ending in .gz. Preserve original pinned bytes.
-    for(const f of fs.readdirSync(assets).filter(a=>/^atlas-[a-z0-9-]+\.gz$/.test(a)))
+    for(const f of fs.readdirSync(assets).filter(a=>/^(atlas|feeder|nation)-[a-z0-9-]+\.gz$/.test(a)))
         fs.copyFileSync(path.join(assets,f),path.join(temp,'assets',f+'.bin'));
-    write('assets/test.html','<!doctype html><script src=road-atlas-index.js></script><script src=road-atlas.js></script>'+
-        '<script src=atlas-cache.js></script><script>'+exercise+'\nexercise('+JSON.stringify(lines)+
+    write('assets/test.html','<!doctype html>'+scripts.map(f=>'<script src='+f+'></script>').join('')+
+        '<script>'+exercise+'\nexercise('+JSON.stringify(lines)+
         ').then(x=>console.log("RESULT "+JSON.stringify(x))).catch(e=>console.error(String(e)))</script>');
     write('AndroidManifest.xml','<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="'+name+'">'+
         '<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/><application><activity android:name=".Check" android:exported="true"/></application></manifest>');
@@ -50,7 +54,7 @@ try {
     run('java','-cp',path.join(tools,'lib','d8.jar'),'com.android.tools.r8.D8','--min-api','26','--lib',library,'classes.jar');
     run(tool('aapt'),'package','-f','-M','AndroidManifest.xml','-A','assets','-I',library,'-F','check.apk');
     const list=run(tool('aapt'),'list','check.apk');
-    assert(list.includes('assets/'+require('../js/road-atlas-index').index.name+'.bin'),list.slice(0,240));
+    assert(list.includes('assets/'+(national?'nation-us.gz':require('../js/road-atlas-index').index.name)+'.bin'),list.slice(0,240));
     run(tool('aapt'),'add','check.apk','classes.dex');
     run(tool('zipalign'),'-f','4','check.apk','aligned.apk');
     run('keytool','-genkeypair','-keyalg','RSA','-keystore','temp.p12','-storepass','android','-alias','test','-dname','CN=LocalTest','-validity','1');

@@ -70,7 +70,7 @@
 
     const ring=t=>t?.junction==='roundabout'||t?.junction==='circular';
     const express=e=>e.highway==='motorway'||e.highway==='trunk';
-    const directed=t=>['yes','true','1','-1'].includes(t['oneway:motorcar']||t['oneway:motor_vehicle']||t.oneway);
+    const directed=t=>['yes','-1'].includes(G.motorcarDirection(t));
     // Only admit a single directed cycle with all its links in the pack.
     // The winding of the actual ring determines the icon, even for short arcs.
     function circles(g,ways,covered) {
@@ -107,7 +107,7 @@
             parseFloat(t.maxspeed)*(String(t.maxspeed).endsWith(' mph')?1.609344:1)<=60&&
             !Object.keys(t).some(k=>/^(lanes:|oneway:|maxspeed:(forward|backward)|turn:lanes)/.test(k));
         return t.highway==='trunk'&&!!(t.name||t.ref)&&
-            [t.oneway,t['oneway:motor_vehicle'],t['oneway:motorcar']].every(x=>x==null||['no','0','false'].includes(x))&&
+            [undefined,'no'].includes(G.motorcarDirection(t))&&
             (counted||explicit)&&
             !t.junction&&!t.motorroad&&!t.median&&!t.divider&&!t.dual_carriageway&&
             !Object.keys(t).some(k=>/reversible|conditional|toll|both_ways|^(oneway:lanes|busway|hov|access:)/.test(k));
@@ -121,7 +121,7 @@
             !directed(t)||t.lanes!=='1'||t.junction||t.motorroad||t.bridge||t.tunnel||
             t.toll||t.hov||t.busway||item.nodes.length<2||item.nodes.length>25)return false;
         const ids=item.nodes;
-        const reverse=[t['oneway:motorcar'],t['oneway:motor_vehicle'],t.oneway].find(Boolean)==='-1';
+        const reverse=G.motorcarDirection(t)==='-1';
         let last,meters=0;
         for(let i=1;i<ids.length;i++){
             const j=reverse?ids.length-i:i-1, next=ids[j+(reverse?-1:1)];
@@ -162,7 +162,7 @@
                 if(!/^\d+(?:\.\d+)?(?: mph)?$/.test(t.maxspeed)||parseFloat(t.maxspeed)<=0||
                     parseFloat(t.maxspeed)*(String(t.maxspeed).endsWith(' mph')?1.609344:1)>50)continue;
             }
-            const ids=(t['oneway:motorcar']||t['oneway:motor_vehicle']||t.oneway)==='-1'?[...w.nodes].reverse():w.nodes;
+            const ids=G.motorcarDirection(t)==='-1'?[...w.nodes].reverse():w.nodes;
             let first,last,meters=0;
             for(let i=1;i<ids.length;i++){
                 const out=g.outgoing(ids[i-1]),x=out.find(q=>q.way===w.id&&q.to===ids[i]);
@@ -237,9 +237,9 @@
     }
 
     const groundLevel=t=>(!t.layer||t.layer==='0')&&(!t.level||t.level==='0');
-    // One conservative 12 m envelope per excluded way. Most are far from
-    // both fixes, so avoid projecting every driveway segment twice.
-    function accessBounds(g,way){
+    // Most excluded ways are far from both fixes, so check a conservative
+    // envelope before projecting any segments.
+    function accessBounds(g,way,radius=12.01){
         let west=Infinity,east=-Infinity,south=Infinity,north=-Infinity;
         for(const id of way.nodes){
             const p=g.nodes.get(id);
@@ -247,23 +247,29 @@
             west=Math.min(west,p[0]);east=Math.max(east,p[0]);
             south=Math.min(south,p[1]);north=Math.max(north,p[1]);
         }
-        const dy=12.01/111195,dx=dy/Math.cos(76*Math.PI/180);
+        const dy=radius/111195,dx=dy/Math.cos(76*Math.PI/180);
         return {way,west:west-dx,east:east+dx,south:south-dy,north:north+dy};
     }
-    // Restricted parking ways cannot be routed. Retain their
-    // geometry solely as negative origin evidence: a closer driveway can
-    // otherwise disappear from nearby() and snap the car onto a public road.
-    function waitingForExit(g,point,best,prior=false) {
-        for(const {way,west,east,south,north} of prepare(g).restrictedAccess){
+    // Keep excluded geometry solely to veto a snap. A closer driveway or
+    // parallel street might otherwise disappear from nearby().
+    function excludedMatch(g,point,best,mode='parking') {
+        const p=prepare(g),direction=mode==='direction';
+        for(const {way,west,east,south,north} of direction?p.uncertainWays:p.restrictedAccess){
             if(way.id===best?.edge.way&&best.distance<=12)return true;
             if(point[0]<west||point[0]>east||point[1]<south||point[1]>north)continue;
             for(let i=1;i<way.nodes.length;i++){
                 const a=g.nodes.get(way.nodes[i-1]),b=g.nodes.get(way.nodes[i]);
                 if(!a||!b)continue;
                 const hit=G.projection(point,a,b);
+                // Dropping a conflicting way must not let the snap jump
+                // onto a parallel street at either end of the route.
+                if(direction){
+                    if(best&&hit.distance<best.distance+4&&G.distance(hit.point,best.point)>1)return true;
+                    continue;
+                }
                 // Only strong negative evidence can carry over to another
                 // sample. A public-road fix at a shared gate is not enough.
-                if(prior){
+                if(mode==='prior'){
                     if(hit.distance<=4&&(!best||hit.distance+4<best.distance))return true;
                     continue;
                 }
@@ -296,7 +302,7 @@
         const pt=[prev.lng,prev.lat],p=prepare(g);
         if(!p.covered(pt))return;
         const nearest=g.nearby(pt)[0];
-        if(waitingForExit(g,pt,nearest,true))return 'await-public-exit';
+        if(excludedMatch(g,pt,nearest,'prior'))return 'await-public-exit';
         // A lateral jump between two overlapping, disconnected carriageways
         // is not evidence of a turn. Check actual segment interiors to keep
         // adjacent pieces of a bend and real junctions out of this guard.
@@ -313,7 +319,7 @@
         if (cache.has(g)) return cache.get(g);
         const covered=coverage(g.pack);
         if (!covered) return null;
-        const restrictedAccess=[],unsignedLinks=[];
+        const restrictedAccess=[],uncertainWays=[],unsignedLinks=[];
         const exceptions=new Set(), continuations=new Map(), reasons=new Map(), withheld=new Set(), blocked=new Set(), paid=new Set(),paidWays=new Set(),ways=new Map();
         for (const item of g.pack.elements) {
             const t=item.tags;
@@ -324,6 +330,8 @@
             // maxweight:signed=no records a survey finding (no posted
             // sign). It cannot cancel a separate limit on the same way.
             const denied=keys.some(k=>!(k==='maxweight:signed'&&t[k]==='no')&&k!=='maxweight:hgv'&&!(k==='maxheight'&&t[k]==='default')&&/^(maxheight|maxwidth|maxlength|maxweight|maxaxleload|access:|motor_vehicle:|motorcar:|vehicle:)|:conditional$/.test(k));
+            const conflictingAccess=['access','vehicle','motor_vehicle','motorcar'].some(k=>
+                t[k]!==undefined&&!['yes','permissive','designated'].includes(t[k]));
             if (item.type==='way'&&t.highway) {
                 ways.set(item.id,item);
                 if (toll) paidWays.add(item.id);
@@ -332,14 +340,16 @@
                 const local=t.highway==='service';
                 const ramp=/_link$/.test(t.highway);
                 const fast=t.highway==='motorway'||t.highway==='trunk'&&!urbanSpeed;
-                const conflictingAccess=['access','vehicle','motor_vehicle','motorcar'].some(k=>
-                    t[k]&&!['yes','permissive','designated'].includes(t[k]));
-                if(local&&conflictingAccess&&(!t.service||/^(driveway|parking_aisle)$/.test(t.service))&&
+                const conflictingDirection=G.motorcarDirection(t)===null||
+                    keys.some(k=>/^oneway:(vehicle|motor_vehicle|motorcar):/.test(k));
+                // 18 m arrival tolerance plus the normal 4 m ambiguity test.
+                if(conflictingDirection&&Array.isArray(item.nodes))uncertainWays.push(accessBounds(g,item,22.01));
+                // Conditional driveways disappear from the directed graph.
+                // Keep their geometry as negative evidence at the origin.
+                if(local&&(!t.service||/^(driveway|parking_aisle)$/.test(t.service))&&
+                    (conflictingAccess||keys.some(k=>/^(access|vehicle|motor_vehicle|motorcar):/.test(k)))&&
                     Array.isArray(item.nodes)&&groundLevel(t)&&
                     (!t.bridge||t.bridge==='no')&&(!t.tunnel||t.tunnel==='no'))restrictedAccess.push(accessBounds(g,item));
-                const directions=[t.oneway,t['oneway:motor_vehicle'],t['oneway:motorcar']].filter(Boolean);
-                const conflictingDirection=directions.length>1&&new Set(directions.map(v=>
-                    ['no','false','0'].includes(v)?0:['yes','true','1'].includes(v)?1:v)).size>1;
                 const hard=denied||conflictingAccess||conflictingDirection||t.service&&!local||local&&(t.area==='yes'||t.service&&!/^(driveway|parking_aisle|alley)$/.test(t.service))||
                     t.construction||t.busway==='lane'&&t.bus==='designated'||t.hov==='designated'||
                     !item.nodes?.every(n=>g.nodes.has(n));
@@ -352,13 +362,12 @@
                     if(!hard&&ramp&&!t.name)unsignedLinks.push(item);
                 }
             } else if (item.type==='node') {
-                if (denied||t.highway==='mini_roundabout'||
-                    ['vehicle','motorcar','motor_vehicle'].some(k=>t[k]&&!['yes','permissive','designated'].includes(t[k]))) blocked.add(item.id);
+                if (denied||conflictingAccess||t.highway==='mini_roundabout')blocked.add(item.id);
                 if (t.barrier==='toll_booth'||toll) paid.add(item.id);
             }
         }
-        // RoadGraph already excludes via-way, conditional and multi-member
-        // restrictions. A partially downloaded node restriction, or an
+        // RoadGraph has already handled supported via-way and timed bans
+        // and excluded unsupported relations. A partial node restriction or an
         // ambiguous 'only' exit with two directions on one OSM way, also
         // cannot be certified by matching way IDs alone.
         for (const r of g.pack.elements) {
@@ -367,7 +376,7 @@
             const from=parts.find(m=>m.role==='from'&&m.type==='way')?.ref;
             const to=parts.find(m=>m.role==='to'&&m.type==='way')?.ref;
             const via=parts.find(m=>m.role==='via'&&m.type==='node')?.ref;
-            const kind=r.tags['restriction:motorcar']||r.tags['restriction:motor_vehicle']||r.tags.restriction;
+            const kind=G.motorcarTurn(r.tags);
             if (!g.nodes.has(via)||!ways.get(from)?.nodes?.includes(via)||!ways.get(to)?.nodes?.includes(via)
                     ||String(kind).startsWith('only_')&&(kind==='only_u_turn'||g.outgoing(via).filter(e=>e.way===to).length!==1)){
                 for (const member of parts) if (member.type==='way') {
@@ -387,7 +396,7 @@
             latitude=Math.max(latitude,Math.abs(e.a[1]),Math.abs(e.b[1]));
             maxSpeed=Math.max(maxSpeed,e.length/e.seconds);
         }
-        const prepared={covered,flags,circle,ways,reasons,extended,continuations,restrictedAccess,scale:Math.cos(latitude*Math.PI/180),maxSpeed,
+        const prepared={covered,flags,circle,ways,reasons,extended,continuations,restrictedAccess,uncertainWays,scale:Math.cos(latitude*Math.PI/180),maxSpeed,
             chains:new Int32Array(g.edges.length),coverageMemo:new Uint8Array(g.edges.length)};
         prepared.downstream=downstreamLinks(g,{...prepared,blocked},unsignedLinks);
         cache.set(g,prepared);
@@ -396,8 +405,9 @@
 
     function attach(g,point,heading,origin,reject) {
         const hits=g.nearby(point), best=hits[0];
-        if(origin&&waitingForExit(g,point,best))return reject('await-public-exit');
+        if(origin&&excludedMatch(g,point,best))return reject('await-public-exit');
         if (!best||best.distance>(origin?12:18)) return reject('distant-road');
+        if(excludedMatch(g,point,best,'direction'))return reject('unsupported-road','vehicle-restriction');
         // Do not let a heading or toll filter snap across to another street.
         // Never trim even a short adjoining segment to buy travel time.
         const same=h=>h.edge.way===best.edge.way&&G.distance(h.point,best.point)<.001;

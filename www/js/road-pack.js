@@ -413,15 +413,19 @@
         root.navigator?.connection?.type!=='cellular'&&root.navigator?.deviceMemory>=4;
     const atlas=root.AtlasCache?.create({
         db:()=>db,req,api:root.RoadAtlas,index:root.RoadAtlasIndex,
+        nation:root.NationAtlas,nationIndex:root.NationIndex,
         allowed:()=>auto?.enabled&&canWarm()&&!planner?.finish,
         downloadAllowed:optionalAllowed,reserve:items=>auto.reserve(items),
         fetch:(url,options)=>root.fetch(url,options),worker:()=>new Worker('js/atlas-worker.js'),
         saved:stats=>{atlasSize=stats.bytes;updateAutomatic();}
     });
     function environment(health){
+        const previous=external&&wifi;
         external=!!(health?.externalPowerConnected||health?.charging);
         wifi=health?.unmeteredWifi===true;
         if(!canWarm())atlas?.stop();
+        else if(!external||!wifi)atlas?.networkChanged();
+        else if(!previous&&auto?.state==='covered')atlas?.warm();
     }
     const auto=root.AutoRoads?.create({
         atlas,localArea:(src,p,now)=>optionalAllowed()?districts?.home(src,p,now):null,
