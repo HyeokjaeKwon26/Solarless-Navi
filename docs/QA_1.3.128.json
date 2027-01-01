@@ -1,0 +1,5061 @@
+{
+  "base": "app-v1.3.124",
+  "target": "app-v1.3.128",
+  "scope": "Chromium, simulated bridge and GPS. The inventory pools browser events across the audit and regression tests during this change. User recordings and input values are excluded.",
+  "summary": [
+    {
+      "actions": 1911,
+      "skipped": 121,
+      "back": 327,
+      "errors": 15,
+      "bootFailed": 4,
+      "exit": 6,
+      "crash": 0,
+      "overflow": 0,
+      "incomplete": 0
+    },
+    {
+      "actions": 2009,
+      "skipped": 91,
+      "back": 354,
+      "errors": 0,
+      "bootFailed": 0,
+      "exit": 0,
+      "crash": 0,
+      "overflow": 0,
+      "incomplete": 0
+    }
+  ],
+  "sessions": [
+    {
+      "id": 1,
+      "scenario": "음성·GPS 검색",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 2,
+      "scenario": "경로 설정",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 3,
+      "scenario": "화면·절전",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 14,
+        "skip": 7,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 15,
+        "skip": 6,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 4,
+      "scenario": "안내 음성",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 5,
+      "scenario": "오프라인 자료",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 0,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 6,
+      "scenario": "진단 기록",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 7,
+      "scenario": "앱 정보 복귀",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 8,
+      "scenario": "자유주행 도구",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "clean",
+      "before": {
+        "actions": 16,
+        "skip": 5,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 9,
+      "scenario": "주행 중 설정",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 10,
+      "scenario": "위치 확인·취소",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 11,
+      "scenario": "길안내 시작",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 12,
+      "scenario": "경유지 추가",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 13,
+      "scenario": "목적지 교체",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 14,
+      "scenario": "업데이트 창",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 15,
+      "scenario": "검증 모드",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 16,
+      "scenario": "출발 시간",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 17,
+      "scenario": "절전과 화면 회전",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 18,
+      "scenario": "음성 비교",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 19,
+      "scenario": "알림과 학습",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 20,
+      "scenario": "주행 중 검색",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 21,
+      "scenario": "음성·GPS 검색",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 22,
+      "scenario": "경로 설정",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 23,
+      "scenario": "화면·절전",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 16,
+        "skip": 5,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 24,
+      "scenario": "안내 음성",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 25,
+      "scenario": "오프라인 자료",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 26,
+      "scenario": "진단 기록",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 27,
+      "scenario": "앱 정보 복귀",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [
+          "about-app-modal"
+        ],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 28,
+      "scenario": "자유주행 도구",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 16,
+        "skip": 5,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 29,
+      "scenario": "주행 중 설정",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 30,
+      "scenario": "위치 확인·취소",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 31,
+      "scenario": "길안내 시작",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 32,
+      "scenario": "경유지 추가",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 33,
+      "scenario": "목적지 교체",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 34,
+      "scenario": "업데이트 창",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 35,
+      "scenario": "검증 모드",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [
+          "about-app-modal"
+        ],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 36,
+      "scenario": "출발 시간",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 37,
+      "scenario": "절전과 화면 회전",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 38,
+      "scenario": "음성 비교",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 39,
+      "scenario": "알림과 학습",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 40,
+      "scenario": "주행 중 검색",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 41,
+      "scenario": "음성·GPS 검색",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 42,
+      "scenario": "경로 설정",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 7,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 43,
+      "scenario": "화면·절전",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 16,
+        "skip": 5,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 44,
+      "scenario": "안내 음성",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 45,
+      "scenario": "오프라인 자료",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 46,
+      "scenario": "진단 기록",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 47,
+      "scenario": "앱 정보 복귀",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 7,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [
+          "about-app-modal"
+        ],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 48,
+      "scenario": "자유주행 도구",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "clean",
+      "before": {
+        "actions": 16,
+        "skip": 5,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 49,
+      "scenario": "주행 중 설정",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 7,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 7,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 50,
+      "scenario": "위치 확인·취소",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 7,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 51,
+      "scenario": "길안내 시작",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 52,
+      "scenario": "경유지 추가",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 53,
+      "scenario": "목적지 교체",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 54,
+      "scenario": "업데이트 창",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 7,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 55,
+      "scenario": "검증 모드",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [
+          "about-app-modal"
+        ],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 56,
+      "scenario": "출발 시간",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 57,
+      "scenario": "절전과 화면 회전",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 58,
+      "scenario": "음성 비교",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 59,
+      "scenario": "알림과 학습",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 60,
+      "scenario": "주행 중 검색",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 61,
+      "scenario": "음성·GPS 검색",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "malformed",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 62,
+      "scenario": "경로 설정",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 63,
+      "scenario": "화면·절전",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 15,
+        "skip": 6,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 15,
+        "skip": 6,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 64,
+      "scenario": "안내 음성",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 65,
+      "scenario": "오프라인 자료",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "malformed",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 1,
+        "exceptions": [
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 66,
+      "scenario": "진단 기록",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 67,
+      "scenario": "앱 정보 복귀",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [
+          "about-app-modal"
+        ],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 68,
+      "scenario": "자유주행 도구",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 16,
+        "skip": 5,
+        "back": 9,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 69,
+      "scenario": "주행 중 설정",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "malformed",
+      "before": {
+        "actions": 14,
+        "skip": 7,
+        "back": 0,
+        "exceptions": [
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 70,
+      "scenario": "위치 확인·취소",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 71,
+      "scenario": "길안내 시작",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 72,
+      "scenario": "경유지 추가",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 73,
+      "scenario": "목적지 교체",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "malformed",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 4,
+        "exceptions": [
+          "TypeError",
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 74,
+      "scenario": "업데이트 창",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 75,
+      "scenario": "검증 모드",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "clean",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 76,
+      "scenario": "출발 시간",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 77,
+      "scenario": "절전과 화면 회전",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "malformed",
+      "before": {
+        "actions": 18,
+        "skip": 3,
+        "back": 1,
+        "exceptions": [
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 78,
+      "scenario": "음성 비교",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 79,
+      "scenario": "알림과 학습",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 80,
+      "scenario": "주행 중 검색",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 81,
+      "scenario": "음성·GPS 검색",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "denied",
+      "before": {
+        "actions": 4,
+        "skip": 0,
+        "back": 0,
+        "exceptions": [
+          "SecurityError"
+        ],
+        "boot": false,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 82,
+      "scenario": "경로 설정",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "quota",
+      "before": {
+        "actions": 19,
+        "skip": 2,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 19,
+        "skip": 2,
+        "back": 6,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 83,
+      "scenario": "화면·절전",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "malformed",
+      "before": {
+        "actions": 11,
+        "skip": 10,
+        "back": 1,
+        "exceptions": [
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 0,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 84,
+      "scenario": "안내 음성",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 85,
+      "scenario": "오프라인 자료",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 86,
+      "scenario": "진단 기록",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "denied",
+      "before": {
+        "actions": 1,
+        "skip": 3,
+        "back": 0,
+        "exceptions": [
+          "SecurityError"
+        ],
+        "boot": false,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 87,
+      "scenario": "앱 정보 복귀",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "quota",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 7,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [
+          "about-app-modal"
+        ],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 88,
+      "scenario": "자유주행 도구",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "malformed",
+      "before": {
+        "actions": 15,
+        "skip": 6,
+        "back": 2,
+        "exceptions": [
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 16,
+        "skip": 5,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 89,
+      "scenario": "주행 중 설정",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 90,
+      "scenario": "위치 확인·취소",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 91,
+      "scenario": "길안내 시작",
+      "language": "영어",
+      "size": "412×915",
+      "storage": "denied",
+      "before": {
+        "actions": 1,
+        "skip": 3,
+        "back": 0,
+        "exceptions": [
+          "SecurityError"
+        ],
+        "boot": false,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 92,
+      "scenario": "경유지 추가",
+      "language": "한국어",
+      "size": "640×360",
+      "storage": "quota",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 1,
+        "exceptions": [
+          "QuotaExceededError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 93,
+      "scenario": "목적지 교체",
+      "language": "영어",
+      "size": "844×390",
+      "storage": "malformed",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [
+          "TypeError",
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 94,
+      "scenario": "업데이트 창",
+      "language": "한국어",
+      "size": "375×667",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 95,
+      "scenario": "검증 모드",
+      "language": "영어",
+      "size": "393×852",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 4,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 96,
+      "scenario": "출발 시간",
+      "language": "한국어",
+      "size": "768×1024",
+      "storage": "denied",
+      "before": {
+        "actions": 1,
+        "skip": 3,
+        "back": 0,
+        "exceptions": [
+          "SecurityError"
+        ],
+        "boot": false,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 97,
+      "scenario": "절전과 화면 회전",
+      "language": "영어",
+      "size": "360×640",
+      "storage": "quota",
+      "before": {
+        "actions": 20,
+        "skip": 1,
+        "back": 3,
+        "exceptions": [
+          "QuotaExceededError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 1,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 98,
+      "scenario": "음성 비교",
+      "language": "한국어",
+      "size": "568×320",
+      "storage": "malformed",
+      "before": {
+        "actions": 17,
+        "skip": 4,
+        "back": 1,
+        "exceptions": [
+          "TypeError"
+        ],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 99,
+      "scenario": "알림과 학습",
+      "language": "영어",
+      "size": "360×777",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 20,
+        "skip": 1,
+        "back": 2,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    },
+    {
+      "id": 100,
+      "scenario": "주행 중 검색",
+      "language": "한국어",
+      "size": "320×568",
+      "storage": "clean",
+      "before": {
+        "actions": 21,
+        "skip": 0,
+        "back": 3,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      },
+      "after": {
+        "actions": 21,
+        "skip": 0,
+        "back": 5,
+        "exceptions": [],
+        "boot": true,
+        "blockedExit": [],
+        "crash": false,
+        "overflow": 0,
+        "incomplete": false
+      }
+    }
+  ],
+  "inventory": {
+    "fixed": {
+      "button": [
+        {
+          "id": "btn-recenter-now-toast",
+          "handled": "click",
+          "trusted": true,
+          "example": "follows the vehicle immediately after dragging the map"
+        },
+        {
+          "id": "btn-toggle-lang",
+          "handled": "click",
+          "trusted": true,
+          "example": "favorite nicknames containing a default label survive rendering in both languages"
+        },
+        {
+          "id": "drive-mic",
+          "handled": "click",
+          "trusted": true,
+          "example": "repeat guidance speaks decimal miles in the chosen language from the current route"
+        },
+        {
+          "id": "btn-toggle-voice",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation marks a moving fix with one tap and reopens it at the end of guidance"
+        },
+        {
+          "id": "mobile-toggle-panel",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back and Escape return from About to the settings drawer"
+        },
+        {
+          "id": "origin-input-search",
+          "handled": "click",
+          "trusted": true,
+          "example": "Enter and search button show choices, editing clears stale options and origin can be searched"
+        },
+        {
+          "id": "btn-use-gps",
+          "handled": "click",
+          "trusted": true,
+          "example": "late reverse geocoding leaves the manual origin and route consistent"
+        },
+        {
+          "id": "destination-input-search",
+          "handled": "click",
+          "trusted": true,
+          "example": "destination review can cancel and adjust the pin before requesting any route"
+        },
+        {
+          "id": "btn-voice-destination",
+          "handled": "click",
+          "trusted": true,
+          "example": "late voice input never replaces a newer typed query"
+        },
+        {
+          "id": "btn-clear-history",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-confirm-destination",
+          "handled": "click",
+          "trusted": true,
+          "example": "Enter and search button show choices, editing clears stale options and origin can be searched"
+        },
+        {
+          "id": "btn-start-free-drive",
+          "handled": "click",
+          "trusted": true,
+          "example": "Escape closes only the legend and Back then collapses map tools"
+        },
+        {
+          "id": "btn-review-adjust",
+          "handled": "click",
+          "trusted": true,
+          "example": "confirmed vehicle entrance survives favorite reuse and arrival preview fits narrow screens"
+        },
+        {
+          "id": "btn-find-entrances",
+          "handled": "click",
+          "trusted": true,
+          "example": "vehicle entrance candidates change the reviewed pin without claiming user verification"
+        },
+        {
+          "id": "btn-review-confirm",
+          "handled": "click",
+          "trusted": true,
+          "example": "returning from stop review keeps the original destination and inserts the new choice"
+        },
+        {
+          "id": "btn-review-cancel",
+          "handled": "click",
+          "trusted": true,
+          "example": "returning from stop review keeps the original destination and inserts the new choice"
+        },
+        {
+          "id": "about-app-version",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation previews only with consent, stores an angle without restoring camera access and cancels on PiP"
+        },
+        {
+          "id": "field-open",
+          "handled": "click",
+          "trusted": true,
+          "example": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip"
+        },
+        {
+          "id": "field-back",
+          "handled": "click",
+          "trusted": true,
+          "example": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip"
+        },
+        {
+          "id": "field-enable",
+          "handled": "click",
+          "trusted": true,
+          "example": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip"
+        },
+        {
+          "id": "field-stop",
+          "handled": "click",
+          "trusted": true,
+          "example": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip"
+        },
+        {
+          "id": "field-preview",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation previews only with consent, stores an angle without restoring camera access and cancels on PiP"
+        },
+        {
+          "id": "field-prev",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation reviews a full trace without revealing forecasts before a rating"
+        },
+        {
+          "id": "field-next",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation reviews a full trace without revealing forecasts before a rating"
+        },
+        {
+          "id": "field-prompt",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation reviews a full trace without revealing forecasts before a rating"
+        },
+        {
+          "id": "field-disagreement",
+          "handled": "click",
+          "trusted": true,
+          "example": "marks, slider, direct sun, shade and prediction mismatch navigation update the intended sample"
+        },
+        {
+          "id": "field-yes",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "field-no",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "field-skip",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation reviews a full trace without revealing forecasts before a rating"
+        },
+        {
+          "id": "field-mild",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "field-strong",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "field-sun",
+          "handled": "click",
+          "trusted": true,
+          "example": "marks, slider, direct sun, shade and prediction mismatch navigation update the intended sample"
+        },
+        {
+          "id": "field-partial",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation keeps sunlight separate from glare on phone screens"
+        },
+        {
+          "id": "field-shadow",
+          "handled": "click",
+          "trusted": true,
+          "example": "marks, slider, direct sun, shade and prediction mismatch navigation update the intended sample"
+        },
+        {
+          "id": "field-unknown",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation reviews a full trace without revealing forecasts before a rating"
+        },
+        {
+          "id": "field-export",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "field-delete",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "field-hide",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "btn-close-about-modal",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "btn-replay-play",
+          "handled": "click",
+          "trusted": true,
+          "example": "Replay seeks, plays and pauses, records glare and removes that observation"
+        },
+        {
+          "id": "btn-glare-yes",
+          "handled": "click",
+          "trusted": true,
+          "example": "Replay seeks, plays and pauses, records glare and removes that observation"
+        },
+        {
+          "id": "btn-glare-no",
+          "handled": "click",
+          "trusted": true,
+          "example": "drive replay imports locally, selects a point and persists explicit glare observations"
+        },
+        {
+          "id": "btn-glare-clear",
+          "handled": "click",
+          "trusted": true,
+          "example": "Replay seeks, plays and pauses, records glare and removes that observation"
+        },
+        {
+          "id": "btn-lab-close",
+          "handled": "click",
+          "trusted": true,
+          "example": "drive replay imports locally, selects a point and persists explicit glare observations"
+        },
+        {
+          "id": "btn-close-journey-detail",
+          "handled": "click",
+          "trusted": true,
+          "example": "drive report and export include recorded journey events without claiming measured solar benefits"
+        },
+        {
+          "id": "btn-close-route-legend",
+          "handled": "click",
+          "trusted": true,
+          "example": "route colors legend is readable on narrow and landscape screens and closes without ending guidance"
+        },
+        {
+          "id": "btn-cancel-update",
+          "handled": "click",
+          "trusted": true,
+          "example": "cancelled download restores controls and never opens installer"
+        },
+        {
+          "id": "btn-retry-update",
+          "handled": "click",
+          "trusted": true,
+          "example": "network failure unlocks manual retry"
+        },
+        {
+          "id": "btn-download-update",
+          "handled": "click",
+          "trusted": true,
+          "example": "verified download requires explicit installation and permission retry; notes are plain text"
+        },
+        {
+          "id": "btn-resume-after-update",
+          "handled": "click",
+          "trusted": true,
+          "example": "parked update keeps free guidance until explicit install confirmation"
+        },
+        {
+          "id": "btn-close-update-modal",
+          "handled": "click",
+          "trusted": true,
+          "example": "fresh launch checks despite a recent cached timestamp and Continue does not install or re-prompt"
+        },
+        {
+          "id": "btn-arrival-next",
+          "handled": "click",
+          "trusted": true,
+          "example": "arrival summary advances a completed waypoint to the final destination"
+        },
+        {
+          "id": "btn-close-arrival-modal",
+          "handled": "click",
+          "trusted": true,
+          "example": "arrival keeps the same GPS watch and screen lock until the driver stops free drive"
+        },
+        {
+          "id": "stop-choice-next",
+          "handled": "click",
+          "trusted": true,
+          "example": "multi-stop End offers skip, keep and end; Back cancels an in-flight leg"
+        },
+        {
+          "id": "stop-choice-end",
+          "handled": "click",
+          "trusted": true,
+          "example": "multi-stop End offers skip, keep and end; Back cancels an in-flight leg"
+        },
+        {
+          "id": "stop-choice-keep",
+          "handled": "click",
+          "trusted": true,
+          "example": "multi-stop End offers skip, keep and end; Back cancels an in-flight leg"
+        },
+        {
+          "id": "btn-close-drawer",
+          "handled": "click",
+          "trusted": true,
+          "example": "All three detailed route choices apply to the preview and persist"
+        },
+        {
+          "id": "btn-open-search-modal",
+          "handled": "click",
+          "trusted": true,
+          "example": "an opened map tool menu stays open across automatic layout constraint changes"
+        },
+        {
+          "id": "btn-preview-voice",
+          "handled": "click",
+          "trusted": true,
+          "example": "voice preview sends Korean and English segments to native speech and respects mute"
+        },
+        {
+          "id": "btn-preview-ko",
+          "handled": "click",
+          "trusted": true,
+          "example": "voice settings persist separately by language and previews use the saved native settings"
+        },
+        {
+          "id": "btn-compare-default",
+          "handled": "click",
+          "trusted": true,
+          "example": "voice comparison keeps saved settings and reports errors without interrupting guidance"
+        },
+        {
+          "id": "btn-compare-selected",
+          "handled": "click",
+          "trusted": true,
+          "example": "Both installed voice names, English note and comparison details are usable"
+        },
+        {
+          "id": "btn-preview-en",
+          "handled": "click",
+          "trusted": true,
+          "example": "voice settings persist separately by language and previews use the saved native settings"
+        },
+        {
+          "id": "btn-reset-voices",
+          "handled": "click",
+          "trusted": true,
+          "example": "voice settings persist separately by language and previews use the saved native settings"
+        },
+        {
+          "id": "btn-refresh-voices",
+          "handled": "click",
+          "trusted": true,
+          "example": "voice nicknames, tone notes and unified mixed guidance persist without exposing raw codes in choices"
+        },
+        {
+          "id": "btn-speech-playback",
+          "handled": "click",
+          "trusted": true,
+          "example": "speech callback diagnostics are on demand and do not enqueue audio"
+        },
+        {
+          "id": "btn-pip-settings",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-now-time",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-sunrise-time",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-noon-time",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-sunset-time",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-route-analysis",
+          "handled": "click",
+          "trusted": true,
+          "example": "driving focus keeps three journey totals visible and exposes analysis separately on a small phone"
+        },
+        {
+          "id": "btn-departures",
+          "handled": "click",
+          "trusted": true,
+          "example": "departure shortcut stops analysis when closed and rejects late results from another trip"
+        },
+        {
+          "id": "mode:fastest",
+          "handled": "click",
+          "trusted": true,
+          "example": "All three detailed route choices apply to the preview and persist"
+        },
+        {
+          "id": "mode:glareFree",
+          "handled": "click",
+          "trusted": true,
+          "example": "All three detailed route choices apply to the preview and persist"
+        },
+        {
+          "id": "mode:shade",
+          "handled": "click",
+          "trusted": true,
+          "example": "All three detailed route choices apply to the preview and persist"
+        },
+        {
+          "id": "live-gps-nav-btn",
+          "handled": "click",
+          "trusted": true,
+          "example": "starting guidance discards a delayed place quote from planning"
+        },
+        {
+          "id": "btn-arrival-preview",
+          "handled": "click",
+          "trusted": true,
+          "example": "confirmed vehicle entrance survives favorite reuse and arrival preview fits narrow screens"
+        },
+        {
+          "id": "btn-compare-routes",
+          "handled": "click",
+          "trusted": true,
+          "example": "personal ETA uses validated history in cards and HUD then removes it when deleted"
+        },
+        {
+          "id": "btn-more-routes",
+          "handled": "click",
+          "trusted": true,
+          "example": "extra alternatives use four bounded via requests and a cooldown"
+        },
+        {
+          "id": "btn-add-stop",
+          "handled": "click",
+          "trusted": true,
+          "example": "entire journey shows every leg and total, pins the final destination, and refuses moving leg transition"
+        },
+        {
+          "id": "btn-next-stop",
+          "handled": "click",
+          "trusted": true,
+          "example": "entire journey shows every leg and total, pins the final destination, and refuses moving leg transition"
+        },
+        {
+          "id": "btn-clear-stops",
+          "handled": "click",
+          "trusted": true,
+          "example": "itinerary editor 360 en saves, pins, reorders and restores"
+        },
+        {
+          "id": "btn-trip-preview",
+          "handled": "click",
+          "trusted": true,
+          "example": "entire journey shows every leg and total, pins the final destination, and refuses moving leg transition"
+        },
+        {
+          "id": "btn-route-fuel",
+          "handled": "click",
+          "trusted": true,
+          "example": "starting guidance discards a delayed place quote from planning"
+        },
+        {
+          "id": "btn-route-parking",
+          "handled": "click",
+          "trusted": true,
+          "example": "saved route stops appear before the network, stay in place and cancel on a category switch"
+        },
+        {
+          "id": "btn-check-update",
+          "handled": "click",
+          "trusted": true,
+          "example": "verified download requires explicit installation and permission retry; notes are plain text"
+        },
+        {
+          "id": "btn-road-pack",
+          "handled": "click",
+          "trusted": true,
+          "example": "optional area searches offline after reload and refuses oversized replacement or corrupted data"
+        },
+        {
+          "id": "btn-road-pack-clear",
+          "handled": "click",
+          "trusted": true,
+          "example": "optional area deleted during download cannot return after completion or reload"
+        },
+        {
+          "id": "save-places",
+          "handled": "click",
+          "trusted": true,
+          "example": "search-only area is opt-in, usable offline after restart, and independent of the road pack"
+        },
+        {
+          "id": "delete-places",
+          "handled": "click",
+          "trusted": true,
+          "example": "search-only area is opt-in, usable offline after restart, and independent of the road pack"
+        },
+        {
+          "id": "clear-place-cache",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-eta-clear",
+          "handled": "click",
+          "trusted": true,
+          "example": "personal ETA consent persists, handles save failure and stays usable on small screens"
+        },
+        {
+          "id": "btn-drive-record",
+          "handled": "click",
+          "trusted": true,
+          "example": "drive report and export include recorded journey events without claiming measured solar benefits"
+        },
+        {
+          "id": "btn-drive-export",
+          "handled": "click",
+          "trusted": true,
+          "example": "drive report and export include recorded journey events without claiming measured solar benefits"
+        },
+        {
+          "id": "btn-drive-report",
+          "handled": "click",
+          "trusted": true,
+          "example": "drive report and export include recorded journey events without claiming measured solar benefits"
+        },
+        {
+          "id": "btn-drive-replay",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back dismisses drive replay before Escape closes settings"
+        },
+        {
+          "id": "btn-scene-status",
+          "handled": "click",
+          "trusted": true,
+          "example": "scene repair presents source age and repairs only the selected tile"
+        },
+        {
+          "id": "btn-drive-clear",
+          "handled": "click",
+          "trusted": true,
+          "example": "diagnostic opt-in survives reload, exports persisted events and deletes them"
+        },
+        {
+          "id": "btn-about-app",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back and Escape return from About to the settings drawer"
+        },
+        {
+          "id": "browse-search",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "btn-top-bar-change",
+          "handled": "click",
+          "trusted": true,
+          "example": "failed Home registration allows navigation, retry only saves and merges with a newer list"
+        },
+        {
+          "id": "btn-closure-accept",
+          "handled": "click",
+          "trusted": true,
+          "example": "closure detour requires acceptance, commits through live guidance, and keeps destination"
+        },
+        {
+          "id": "btn-closure-dismiss",
+          "handled": "click",
+          "trusted": true,
+          "example": "closure proposal expires after movement and dismissal cancels delayed candidates"
+        },
+        {
+          "id": "browse-free-drive",
+          "handled": "click",
+          "trusted": true,
+          "example": "short, sideways, cancelled and input drags stay put; browsing and free drive are separate"
+        },
+        {
+          "id": "stop-insert",
+          "handled": "click",
+          "trusted": true,
+          "example": "live stop stays pending until Insert, cancel keeps route, then confirmed stop retains final"
+        },
+        {
+          "id": "stop-keep",
+          "handled": "click",
+          "trusted": true,
+          "example": "live stop stays pending until Insert, cancel keeps route, then confirmed stop retains final"
+        },
+        {
+          "id": "alternative-keep",
+          "handled": "click",
+          "trusted": true,
+          "example": "keeping a live alternative dismisses the offer without replacing the current route"
+        },
+        {
+          "id": "alternative-switch",
+          "handled": "click",
+          "trusted": true,
+          "example": "live alternative compares the remaining leg, overlays both renderers and commits only on Switch via button"
+        },
+        {
+          "id": "btn-driving-view",
+          "handled": "click",
+          "trusted": true,
+          "example": "an opened map tool menu stays open across automatic layout constraint changes"
+        },
+        {
+          "id": "btn-route-legend",
+          "handled": "click",
+          "trusted": true,
+          "example": "Escape closes only the legend and Back then collapses map tools"
+        },
+        {
+          "id": "btn-toggle-battery-saver",
+          "handled": "click",
+          "trusted": true,
+          "example": "charging heat tiers preserve the map at moderate heat and record cause and recovery in validation"
+        },
+        {
+          "id": "btn-toggle-compass",
+          "handled": "click",
+          "trusted": true,
+          "example": "free drive keeps north-up through GPS updates and resumes after visibility changes"
+        },
+        {
+          "id": "btn-recenter-gps",
+          "handled": "click",
+          "trusted": true,
+          "example": "lane guidance renders and GPS silence is reported until a reliable fix returns"
+        },
+        {
+          "id": "preview-retry",
+          "handled": "click",
+          "trusted": true,
+          "example": "preview failure retains retry, language, destination and remaining stops until a verified response"
+        },
+        {
+          "id": "preview-change",
+          "handled": "click",
+          "trusted": true,
+          "example": "offline preview failure and destination change never revive the old failure"
+        },
+        {
+          "id": "hud-next-stop",
+          "handled": "click",
+          "trusted": true,
+          "example": "waypoint arrival offers the next named leg on the map and retries without losing stops"
+        },
+        {
+          "id": "btn-arrival-summary",
+          "handled": "click",
+          "trusted": true,
+          "example": "arrival keeps the same GPS watch and screen lock until the driver stops free drive"
+        },
+        {
+          "id": "departure-cancel",
+          "handled": "click",
+          "trusted": true,
+          "example": "canceling auto-start leaves the chosen preview and its manual start available"
+        },
+        {
+          "id": "departure-now",
+          "handled": "click",
+          "trusted": true,
+          "example": "compact departure row keeps manual start within reach and supports reduced motion"
+        },
+        {
+          "id": "btn-map-start-nav",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back dismisses settings before guidance exit and honors both exit answers"
+        },
+        {
+          "id": "btn-close-trip-preview",
+          "handled": "click",
+          "trusted": true,
+          "example": "entire journey shows every leg and total, pins the final destination, and refuses moving leg transition"
+        }
+      ],
+      "input": [
+        {
+          "id": "origin-input",
+          "handled": "input",
+          "trusted": true,
+          "example": "late reverse geocoding leaves the manual origin and route consistent"
+        },
+        {
+          "id": "destination-input",
+          "handled": "input",
+          "trusted": true,
+          "example": "returning from stop review keeps the original destination and inserts the new choice"
+        },
+        {
+          "id": "destination-entrance-confirmed",
+          "handled": "click",
+          "trusted": true,
+          "example": "confirmed vehicle entrance survives favorite reuse and arrival preview fits narrow screens"
+        },
+        {
+          "id": "destination-save-favorite",
+          "handled": "click",
+          "trusted": true,
+          "example": "destination checkbox preserves an unreadable previous list and allows discarding only the failed change"
+        },
+        {
+          "id": "field-camera",
+          "handled": "click",
+          "trusted": true,
+          "example": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip"
+        },
+        {
+          "id": "field-transit",
+          "handled": "click",
+          "trusted": true,
+          "example": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip"
+        },
+        {
+          "id": "field-point",
+          "handled": "input",
+          "trusted": true,
+          "example": "marks, slider, direct sun, shade and prediction mismatch navigation update the intended sample"
+        },
+        {
+          "id": "field-precise",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation records a real navigation session, labels and exports only opted-in GPS"
+        },
+        {
+          "id": "replay-import",
+          "handled": "click",
+          "trusted": true,
+          "example": "Replay a synthetic route and review glare"
+        },
+        {
+          "id": "replay-position",
+          "handled": "input",
+          "trusted": true,
+          "example": "Replay seeks, plays and pauses, records glare and removes that observation"
+        },
+        {
+          "id": "speech-note-ko",
+          "handled": "input",
+          "trusted": true,
+          "example": "voice nicknames, tone notes and unified mixed guidance persist without exposing raw codes in choices"
+        },
+        {
+          "id": "speech-note-en",
+          "handled": "input",
+          "trusted": true,
+          "example": "Both installed voice names, English note and comparison details are usable"
+        },
+        {
+          "id": "speech-rate",
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "speech-pitch",
+          "handled": "input",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "toggle-driving-focus",
+          "handled": "click",
+          "trusted": true,
+          "example": "driving focus keeps three journey totals visible and exposes analysis separately on a small phone"
+        },
+        {
+          "id": "toggle-auto-dark",
+          "handled": "click",
+          "trusted": true,
+          "example": "Display toggles and offline area selectors respond to direct input"
+        },
+        {
+          "id": "toggle-toll-free",
+          "handled": "click",
+          "trusted": true,
+          "example": "settings remain accessible from search and option labels cannot shrink switches"
+        },
+        {
+          "id": "toggle-pip-auto",
+          "handled": "click",
+          "trusted": true,
+          "example": "Display toggles and offline area selectors respond to direct input"
+        },
+        {
+          "id": "toggle-satellite-view",
+          "handled": "input",
+          "trusted": true,
+          "example": "satellite guidance uses a single bounded raster source and keeps route, position and GPS through 2D and PiP"
+        },
+        {
+          "id": "time-slider",
+          "handled": "input",
+          "trusted": true,
+          "example": "more"
+        },
+        {
+          "id": "glare-weight",
+          "handled": "input",
+          "trusted": true,
+          "example": "glare weighting is adjustable, localized and survives reload without widening the panel"
+        },
+        {
+          "id": "junction-auto-zoom",
+          "handled": "click",
+          "trusted": true,
+          "example": "Display toggles and offline area selectors respond to direct input"
+        },
+        {
+          "id": "auto-route-roads",
+          "handled": "input",
+          "trusted": true,
+          "example": "accepted route saves automatically, survives restart, works offline and respects the switch"
+        },
+        {
+          "id": "offline-simpler",
+          "handled": "input",
+          "trusted": true,
+          "example": "navigation tolerates full local storage"
+        },
+        {
+          "id": "remember-places",
+          "handled": "click",
+          "trusted": true,
+          "example": "submitted results are instantly reusable after reload and disabling the cache removes them"
+        },
+        {
+          "id": "eta-learning-enabled",
+          "handled": "click",
+          "trusted": true,
+          "example": "personal ETA consent persists, handles save failure and stays usable on small screens"
+        }
+      ],
+      "select": [
+        {
+          "id": "voice-search-language",
+          "handled": "input",
+          "trusted": false,
+          "example": "system voice destination requires address selection and remembers recognition language"
+        },
+        {
+          "id": "field-yaw",
+          "handled": "input",
+          "trusted": false,
+          "example": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip"
+        },
+        {
+          "id": "field-trips",
+          "handled": "input",
+          "trusted": false,
+          "example": "failed, cancelled and retried ZIP exports preserve pre-update drives and live marks"
+        },
+        {
+          "id": "field-mark-select",
+          "handled": "input",
+          "trusted": false,
+          "example": "marks, slider, direct sun, shade and prediction mismatch navigation update the intended sample"
+        },
+        {
+          "id": "replay-source",
+          "handled": "input",
+          "trusted": true,
+          "example": "Empty Android source clears old positions and disables edits"
+        },
+        {
+          "id": "navigation-units",
+          "handled": "input",
+          "trusted": false,
+          "example": "navigation units stay consistent across speed, routes, turns and preferences in us"
+        },
+        {
+          "id": "speech-voice-ko",
+          "handled": "input",
+          "trusted": false,
+          "example": "voice settings persist separately by language and previews use the saved native settings"
+        },
+        {
+          "id": "speech-comparison-rating",
+          "handled": "input",
+          "trusted": false,
+          "example": "voice listening results are local, profile-specific and survive reload"
+        },
+        {
+          "id": "speech-voice-en",
+          "handled": "input",
+          "trusted": false,
+          "example": "voice settings persist separately by language and previews use the saved native settings"
+        },
+        {
+          "id": "route-preference",
+          "handled": "change",
+          "trusted": false,
+          "example": "route preference and detour budget persist and remain usable on a narrow screen"
+        },
+        {
+          "id": "route-budget",
+          "handled": "change",
+          "trusted": false,
+          "example": "route preference and detour budget persist and remain usable on a narrow screen"
+        },
+        {
+          "id": "offline-area-size",
+          "handled": "input",
+          "trusted": false,
+          "example": "Display toggles and offline area selectors respond to direct input"
+        },
+        {
+          "id": "place-side",
+          "handled": "input",
+          "trusted": false,
+          "example": "Display toggles and offline area selectors respond to direct input"
+        }
+      ],
+      "summary": [
+        {
+          "id": "sources",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back dismisses drive replay before Escape closes settings"
+        },
+        {
+          "id": "field-detail-title",
+          "handled": "click",
+          "trusted": true,
+          "example": "marks, slider, direct sun, shade and prediction mismatch navigation update the intended sample"
+        },
+        {
+          "id": "speech-original-label-ko",
+          "handled": "click",
+          "trusted": true,
+          "example": "Both installed voice names, English note and comparison details are usable"
+        },
+        {
+          "id": "speech-comparison-details-label",
+          "handled": "click",
+          "trusted": true,
+          "example": "Both installed voice names, English note and comparison details are usable"
+        },
+        {
+          "id": "speech-original-label-en",
+          "handled": "click",
+          "trusted": true,
+          "example": "Both installed voice names, English note and comparison details are usable"
+        },
+        {
+          "id": "speech-playback-title",
+          "handled": "click",
+          "trusted": true,
+          "example": "speech callback diagnostics are on demand and do not enqueue audio"
+        }
+      ]
+    },
+    "dynamic": {
+      "button": [
+        {
+          "id": "search-grip",
+          "handled": "click",
+          "trusted": true,
+          "example": "searching for a place does not arm route guidance; motion without a destination starts free drive"
+        },
+        {
+          "id": "search-return",
+          "handled": "click",
+          "trusted": true,
+          "example": "short, sideways, cancelled and input drags stay put; browsing and free drive are separate"
+        },
+        {
+          "id": "search-trip",
+          "handled": "click",
+          "trusted": true,
+          "example": "itinerary editor 360 en saves, pins, reorders and restores"
+        },
+        {
+          "id": "glare-skip",
+          "handled": "click",
+          "trusted": true,
+          "example": "Replay a synthetic route and review glare"
+        },
+        {
+          "id": "truth-on-route",
+          "handled": "click",
+          "trusted": true,
+          "example": "truth reviewer labels a selected fix and exports the same evidence for version comparisons"
+        },
+        {
+          "id": "truth-off-route",
+          "handled": "click",
+          "trusted": true,
+          "example": "truth reviewer labels a selected fix and exports the same evidence for version comparisons"
+        },
+        {
+          "id": "truth-clear-fix",
+          "handled": "click",
+          "trusted": true,
+          "example": "Apply, inspect and clear a fix label"
+        },
+        {
+          "id": "truth-add-turn",
+          "handled": "click",
+          "trusted": true,
+          "example": "Mark a turn deadline and a no-reroute interval"
+        },
+        {
+          "id": "truth-no-reroute",
+          "handled": "click",
+          "trusted": true,
+          "example": "Mark a turn deadline and a no-reroute interval"
+        },
+        {
+          "id": "truth-export-recording",
+          "handled": "click",
+          "trusted": true,
+          "example": "truth reviewer labels a selected fix and exports the same evidence for version comparisons"
+        },
+        {
+          "id": "truth-export-report",
+          "handled": "click",
+          "trusted": true,
+          "example": "truth reviewer labels a selected fix and exports the same evidence for version comparisons"
+        },
+        {
+          "id": "btn-save-parking",
+          "handled": "click",
+          "trusted": true,
+          "example": "parking memory requires explicit stop confirmation and keeps destination separate on narrow screens"
+        },
+        {
+          "id": "settings-basic",
+          "handled": "click",
+          "trusted": true,
+          "example": "everyday settings group common controls and preserve all tools without starting a drive"
+        },
+        {
+          "id": "settings-all",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back dismisses drive replay before Escape closes settings"
+        },
+        {
+          "id": "settings-go-route",
+          "handled": "click",
+          "trusted": true,
+          "example": "everyday settings group common controls and preserve all tools without starting a drive"
+        },
+        {
+          "id": "settings-go-display",
+          "handled": "click",
+          "trusted": true,
+          "example": "Display toggles and offline area selectors respond to direct input"
+        },
+        {
+          "id": "settings-go-alerts",
+          "handled": "click",
+          "trusted": true,
+          "example": "automatic city humps use a fixed request and survive reload with no setup on narrow screens"
+        },
+        {
+          "id": "settings-go-voice",
+          "handled": "click",
+          "trusted": true,
+          "example": "Both installed voice names, English note and comparison details are usable"
+        },
+        {
+          "id": "settings-go-update",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back and Escape return from About to the settings drawer"
+        },
+        {
+          "id": "settings-go-data",
+          "handled": "click",
+          "trusted": true,
+          "example": "Display toggles and offline area selectors respond to direct input"
+        },
+        {
+          "id": "settings-go-tools",
+          "handled": "click",
+          "trusted": true,
+          "example": "Back dismisses drive replay before Escape closes settings"
+        },
+        {
+          "id": "route-preference-fastest",
+          "handled": "click",
+          "trusted": true,
+          "example": "All four route preferences"
+        },
+        {
+          "id": "route-preference-simple",
+          "handled": "click",
+          "trusted": true,
+          "example": "route preference and detour budget persist and remain usable on a narrow screen"
+        },
+        {
+          "id": "route-preference-glareFree",
+          "handled": "click",
+          "trusted": true,
+          "example": "All four route preferences"
+        },
+        {
+          "id": "route-preference-shade",
+          "handled": "click",
+          "trusted": true,
+          "example": "All four route preferences"
+        },
+        {
+          "id": "route-budget-auto",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-quick",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-solar",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-pct10",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-pct15",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-pct20",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-0",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-2",
+          "handled": "click",
+          "trusted": true,
+          "example": "route preference and detour budget persist and remain usable on a narrow screen"
+        },
+        {
+          "id": "route-budget-5",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "route-budget-10",
+          "handled": "click",
+          "trusted": true,
+          "example": "Route priority and detour limits"
+        },
+        {
+          "id": "btn-clear-parking",
+          "handled": "click",
+          "trusted": true,
+          "example": "parking memory requires explicit stop confirmation and keeps destination separate on narrow screens"
+        },
+        {
+          "id": "btn-prepare-instructions",
+          "handled": "click",
+          "trusted": true,
+          "example": "journey preparation saves bounded instructions and corridor roads across reload without broad downloads"
+        },
+        {
+          "id": "btn-prepare-corridor",
+          "handled": "click",
+          "trusted": true,
+          "example": "journey preparation saves bounded instructions and corridor roads across reload without broad downloads"
+        },
+        {
+          "id": "trip-optimize",
+          "handled": "click",
+          "trusted": true,
+          "example": "Resume, optimize, undo and preview stops"
+        },
+        {
+          "id": "trip-undo",
+          "handled": "click",
+          "trusted": true,
+          "example": "Resume, optimize, undo and preview stops"
+        },
+        {
+          "id": "trip-save",
+          "handled": "click",
+          "trusted": true,
+          "example": "itinerary editor 360 en saves, pins, reorders and restores"
+        },
+        {
+          "id": "trip-restore",
+          "handled": "click",
+          "trusted": true,
+          "example": "Save, restore, reopen and remove a synthetic itinerary"
+        },
+        {
+          "id": "trip-delete",
+          "handled": "click",
+          "trusted": true,
+          "example": "Save, restore, reopen and remove a synthetic itinerary"
+        },
+        {
+          "id": "trip-resume",
+          "handled": "click",
+          "trusted": true,
+          "example": "Resume, optimize, undo and preview stops"
+        },
+        {
+          "id": "btn-route-cafe",
+          "handled": "click",
+          "trusted": true,
+          "example": "Search saved places by route category and review a stop"
+        },
+        {
+          "id": "btn-route-restaurant",
+          "handled": "click",
+          "trusted": true,
+          "example": "Search saved places by route category and review a stop"
+        },
+        {
+          "id": "btn-route-toilets",
+          "handled": "click",
+          "trusted": true,
+          "example": "Search saved places by route category and review a stop"
+        },
+        {
+          "id": "btn-route-charging_station",
+          "handled": "click",
+          "trusted": true,
+          "example": "Search saved places by route category and review a stop"
+        },
+        {
+          "id": "btn-route-convenience",
+          "handled": "click",
+          "trusted": true,
+          "example": "Search saved places by route category and review a stop"
+        },
+        {
+          "id": "map-cache-refresh",
+          "handled": "click",
+          "trusted": true,
+          "example": "Refresh and clear a synthetic map tile"
+        },
+        {
+          "id": "map-cache-clear",
+          "handled": "click",
+          "trusted": true,
+          "example": "Refresh and clear a synthetic map tile"
+        },
+        {
+          "id": "voice-rate-85",
+          "handled": "click",
+          "trusted": true,
+          "example": "Voice speed 85 percent"
+        },
+        {
+          "id": "voice-rate-100",
+          "handled": "click",
+          "trusted": true,
+          "example": "Voice speed 100 percent"
+        },
+        {
+          "id": "voice-rate-115",
+          "handled": "click",
+          "trusted": true,
+          "example": "Voice speed 115 percent"
+        },
+        {
+          "id": "voice-rate-125",
+          "handled": "click",
+          "trusted": true,
+          "example": "Voice speed 125 percent"
+        },
+        {
+          "id": "storage-refresh",
+          "handled": "click",
+          "trusted": true,
+          "example": "refinement presets and managed budget persist without changing guidance preferences"
+        },
+        {
+          "id": "storage-clear-map",
+          "handled": "click",
+          "trusted": true,
+          "example": "Delete only synthetic map"
+        },
+        {
+          "id": "storage-clear-scene",
+          "handled": "click",
+          "trusted": true,
+          "example": "Delete only synthetic scene"
+        },
+        {
+          "id": "storage-clear-roads",
+          "handled": "click",
+          "trusted": true,
+          "example": "Delete only synthetic roads"
+        },
+        {
+          "id": "storage-clear-recordings",
+          "handled": "click",
+          "trusted": true,
+          "example": "refinement presets and managed budget persist without changing guidance preferences"
+        },
+        {
+          "id": "btn-clear-entrances",
+          "handled": "click",
+          "trusted": true,
+          "example": "confirmed entrance is offered on repeat search, never silently selected, and can be deleted"
+        },
+        {
+          "id": "trip-pill",
+          "handled": "click",
+          "trusted": true,
+          "example": "entire journey shows every leg and total, pins the final destination, and refuses moving leg transition"
+        },
+        {
+          "id": "free-destination",
+          "handled": "click",
+          "trusted": true,
+          "example": "Free drive stays active when Back dismisses destination entry"
+        },
+        {
+          "id": "quick-sun",
+          "handled": "click",
+          "trusted": true,
+          "example": "quick"
+        },
+        {
+          "id": "quick-compare",
+          "handled": "click",
+          "trusted": true,
+          "example": "route comparison keeps the selected route and start button visible on a short landscape screen"
+        },
+        {
+          "id": "quick-time",
+          "handled": "click",
+          "trusted": true,
+          "example": "quick"
+        },
+        {
+          "id": "quick-trip",
+          "handled": "click",
+          "trusted": true,
+          "example": "returning from stop review keeps the original destination and inserts the new choice"
+        },
+        {
+          "id": "btn-map-tools",
+          "handled": "click",
+          "trusted": true,
+          "example": "Escape closes only the legend and Back then collapses map tools"
+        },
+        {
+          "id": "field-chip",
+          "handled": "click",
+          "trusted": true,
+          "example": "the recording chip ignores a short press and a hold stops logging without ending free drive"
+        },
+        {
+          "id": "field-mark",
+          "handled": "click",
+          "trusted": true,
+          "example": "field validation marks a moving fix with one tap and reopens it at the end of guidance"
+        },
+        {
+          "id": "trip-edit-preview",
+          "handled": "click",
+          "trusted": true,
+          "example": "Resume, optimize, undo and preview stops"
+        },
+        {
+          "id": "quick-shared",
+          "handled": "click",
+          "trusted": true,
+          "example": "shared on-device choices leave one expandable ETA and a usable start on narrow phones"
+        },
+        {
+          "id": "quick-fastest",
+          "handled": "click",
+          "trusted": true,
+          "example": "quick"
+        },
+        {
+          "id": "quick-glareFree",
+          "handled": "click",
+          "trusted": true,
+          "example": "quick"
+        },
+        {
+          "id": "quick-shade",
+          "handled": "click",
+          "trusted": true,
+          "example": "quick"
+        },
+        {
+          "id": "집",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "favorites"
+        },
+        {
+          "id": "회사",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "favorites"
+        },
+        {
+          "id": "마트",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "favorites"
+        },
+        {
+          "id": "추가",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "favorites"
+        },
+        {
+          "id": "button:Review recorded drive",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Review drive from the driver profile"
+        },
+        {
+          "id": "button:Reset personalization",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Reset personalized values"
+        },
+        {
+          "id": "debug:toggle",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Open diagnostics in localhost mode"
+        },
+        {
+          "id": "debug:clear",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Open diagnostics in localhost mode"
+        },
+        {
+          "id": "debug:copy",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Open diagnostics in localhost mode"
+        },
+        {
+          "id": "remove-history-btn",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "more"
+        }
+      ],
+      "input": [
+        {
+          "id": "performance-compare-file",
+          "handled": "click",
+          "trusted": true,
+          "example": "Compare matched and charging performance samples"
+        },
+        {
+          "id": "truth-progress",
+          "handled": "input",
+          "trusted": true,
+          "example": "truth reviewer labels a selected fix and exports the same evidence for version comparisons"
+        },
+        {
+          "id": "truth-window",
+          "handled": "click",
+          "trusted": true,
+          "example": "Mark a turn deadline and a no-reroute interval"
+        },
+        {
+          "id": "truth-compare",
+          "handled": "click",
+          "trusted": true,
+          "example": "Export and compare identical and different evidence"
+        },
+        {
+          "id": "parking-stopped",
+          "handled": "click",
+          "trusted": true,
+          "example": "parking memory requires explicit stop confirmation and keeps destination separate on narrow screens"
+        },
+        {
+          "id": "toggle-compact-controls",
+          "handled": "click",
+          "trusted": true,
+          "example": "an opened map tool menu stays open across automatic layout constraint changes"
+        },
+        {
+          "id": "map-detail-style",
+          "handled": "click",
+          "trusted": true,
+          "example": "Toggle map detail style"
+        },
+        {
+          "id": "map-detail-arrows",
+          "handled": "click",
+          "trusted": true,
+          "example": "Toggle map detail arrows"
+        },
+        {
+          "id": "map-detail-buildings",
+          "handled": "click",
+          "trusted": true,
+          "example": "map upgrade settings fit 320px, keep heavy detail optional and persist"
+        },
+        {
+          "id": "map-detail-arrival",
+          "handled": "click",
+          "trusted": true,
+          "example": "Toggle map detail arrival"
+        },
+        {
+          "id": "map-detail-cache",
+          "handled": "click",
+          "trusted": true,
+          "example": "Toggle map detail cache"
+        },
+        {
+          "id": "map-detail-shade",
+          "handled": "click",
+          "trusted": true,
+          "example": "Toggle map detail shade"
+        },
+        {
+          "id": "map-detail-terrain",
+          "handled": "click",
+          "trusted": true,
+          "example": "Toggle map detail terrain"
+        },
+        {
+          "id": "profile-enable",
+          "handled": "input",
+          "trusted": true,
+          "example": "glare profile requires opt-in and persists locally until reset"
+        },
+        {
+          "id": "profile-visor",
+          "handled": "input",
+          "trusted": true,
+          "example": "Adjust driver visor"
+        },
+        {
+          "id": "profile-eyeOffset",
+          "handled": "input",
+          "trusted": true,
+          "example": "Adjust driver eyeOffset"
+        },
+        {
+          "id": "profile-header",
+          "handled": "input",
+          "trusted": true,
+          "example": "Adjust driver header"
+        },
+        {
+          "id": "profile-left",
+          "handled": "input",
+          "trusted": true,
+          "example": "Adjust driver left"
+        },
+        {
+          "id": "profile-right",
+          "handled": "input",
+          "trusted": true,
+          "example": "Adjust driver right"
+        },
+        {
+          "id": "profile-width",
+          "handled": "input",
+          "trusted": true,
+          "example": "Adjust driver width"
+        },
+        {
+          "id": "profile-city-canopy",
+          "handled": "input",
+          "trusted": true,
+          "example": "regional canopy queries require separate consent and list source credits on a narrow screen"
+        }
+      ],
+      "select": [
+        {
+          "id": "truth-turn",
+          "handled": "input",
+          "trusted": true,
+          "example": "Mark a turn deadline and a no-reroute interval"
+        },
+        {
+          "id": "truth-stage",
+          "handled": "input",
+          "trusted": true,
+          "example": "Mark a turn deadline and a no-reroute interval"
+        },
+        {
+          "id": "map-detail-preset",
+          "handled": "input",
+          "trusted": true,
+          "example": "Map presets and read-only custom indication"
+        },
+        {
+          "id": "alert-mode-glare",
+          "handled": "input",
+          "trusted": true,
+          "example": "Alert mode for glare"
+        },
+        {
+          "id": "alert-mode-speeding",
+          "handled": "input",
+          "trusted": true,
+          "example": "Alert mode for speeding"
+        },
+        {
+          "id": "alert-mode-road",
+          "handled": "input",
+          "trusted": true,
+          "example": "Alert mode for road"
+        },
+        {
+          "id": "profile-vehicle",
+          "handled": "input",
+          "trusted": true,
+          "example": "Select driver vehicle"
+        },
+        {
+          "id": "profile-seat",
+          "handled": "input",
+          "trusted": true,
+          "example": "Select driver seat"
+        },
+        {
+          "id": "storage-limit",
+          "handled": "input",
+          "trusted": true,
+          "example": "Set and verify all three storage budgets"
+        }
+      ],
+      "summary": [
+        {
+          "id": "search-model-heading",
+          "handled": "click",
+          "trusted": true,
+          "example": "arrival pin note discloses access uncertainty and endpoint gap without changing route"
+        },
+        {
+          "id": "drive-evidence-details",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Compare matched and charging performance samples"
+        },
+        {
+          "id": "drive-truth-editor",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Compare matched and charging performance samples"
+        },
+        {
+          "id": "summary:Saved parking location",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Stored parking control and trip preparation without a route"
+        },
+        {
+          "id": "summary:Prepare this route for a connection loss",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Stored parking control and trip preparation without a route"
+        },
+        {
+          "id": "summary:Vehicle & glare estimates",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Enable parked vehicle personalization"
+        },
+        {
+          "id": "summary:Windshield and pillar angles",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Open individual windshield and pillar angles"
+        },
+        {
+          "id": "summary:Speed hump data sources",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Open alert settings and data sources"
+        },
+        {
+          "id": "summary:Guidance voiceKorean, English and previews",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Expand and collapse guidance voices"
+        },
+        {
+          "id": "summary:This session · successes/requests and latency",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Update and offline settings shortcuts"
+        },
+        {
+          "id": "summary:Drive diagnostics",
+          "alias": true,
+          "handled": "click",
+          "trusted": true,
+          "example": "Open diagnostics in localhost mode"
+        }
+      ]
+    }
+  },
+  "layout": {
+    "before": {
+      "shots": 96,
+      "originSearchGpsGapPx": [
+        -3,
+        10
+      ],
+      "homeGpsOverlap": 6,
+      "originSearchWidthPx": [
+        40
+      ],
+      "previewGpsBlocked": [
+        "preview-en-640-100",
+        "preview-en-320-130",
+        "preview-en-360-130",
+        "preview-en-640-130",
+        "preview-ko-640-100",
+        "preview-ko-320-130",
+        "preview-ko-360-130",
+        "preview-ko-640-130"
+      ],
+      "previewActionsBlocked": [],
+      "liveActionsBlocked": [],
+      "updateDismissBlocked": [],
+      "reviewBottomEdgePx": [
+        369,
+        369,
+        369,
+        369
+      ],
+      "previewChangeHeightPx": [
+        28,
+        44,
+        32,
+        30,
+        35
+      ]
+    },
+    "after": {
+      "shots": 96,
+      "originSearchGpsGapPx": [
+        4,
+        4
+      ],
+      "homeGpsOverlap": 0,
+      "originSearchWidthPx": [
+        44
+      ],
+      "previewGpsBlocked": [],
+      "previewActionsBlocked": [],
+      "liveActionsBlocked": [],
+      "updateDismissBlocked": [],
+      "reviewBottomEdgePx": [
+        356,
+        356,
+        356,
+        356
+      ],
+      "previewChangeHeightPx": [
+        44
+      ]
+    }
+  },
+  "intermediate": {
+    "version": "1.3.127",
+    "summary": {
+      "actions": 2008,
+      "skipped": 92,
+      "back": 363,
+      "errors": 0,
+      "bootFailed": 0,
+      "exit": 0,
+      "crash": 0,
+      "overflow": 0,
+      "incomplete": 0
+    }
+  },
+  "skipFollowup": [
+    {
+      "id": "btn-review-adjust",
+      "notActionable": 0,
+      "timeout": 1,
+      "inOtherExplorations": true,
+      "verifiedBy": "confirmed vehicle entrance survives favorite reuse and arrival preview fits narrow screens",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "field-enable",
+      "notActionable": 0,
+      "timeout": 2,
+      "inOtherExplorations": true,
+      "verifiedBy": "consent, bus trial and manual camera angle obey recording state and stopping preserves the trip",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "field-hide",
+      "notActionable": 0,
+      "timeout": 2,
+      "inOtherExplorations": true,
+      "verifiedBy": "field validation records a real navigation session, labels and exports only opted-in GPS",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "btn-close-about-modal",
+      "notActionable": 0,
+      "timeout": 1,
+      "inOtherExplorations": false,
+      "verifiedBy": "field validation records a real navigation session, labels and exports only opted-in GPS",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "btn-close-drawer",
+      "notActionable": 0,
+      "timeout": 2,
+      "inOtherExplorations": true,
+      "verifiedBy": "All three detailed route choices apply to the preview and persist",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "btn-speech-playback",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "speech callback diagnostics are on demand and do not enqueue audio",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "btn-driving-view",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": true,
+      "verifiedBy": "an opened map tool menu stays open across automatic layout constraint changes",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "btn-toggle-compass",
+      "notActionable": 3,
+      "timeout": 2,
+      "inOtherExplorations": true,
+      "verifiedBy": "free drive keeps north-up through GPS updates and resumes after visibility changes",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "btn-recenter-gps",
+      "notActionable": 3,
+      "timeout": 2,
+      "inOtherExplorations": true,
+      "verifiedBy": "lane guidance renders and GPS silence is reported until a reliable fix returns",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "destination-entrance-confirmed",
+      "notActionable": 0,
+      "timeout": 1,
+      "inOtherExplorations": true,
+      "verifiedBy": "confirmed vehicle entrance survives favorite reuse and arrival preview fits narrow screens",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "toggle-driving-focus",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "driving focus keeps three journey totals visible and exposes analysis separately on a small phone",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "toggle-auto-dark",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "Display toggles and offline area selectors respond to direct input",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "toggle-toll-free",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "settings remain accessible from search and option labels cannot shrink switches",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "toggle-pip-auto",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "Display toggles and offline area selectors respond to direct input",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "toggle-satellite-view",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "satellite guidance uses a single bounded raster source and keeps route, position and GPS through 2D and PiP",
+      "event": "input",
+      "trusted": true
+    },
+    {
+      "id": "junction-auto-zoom",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "Display toggles and offline area selectors respond to direct input",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "route-budget",
+      "notActionable": 5,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "route preference and detour budget persist and remain usable on a narrow screen",
+      "event": "change",
+      "trusted": false
+    },
+    {
+      "id": "settings-go-display",
+      "notActionable": 0,
+      "timeout": 1,
+      "inOtherExplorations": true,
+      "verifiedBy": "Display toggles and offline area selectors respond to direct input",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "settings-go-alerts",
+      "notActionable": 0,
+      "timeout": 2,
+      "inOtherExplorations": true,
+      "verifiedBy": "automatic city humps use a fixed request and survive reload with no setup on narrow screens",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "settings-go-voice",
+      "notActionable": 0,
+      "timeout": 1,
+      "inOtherExplorations": true,
+      "verifiedBy": "Both installed voice names, English note and comparison details are usable",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "settings-go-data",
+      "notActionable": 0,
+      "timeout": 1,
+      "inOtherExplorations": true,
+      "verifiedBy": "Display toggles and offline area selectors respond to direct input",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "settings-go-tools",
+      "notActionable": 0,
+      "timeout": 2,
+      "inOtherExplorations": true,
+      "verifiedBy": "Back dismisses drive replay before Escape closes settings",
+      "event": "click",
+      "trusted": true
+    },
+    {
+      "id": "btn-map-tools",
+      "notActionable": 20,
+      "timeout": 0,
+      "inOtherExplorations": false,
+      "verifiedBy": "Escape closes only the legend and Back then collapses map tools",
+      "event": "click",
+      "trusted": true
+    }
+  ]
+}
