@@ -1,32 +1,32 @@
 # <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="" width="58" align="middle"> SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.133](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.133/SolarLessNavi-1.3.133.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.134](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.134/SolarLessNavi-1.3.134.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-**1.3.133**은 앱을 여는 동안 위치를 확인하고 지도를 불러옵니다. 최근에 사용한 지역이라면 저장한 도로부터 표시합니다. 검색창이 뜨기 전에도 위치를 받을 수 있고, 직접 지도를 옮기면 현재 위치 버튼을 누를 때까지 그 화면을 유지합니다. [시작 시간 비교와 측정 방법](docs/NAVIGATION_1.3.133.md)
+**1.3.134**는 최근에 본 도로를 앱 시작 화면에서 바로 보여 줍니다. 목적지를 확인하는 동안 기기에 준비된 도로망으로 경로를 미리 계산합니다. 주행 중에는 제한속도 조회를 기다리는 동안에도 저장된 도로에서 현재 진행 방향의 명시값을 확인합니다. [성능 비교와 제한속도 검사](docs/NAVIGATION_1.3.134.md)
 
 ## 앱 화면
 
 ### 검색부터 주행까지
 
-| 목적지 검색 | 예상 역광 비교 | 연속 회전 안내 |
+| 목적지 검색 | 예상 역광 비교 | 제한속도와 연속 회전 안내 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui133/home-ko.png" width="248" alt="태양과 화살표 로고가 표시된 코플리 광장 출발 화면">](docs/screenshots/ui133/home-ko.png) | [<img src="docs/screenshots/ui133/compare-ko.png" width="248" alt="하버드 광장까지 두 경로의 시간과 역광 비교">](docs/screenshots/ui133/compare-ko.png) | [<img src="docs/screenshots/ui133/drive-ko.png" width="248" alt="클래런던 스트리트 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui133/drive-ko.png) |
+| [<img src="docs/screenshots/ui134/home-ko.png" width="248" alt="태양과 화살표 로고가 표시된 코플리 광장 출발 화면">](docs/screenshots/ui134/home-ko.png) | [<img src="docs/screenshots/ui134/compare-ko.png" width="248" alt="하버드 광장까지 두 경로의 시간과 역광 비교">](docs/screenshots/ui134/compare-ko.png) | [<img src="docs/screenshots/ui134/drive-ko.png" width="248" alt="시속 25마일 제한 표지와 클래런던 스트리트 우회전 안내">](docs/screenshots/ui134/drive-ko.png) |
 
-1.3.133에서 코플리 광장부터 하버드 광장까지 저장된 두 경로를 모의 GPS로 재생했습니다. 다른 길은 2분 25초 더 걸리지만 강한 역광 예상 시간은 22초에서 0초로 줄어듭니다. 이 22초는 모두 그늘 자료가 부족한 구간의 추정치입니다.
+1.3.134의 브라우저 화면에서 코플리 광장부터 하버드 광장까지 저장된 두 경로를 모의 GPS로 재생했습니다. 다른 길은 2분 25초 더 걸리지만 강한 역광 예상 시간은 22초에서 0초로 줄어듭니다. 이 22초는 모두 그늘 자료가 부족한 구간의 추정치입니다. 오른쪽 화면 왼쪽 아래의 25는 해당 도로에 기록된 제한속도(mph)입니다. 도로를 구분하기 어렵거나 적용할 수 있는 제한속도가 없으면 표지 칸을 비워 둡니다.
 
 지도 자료는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)에서 제공합니다.
 
 ### 앱을 다시 열면 주변 도로부터 보입니다
 
-| 내 위치를 기다리는 동안 | 새 위치와 상세 지도 | 이번 실행에 걸린 시간 |
+| 새 위치를 기다리는 동안 | 저장 지도 위의 새 위치 | 설정 → 전체 → 화면 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui133/recent-ko.png" width="248" alt="최근 위치 주변의 간략한 도로 지도">](docs/screenshots/ui133/recent-ko.png) | [<img src="docs/screenshots/ui133/gps-ko.png" width="248" alt="새 모의 좌표와 도로명이 표시된 코플리 광장">](docs/screenshots/ui133/gps-ko.png) | [<img src="docs/screenshots/ui133/timings-ko.png" width="248" alt="지도 설정에서 확인하는 이번 실행의 위치 수신과 지도 준비 시간">](docs/screenshots/ui133/timings-ko.png) |
+| [<img src="docs/screenshots/ui134/waiting.png" width="248" alt="새 좌표를 받기 전 최근에 본 도로만 표시">](docs/screenshots/ui134/waiting.png) | [<img src="docs/screenshots/ui134/new-2500.png" width="248" alt="앱을 실행하고 2.5초 뒤 새 모의 좌표가 표시된 지도">](docs/screenshots/ui134/new-2500.png) | [<img src="docs/screenshots/ui134/timings-ko.png" width="248" alt="위치점과 지도 준비 시간을 구분한 화면 설정">](docs/screenshots/ui134/timings-ko.png) |
 
-**저장 지도**는 이전 위치 주변을 보여 줍니다. 길안내는 새로 확인한 위치나 직접 고른 출발지에서 시작합니다. 정밀 위치 권한과 지도 캐시가 켜져 있고 12시간 안에 저장한 지도가 있어야 미리 볼 수 있습니다. 처음 사용한다면 검색창의 **GPS**로 위치 권한을 허용하세요.
+**저장 지도**는 정밀 위치 권한과 지도 임시 저장이 켜져 있고 12시간 안에 이 지역의 도로를 저장한 경우에 보입니다. 새 위치가 확인되면 파란 점이 나타납니다. 길안내는 새로 확인한 위치나 직접 고른 출발지에서 시작합니다. 처음 사용한다면 검색창의 **GPS**로 위치 권한을 허용하세요.
 
-Android 16 에뮬레이터에서 앱을 매번 종료하고 다시 열었습니다. 모의 GPS를 1초 뒤에 공급했을 때 주변 도로가 처음 보이기까지 **9.97초 → 3.72초**, 9초 뒤에 공급했을 때 **8.90초 → 3.50초** 걸렸습니다. 각 조건에서 버전별 5회의 중앙값입니다. GPS가 9초 뒤에 들어오면 화살표가 나타나기까지는 두 버전 모두 약 9.6초 걸렸습니다. [6초 시점 전후 화면과 전체 측정값](docs/NAVIGATION_1.3.133.md) · [이전 버전의 시작 화면](docs/NAVIGATION_1.3.132.md)
+Android 16 에뮬레이터에서 1.3.133과 1.3.134를 각각 5회 완전히 종료하고 다시 열었습니다. 1초 뒤 모의 GPS를 공급했을 때 주변 도로와 새 위치가 함께 보이는 시간은 중앙값 **5.73초에서 1.51초로** 줄었습니다. 도로명까지 표시되는 [상세 지도](docs/screenshots/ui134/detail.png)는 7.04초에서 7.53초로 늦어졌습니다. [시작 화면 전후 비교와 경로 검색 실험](docs/NAVIGATION_1.3.134.md) · [이전 측정](docs/NAVIGATION_1.3.133.md)
 
 <details>
 <summary>이전 버전의 작은 화면, 경유지 비교와 앱 아이콘</summary>
@@ -61,17 +61,17 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.133/SolarLessNavi-1.3.133.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.134/SolarLessNavi-1.3.134.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
 2. 앱을 새로 열면 업데이트를 확인합니다. 이동 중에는 알림이 보류될 수 있습니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.132에서 받은 알림 | Android 설치 확인 | 1.3.133 설치 후 |
+| 1.3.133에서 받은 알림 | Android 설치 확인 | 1.3.134 설치 후 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui133/startup-ko.png" width="226" alt="1.3.132에서 1.3.133로 업데이트하거나 일단 계속 사용하는 선택 화면">](docs/screenshots/ui133/startup-ko.png) | [<img src="docs/screenshots/ui133/install-ko.png" width="226" alt="다운로드한 SolarLess Navi 업데이트를 승인하는 Android 시스템 창">](docs/screenshots/ui133/install-ko.png) | [<img src="docs/screenshots/ui133/current-ko.png" width="226" alt="설치된 버전과 최신 버전이 모두 1.3.133인 업데이트 확인 창">](docs/screenshots/ui133/current-ko.png) |
+| [<img src="docs/screenshots/ui134/startup-ko.png" width="226" alt="1.3.133에서 1.3.134로 업데이트하거나 일단 계속 사용하는 선택 화면">](docs/screenshots/ui134/startup-ko.png) | [<img src="docs/screenshots/ui134/install-ko.png" width="226" alt="다운로드한 SolarLess Navi 업데이트를 승인하는 Android 시스템 창">](docs/screenshots/ui134/install-ko.png) | [<img src="docs/screenshots/ui134/current-ko.png" width="226" alt="설치된 버전과 최신 버전이 모두 1.3.134인 업데이트 확인 창">](docs/screenshots/ui134/current-ko.png) |
 
-Android 16 에뮬레이터에서 시작 알림을 열고 [다운로드와 서명 검증](docs/screenshots/ui133/downloaded-ko.png)을 거쳐 업데이트했습니다. 설치 후에도 최초 설치 시각과 한국어 설정이 유지됐고 설치한 APK의 해시가 GitHub 공개본과 일치했습니다. 1.3.133를 설치한 기기에는 같은 버전의 알림이 다시 뜨지 않습니다.
+Android 16 에뮬레이터에서 시작 알림을 열고 [다운로드와 서명 검증](docs/screenshots/ui134/downloaded-ko.png)을 거쳐 업데이트했습니다. 설치 후에도 최초 설치 시각과 한국어 설정이 유지됐고 설치한 APK의 해시가 GitHub 공개본과 일치했습니다. 1.3.134에서 다시 확인하자 최신 버전으로 표시됐습니다.
 
-[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.133) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.133/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.133/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.134) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.134/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.134/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -722,17 +722,17 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.133](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.133/SolarLessNavi-1.3.133.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.133) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.133/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.134](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.134/SolarLessNavi-1.3.134.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.134) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.134/SHA256SUMS.txt)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 | Destination search | Glare comparison | Turn guidance |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui133/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui133/home-en.png) | [<img src="docs/screenshots/ui133/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui133/compare-en.png) | [<img src="docs/screenshots/ui133/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui133/drive-en.png) |
+| [<img src="docs/screenshots/ui134/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui134/home-en.png) | [<img src="docs/screenshots/ui134/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui134/compare-en.png) | [<img src="docs/screenshots/ui134/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui134/drive-en.png) |
 
-The screenshots show a simulated drive from Copley Square to Harvard Square in version 1.3.133. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [OpenMapTiles](https://openmaptiles.org/) and [OpenFreeMap](https://openfreemap.org/).
+The screenshots show a simulated browser drive from Copley Square to Harvard Square in version 1.3.134. The 25 mph sign comes from stored road data. If the road or the applicable limit is uncertain, the app leaves the sign blank. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [OpenMapTiles](https://openmaptiles.org/) and [OpenFreeMap](https://openfreemap.org/).
 
-Version 1.3.133 starts location requests while the interface loads. When precise location and map caching are enabled, a saved street sketch can appear while you wait for a fresh fix. The app only shows a sketch from the last 12 hours and never uses it as a route origin. Check this launch’s timings in **Settings → All → Display**. With a simulated fix at one second, the median time to streets and the location arrow fell from 9.97 to 4.50 seconds. With a fix at nine seconds it changed from 9.72 to 9.62 seconds. Each condition used five cold launches per version on an Android 16 emulator. [Startup tests and limitations](docs/NAVIGATION_1.3.133.md) · [Consecutive turns and pinch gestures](docs/NAVIGATION_1.3.131.md) · [GPS recovery](docs/NAVIGATION_1.3.129.md) · [Road coverage](docs/NAVIGATION_1.3.124.md).
+Version 1.3.134 draws a saved street map during Android startup. It requires precise location access and a cached map of the area from the past 12 hours. The blue dot waits for a fresh fix. Check launch timings in **Settings → All → Display**. With a simulated fix at one second, the median time to see roads and a fresh position fell from 5.73 to 1.51 seconds. The detailed map with street names took longer, from 7.04 to 7.53 seconds. We tested five cold launches per version on an Android 16 emulator. [Launch, routing and speed limit tests](docs/NAVIGATION_1.3.134.md) · [Previous measurements](docs/NAVIGATION_1.3.133.md) · [Consecutive turns and pinch gestures](docs/NAVIGATION_1.3.131.md) · [GPS recovery](docs/NAVIGATION_1.3.129.md) · [Road coverage](docs/NAVIGATION_1.3.124.md).
 
 [Automatic road downloads in 1.3.111](docs/AUTO_ROADS_1.3.111.md). Search for a route to prepare nearby roads. When the route changes, the app requests missing areas from public Overpass servers using approximate rectangles. Automatic saving is on by default. Turn it off in Settings to clear only automatic saves. The app limits automatic road responses to 16 MiB per 24 hours and looks roughly 12 km ahead on long trips. Uncovered or ambiguous trips may still use the route server. Map tiles and weather are separate. [Previous device routing results](docs/RECOVERY_1.3.110.md).
 
