@@ -71,7 +71,17 @@
         el('btn-lab-close').onclick=close;
         modal.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();close();}if(event.key==='Tab'){const controls=[...modal.querySelectorAll('button,input,select,a[href]')].filter(n=>!n.disabled&&n.getClientRects().length);const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
         function frame(){
-            const index=Number(el('replay-position').value),f=report?.frames[index];if(!f)return;
+            const index=Number(el('replay-position').value),f=report?.frames[index];
+            el('drive-replay-map').hidden=!f;
+            if(!f){
+                stop();
+                routeLayer?.remove();routeLayer=null;drawnRoute=-2;
+                rawMarker?.remove();snapMarker?.remove();
+                for(const id of ['btn-replay-play','replay-position','glare-skip','btn-glare-yes','btn-glare-no'])el(id).disabled=true;
+                el('replay-frame').textContent=text('이 출처에는 GPS 기록이 없습니다. 다른 출처나 파일을 선택하세요.','No GPS fixes for this source. Choose another source or file.');
+                truth.refresh();
+                return;
+            }
             if(drawnRoute!==f.routeIndex){if(routeLayer)routeLayer.remove();routeLayer=null;drawnRoute=f.routeIndex;
             const coords=report.routes[f.routeIndex];if(coords)routeLayer=root.L.polyline(coords.map(p=>[p[1],p[0]]),{color:'#0284c7',weight:4}).addTo(map);}
             const valid=Array.isArray(f.raw)&&f.raw.every(Number.isFinite)&&Math.abs(f.raw[0])<=180&&Math.abs(f.raw[1])<=85;
@@ -96,6 +106,7 @@
             const source=el('replay-source').value;
             const prepared={...value,samples:root.DriveReplay.samples(value,source).map(s=>({...s,...(source==='foreground'?annotations.get(s.timestamp):{})})).sort((a,b)=>a.timestamp-b.timestamp)};
             const nextReport=root.DriveReplay.run(prepared);
+            if(originalRecording!==value)resetLabels();
             originalRecording=value;recording=prepared;report=nextReport;drawnRoute=-2;comparison.textContent='';renderEvidence();
             const review=root.DriveQuality.review(recording);
             el('replay-summary').textContent=text(`위치 ${report.samples}개 · 매칭 ${report.matched} · 불확실 ${report.uncertain} · 거부 ${report.rejected} · 경로 없음 ${report.missingRoute}\n위치 진행 급변 ${report.positionJumps}회 · ETA 평균 절대 오차 ${review.meanAbsoluteEtaErrorSec===null?'—':Math.round(review.meanAbsoluteEtaErrorSec)+'초'}\n정답 도로·회전 시각 라벨이 없으면 정확도·안내 지연을 확정할 수 없습니다.`,
@@ -109,19 +120,34 @@
             el('replay-summary').textContent+='\n'+text('라벨 기반 회귀: ','Labelled regression: ')+text('위치 오류 ','fix errors ')+(regression.fixErrors??'—')+' · '+text('안내 조건 지연 ','late guidance eligibility ')+(regression.lateGuidance??'—')+' · '+text('불필요 재탐색 제안 ','false reroute proposals ')+(regression.falseRerouteProposals??'—')+'\n'+text('실제 음성 출력 지연이나 전체 Android 재탐색 시험이 아닙니다.','This does not test actual speech latency or full Android rerouting.');
             el('replay-position').max=Math.max(0,report.frames.length-1);el('replay-position').value=0;el('replay-position').disabled=!report.frames.length;
             el('btn-replay-play').disabled=!report.frames.length;
+            if(!report.frames.length){frame();return;}
+            el('drive-replay-map').hidden=false;
             if(!map){map=root.L.map('drive-replay-map').setView([42.34,-71.13],13);root.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);rawMarker=root.L.circleMarker([0,0],{radius:9,color:'#eab308'});snapMarker=root.L.circleMarker([0,0],{radius:5,color:'#22d3ee'});}
             map.invalidateSize();frame();
+        }
+        function resetLabels(){
+            for(const id of ['drive-lab-message','truth-status'])el(id).textContent='';
+            el('truth-progress').value='';
+            el('truth-turn').value='';
         }
         el('btn-drive-replay').onclick=async()=>{
             if(options.live()){options.notice(text('안내를 종료한 뒤 기록을 검토하세요.','End guidance before reviewing recordings.'));return;}
             open(text('주행 재생과 눈부심 평가','Drive replay and glare review'));el('drive-replay-panel').hidden=false;el('scene-repair-panel').hidden=true;
+            originalRecording=recording=report=null;
+            resetLabels();comparison.textContent='';evidence.textContent='';el('replay-summary').textContent='';
+            el('replay-issues')?.remove();
+            el('replay-position').value=0;el('replay-position').max=0;
+            frame();
             const generation=++token;
             try{const value=await options.recording();if(generation===token)load(value);}catch{el('drive-lab-message').textContent=text('기록을 읽지 못했습니다. JSON 파일을 선택할 수 있습니다.','Recording unavailable. You can choose a JSON file.');}
         };
         el('replay-import').onchange=async event=>{const file=event.target.files[0];if(!file)return;const generation=++token;
             try{if(file.size>16*1024*1024)throw Error();const value=JSON.parse(await file.text());if(generation===token)load(value);}catch{el('drive-lab-message').textContent=text('지원하는 주행 JSON 파일(최대 16 MB)을 선택하세요.','Choose a supported drive JSON file (up to 16 MB).');}event.target.value='';};
         el('replay-position').oninput=()=>{stop();frame();};
-        el('replay-source').onchange=()=>{if(originalRecording)load(originalRecording);};
+        el('replay-source').onchange=()=>{
+            resetLabels();
+            if(originalRecording)load(originalRecording);
+        };
         el('btn-replay-play').onclick=()=>{if(timer){stop();return;}el('btn-replay-play').textContent=text('일시정지','Pause');timer=setInterval(()=>{const slider=el('replay-position');if(Number(slider.value)>=Number(slider.max)){stop();return;}slider.value=Number(slider.value)+1;frame();},500);};
         for(const [id,value] of [['btn-glare-yes',true],['btn-glare-no',false]])el(id).onclick=()=>{
             if(options.live())return;

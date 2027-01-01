@@ -34,7 +34,7 @@
         box.append(status);
         return {refresh(){const c=options.current();const previous=turn.value;turn.replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent=t('회전을 직접 선택','Select the turn');turn.append(empty);
             for(const m of c?.turns||[]){if(m.type==='arrive'||m.type==='depart')continue;const o=document.createElement('option');o.value=m.progressMeters;o.textContent=`${Math.round(m.progressMeters)} m · ${m.name||m.ref||m.type}`;turn.append(o);}turn.value=previous;
-            for(const b of box.querySelectorAll('button'))b.disabled=options.live()||!c?.frame;
+            for(const b of box.querySelectorAll('button,input,select'))b.disabled=options.live()||!c?.frame;
         }};
     }
     root.DriveTruthUI={create};

@@ -193,3 +193,48 @@ test('small About card wraps values and keeps the source disclosure accessible i
     await expect(card).toBeHidden();
     expect(state.errors).toEqual([]);
 });
+
+test('switching to an empty GPS source clears all points and disables labels until a fix returns',async({page})=>{
+    const state=await setup(page);
+    await settings(page,'tools');
+    await page.locator('#settings-diagnostics summary').first().click();
+    await page.locator('#btn-drive-replay').click();
+    const now=Date.now()-1000;
+    const samples=[{lat:42.36,lng:-71.07,accuracy:4,heading:90,reportedSpeedKmh:8,
+        timestamp:now,receivedAt:now,glarePrediction:{risk:.6,computedAt:now,uncertain:false}}];
+    const events=[{type:'route',recordedAt:now-1000,data:{coordinates:[[-71.07,42.36],[-71.06,42.36]],maneuvers:[]}}];
+    await page.locator('#replay-source').selectOption('foreground');
+    await page.locator('#replay-import').setInputFiles({name:'drive.json',mimeType:'application/json',
+        buffer:Buffer.from(JSON.stringify({version:2,samples,events}))});
+    const frame=page.locator('#replay-frame'), paths=page.locator('#drive-replay-map .leaflet-overlay-pane path');
+    await expect(frame).toContainText('1/1');
+    await expect(paths.first()).toBeAttached();
+    await page.locator('#drive-truth-editor summary').click();
+    await page.locator('#truth-progress').fill('120');
+    await page.locator('#replay-source').selectOption('native');
+    await expect(frame).toContainText('No GPS');
+    await expect(paths).toHaveCount(0);
+    await expect(page.locator('#truth-progress')).toHaveValue('');
+    for(const id of ['truth-on-route','truth-export-report','btn-glare-yes','btn-glare-no','glare-skip','btn-replay-play','replay-position'])
+        await expect(page.locator('#'+id)).toBeDisabled();
+    await page.locator('#replay-source').selectOption('foreground');
+    await expect(frame).toContainText('1/1');
+    await expect(paths.first()).toBeAttached();
+    await expect(page.locator('#truth-on-route')).toBeEnabled();
+    await expect(page.locator('#btn-glare-yes')).toBeEnabled();
+    expect(state.errors).toEqual([]);
+});
+
+test('both map cache deletion controls lock when free drive is active',async({page})=>{
+    const state=await setup(page);
+    await settings(page,'data');
+    const buttons=['#storage-clear-map','#map-cache-clear'];
+    for(const id of buttons)await expect(page.locator(id)).toBeEnabled();
+    await page.locator('#btn-open-search-modal').click();
+    await page.locator('#btn-start-free-drive').click();
+    await expect(page.locator('body')).toHaveClass(/free-drive-active/);
+    await page.locator('#mobile-toggle-panel').click();
+    await page.locator('#settings-go-data').click();
+    for(const id of buttons)await expect(page.locator(id)).toBeDisabled();
+    expect(state.errors).toEqual([]);
+});
