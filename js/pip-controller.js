@@ -54,6 +54,10 @@
         if (!p || !p.getLocationPermissionState) return null;
         try { return await p.getLocationPermissionState(); } catch (error) { return { state: 'unknown', error }; }
     }
+    async function getMapHint() {
+        try { return await plugin()?.getMapHint?.() || null; }
+        catch { return null; }
+    }
     async function getLastNavigationLocation() {
         const p = plugin();
         if (!p || !p.getLastNavigationLocation) return null;
@@ -74,7 +78,7 @@
         }
         return refresh();
     }
-    const api = { init, refresh, setNavigationActive, getAutoEnter, setAutoEnter, enter, openSettings, update, getLocationPermissionState, getLastNavigationLocation, addListener };
+    const api = { init, refresh, setNavigationActive, getAutoEnter, setAutoEnter, enter, openSettings, update, getLocationPermissionState, getMapHint, getLastNavigationLocation, addListener };
     root.PipController = api;
     if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

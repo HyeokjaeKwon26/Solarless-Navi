@@ -35,6 +35,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let gpsLastFixAt = 0;
     let gpsLastError = null;
     let gpsAccuracyCircle = null;
+    const mapHints=StartupLocation.cache(()=>window.localStorage);
+    let waitingForMap=true, startupFollow=true, mapHint=null, hintDot=null, hintRadius=null;
+    let locatingState='waiting';
     let navigationStartPending = null;
     let navigationTransitionPending = false;
     let navigationTransitionGeneration = 0;
@@ -1351,6 +1354,56 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function startupLabel(live){
+        const ko=I18n.getLanguage().startsWith('ko');
+        return live?(ko?'대략적인 위치':'Approximate location'):(ko?'최근 위치':'Last known location');
+    }
+    function locatingStatus(state){
+        locatingState=state;
+        if(!waitingForMap)return;
+        const ko=I18n.getLanguage().startsWith('ko');
+        map.getContainer().dataset.locating=state==='permission'
+            ? (ko?'내 위치를 보려면 GPS를 눌러 주세요':'Tap GPS to show your location')
+            : state==='error'?(ko?'위치를 찾지 못했습니다 · GPS로 재시도':'Location unavailable · Tap GPS to retry')
+            : (ko?'위치 확인 중…':'Locating…');
+    }
+    function showBaseMap(){
+        if(!waitingForMap)return;
+        waitingForMap=false;
+        map.getContainer().removeAttribute('data-locating');
+        if(currentTileLayer&&!map.hasLayer(currentTileLayer))addBaseLayerSafely(currentTileLayer);
+    }
+    function removeMapHint(){
+        hintDot?.remove();
+        hintRadius?.remove();
+        hintDot=hintRadius=mapHint=null;
+    }
+    function positionStartupMap(p,zoom){
+        if(!startupFollow || isLiveNavActive || currentEnd || currentStart?.source==='selected-address')return;
+        const nearby=!waitingForMap && map.getBounds().contains([p.lat,p.lng]) &&
+            Math.abs(map.getZoom()-zoom)<=2 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // A long fly-in from a stale city would request tiles along the way.
+        map.setView([p.lat,p.lng],zoom,{animate:nearby,duration:.28});
+        showBaseMap();
+    }
+    function previewLocation(p,source){
+        if(!startupFollow || currentEnd || isLiveNavActive || document.hidden ||
+            currentStart?.source==='selected-address' || !hasGrantedLocationPermission())return;
+        const live=source==='estimate',now=Date.now();
+        if(!StartupLocation.valid(p,now,live?5000:source==='system'?1800000:43200000))return;
+        if(!live && (currentStart || mapHint?.live || mapHint?.timestamp>=p.timestamp))return;
+        if(live && mapHint?.live && p.timestamp<=mapHint.timestamp && p.accuracy>=mapHint.accuracy)return;
+        removeMapHint();
+        mapHint={...p,live};
+        const radius=live?p.accuracy:Math.max(160,p.accuracy);
+        positionStartupMap(p,StartupLocation.zoom(radius));
+        const ll=[p.lat,p.lng];
+        if(!live||!gpsAccuracyCircle)hintRadius=L.circle(ll,{radius,interactive:false,weight:1,
+            color:'#007fa0',opacity:.48,fillOpacity:.09,dashArray:'4 5'}).addTo(map);
+        hintDot=L.circleMarker(ll,{radius:8,interactive:false,color:'#fff',weight:3,
+            fillColor:'#047e95',fillOpacity:.65}).addTo(map);
+        hintDot.bindTooltip(startupLabel(live),{permanent:true,direction:'top',offset:[0,-12],className:'startup-map-label'});
+    }
     function initMap() {
         document.getElementById('time-slider').value = selectedTimeMinutes;
 
@@ -1391,7 +1444,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         currentTileLayer = lightTileLayer;
-        addBaseLayerSafely(currentTileLayer);
+        // Do not fetch a world map while waiting for permission, an on-device
+        // hint or the first fix. Explicit browsing always remains available.
+        locatingStatus('waiting');
+        map.on('moveend',()=>{if(waitingForMap&&map.getZoom()>2)showBaseMap();});
+        if(hasStartCoords)showBaseMap();
 
         OfflineMap.registerOfflineTileCache(lightTileLayer);
         updateMapAttribution();
@@ -1668,6 +1725,10 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         map.on('dragstart', onUserPan);
+        map.on('boxzoomstart',onUserPan);
+        for(const event of ['wheel','dblclick']){
+            map.getContainer().addEventListener(event,()=>{if(!isLiveNavActive)onUserPan();},{passive:true});
+        }
         map.on('drag', () => {
             if (isUserMapPanning) resetRecenterInactivityTimer();
         });
@@ -1710,6 +1771,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function markUserMapPanning() {
+        if(!isLiveNavActive){
+            startupFollow=false;
+            showBaseMap();
+        }
         if (!isLiveNavActive && departureEnd) dismissDeparture();
         if (!isLiveNavActive) return;
         isUserMapPanning = true;
@@ -1933,6 +1998,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function recenterMapToVehicle() {
+        if(!isLiveNavActive && !currentEnd){
+            startupFollow=true;
+            if(!currentStart){
+                if(mapHint)positionStartupMap(mapHint,StartupLocation.zoom(mapHint.accuracy));
+                requestUserGpsLocation(false).catch(()=>{});
+            }
+        }
         isUserMapPanning = false;
         clearTimeout(recenterWaitTimer);
         clearInterval(recenterCountdownInterval);
@@ -2210,6 +2282,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 I18n.setLanguage(nextLang);
+                locatingStatus(locatingState);
+                if(hintDot)hintDot.setTooltipContent(startupLabel(mapHint.live));
                 renderSearchTitle();
                 renderPreviewRequest();
                 journeyControls?.refreshOfferText();
@@ -2828,7 +2902,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function addBaseLayerSafely(layer) {
-        if (!layer || !map) return;
+        if (!layer || !map || waitingForMap) return;
         if(drivingView?.active())return;
         try {
             layer.addTo(map);
@@ -3857,7 +3931,9 @@ document.addEventListener('DOMContentLoaded', () => {
         // Android/WebView owns the actual permission prompt. The app keeps no
         // duplicate onboarding dialog; it only reads the current state so an
         // already granted permission is not requested or explained twice.
+        let request=0;
         const update = async () => {
+            const id=++request;
             let state = 'prompt';
             let nativePermission = null;
             try {
@@ -3873,13 +3949,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     state = (await navigator.permissions.query({ name: 'geolocation' })).state;
                 }
             } catch (e) { /* Some Android WebViews do not expose Permissions API. */ }
+            if(request!==id)return;
             gpsPermissionState = state;
             if (window.DebugLogger) window.DebugLogger.log('location-permission-state', { state });
             if (['granted', 'fine-granted', 'coarse-granted'].includes(state) && !currentStart && !gpsFixPromise) {
+                if(state==='coarse-granted')mapHints.clear();
+                else previewLocation(mapHints.read(),'saved');
+                if(nativePermission?.granted)window.PipController.getMapHint?.().then(p=>{
+                    // pageshow can repeat the same permission check while the
+                    // single native lookup is still pending.
+                    if(gpsPermissionState===state)previewLocation(p,'system');
+                }).catch(()=>{});
                 requestUserGpsLocation(true).catch(() => {});
             }
             if (['granted', 'fine-granted', 'coarse-granted'].includes(state)) schedulePassiveDrivingDetection(0);
-            else stopPassiveDrivingDetection();
+            else {
+                stopPassiveDrivingDetection();
+                removeMapHint();
+                if(state==='denied'||nativePermission?.granted===false)mapHints.clear();
+                locatingStatus('permission');
+            }
         };
         await update();
         window.addEventListener('pageshow', update);
@@ -4288,11 +4377,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if(accuracy>0&&accuracy<=100&&Math.abs(Date.now()-timestamp)<30000)SpeedHumps.ensureCities([[[lng,lat]]]);
         gpsLastFixSource = source || 'web';
         gpsLastFixAt = timestamp;
-        gpsPermissionState = gpsPermissionState === 'fine-granted' ? 'fine-granted' : 'coarse-granted';
+        if(hasGrantedLocationPermission() && gpsPermissionState!=='coarse-granted')mapHints.remember(currentStart);
+        if(!hasGrantedLocationPermission())gpsPermissionState='coarse-granted';
         gpsFixState = 'ready';
         gpsLastError = null;
         setGpsStatusIndicator(false, true);
         updateGpsAccuracyCircle(lat, lng, accuracy);
+        if(!isLiveNavActive && !currentEnd && (waitingForMap||mapHint) &&
+            source==='passive-driving-detection' && (accuracy<=50||!mapHint?.live)){
+            removeMapHint();
+            positionStartupMap(currentStart,StartupLocation.zoom(accuracy));
+        }
         if (window.DebugLogger) window.DebugLogger.log('gps-fix', {
             source: gpsLastFixSource,
             position: { lat, lng },
@@ -4305,6 +4400,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function requestUserGpsLocation(isInitial = false) {
         if (!navigator.geolocation) {
             gpsFixState = 'unavailable';
+            locatingStatus('error');
             setGpsStatusIndicator(false, false);
             const unavailable = new Error('Geolocation is not supported on this device.');
             unavailable.code = 'UNAVAILABLE';
@@ -4312,6 +4408,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (gpsFixPromise) return gpsFixPromise;
+        locatingStatus('waiting');
         gpsFixState = 'pending';
         const startAtRequest = currentStart;
         const originInput = document.getElementById('origin-input');
@@ -4320,7 +4417,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         setGpsStatusIndicator(true, false);
 
-        const acquirePosition = window.RouteState && typeof window.RouteState.acquireInitialPosition === 'function'
+        const parallel=isInitial && hasGrantedLocationPermission();
+        const acquirePosition = parallel
+            ? StartupLocation.acquire(navigator.geolocation,p=>previewLocation(p,'estimate'))
+            : window.RouteState && typeof window.RouteState.acquireInitialPosition === 'function'
             ? window.RouteState.acquireInitialPosition(navigator.geolocation)
             : new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
                 resolve, reject, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
@@ -4328,7 +4428,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         gpsFixPromise = acquirePosition.then((pos) => {
                 // The permission prompt may have outlived a manual origin selection.
-                if (choseAddress()) {
+                if(parallel&&!hasGrantedLocationPermission())throw Object.assign(new Error('Permission changed'),{code:1});
+                if (choseAddress() || (isInitial && (isLiveNavActive || currentStart?.source==='selected-address'))) {
                     gpsFixState = 'ready';
                     setGpsStatusIndicator(false, true);
                     return currentStart;
@@ -4338,6 +4439,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 const source = pos && pos.coords && Number.isFinite(Number(pos.coords.accuracy)) && Number(pos.coords.accuracy) < 100
                     ? 'high-accuracy' : 'last-known/network';
                 applyGpsFix(pos, source);
+                if(!currentEnd && !isLiveNavActive){
+                    const point=StartupLocation.fromPosition(pos);
+                    removeMapHint();
+                    if(StartupLocation.valid(point,Date.now(),5000) && point.accuracy>50){
+                        previewLocation(point,'estimate');
+                    }else{
+                        positionStartupMap(currentStart,StartupLocation.zoom(currentStart.accuracy));
+                        updateVehicleMarkerPosition(currentStart.lat,currentStart.lng,currentHeading,0,{snapToRoute:false});
+                    }
+                }
 
                 const lat = currentStart.lat;
                 const lng = currentStart.lng;
@@ -4362,16 +4473,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     updateSunInfo();
                     checkAndUpdateMapTileTheme();
 
-                    if (!currentEnd && map) {
-                        map.setView([currentStart.lat, currentStart.lng], 16);
-                        updateVehicleMarkerPosition(currentStart.lat, currentStart.lng, currentHeading);
-                    }
                 });
 
                 // A quick network/last-known fix makes the first screen
                 // responsive. Follow it with one high-accuracy fix without
                 // delaying route preparation or opening another permission UI.
-                if (source !== 'high-accuracy' && navigator.geolocation) {
+                if (!parallel && source !== 'high-accuracy' && navigator.geolocation) {
                     navigator.geolocation.getCurrentPosition(refined => {
                         if (choseAddress()) return;
                         const refinedAccuracy = Number(refined && refined.coords && refined.coords.accuracy);
@@ -4381,6 +4488,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         const isNewer = !refinedTimestamp || refinedTimestamp >= baselineTimestamp;
                         if (isNewer && (!Number.isFinite(currentAccuracy) || !Number.isFinite(refinedAccuracy) || refinedAccuracy <= currentAccuracy)) {
                             applyGpsFix(refined, 'high-accuracy');
+                            if(!isLiveNavActive&&!currentEnd && refinedAccuracy<=50){
+                                removeMapHint();
+                                positionStartupMap(currentStart,StartupLocation.zoom(refinedAccuracy));
+                                updateVehicleMarkerPosition(currentStart.lat,currentStart.lng,currentHeading,0,{snapToRoute:false});
+                            }
                             const dateObj = isRealTimeMode ? new Date() : getDateFromMinutes(selectedTimeMinutes);
                             const refinedKey = getCurrentRouteRequestKey(dateObj);
                             const routeIdentityInFlight = activeRouteRequestKey || verifiedRouteRequestKey;
@@ -4400,6 +4512,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 return currentStart;
             }).catch((err) => {
+                if(err?.code===1){mapHints.clear();removeMapHint();}
+                locatingStatus('error');
                 gpsFixState = 'error';
                 gpsLastError = err && err.code;
                 // Do not infer a permanent permission denial from a single
@@ -4787,6 +4901,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setLiveNavigationMapMode(active) {
+        if(active){removeMapHint();showBaseMap();}
         if (active) framedPreviewBounds = null;
 
         const wrapper = document.getElementById('map-perspective-wrapper');
@@ -6308,6 +6423,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderMapMarkersAndPolyline(selectedRouteObj, isLiveDrive = false) {
+        removeMapHint();
+        showBaseMap();
         if (!selectedRouteObj || !selectedRouteObj.analyzed || !selectedRouteObj.analyzed.coordinates) return;
         clearCachedPreview();
         drivingSceneSegments=null;
@@ -6808,6 +6925,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const originSearch = setupAutocomplete('origin-input', 'origin-results', (coords, name) => {
+        removeMapHint();
+        showBaseMap();
         currentStart = { ...coords, source: 'selected-address' };
         if (currentEnd && !navigationStartPending) updateRoute();
         else if (currentEnd && navigationStartPending.end === currentEnd) startNavigationFlow();

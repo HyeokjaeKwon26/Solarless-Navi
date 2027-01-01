@@ -5852,3 +5852,94 @@ test('14.6m consecutive turns share the primary cue and diagram',async({page})=>
     await expect(page.locator('#junction-schematic .junction-next')).toHaveCount(2);
     expect(state.errors).toEqual([]);
 });
+
+// Hold the two providers independently to test the camera before the route is ready.
+async function holdStartup(page,mode='none'){
+    const state=await fixtures(page,{brokenMap:true,initialSpeed:0,holdWatchFix:true});
+    await page.route('**/js/app.js',async route=>{
+        const response=await route.fetch();
+        const body=(await response.text()).replace('    initMap();',`
+            window.cameraState=()=>({lat:map.getCenter().lat,lng:map.getCenter().lng,
+                zoom:map.getZoom(),origin:currentStart?.lat??null,waiting:waitingForMap});
+            const mode='${mode}';
+            const saved={lat:42.361,lng:-71.072,accuracy:90,timestamp:Date.now()-600000};
+            if(mode!=='none')localStorage.setItem('solarless_map_hint_v1',JSON.stringify(saved));
+            if(mode==='native'){
+                PipController.getLocationPermissionState=async()=>({granted:true,fine:true});
+                PipController.getMapHint=()=>new Promise(resolve=>{
+                    window.systemHint=()=>resolve({...saved,lat:42.37,timestamp:Date.now()-1000});
+                });
+            }
+            window.fixes={};
+            navigator.geolocation.getCurrentPosition=(ok,fail,opts)=>{
+                const kind=opts.enableHighAccuracy?'fine':'quick';
+                window.fixes[kind]=(accuracy,lat=42.36)=>ok({timestamp:Date.now(),coords:{
+                    latitude:lat,longitude:-71.07,accuracy,heading:null,speed:0}});
+            };
+            initMap();`);
+        await route.fulfill({response,body});
+    });
+    await page.goto('./');
+    if(mode!=='denied')await page.waitForFunction(()=>window.fixes?.fine && window.fixes?.quick);
+    return state;
+}
+test('startup location shows approximate then precise before reverse lookup finishes',async({page})=>{
+    let finish;
+    const pending=new Promise(resolve=>{finish=resolve});
+    const state=await holdStartup(page);
+    await page.route('**/reverse?*',async route=>{await pending;await route.fulfill({json:{display_name:'Test road'}})});
+    await page.locator('#search-grip').click();
+    expect(await page.evaluate(()=>cameraState().waiting)).toBe(true);
+    await page.evaluate(()=>fixes.quick(150));
+    await expect(page.locator('.startup-map-label')).toContainText('Approximate');
+    expect(await page.evaluate(()=>cameraState())).toMatchObject({origin:null,zoom:14,waiting:false});
+    await page.evaluate(()=>fixes.fine(5,42.36047));
+    await expect.poll(()=>page.evaluate(()=>cameraState().zoom)).toBe(16);
+    await expect(page.locator('.startup-map-label')).toHaveCount(0);
+    expect(await page.evaluate(()=>cameraState().origin)).toBe(42.36047);
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('solarless_map_hint_v1')).lat)).toBe(42.36);
+    finish();
+    expect(state.errors).toEqual([]);
+});
+test('startup location never routes from a cached hint or recenters after user drag',async({page})=>{
+    const state=await holdStartup(page,'native');
+    await page.locator('#search-grip').click();
+    await expect(page.locator('.startup-map-label')).toContainText('Last known');
+    expect(await page.evaluate(()=>cameraState().origin)).toBeNull();
+    await page.evaluate(()=>systemHint());
+    await expect.poll(()=>page.evaluate(()=>Math.abs(cameraState().lat-42.37))).toBeLessThan(.0001);
+    await page.mouse.move(130,386);
+    await page.mouse.down();
+    await page.mouse.move(257,454,{steps:14});
+    await page.mouse.up();
+    await page.waitForTimeout(750);
+    const target=await page.evaluate(()=>cameraState());
+    expect(Math.abs(target.lng+71.072)).toBeGreaterThan(.0001);
+    await page.evaluate(()=>{fixes.quick(120);fixes.fine(5)});
+    await page.waitForTimeout(500);
+    const actual=await page.evaluate(()=>cameraState());
+    expect(actual.origin).toBe(42.36);
+    expect(actual.lat).toBeCloseTo(target.lat,5);
+    expect(actual.lng).toBeCloseTo(target.lng,5);
+    await page.locator('#btn-recenter-gps').click();
+    await expect.poll(()=>page.evaluate(()=>Math.abs(cameraState().lat-42.36))).toBeLessThan(.0001);
+    expect(state.errors).toEqual([]);
+});
+test('startup location ignores late provider hints when precise GPS wins',async({page})=>{
+    const state=await holdStartup(page,'native');
+    await page.evaluate(()=>fixes.fine(6));
+    await page.evaluate(()=>{fixes.quick(180,40);systemHint()});
+    await expect.poll(()=>page.evaluate(()=>cameraState().zoom)).toBe(16);
+    await expect.poll(()=>page.evaluate(()=>Math.abs(cameraState().lat-42.36))).toBeLessThan(.0001);
+    await expect(page.locator('.startup-map-label')).toHaveCount(0);
+    expect(state.errors).toEqual([]);
+});
+test('startup location suppresses saved coordinates without permission',async({page,context})=>{
+    await context.clearPermissions();
+    await page.addInitScript(()=>Object.defineProperty(navigator,'permissions',{value:{query:async()=>({state:'denied'})}}));
+    const state=await holdStartup(page,'denied');
+    await expect.poll(()=>page.evaluate(()=>localStorage.getItem('solarless_map_hint_v1'))).toBeNull();
+    await expect(page.locator('.startup-map-label')).toHaveCount(0);
+    expect(await page.evaluate(()=>Object.keys(window.fixes))).toEqual([]);
+    expect(state.errors).toEqual([]);
+});

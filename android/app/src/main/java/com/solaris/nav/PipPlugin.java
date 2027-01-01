@@ -351,6 +351,41 @@ public class PipPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getMapHint(PluginCall call) {
+        // No location request, permission prompt or service. Never send a
+        // cached position to the foreground navigation pipeline.
+        Activity activity = getActivity();
+        JSObject hint = new JSObject();
+        if (activity == null || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)) {
+            call.resolve(hint);
+            return;
+        }
+        LocationManager manager = (LocationManager)activity.getSystemService(Context.LOCATION_SERVICE);
+        long bestAge = Long.MAX_VALUE;
+        if (manager != null) {
+            for (String provider : new String[]{LocationManager.NETWORK_PROVIDER,LocationManager.GPS_PROVIDER}) {
+                try {
+                    if (!manager.isProviderEnabled(provider)) continue;
+                    android.location.Location loc = manager.getLastKnownLocation(provider);
+                    if (loc == null || !loc.hasAccuracy() || !(loc.getAccuracy()>0 && loc.getAccuracy()<=5000)) continue;
+                    long age = (android.os.SystemClock.elapsedRealtimeNanos()-loc.getElapsedRealtimeNanos())/1000000L;
+                    if (age<0 || age>1800000L || age>=bestAge) continue;
+                    bestAge=age;
+                    hint.put("lat",loc.getLatitude());
+                    hint.put("lng",loc.getLongitude());
+                    hint.put("accuracy",loc.getAccuracy());
+                    hint.put("timestamp",System.currentTimeMillis()-age);
+                } catch (SecurityException | IllegalArgumentException ignored) {
+                    // Approximate-only access or a provider disabled during startup.
+                }
+            }
+        }
+        call.resolve(hint);
+    }
+
+    @PluginMethod
     public void getLastNavigationLocation(PluginCall call) {
         // Resume from the newest in-memory fix, not the two-second disk checkpoint.
         android.location.Location latest = LocationForegroundService.getLatestLocation();
