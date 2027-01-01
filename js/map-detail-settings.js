@@ -15,15 +15,27 @@
             const toggle=document.createElement('label');toggle.className='toggle-switch';const input=document.createElement('input');input.type='checkbox';input.id='map-detail-'+key;input.setAttribute('aria-labelledby',label.id);const slider=document.createElement('span');slider.className='slider';toggle.append(input,slider);row.append(group,toggle);section.append(row);
             input.onchange=()=>{try{const prefs={...preferences};prefs[key]=input.checked;localStorage.setItem('solarless_map_details',JSON.stringify(prefs));preferences=prefs;if(key==='cache')root.MapCache.setDisabled(!input.checked);notify(key);render();}catch{$('map-detail-message').textContent=t('설정을 저장하지 못했습니다.','Could not save settings.');render();}};
         }
-        for(const id of ['map-detail-note','map-cache-status','map-detail-message']){const p=document.createElement('p');p.id=id;section.append(p);}
+        for(const id of ['map-detail-note','map-cache-status','map-startup-times','map-detail-message']){const p=document.createElement('p');p.id=id;section.append(p);}
         for(const [id,action] of [['map-cache-refresh',async()=>refresh()],['map-cache-clear',async()=>{const ok=await root.MapCache.clear();await refresh();$('map-detail-message').textContent=ok?t('지도 캐시를 삭제했습니다.','Map cache cleared.'):t('캐시 삭제 실패','Could not clear cache');}]]){const b=document.createElement('button');b.type='button';b.id=id;b.className='nav-btn secondary';b.onclick=action;section.append(b);}
         $('experience-settings').after(section);
+        root.addEventListener('solarless:startup',timing);
         root.StorageSettings.init(section);
         const note=document.createElement('p');note.id='map-detail-status';note.hidden=true;$('drive-status-layer').append(note);root.addEventListener('map-cache-status',()=>status(state));render();refresh();
     }
     async function refresh(){if(!initialized)return;const s=await root.MapCache.stats();$('map-cache-status').textContent=t(`지도 캐시 ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count}개`,`Map cache ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count} resources`)+(s.native?'':t(' · 앱에서 사용 가능',' · available in the Android app'))+(s.storageFailed?t(' · 저장 공간 사용 불가',' · storage unavailable'):'');await root.StorageSettings.refresh();}
+    function timing(){
+        const stats=root.StartupMap?.stats||{};
+        const parts=[['preview','저장 지도','Saved area'],['fix','위치 수신','Location'],['detail','지도 준비','Map ready']]
+            .filter(([key])=>Number.isFinite(stats[key]))
+            .map(([key,ko,en])=>t(ko,en)+' '+(stats[key]/1000).toFixed(1)+t('초',' s'));
+        const line=$('map-startup-times');
+        line.hidden=!parts.length;
+        line.textContent=t('이번 실행 · ','This launch · ')+parts.join(' · ');
+    }
     function render(){
-        if(!initialized)return;const prefs=root.NavigationMap.settings(root.LocalPreferences.storage);$('map-detail-title').textContent=t('지도 표시와 저장 공간','Map display and storage');
+        if(!initialized)return;
+        timing();
+        const prefs=root.NavigationMap.settings(root.LocalPreferences.storage);$('map-detail-title').textContent=t('지도 표시와 저장 공간','Map display and storage');
         $('map-preset-label').textContent=t('지도 표시 프리셋','Map display preset');
         for(const o of $('map-detail-preset').options)o.textContent=({basic:t('기본','Basic'),detailed:t('상세 · 추가 지도 자료 사용','Detailed · additional map data'),low:t('저부하 · 건물·지형·그늘 끄기','Low load · no buildings, terrain or shade'),custom:t('개별 설정','Custom')})[o.value];
         $('map-detail-preset').value=root.NavigationMap.presetName(prefs);root.StorageSettings.render();

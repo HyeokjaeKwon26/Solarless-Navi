@@ -153,7 +153,7 @@
     function transformRequest(url){return {url:installed&&enabled()&&allowed(url)?'solarless-map://'+encodeURIComponent(url):url};}
     async function stats(){try{const db=await database();return await new Promise((resolve,reject)=>{const r=db.transaction('usage').objectStore('usage').get('total');r.onsuccess=()=>resolve({...r.result,maxBytes:byteLimit(),offline,storageFailed,native:native()});r.onerror=()=>reject(r.error);});}catch{return {bytes:0,count:0,maxBytes:byteLimit(),offline,storageFailed:true,native:native()};}}
     async function trim(){if(root.StorageBudget?.protected())return false;return update(await database());}
-    async function clear(){if(root.StorageBudget?.protected())return false;generation++;try{const db=await database();if(root.StorageBudget?.protected())return false;await new Promise((resolve,reject)=>{const tx=db.transaction(STORES,'readwrite');tx.objectStore('meta').clear();tx.objectStore('data').clear();tx.objectStore('usage').put({count:0,bytes:0},'total');tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});setOffline(false);storageFailed=false;return true;}catch{return false;}}
+    async function clear(){if(root.StorageBudget?.protected())return false;root.StartupMap?.clear();generation++;try{const db=await database();if(root.StorageBudget?.protected())return false;await new Promise((resolve,reject)=>{const tx=db.transaction(STORES,'readwrite');tx.objectStore('meta').clear();tx.objectStore('data').clear();tx.objectStore('usage').put({count:0,bytes:0},'total');tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});setOffline(false);storageFailed=false;return true;}catch{return false;}}
     // Terrain shares map eviction, opt-out, age and the user's clear-cache generation.
     function terrainStore(){
         if(!enabled())return null;
@@ -172,5 +172,5 @@
             return write(id,bytes,{expires,freshUntil:expires},token);
         }};
     }
-    return {terrainStore,MAX_BYTES,MAX_ENTRIES,MAX_AGE,allowed,expiry,eviction,configure,transformRequest,resource,stats,clear,trim,enabled,setDisabled(value){disabled=!!value;generation++;},status:()=>({offline,storageFailed})};
+    return {terrainStore,MAX_BYTES,MAX_ENTRIES,MAX_AGE,allowed,expiry,eviction,configure,transformRequest,resource,stats,clear,trim,enabled,setDisabled(value){if(value)root.StartupMap?.clear();disabled=!!value;generation++;},status:()=>({offline,storageFailed})};
 });

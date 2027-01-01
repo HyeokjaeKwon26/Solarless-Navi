@@ -1380,9 +1380,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function positionStartupMap(p,zoom){
         if(!startupFollow || isLiveNavActive || currentEnd || currentStart?.source==='selected-address')return;
+        StartupMap.attach(map,p);
         const nearby=!waitingForMap && map.getBounds().contains([p.lat,p.lng]) &&
-            Math.abs(map.getZoom()-zoom)<=2 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-        // A long fly-in from a stale city would request tiles along the way.
+            map.getZoom()===zoom && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // A zoom animation in Leaflet can swallow a second setView. The live
+        // fix must win even when it arrives in the same frame as a hint.
         map.setView([p.lat,p.lng],zoom,{animate:nearby,duration:.28});
         showBaseMap();
     }
@@ -1396,7 +1398,7 @@ document.addEventListener('DOMContentLoaded', () => {
         removeMapHint();
         mapHint={...p,live};
         const radius=live?p.accuracy:Math.max(160,p.accuracy);
-        positionStartupMap(p,StartupLocation.zoom(radius));
+        positionStartupMap(p,StartupMap.previewZoom(mapHint,StartupLocation.zoom(radius)));
         const ll=[p.lat,p.lng];
         if(!live||!gpsAccuracyCircle)hintRadius=L.circle(ll,{radius,interactive:false,weight:1,
             color:'#007fa0',opacity:.48,fillOpacity:.09,dashArray:'4 5'}).addTo(map);
@@ -1412,7 +1414,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const initialLng = hasStartCoords ? currentStart.lng : 0;
         const initialZoom = hasStartCoords ? 16 : 2;
 
-        map = L.map('map', {
+        const early=StartupMap.claim();
+        map = early?.map || L.map('map', {
             zoomControl: false,
             attributionControl: false
         }).setView([initialLat, initialLng], initialZoom);
@@ -1424,7 +1427,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // supplies the primary vector road style; a regular OSM raster layer
         // remains ready so unsupported WebGL or a failed style request never
         // leaves the driver with a blank map.
-        roadLayerSet = MapProvider.createRoadLayers(L, window.maplibregl);
+        roadLayerSet = early?.layers || MapProvider.createRoadLayers(L, window.maplibregl);
         isRasterMapFallbackActive = !roadLayerSet.vectorSupported;
         lightTileLayer = MapProvider.layerForTheme(roadLayerSet, 'light', isRasterMapFallbackActive);
         darkTileLayer = MapProvider.layerForTheme(roadLayerSet, 'dark', isRasterMapFallbackActive);
@@ -1448,7 +1451,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // hint or the first fix. Explicit browsing always remains available.
         locatingStatus('waiting');
         map.on('moveend',()=>{if(waitingForMap&&map.getZoom()>2)showBaseMap();});
-        if(hasStartCoords)showBaseMap();
+        if(early){
+            startupFollow=!early.panned;
+            showBaseMap();
+            monitorVectorMapLayer(currentTileLayer);
+        }else if(hasStartCoords)showBaseMap();
 
         OfflineMap.registerOfflineTileCache(lightTileLayer);
         updateMapAttribution();
@@ -1772,6 +1779,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function markUserMapPanning() {
         if(!isLiveNavActive){
+            StartupMap.close();
             startupFollow=false;
             showBaseMap();
         }
@@ -2847,6 +2855,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function activateRasterMapFallback(reason) {
+        StartupMap.close();
         if (isRasterMapFallbackActive || !roadLayerSet || !map) return;
         isRasterMapFallbackActive = true;
 
@@ -2869,7 +2878,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!glMap || layer.__solarLessMonitoredGlMap === glMap) return;
         layer.__solarLessMonitoredGlMap = glMap;
 
-        let loaded = false;
+        const active=()=>currentTileLayer===layer&&layer.getMaplibreMap()===glMap&&map.hasLayer(layer);
+        LaunchRoads.monitor(glMap,{
+            active,dark:layer===darkTileLayer,hint:()=>mapHints.read(),current:()=>currentStart,
+            hasFix:()=>!currentEnd&&currentStart?.source!=='selected-address'&&gpsLastFixAt>0,
+            canSave:()=>!isLiveNavActive&&!currentEnd&&startupFollow&&gpsPermissionState==='fine-granted'&&
+                !isBatterySaverActive&&!document.body.classList.contains('thermal-reduced')&&Date.now()-gpsLastFixAt<30000
+        });
+        let loaded = glMap.loaded?.()===true;
         let recentErrors = [];
         const stillCurrent = () => !isRasterMapFallbackActive && currentTileLayer === layer &&
             typeof layer.getMaplibreMap === 'function' && layer.getMaplibreMap() === glMap;
@@ -2905,6 +2921,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!layer || !map || waitingForMap) return;
         if(drivingView?.active())return;
         try {
+            if(isRasterMapFallbackActive||layer===satelliteTileLayer)StartupMap.close();
             layer.addTo(map);
             monitorVectorMapLayer(layer);
         } catch (error) {
@@ -3945,17 +3962,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         state = 'denied';
                     }
                 }
-                if ((!nativePermission || !nativePermission.granted) && navigator.permissions && navigator.permissions.query) {
+                if ((typeof nativePermission?.granted!=='boolean') && navigator.permissions && navigator.permissions.query) {
                     state = (await navigator.permissions.query({ name: 'geolocation' })).state;
                 }
             } catch (e) { /* Some Android WebViews do not expose Permissions API. */ }
             if(request!==id)return;
             gpsPermissionState = state;
+            StartupMap.confirm(nativePermission);
             if (window.DebugLogger) window.DebugLogger.log('location-permission-state', { state });
             if (['granted', 'fine-granted', 'coarse-granted'].includes(state) && !currentStart && !gpsFixPromise) {
                 if(state==='coarse-granted')mapHints.clear();
                 else previewLocation(mapHints.read(),'saved');
-                if(nativePermission?.granted)window.PipController.getMapHint?.().then(p=>{
+                if(nativePermission?.granted)StartupMap.getSystem(()=>window.PipController.getMapHint?.()||Promise.resolve(null)).then(p=>{
                     // pageshow can repeat the same permission check while the
                     // single native lookup is still pending.
                     if(gpsPermissionState===state)previewLocation(p,'system');
@@ -4377,6 +4395,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(accuracy>0&&accuracy<=100&&Math.abs(Date.now()-timestamp)<30000)SpeedHumps.ensureCities([[[lng,lat]]]);
         gpsLastFixSource = source || 'web';
         gpsLastFixAt = timestamp;
+        if(StartupLocation.valid(currentStart,Date.now(),5000))StartupMap.mark('fix');
         if(hasGrantedLocationPermission() && gpsPermissionState!=='coarse-granted')mapHints.remember(currentStart);
         if(!hasGrantedLocationPermission())gpsPermissionState='coarse-granted';
         gpsFixState = 'ready';
@@ -4419,7 +4438,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const parallel=isInitial && hasGrantedLocationPermission();
         const acquirePosition = parallel
-            ? StartupLocation.acquire(navigator.geolocation,p=>previewLocation(p,'estimate'))
+            ? StartupMap.acquire(p=>previewLocation(p,'estimate'))
             : window.RouteState && typeof window.RouteState.acquireInitialPosition === 'function'
             ? window.RouteState.acquireInitialPosition(navigator.geolocation)
             : new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
@@ -4901,7 +4920,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setLiveNavigationMapMode(active) {
-        if(active){removeMapHint();showBaseMap();}
+        if(active){StartupMap.close();removeMapHint();showBaseMap();}
         if (active) framedPreviewBounds = null;
 
         const wrapper = document.getElementById('map-perspective-wrapper');
@@ -6423,6 +6442,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderMapMarkersAndPolyline(selectedRouteObj, isLiveDrive = false) {
+        StartupMap.close();
         removeMapHint();
         showBaseMap();
         if (!selectedRouteObj || !selectedRouteObj.analyzed || !selectedRouteObj.analyzed.coordinates) return;
@@ -6925,6 +6945,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const originSearch = setupAutocomplete('origin-input', 'origin-results', (coords, name) => {
+        StartupMap.close();
         removeMapHint();
         showBaseMap();
         currentStart = { ...coords, source: 'selected-address' };

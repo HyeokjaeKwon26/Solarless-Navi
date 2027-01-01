@@ -704,3 +704,7 @@ body.live-driving #mobile-turn-banner.turn-pair:not([data-hold]) #banner-followi
 }
 body.map-browsing #map[data-locating]::after {top:48%}
 #map .leaflet-tooltip.startup-map-label::before {display:none}
+/* Approximate local road preview. No controls or taps are intercepted. */
+#launch-map-sketch{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:390;pointer-events:none}
+#launch-map-badge{position:absolute;z-index:401;top:26%;left:50%;transform:translateX(-50%);pointer-events:none;max-width:85%;padding:6px 12px;color:#074541;background:#fff;border-radius:16px;box-shadow:0 2px 8px #092c3024;font-size:13px;font-weight:650;text-align:center}
+#map-startup-times{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

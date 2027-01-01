@@ -343,6 +343,10 @@ public class PipPlugin extends Plugin {
         boolean fine = legacyGranted || activity != null &&
             activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         JSObject result = new JSObject();
+        if (activity instanceof MainActivity) {
+            result.put("elapsedMs", ((MainActivity) activity).launchElapsedMs());
+            result.put("sampleTimeMs", System.currentTimeMillis());
+        }
         result.put("coarse", coarse);
         result.put("fine", fine);
         result.put("granted", coarse || fine);

@@ -72,7 +72,15 @@
                 };
                 if(gl.isStyleLoaded())retainPlaces();else gl.once('style.load',retainPlaces);
             }
-            if(globalThis.NavigationMap&&gl){const apply=()=>{if(this._glMap===gl)globalThis.NavigationMap.style(gl,dark,globalThis.NavigationMap.settings(globalThis.localStorage).style,!!globalThis.document?.body?.classList.contains('live-driving'));};if(gl.isStyleLoaded())apply();else gl.once('load',apply);}
+            if(globalThis.NavigationMap&&gl){
+                const apply=()=>{
+                    if(this._glMap!==gl)return;
+                    const driving=!!globalThis.document?.body?.classList.contains('live-driving');
+                    globalThis.NavigationMap.style(gl,dark,globalThis.NavigationMap.settings(globalThis.localStorage).style,driving);
+                    if(!driving)globalThis.LaunchRoads?.stage(gl,()=>this._glMap===gl);
+                };
+                if(gl.isStyleLoaded())apply();else gl.once('style.load',apply);
+            }
             return result;
         };
         layer.onRemove = function(map) {

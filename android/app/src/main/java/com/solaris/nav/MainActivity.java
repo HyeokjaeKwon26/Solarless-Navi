@@ -8,6 +8,10 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     static volatile boolean foreground;
+    private long launchTime;
+    long launchElapsedMs() {
+        return Math.max(0,android.os.SystemClock.elapsedRealtime()-launchTime);
+    }
     private boolean driving;
     private boolean resumed;
 
@@ -43,6 +47,7 @@ public class MainActivity extends BridgeActivity {
     }
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        launchTime = android.os.SystemClock.elapsedRealtime();
         registerPlugin(PipPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
         registerPlugin(VoiceInputPlugin.class);
