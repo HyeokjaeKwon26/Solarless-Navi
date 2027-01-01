@@ -23,8 +23,18 @@
             if(points.length>=128)break;
         }return points;
     }
+    function visibleTurn(turn){
+        return !!turn && turn.type!=='arrive' && turn.distanceFromCar>=0 && turn.distanceFromCar<=500;
+    }
+    // Share the geometry identity across Leaflet and MapLibre. Movement within the
+    // same approach must not invalidate it, but a changed second turn must.
+    function arrowKey(turn){
+        if(!visibleTurn(turn))return null;
+        const next=turn.following;
+        return [turn.type,turn.progressMeters,next?.type,next?.progressMeters,next?.distanceAfter].join('|');
+    }
     function arrowData(model,turn,reliable){
-        const data=empty();if(!reliable||!turn||turn.type==='arrive'||!(turn.distanceFromCar>=0&&turn.distanceFromCar<=500))return data;
+        const data=empty();if(!reliable||!visibleTurn(turn))return data;
         const gap=turn.following?.distanceAfter;
         const chain=gap>=8&&gap<=180;
         for(const [i,t] of [turn,chain?turn.following:null].entries()){
@@ -194,7 +204,7 @@
         }
     }
     function create(map,options={}){
-        let lastAt=-Infinity,lastKey='',lastSegments=null,buildingKey='',terrainOn=false,terrainFailed=false,disposed=false,lastArrival=false,lastStatus={};
+        let lastAt=-Infinity,lastKey='',lastSegments=null,lastModel=null,buildingKey='',terrainOn=false,terrainFailed=false,disposed=false,lastArrival=false,lastStatus={};
         const firstRoute='driving-route-casing',before=map.getLayer('driving-ahead-casing')?'driving-ahead-casing':firstRoute;
         const source=(id)=>map.addSource(id,{type:'geojson',data:empty()});
         source('nav-arrows');source('nav-shade');source('nav-arrival');
@@ -219,9 +229,9 @@
         }
         function update(s,reduced,force=false){
             if(disposed)return;const prefs=s.details||defaults;
-            const key=JSON.stringify([prefs,s.reliable,s.maneuver?.sequence,s.maneuver?.progressMeters,s.maneuver?.distanceFromCar<=500,s.remaining<=350,s.end,s.destination,s.entranceConfirmed,reduced,s.language]);
-            const changed=key!==lastKey||lastSegments!==s.segments;
-            if(!force&&!changed&&Date.now()-lastAt<2000)return;lastKey=key;lastSegments=s.segments;lastAt=Date.now();
+            const key=JSON.stringify([prefs,s.reliable,s.maneuver?.sequence,arrowKey(s.maneuver),s.remaining<=350,s.end,s.destination,s.entranceConfirmed,reduced,s.language]);
+            const changed=key!==lastKey||lastSegments!==s.segments||lastModel!==s.model;
+            if(!force&&!changed&&Date.now()-lastAt<2000)return;lastKey=key;lastSegments=s.segments;lastModel=s.model;lastAt=Date.now();
             if(!s.satellite)style(map,options.dark,prefs.style);
             setData('nav-arrows',prefs.arrows?arrowData(s.model,s.maneuver,s.reliable):empty());
             setData('nav-shade',prefs.shade&&!s.satellite&&!reduced?shadeData(s.segments,s.index,s.reliable,Date.now(),s.position):empty());
@@ -247,5 +257,5 @@
         }
         return {update,arrival:()=>lastArrival,terrain:()=>terrainOn,dispose(){if(disposed)return;setTerrain(false);disposed=true;map.off('error',terrainError);}};
     }
-    return {defaults,presets,presetName,settings,valid,meters,offset,slice,arrowData,shadeData,arrivalData,corridor,roadLines,focusLabels,style,create};
+    return {defaults,presets,presetName,settings,valid,meters,offset,slice,arrowKey,arrowData,shadeData,arrivalData,corridor,roadLines,focusLabels,style,create};
 });

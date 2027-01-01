@@ -1,6 +1,7 @@
 package com.solaris.nav;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
@@ -11,7 +12,7 @@ import java.util.concurrent.*;
 final class DriveJournal {
     private static final long CHUNK_BYTES = 2 * 1024 * 1024;
     private static DriveJournal instance;
-    private final Context context;
+    private final SharedPreferences preferences;
     private final File directory;
     private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
     private final BufferedJournal buffer;
@@ -24,10 +25,10 @@ final class DriveJournal {
         return instance;
     }
     private DriveJournal(Context context) {
-        this.context = context;
+        preferences = context.getSharedPreferences("drive-journal", Context.MODE_PRIVATE);
         directory = new File(context.getFilesDir(), "drive-journal");
         buffer = new BufferedJournal(directory, (int) CHUNK_BYTES, 64 * 1024);
-        active = context.getSharedPreferences("drive-journal", 0).getBoolean("active", false);
+        active = preferences.getBoolean("active", false);
     }
     boolean isActive() { return active; }
     interface StatsCallback { void accept(long bytes); }
@@ -41,7 +42,7 @@ final class DriveJournal {
     }
     synchronized void setActive(boolean value) {
         active = value;
-        context.getSharedPreferences("drive-journal", 0).edit().putBoolean("active", value).apply();
+        preferences.edit().putBoolean("active", value).apply();
         if (value) append("recording-start", new JSONObject());
         else flush();
     }

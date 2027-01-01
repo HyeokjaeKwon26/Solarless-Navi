@@ -5737,3 +5737,46 @@ test('saved route stops appear before the network, stay in place and cancel on a
     expect(await page.evaluate(()=>ServiceHealth.shared.status('along-route').cancelled)).toBe(1);
     expect(state.errors).toEqual([]);
 });
+
+for(const motion of ['reduce','no-preference'])for(const pitched of [false,true])test('same-fix turn overlay after GPS recovery in '+(pitched?'3D':'2D')+' '+motion,async({page})=>{
+    await page.emulateMedia({reducedMotion:motion});
+    const state=await fixtures(page,{pitched,holdWatchFix:true,initialSpeed:0,junctionExample:true});
+    await captureDrivingMap(page);await captureJourneyControls(page);
+    await page.goto('./');await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.locator('#btn-map-start-nav').click();await establishMapFix(page);
+    if(pitched)await expect(page.locator('#driving-map')).toHaveClass(/ready/);
+    await expect(page.locator('#banner-road')).toHaveText('Boylston Street');
+    await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);
+    if(pitched)await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('nav-arrows')?.getData())?.features.length||0)).toBeGreaterThan(0);
+    // Read each frame in the same JS task, before animation frames or periodic refresh can mask stale guidance.
+    const rows=await page.evaluate(tilted=>{
+        const now=Date.now;let offset=0;Date.now=()=>now()+offset;
+        const rows=[],source=tilted?drivingTestMap.getSource('nav-arrows'):null,write=source?.setData;
+        let count=null;
+        if(source)source.setData=function(data,...args){count=data.features.length;return write.call(this,data,...args);};
+        try{
+            const emit=accuracy=>{
+                offset+=2500;testGps.emit({accuracy,speed:0,heading:0});
+                const v=drivingTestState;
+                const arrows=tilted?count:document.querySelectorAll('.leaflet-turnArrows-pane path').length;
+                rows.push({hold:document.querySelector('#mobile-turn-banner').dataset.hold||'',
+                    banner:document.querySelector('#banner-road').innerText,turn:v?.maneuver?.name??null,
+                    reliable:v?.reliable,arrows});
+            };
+            for(let i=0;i<3;i++){emit(220);emit(5);emit(5);}
+            return rows;
+        }finally{if(source)source.setData=write;Date.now=now;}
+    },pitched);
+    expect(rows).toHaveLength(9);
+    for(let i=0;i<rows.length;i+=3){
+        for(const held of rows.slice(i,i+2)){
+            expect(held).toMatchObject({turn:null,reliable:false,arrows:0});
+        }
+        const recovered=rows[i+2];
+        expect(recovered).toMatchObject({hold:'',reliable:true,banner:'Boylston Street',turn:'Boylston Street'});
+        expect(recovered.arrows).toBeGreaterThan(0);
+    }
+    if(pitched)await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('nav-arrows').getData()).features.length)).toBeGreaterThan(0);
+    expect(state.errors).toEqual([]);
+});

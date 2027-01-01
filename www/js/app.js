@@ -1575,12 +1575,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let flatArrows=null,flatArrowModel=null,flatArrowKey=null;
     function updateFlatArrows(view){
         const turn=view.maneuver;
-        const visible=view.live&&view.visible&&view.reliable&&view.details?.arrows&&turn&&turn.type!=='arrive'&&turn.distanceFromCar<=500&&!drivingView.active();
-        const key=visible?turn.progressMeters:null;
+        const key=view.live&&view.visible&&view.reliable&&view.details?.arrows&&!drivingView.active()
+            ? NavigationMap.arrowKey(turn) : null;
         if(flatArrowModel===view.model&&flatArrowKey===key)return;
         flatArrowModel=view.model;flatArrowKey=key;
         if(flatArrows){flatArrows.remove();flatArrows=null;}
-        if(!visible||!view.model)return;
+        if(key===null||!view.model)return;
         const data=NavigationMap.arrowData(view.model,turn,true);
         flatArrows=L.layerGroup().addTo(map);
         for(const [color,width] of [['#09244a',12],['#ffffff',7]]){
@@ -3564,6 +3564,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const turn=findNextManeuver(lat,lng);
         updateTurnBannerText(turn,calculateLiveGlareRisk(lat,lng,currentHeading,snap));
+        // A replacement route may arrive between fixes, while the car is stationary.
+        syncDrivingView();
         if (resuming) TTSVoice.announceTurnManeuver(turn,turn?.distanceFromCar,lastNavigationSpeedKmh);
     }
 
@@ -8168,12 +8170,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 retainGuidance();
                 return true;
             }
-            updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, markerOptions);
             const glareRisk = calculateLiveGlareRisk(lat,lng,currentHeading,navigationSnap,new Date(timestamp),
                 {at:timestamp,speed:rawSpeedKmh,accuracy:incomingAccuracy});
             if(FieldJournal.running())FieldJournal.shown(timestamp,liveGlareAssessment);
             const nextManeuver = findNextManeuver(lat, lng);
+            // The marker also publishes 2D/3D overlays synchronously. Publish the
+            // turn first, including the first trusted fix after a gap.
             updateTurnBannerText(nextManeuver, glareRisk);
+            updateVehicleMarkerPosition(lat, lng, heading, rawSpeedKmh, markerOptions);
             TTSVoice.announceTurnManeuver(nextManeuver, nextManeuver?.distanceFromCar, lastNavigationSpeedKmh,
                 false,arrivalZone.near(Date.now()));
             announceControl(nextManeuver,rawSpeedKmh,glareRisk);

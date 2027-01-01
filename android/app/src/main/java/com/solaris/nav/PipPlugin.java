@@ -497,9 +497,7 @@ public class PipPlugin extends Plugin {
         // by Android Auto/Google Maps. The WebView switches to its map-only
         // PiP surface via body.pip-mode, so a stable ratio avoids clipping the
         // turn HUD when the launcher resizes the activity.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try { builder.setAspectRatio(new Rational(16, 9)); } catch (IllegalArgumentException ignored) { }
-        }
+        try { builder.setAspectRatio(new Rational(16, 9)); } catch (IllegalArgumentException ignored) { }
         return builder.build();
     }
 
@@ -529,7 +527,7 @@ public class PipPlugin extends Plugin {
     }
 
     private static void updateActivityParams(Activity activity) {
-        if (!supported(activity) || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        if (!supported(activity)) return;
         try { activity.setPictureInPictureParams(buildParams()); } catch (Exception ignored) { }
     }
 

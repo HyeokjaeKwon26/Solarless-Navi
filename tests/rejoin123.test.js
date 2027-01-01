@@ -28,7 +28,10 @@ test('only the untravelled leg ahead of the vehicle may supply join nodes, even 
     assert.equal(S.remainder(coords,null),undefined);
     assert.equal(S.remainder([p(10),null,...coords],10),undefined);
 });
-test('the active leg can supply a separately certified return route without replacing the optimum',()=>{
+test('the active leg can supply a separately certified return route without replacing the optimum',t=>{
+    // This test compares geometry. A scheduler pause can consume the optional
+    // 5 ms rejoin scan even on this six-node fixture. Keep the production budget.
+    t.mock.timers.enable({apis:['Date'],now:Date.now()});
     const baseline=testPlan({rejoinLine:undefined}),joined=testPlan();
     assert.equal(joined.search.rejoinResult,'candidate');
     assert.equal(joined.search.rejoinEdges,3);
@@ -43,7 +46,9 @@ test('the active leg can supply a separately certified return route without repl
     assert(alt.legs[0].steps.find(x=>x.name==='R30'));
     assert.equal(testPlan({rejoinLine:[p(130),p(230),p(330),p(420)]}).search.rejoinResult,'same');
 });
-test('hints cannot bypass cap, turn, access, motion, geometry or goal checks',()=>{
+test('hints cannot bypass cap, turn, access, motion, geometry or goal checks',t=>{
+    // Exercise the legality checks instead of passing on a wall-clock timeout.
+    t.mock.timers.enable({apis:['Date'],now:Date.now()});
     for(const args of [[{maxExtraSec:0}],[{track:undefined}],[{observation:true}],[{rejoinLine:line.slice().reverse()}],
         [{rejoinLine:[...line.slice(0,-1),p(410)]}],[{rejoinLine:[p(130),p(230,38),p(330),p(420)]}],
         [{tollFree:true},{toll:'yes'}],[{},{access:'private'}],[{},{highway:'service'}],[{}, {},[via]]]){

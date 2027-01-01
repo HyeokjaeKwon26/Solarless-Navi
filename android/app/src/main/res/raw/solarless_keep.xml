@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Capacitor's Bridge.create() passes the app to Cordova ConfigXmlParser, which looks up config by name. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@xml/config" />

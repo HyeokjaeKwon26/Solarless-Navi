@@ -14,6 +14,20 @@ test('maneuver arrow follows the actual polyline and separates chained turns',()
     assert.equal(data.features[2].properties.following,true);
     for(const [t,reliable] of [[turn,false],[{...turn,distanceFromCar:501},true],[{...turn,type:'arrive'},true]])assert.equal(nav.arrowData(model,t,reliable).features.length,0);
 });
+test('arrow cache tracks the display window and exact chained geometry',()=>{
+    const turn={type:'turn',progressMeters:100,distanceFromCar:500};
+    const chain={...turn,following:{type:'turn',progressMeters:200,distanceAfter:100}};
+    const key=nav.arrowKey;
+    assert.ok(key(turn));
+    assert.equal(key(turn),key({...turn,distanceFromCar:0}));
+    for(const hidden of [null,{...turn,type:'arrive'},{...turn,distanceFromCar:-1},{...turn,distanceFromCar:501}]){
+        assert.equal(key(hidden),null);
+        assert.equal(nav.arrowData(model,hidden,true).features.length,0);
+    }
+    for(const changed of [{...turn,type:'fork'},chain,{...turn,progressMeters:200}])assert.notEqual(key(turn),key(changed));
+    for(const edit of [{distanceAfter:181},{progressMeters:202},{type:'ramp'}])
+        assert.notEqual(key(chain),key({...chain,following:{...chain.following,...edit}}));
+});
 test('route slice clips endpoints, bounds output and handles duplicate points',()=>{
     const result=nav.slice(model,70,130);assert.ok(Math.abs(nav.meters(result[0],b)-30)<.1);assert.ok(Math.abs(nav.meters(result.at(-1),b)-30)<.1);
     assert.deepEqual(nav.slice(null,0,1),[]);assert.deepEqual(nav.slice(model,400,500),[]);
