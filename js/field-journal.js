@@ -506,6 +506,7 @@
         if(hidden())cancelPreview();
         if(!active)return;
         trace('change','visibility',{hidden:hidden()});
+        if(hidden())trace('turnFrame',null);
         if(!hidden())active.refresh?.();
         if(hidden()){active.transit?.suspend();stopSensors();checkpoint(active);active.previous=null;active.sensor=null;active.resumed=true;}
         notify();

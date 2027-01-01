@@ -678,3 +678,11 @@ body:not(.live-driving) #launch-map-sources {display:none}
 #about-app-modal .about-val a,#about-app-modal .about-val.highlight {color:var(--blue)!important}
 #about-app-modal #about-app-version {background:var(--paper)!important;white-space:normal;padding:6px 10px;border:1px solid var(--line)}
 #about-app-modal summary {padding-block:10px;cursor:pointer;line-height:1.5}
+
+/* A short connector is one decision with two ordered actions. */
+body.live-driving:not(.pip-mode) #mobile-turn-banner.turn-pair:not([data-hold]) #banner-desc {
+    flex-basis:100%;color:var(--lime);line-height:1.24;white-space:normal;overflow-wrap:anywhere;
+}
+body.live-driving #mobile-turn-banner.turn-pair:not([data-hold]) #banner-following .banner-following-icon {
+    color:var(--lime);
+}

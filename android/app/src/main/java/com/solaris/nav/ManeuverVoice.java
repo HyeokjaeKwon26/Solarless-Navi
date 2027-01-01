@@ -44,7 +44,14 @@ final class ManeuverVoice {
         if(pass&&phase<3)return turn.optString("pass");
         if(phase==1){
             String d=GuidanceUnits.spokenDistance(distance,units,lang);
-            return ko?d+" 앞에서 "+sentence:"In "+d+", "+lower(sentence);
+            String preview=ko?d+" 앞에서 "+sentence:"In "+d+", "+lower(sentence);
+            JSONObject following=turn.optJSONObject("following");
+            if(following!=null&&!turn.optString("short","").isEmpty()&&!following.optString("short","").isEmpty()
+                    &&following.optDouble("distanceAfter")>=8&&following.optDouble("distanceAfter")<=25){
+                String action=following.optString("short");
+                preview+=ko?" 이어서 바로 "+action+".":" Then immediately "+lower(action)+".";
+            }
+            return preview;
         }
         if(phase==2&&distance>70&&turn.has("lane"))return sentence+" "+turn.optString("lane");
         JSONObject next=turn.optJSONObject("following");

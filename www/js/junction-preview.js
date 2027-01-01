@@ -143,8 +143,10 @@
         const at = turn.progressMeters;
         if (at <= 0 || at >= model.total) return null;
         const following = turn.following, gap = following?.progressMeters - at;
-        const close = gap >= 16 && gap <= 180;
-        const span = close ? Math.min(gap / 3, 18) : 18;
+        // Match the map's 8 m floor. Keep both bearing samples on the
+        // connector, and require the same geometry and sign checks as before.
+        const close = gap >= 8 && gap <= 180;
+        const span = close ? Math.min(Math.max(gap / 3, 4.5), 18) : 18;
         const first = directions(model, turn, span);
         const chain = close && signedTurn(turn, first) && signedTurn(following, directions(model, following, span));
         const selectable = first && (signedTurn(turn, first) || /fork|ramp|merge/.test(turn.type) ||
@@ -163,9 +165,11 @@
                 return [48,46+23*t];
             },reach:Math.min(72,at)};
         }
-        const start = Math.max(0, at - (pass?Math.max(72,turn.cue.passGap+24):72)), split = chain ? at + gap / 2 : Math.min(model.total, at + 48);
+        const short=chain&&gap<=25;
+        // Keep the two stems visually separate even on a very short dogleg.
+        const start = Math.max(0, at - (pass?Math.max(72,turn.cue.passGap+24):short?gap*2:72)), split = chain ? at + gap / 2 : Math.min(model.total, at + 48);
         const primary = routeSlice(model, start, split);
-        const successor = chain ? routeSlice(model, split, Math.min(model.total, following.progressMeters + 40)) : [];
+        const successor = chain ? routeSlice(model, split, Math.min(model.total, following.progressMeters + (short?gap*1.45:40))) : [];
         const origin = pointAt(model, at);
         const heading = (first?.incoming ?? roads.bearing(primary[0], origin)) * radians;
         const project = p => {
@@ -180,7 +184,8 @@
             spread[side]=magnitude;
             const schematicAngle=first.outgoing+Math.sign(separation)*magnitude;
             const relative = schematicAngle * radians - heading;
-            return [[0, 0], [38 * Math.sin(relative), -38 * Math.cos(relative)]];
+            const length=short?gap:38;
+            return [[0, 0], [length * Math.sin(relative), -length * Math.cos(relative)]];
         });
         if(pass){
             const [x,y]=project(pointAt(model,at-turn.cue.passGap)), relative=turn.cue.passBearing*radians-heading;

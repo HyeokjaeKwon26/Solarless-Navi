@@ -38,9 +38,14 @@ test('two instructions need two nearby verifiable turns in the instructed direct
     for(const invalid of [{modifier:'left'},{type:'roundabout'},{location:coord(-60,12)},{progressMeters:NaN}]){
         assert.equal(Junction.layout(model,{...turn,following:{...following,...invalid}}).kind,null);
     }
-    for(const gap of [10,181]){
+    for(const gap of [6,7.9,181]){
         const {model,turn,following} = example(gap);
         assert.equal(Junction.layout(model,{...turn,following}).kind,null);
+    }
+    for(const gap of [8.1,10,14.6]){
+        const {model,turn,following} = example(gap);
+        assert.equal(Junction.layout(model,{...turn,following}).kind,'chain');
+        assert.notEqual(Junction.layout(model,{...turn,following:{...following,modifier:'left'}}).kind,'chain');
     }
     assert.equal(Junction.layout(model,turn).kind,null);
     const straight = Guidance.model({analyzed:{coordinates:[coord(0,-65), coord(0,0), coord(0,95),coord(0,145)]},maneuvers:[]});

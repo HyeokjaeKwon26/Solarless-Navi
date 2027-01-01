@@ -1643,6 +1643,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!view.controls&&(roadCue||sectionShown||roadPins.length))showRoadCue(null);
         drivingView.update(view);
         updateFlatArrows(view);
+        if(FieldJournal.running()){
+            const engine=view.visible&&view.live&&!view.pip&&!view.panning&&view.details?.arrows&&
+                NavigationMap.arrowKey(view.maneuver)!==null ?
+                (drivingView.active()?(view.satellite?'satellite':'3d'):'2d'):null;
+            FieldJournal.trace('turnFrame',view.maneuver,navigationRouteProgress.result,engine,
+                ()=>!!flatArrows&&!!document.querySelector('.leaflet-turnArrows-pane path'));
+        }
         if(renderingFlat!==true && !drivingView.active() && !view.panning && view.visible && view.live && currentSmoothLat!==null &&
             (prior?.height!==followFrame?.height || prior?.shift!==followFrame?.shift ||
              Math.round(prior?.y)!==Math.round(followFrame?.y))) followFlatMap();
@@ -1815,9 +1822,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         container.addEventListener('touchstart', event => {
             const pair = readTouchPair(event);
-            if (!pair) return;
+            if (!pair || gesture || event.touches.length!==2) return;
             markUserMapPanning();
-            gesture = { startAngle: touchAngle(pair), startOffset: manualMapRotation };
+            // Use the displayed bearing, not a new (possibly noisy) GPS course.
+            gesture = { startAngle: touchAngle(pair), startOffset: manualMapRotation,
+                heading: (lastAppliedMapRotation??0)-manualMapRotation, first:pair[0].identifier };
             const wrapper = document.getElementById('map-perspective-wrapper');
             if (wrapper) wrapper.classList.add('manual-rotation-gesture');
         }, { capture: true, passive: true });
@@ -1825,17 +1834,35 @@ document.addEventListener('DOMContentLoaded', () => {
         container.addEventListener('touchmove', event => {
             if (!gesture) return;
             const pair = readTouchPair(event);
-            if (!pair) return;
+            if (!pair || event.touches.length!==2) return;
+            if (gesture.first!==pair[0].identifier) pair.reverse();
             const nextTouchAngle = touchAngle(pair);
             manualMapRotation = window.RouteState && typeof window.RouteState.manualMapRotationFromTouchAngles === 'function'
                 ? window.RouteState.manualMapRotationFromTouchAngles(gesture.startOffset, nextTouchAngle, gesture.startAngle)
                 : gesture.startOffset - angleDelta(nextTouchAngle, gesture.startAngle);
-            applyMapRotation(compassMode === 'heading-up' ? currentHeading : 0);
+            applyMapRotation(gesture.heading);
+            // The first twist expands the Leaflet canvas. Its touch handler
+            // cached the old half-size on touchstart, before the resize.
+            const pinch=map.touchZoom;
+            if(pinch?._zooming && pinch._pinchStartLatLng){
+                pinch._centerPoint=map.getSize().divideBy(2);
+                gesture.offset=map.mouseEventToContainerPoint(pair[0])
+                    .add(map.mouseEventToContainerPoint(pair[1])).divideBy(2).subtract(pinch._centerPoint);
+            }
         }, { capture: true, passive: true });
 
         const finishGesture = event => {
             if (!gesture) return;
             if (event && event.touches && event.touches.length >= 2) return;
+            // Leaflet 1.9 rounds zoom on release but keeps the fractional
+            // center. Reproject the original anchor at that final scale
+            // before Leaflet's document listener starts its animation.
+            const pinch=map.touchZoom;
+            if(gesture.offset && pinch?._zooming && pinch._moved && pinch._pinchStartLatLng &&
+                Number.isFinite(pinch._zoom) && typeof map._limitZoom==='function'){
+                const zoom=map._limitZoom(pinch._zoom);
+                pinch._center=map.unproject(map.project(pinch._pinchStartLatLng,zoom).subtract(gesture.offset),zoom);
+            }
             gesture = null;
             const wrapper = document.getElementById('map-perspective-wrapper');
             if (wrapper) wrapper.classList.remove('manual-rotation-gesture');
@@ -2457,7 +2484,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const matched=navigationRouteProgress.result;
         if(!presentationOnly && isLiveNavActive && !isFreeDriveMode && matched?.isSnapped && !signalUncertain() &&
             !liveDestinationBackup && !offRouteRecoveryController && !offRouteEvidence.confirmed) {
-            if(nextManeuver)FieldJournal.trace('lead',nextManeuver,lastNavigationSpeedKmh,matched.timestamp);
+            if(nextManeuver){
+                if(FieldJournal.running())nextManeuver.decisionAt=Date.now();
+                FieldJournal.trace('lead',nextManeuver,lastNavigationSpeedKmh,matched.timestamp);
+            }
             navigationRouteProgress.reference={turn:nextManeuver,at:matched.timestamp,
                 point:[matched.lng,matched.lat],index:matched.segmentIndex};
         }
@@ -2511,6 +2541,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const following = /roundabout|rotary/.test(nextManeuver?.type) && /^exit (roundabout|rotary)$/.test(junction.following?.type)
             ? null : junction.following;
+        const pair=!!(following && nextManeuver.paired);
+        banner.classList.toggle('turn-pair',pair);
         followingElement.hidden = !following || following.distanceAfter > 300;
         const followingText = followingElement.hidden ? '' : (isKo
             ? `이어서 ${NavigationUnits.distance(following.distanceAfter)} 후 ${bannerAction(following,isKo)} · ${NavigationGuidance.shortRoad(following, true)}`
@@ -2518,7 +2550,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(followingElement.hidden)hudText(followingElement,'');
         else {
             const graphic=getManeuverIcon(following.type,following.modifier,following);
-            const key=JSON.stringify([followingText,graphic]);
+            const key=JSON.stringify([followingText,graphic,pair]);
             if(!followingElement.firstElementChild || followingElement._turnKey!==key){
                 followingElement._turnKey=key;
                 const words=document.createElement('span');words.textContent=followingText;
@@ -2528,7 +2560,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 compact.textContent=[NavigationUnits.distance(following.distanceAfter),NavigationGuidance.shortRoad(following,isKo)].filter(Boolean).join(' · ');
                 words.className='turn-long';
                 followingElement.replaceChildren(icon,words,compact);
-                followingElement.dataset.then=isKo?'이어서':'Then';
+                followingElement.dataset.then=pair?(isKo?'바로':'Then'):(isKo?'이어서':'Then');
             }
         }
         laneElement.hidden = !lanes;
@@ -2579,9 +2611,16 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // Glare overlay warning
-            const instruction = (showRoad&&roadElement.textContent)||junction.compact ? turnText : descText;
+            // Keep both actions in the main instruction before the first turn.
+            // The distance above it always refers to the FIRST maneuver.
+            const action=t=>{
+                if(!/^(off ramp|fork)$/.test(t.type)||t.exits)return bannerAction(t,isKo);
+                return /left/.test(t.modifier)?(isKo?'왼쪽 진입':'Keep left'):(isKo?'오른쪽 진입':'Keep right');
+            };
+            const instruction = pair ? action(nextManeuver)+(isKo?' 후 바로 '+action(following):', then '+action(following).toLowerCase()) :
+                (showRoad&&roadElement.textContent)||junction.compact ? turnText : descText;
             // PiP has only one line for the instruction and no separate street label.
-            if(junction.compact||camera.close)descText=instruction;
+            if(pair||junction.compact||camera.close)descText=instruction;
             if (glareRisk > 0.45) {
                 descText += isKo ? ' ☀️ 눈부심 예상' : ' ☀️ Glare predicted';
             }
@@ -2628,7 +2667,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('sum-dist')?.innerText || '--'
             );
         }
-        JourneyUI.junction(selectedRouteObj,nextManeuver,junction.phase==='prepare'&&(camera.close||nextManeuver.junction||nextManeuver.following)&&isLiveNavActive&&!isFreeDriveMode&&!isPipMode);
+        JourneyUI.junction(selectedRouteObj,nextManeuver,(pair||junction.phase==='prepare')&&(camera.close||nextManeuver?.junction||nextManeuver?.following)&&isLiveNavActive&&!isFreeDriveMode&&!isPipMode);
     }
 
     /* HARDWARE AMBIENT LIGHT SENSOR & TUNNEL DETECTION FOR AUTO DARK THEME */
@@ -7848,6 +7887,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // logic cannot diverge between providers.
         function processNavigationPosition(position, source = 'web-watch') {
             if (!isLiveNavActive || navigationSessionArrived || !position || !position.coords) return true;
+            const receivedAt=Date.now();
             const coords = position.coords;
             const lat = Number(coords.latitude);
             const lng = Number(coords.longitude);
@@ -7954,7 +7994,7 @@ document.addEventListener('DOMContentLoaded', () => {
             observeUpdateMotion(normalized);
             drivingFixRejected=false;
             if (hasHwHeading) hasValidGpsHeading = true;
-            if (hasHwHeading && !compassModeUserOverride && compassMode === 'north-up') setCompassMode('heading-up');
+            if (hasHwHeading && !isUserMapPanning && !compassModeUserOverride && compassMode === 'north-up') setCompassMode('heading-up');
             applyGpsFix(normalized, source);
 
             let heading = currentHeading;
@@ -7986,6 +8026,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const navigationSnap = !navigationRouteNeedsReliableOrigin && activeNavigationCoords && activeNavigationCoords.length > 1
                 ? snapNavigationPosition(lat, lng, heading, selectedRouteObj)
                 : null;
+            if(navigationSnap&&FieldJournal.running()){
+                navigationSnap.receivedAt=receivedAt;
+                navigationSnap.matchedAt=Date.now();
+            }
             if(!temporaryStop.status().held)approachControls(lat,lng,heading,rawSpeedKmh,navigationSnap,timestamp);
             updateGpsSpeedometer(normalized,navigationSnap,rawSpeedKmh);
             if (!isFreeDriveMode && !navigationSnap?.isSnapped) holdLiveGlare();

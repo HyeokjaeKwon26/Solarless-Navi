@@ -193,6 +193,7 @@
         let presented=null;
         function rendered(){
             if(active&&presented&&state?.visible&&state.live&&window.FieldJournal?.running?.()){
+                window.FieldJournal.trace('arrowRender',map);
                 window.FieldJournal.trace('render',state.satellite?'satellite':'3d',presented.segments,lastIndex,
                     map.getZoom(),map.getPitch(),presented.held,state.alternative,fitTrace);
             }

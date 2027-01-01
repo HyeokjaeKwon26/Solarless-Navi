@@ -38,6 +38,48 @@ import java.io.OutputStream;
 })
 public class FieldValidationPlugin extends Plugin implements SensorEventListener {
     private final Handler main = new Handler(Looper.getMainLooper());
+    // Diagnostic only, once per changed maneuver. No screenshots or pixel reads.
+    @PluginMethod
+    public void arrowFrame(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) { call.resolve(); return; }
+        main.post(() -> observeDraw(call));
+    }
+
+    @androidx.annotation.RequiresApi(23)
+    private void observeDraw(PluginCall call) {
+        if (!visible()) { call.resolve(); return; }
+        android.webkit.WebView view = getBridge().getWebView();
+        if (view == null || !view.isShown()) { call.resolve(); return; }
+        class Frame implements android.view.ViewTreeObserver.OnDrawListener, Runnable {
+            boolean finished;
+            long drawn, ready;
+            @Override public void onDraw() {
+                if (drawn != 0 || finished) return;
+                drawn = System.currentTimeMillis();
+                main.post(this);
+            }
+            @Override public void run() {
+                if (finished) return;
+                finished = true;
+                main.removeCallbacks(this);
+                android.view.ViewTreeObserver observer = view.getViewTreeObserver();
+                if (observer.isAlive()) observer.removeOnDrawListener(this);
+                JSObject result = new JSObject();
+                if (drawn > 0) result.put("readyAt",ready).put("drawAt",drawn);
+                call.resolve(result);
+            }
+        }
+        Frame frame = new Frame();
+        main.postDelayed(frame, 1500);
+        view.postVisualStateCallback(0, new android.webkit.WebView.VisualStateCallback() {
+            @Override public void onComplete(long requestId) {
+                if (frame.finished || !view.isShown()) return;
+                frame.ready = System.currentTimeMillis();
+                view.getViewTreeObserver().addOnDrawListener(frame);
+                view.postInvalidateOnAnimation();
+            }
+        });
+    }
     private final Runnable timeout = this::stopSensors;
     private SensorManager sensors;
     private ValidationCamera camera;

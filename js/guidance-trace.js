@@ -74,7 +74,7 @@
                     recovery.path=fields.path;
                 }else if(/^reroute-(cancelled|failed|deferred)$/.test(kind))recovery=null;
             }
-            const link=activeDecision&&['map','banner','voice','turn-lead','selected'].includes(kind);
+            const link=activeDecision&&['map','banner','voice','turn-lead','turn-frame','selected'].includes(kind);
             const row={kind,at,...(link?{decision:activeDecision.request,phaseAtSelection:activeDecision.stage}:{}),...fields,...(detail?{detail}:{})};
             const size=JSON.stringify(row).length;
             if(count>=10000||size+bytes>2400000){skipped++;return false;}
@@ -226,6 +226,44 @@
                 glareSavedSec:num(best?.glare),sunSavedSec:num(best?.sun),congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
                 suggested:path(best?.route),baseline:path(baseline),rows});
         }
+        // Only transitions create a frame probe. Never let a callback for a
+        // replaced route, prior trip, or hidden map confirm the new arrow.
+        let arrow=null,frameId=0;
+        function turnFrame(turn,snap,engine,flatVisible){
+            const paired=!!turn?.paired;
+            if(!activePath||!turn||!snap?.isSnapped||!engine){arrow=null;return;}
+            const key=[activePath,turn.sequence,turn.progressMeters,turn.following?.progressMeters,paired,engine].join('|');
+            if(arrow?.key===key)return;
+            const now=Date.now(),id=++frameId;
+            const a=arrow={key,id,engine,path:activePath,submitted:now};
+            add('turn-frame',{id,path:activePath,engine,stage:'submitted',fixAt:snap.timestamp,
+                receivedAt:snap.receivedAt??null,matchedAt:snap.matchedAt??null,decisionAt:turn.decisionAt??null,
+                turn:turn.sequence,paired,meters:num(turn.distanceFromCar),gap:num(turn.following?.distanceAfter),
+                nextMeters:num(turn.distanceFromCar+turn.following?.distanceAfter),handover:!!snap.handover,
+                jump:snap.jump?{advance:num(snap.jump.advance),raw:num(snap.jump.step),adjusted:snap.jump.adjusted}:null},null,now);
+            if(engine==='2d')root.requestAnimationFrame?.(()=>{
+                if(arrow===a&&flatVisible())paint(a);
+            });
+        }
+        function paint(a){
+            if(!a||a!==arrow||a.rendered||a.path!==activePath||root.document?.hidden)return;
+            a.rendered=true;
+            const at=Date.now(),meta={path:a.path,engine:a.engine,id:a.id};
+            add('turn-frame',{...meta,stage:'renderer',elapsedMs:at-a.submitted},null,at);
+            const bridge=root.Capacitor?.Plugins?.FieldValidation;
+            if(bridge?.arrowFrame)Promise.resolve().then(()=>bridge.arrowFrame()).then(v=>{
+                if(arrow!==a||a.path!==activePath||root.document?.hidden)return;
+                const ok=v?.readyAt>=at&&v?.drawAt>=v.readyAt;
+                add('turn-frame',{...meta,stage:ok?'webview-draw':'unconfirmed',
+                    readyAt:ok?v.readyAt:null,elapsedMs:ok?v.drawAt-a.submitted:null},null,ok?v.drawAt:Date.now());
+            }).catch(()=>{ /* optional diagnostic, never block navigation */ });
+        }
+        function arrowRender(map){
+            if(!arrow||arrow.rendered||arrow.engine==='2d'||arrow.path!==activePath)return;
+            if(Date.now()-arrow.submitted>1800){arrow.rendered=true;return;}
+            if(map.getLayer('nav-arrow') && map.isSourceLoaded('nav-arrows') &&
+                map.queryRenderedFeatures({layers:['nav-arrow']}).length)paint(arrow);
+        }
         let lastLead=null;
         function lead(turn,speed,at){
             const meters=turn.distanceFromCar;
@@ -275,7 +313,7 @@
                 visible?{distance:field('banner-dist'),action:field('banner-desc'),road:field('banner-road'),
                     sign:field('banner-sign'),lanes:field('banner-lanes'),following:field('banner-following')}:null);
         }
-        const api={paths:0,path,bind,render,select,candidates,applied,rejected,offer,resolveOffer,finishOffers,lead,voice,banner,add,change,
+        const api={paths:0,path,bind,render,select,candidates,applied,rejected,offer,resolveOffer,finishOffers,lead,voice,banner,add,change,turnFrame,arrowRender,
             sample:()=>view?{...view,selected:activePath}:null,
             flush(){const batch=pending;pending=[];return batch;},
             stats:()=>({version:1,events:count,dropped:skipped,paths:api.paths})};

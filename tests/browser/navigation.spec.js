@@ -1391,16 +1391,17 @@ async function fixtures(page, { brokenMap = false, holdBravo = false, chained = 
             if (junctionExample) {
                 // A left onto Boylston, then a right onto Lee. Each OSRM step begins at its maneuver.
                 const meters = (east, north) => [start[0] + east / (111195 * Math.cos(start[1] * Math.PI / 180)), start[1] + north / 111195];
-                const first = meters(0, 65), second = meters(-95, 65), beyond = meters(-95, 150);
+                const tight=junctionExample==='pair', gap=tight?14.6:95;
+                const first = meters(0, 65), second = meters(-gap, 65), beyond = meters(-gap, tight?-80:150);
                 const step = (name, coords, maneuver, distance, intersections = []) => ({
                     name, mode:'driving', distance, duration:distance / 10,
                     maneuver:{...maneuver,location:coords[0]}, intersections, geometry:{type:'LineString',coordinates:coords}
                 });
                 const branches = {location:first,bearings:[0,90,180,270],entry:[true,false,false,true],in:2,out:3};
                 const steps = [step('Approach', [start,first], {type:'depart',bearing_after:0},65),
-                    {...step('Boylston Street', [first,second], {type:junctionExample==='merge'?'merge':'turn',modifier:'left',bearing_before:0,bearing_after:270},95,[branches]),ref:'MA 9'},
-                    step('Lee Street',[second,beyond,end],{type:'turn',modifier:'right',bearing_before:270,bearing_after:0},700),
-                    step('Lee Street',[end,end],{type:'arrive'},0)];
+                    {...step(tight?'Bridge Road':'Boylston Street', [first,second], {type:junctionExample==='merge'?'merge':tight?'off ramp':'turn',modifier:'left',bearing_before:0,bearing_after:270},gap,[branches]),ref:tight?'':'MA 9'},
+                    step(tight?'Oak Street':'Lee Street',[second,beyond,end],{type:'turn',modifier:tight?'left':'right',bearing_before:270,bearing_after:tight?180:0},700),
+                    step(tight?'Oak Street':'Lee Street',[end,end],{type:'arrive'},0)];
                 return json({code:'Ok',waypoints:[{location:start},{location:end}],routes:[{distance:860,duration:86,
                     geometry:{type:'LineString',coordinates:[start,first,second,beyond,end]},legs:[{distance:860,duration:86,steps}]}]});
             }
@@ -5778,5 +5779,70 @@ for(const motion of ['reduce','no-preference'])for(const pitched of [false,true]
         expect(recovered.arrows).toBeGreaterThan(0);
     }
     if(pitched)await expect.poll(()=>page.evaluate(async()=>(await drivingTestMap.getSource('nav-arrows').getData()).features.length)).toBeGreaterThan(0);
+    expect(state.errors).toEqual([]);
+});
+
+test.describe('two-finger focus',()=>{
+ test.use({hasTouch:true,isMobile:true});
+ for(const [drive,weak] of [[false,true],[true,true],[false,false]])test('stays under pinch '+(drive?'driving':'browsing')+(weak?' weak':' good'),async({page})=>{
+    test.setTimeout(90000);
+    const state=await fixtures(page,{initialSpeed:0,brokenMap:true,initialAccuracy:drive||!weak?6:155});
+    await page.route('**/js/leaflet.js',async r=>{const res=await r.fetch();await r.fulfill({response:res,body:await res.text()+'\n;L.Map.addInitHook(function(){if(this.getContainer().id==="map")window.flatTestMap=this;});'});});
+    await page.goto('./');
+    if(drive)await page.locator('#btn-start-free-drive').click();
+    else await page.locator('#search-grip').click();
+    await page.waitForTimeout(1300);
+    await page.evaluate(()=>{
+      let m=window.flatTestMap;
+      window.pinchPoint=(x,y)=>{
+        const el=m.getContainer(),r=el.getBoundingClientRect(),t=new DOMMatrix(getComputedStyle(el).transform==='none'?undefined:getComputedStyle(el).transform).inverse();
+        const delta=t.transformPoint(new DOMPoint(x-r.left-r.width/2,y-r.top-r.height/2));
+        return L.point(el.clientWidth/2+delta.x,el.clientHeight/2+delta.y)
+      };
+    });
+    const cdp=await page.context().newCDPSession(page);
+    const results=[];
+    try{
+     for(const [from,to,angle] of [[50,100,0],[100,50,0],[45,90,13],[90,45,-17],[50,82,0]]){
+        const x=146,y=353;
+        const anchor=await page.evaluate(([x,y])=>{const m=flatTestMap; return {ll:m.containerPointToLatLng(pinchPoint(x,y)),z:m.getZoom()}},[x,y]);
+        for(let i=0;i<=10;i++){
+          const a=i*angle*Math.PI/1800,len=from+(to-from)*i/10;
+          await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[-1,1].map((s,id)=>({id,x:x+s*len*Math.cos(a),y:y+s*len*Math.sin(a)}))});
+          if(i===4)await page.evaluate(weak=>testGps.emit(weak?{accuracy:180,speed:0,heading:135,latitude:42.36045,longitude:-71.0694}:{accuracy:5,speed:0,heading:45}),weak);
+          await page.waitForTimeout(25);
+        }
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await page.waitForTimeout(460);
+        results.push(await page.evaluate(({anchor,x,y})=>{let m=flatTestMap;return {start:anchor.z,end:m.getZoom(),error:+m.latLngToContainerPoint(anchor.ll).distanceTo(pinchPoint(x,y)).toFixed(1)}}, {anchor,x,y}));
+     }
+    }finally{await cdp.detach()}
+    expect(results.filter(v=>Math.abs(v.start-v.end)!==1 || v.error>3)).toEqual([]);
+    expect(state.errors).toEqual([]);
+ });
+});
+
+test('14.6m consecutive turns share the primary cue and diagram',async({page})=>{
+    await page.clock.install({time:new Date('2027-01-01T16:30:00Z')});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const state=await fixtures(page,{pitched:false,holdWatchFix:true,initialSpeed:0,junctionExample:'pair'});
+    await captureDrivingMap(page);await captureJourneyControls(page);
+    await page.goto('./');
+    await page.locator('#btn-toggle-lang').click();
+    await selectDestination(page,'Alpha');
+    await expect(page.locator('#btn-map-start-nav')).toBeEnabled();
+    await page.locator('#btn-map-start-nav').click();await establishMapFix(page);
+    await expect(page.locator('#banner-road')).toHaveText('Bridge Road');
+    await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);
+
+    for(const north of [8,16,24,32,40]){
+        await page.clock.fastForward(1000);
+        await page.evaluate(n=>testGps.emit({latitude:42.36+n/111195,longitude:-71.07,speed:8,heading:0,accuracy:4}),north);
+    }
+    await expect(page.locator('#banner-desc')).toContainText('바로');
+    await expect(page.locator('#banner-road')).toHaveText('Bridge Road');
+    await expect(page.locator('#banner-following')).toContainText('Oak Street');
+    await expect(page.locator('#junction-schematic')).toBeVisible();
+    await expect(page.locator('#junction-schematic .junction-next')).toHaveCount(2);
     expect(state.errors).toEqual([]);
 });

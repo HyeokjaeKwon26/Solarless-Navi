@@ -183,7 +183,25 @@
             candidates.push({ ...p, score, progressMeters: progress, segmentIndex: i, difference:headingKnown?difference:null });
         }
         candidates.sort((a, b) => a.score - b.score);
-        const best = candidates[0];
+        let best = candidates[0];
+        // A one-second shortcut across a hairpin can fit inside the normal
+        // 45 m search radius. Prefer a comparable point on the incoming
+        // road only when actual motion AND the measured heading support it.
+        const last=history.at(-1);
+        const step=last?distance(point,last.point):0;
+        const projected=speed*elapsed;
+        const budget=Math.max(step,projected)+Math.max(6,accuracy*1.5);
+        const tracked=last && elapsed>0 && elapsed<=2.5 && accuracy<=12 && last.accuracy<=12;
+        let jump=null;
+        if(tracked && best && best.progressMeters-previous.progressMeters>budget){
+            const advance=best.progressMeters-previous.progressMeters;
+            const consistent=candidates.find(c=>c.progressMeters>=previous.progressMeters-3 &&
+                c.progressMeters-previous.progressMeters<=budget && c.distance<=accuracy+5 &&
+                c.score<=best.score+8 && (speed<1.25 || (c.difference!==null && c.difference<=25 &&
+                best.difference>=c.difference+25)));
+            jump={advance,step,projected,adjusted:!!consistent};
+            if(consistent)best=consistent;
+        }
         const margin = Math.max(8, accuracy * 0.6);
         const ambiguous = best && candidates.some(c => Math.abs(c.progressMeters - best.progressMeters) > 60 && c.score - best.score < margin);
         const accepted = best && best.distance <= Math.min(40, Math.max(18, accuracy * 1.5)) && !ambiguous;
@@ -214,11 +232,28 @@
             distance(point,[previous.lng,previous.lat])<=Math.max(8,accuracy)){
             return {...previous,timestamp:fix.timestamp,distMeters:best.distance,history,stationary:true,evidence};
         }
-        return { lat: best.point[1], lng: best.point[0], heading: data.headings[best.segmentIndex],
+        const result={ lat: best.point[1], lng: best.point[0], heading: data.headings[best.segmentIndex],
             isSnapped: true, roadHeading, distMeters: best.distance, segmentIndex: best.segmentIndex, t: best.t, followsRouteCourse,
-            progressMeters: best.progressMeters, remainingMeters: data.total - best.progressMeters,
+            progressMeters: best.progressMeters, remainingMeters: data.total - best.progressMeters, speedKmh:speed*3.6, jump,
             timestamp: fix.timestamp, reason: 'matched', evidence, skipTo:previous?.skipTo,
             history: [...history, {point, timestamp: fix.timestamp, progressMeters: best.progressMeters, accuracy, travelled}].slice(-32) };
+        // Retire only a passed turn. Never advance the GPS position or select
+        // the second road on a prediction. Latch the handover against jitter.
+        if(tracked && !jump && speed>=2.2 && step>=2 && best.difference!==null && best.difference<=35 &&
+            best.distance<=Math.max(5,accuracy) && result.progressMeters>previous.progressMeters){
+            const first=next(route,result),gap=first?.following?.distanceAfter;
+            const past=result.progressMeters-first?.progressMeters;
+            const circle=first && ['rotary','roundabout'].includes(first.type) &&
+                first.following?.type==='exit '+first.type && best.difference<=20;
+            if(gap>=8 && gap<=180 && past>0 && past<=8 && (circle || !/rotary|roundabout/.test(first.type))){
+                const travel=clamp(Math.min(gap*.24,8-speed*.6),2,8);
+                if(past>=Math.max(travel,accuracy*.5) && step<=projected+accuracy+4){
+                    result.skipTo=first.progressMeters+.01;
+                    result.handover=true;
+                }
+            }
+        }
+        return result;
     }
     // A delayed WebView copy is not independent evidence. A stationary, newer
     // GPS measurement is useful during recovery even if its coordinates repeat.
@@ -250,6 +285,11 @@
         return { recovering: true, pending: pending && elapsed < CONFIRM_MS ? pending : candidate,
             result: { ...candidate, lat: fix.lat, lng: fix.lng, isSnapped: false, reason: 'reacquiring', remainingMeters: Infinity } };
     }
+    function paired(turn,following,gap,speedKmh){
+        const action=t=>t&&['off ramp','turn','fork','end of road'].includes(t.type)&&
+            /^(slight |sharp )?(left|right)$/.test(t.modifier);
+        return gap>=8 && gap<=clamp(speedKmh/3.6*3,25,55) && action(turn) && action(following);
+    }
     function next(route, snap) {
         if (!snap?.isSnapped || !Number.isFinite(snap.progressMeters)) return null;
         const { maneuvers, turnThresholds } = model(route);
@@ -263,7 +303,10 @@
         const m = maneuvers[index], following = maneuvers[index + 1];
         const distanceFromCar = Math.max(0, m.progressMeters - snap.progressMeters);
         if (distanceFromCar > 2500) return null;
+        const speed=snap.speedKmh||0, gap=following?.progressMeters-m.progressMeters;
+        const lookahead=clamp(speed/3.6*7,45,150);
         return { ...m, distanceFromCar,
+            paired:distanceFromCar<=lookahead && paired(m,following,gap,speed),
             priorGap:index>0&&maneuvers[index-1].type!=='depart'?m.progressMeters-maneuvers[index-1].progressMeters:null,
             following: following && following.type !== 'arrive'
             ? { ...following, distanceAfter: Math.max(0, following.progressMeters - m.progressMeters) } : null };
@@ -425,7 +468,11 @@
         const sentence=phase===3?plan.basic:plan.prepare;
         const lower=s=>s[0].toLowerCase()+s.slice(1);
         if(phase<3&&ordinal&&plan.pass&&meters>plan.passGap+6&&meters<plan.passGap+45)return plan.pass;
-        if(phase===1)return ko?`${distanceText(meters)} 앞에서 ${sentence}`:`In ${distanceText(meters)}, ${lower(sentence)}`;
+        if(phase===1){
+            const preview=ko?`${distanceText(meters)} 앞에서 ${sentence}`:`In ${distanceText(meters)}, ${lower(sentence)}`;
+            return plan.short&&following?.short&&following.distanceAfter>=8&&following.distanceAfter<=25 ?
+                preview+(ko?' 이어서 바로 '+following.short+'.':' Then immediately '+lower(following.short)+'.'):preview;
+        }
         // Only shorten execution for a tight chain. Preserve exit numbers,
         // special instructions, lane details and full street names in advance.
         const tight=d=>d>0&&d<=Math.min(90,speed/3.6*5);
