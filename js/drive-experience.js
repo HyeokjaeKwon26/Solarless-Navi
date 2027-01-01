@@ -57,7 +57,7 @@
             link.target='_blank';link.rel='noopener noreferrer';city.append(link);
         }
         $('alert-settings-options').after(city);
-        $('btn-clear-entrances').addEventListener('click',()=>{$('experience-status').textContent=root.EntranceMemory.clear(root.localStorage)?t('기억한 입구를 삭제했습니다. 즐겨찾기는 유지됩니다.','Remembered entrances deleted. Favorites are unchanged.'):t('삭제하지 못했습니다.','Could not delete entrances.');});
+        $('btn-clear-entrances').addEventListener('click',()=>{$('experience-status').textContent=root.EntranceMemory.clear(root.LocalPreferences.storage)?t('기억한 입구를 삭제했습니다. 즐겨찾기는 유지됩니다.','Remembered entrances deleted. Favorites are unchanged.'):t('삭제하지 못했습니다.','Could not delete entrances.');});
         $('toggle-compact-controls').addEventListener('change',e=>{try{root.localStorage.setItem('solarless_compact_controls',String(e.target.checked));compact=e.target.checked;open=false;controls();}catch{e.target.checked=compact;$('experience-status').textContent=t('설정을 저장하지 못했습니다.','Could not save settings.');}});
         const button=root.document.createElement('button');button.type='button';button.id='btn-map-tools';button.className='map-floating-btn';button.setAttribute('aria-controls','btn-driving-view btn-route-legend btn-toggle-battery-saver btn-toggle-compass');
         $('btn-recenter-gps').before(button);button.addEventListener('click',()=>{open=!open;controls();clearTimeout(retract);

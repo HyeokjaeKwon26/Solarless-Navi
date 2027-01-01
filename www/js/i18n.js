@@ -43,7 +43,8 @@ window.I18n = (function () {
             lblAppVer: "버전 정보",
             lblAppDev: "개발자 정보",
             lblAppWeb: "개발자 홈페이지",
-            lblAppCert: "보안 서명",
+            lblAppCert: "서명 지문",
+            lblAppLicense: "라이선스",
             aboutDisclaimer: "NREL SPA·Bird 맑은하늘 기준, Open-Meteo 기상예보와 공개 장면 데이터로 계산한 실험용 추정값입니다. 실제 UV 선량·실내온도·의학적 보호효과가 아닙니다. 위치·경로 표본·검색어가 OSRM, Open-Meteo 등 외부 공개 API로 전송될 수 있으며, 오프라인에서는 실제 도로 경로를 계산하지 않습니다. 예보 실패 시 맑은하늘 또는 휴리스틱 등급을 명시합니다.",
             btnCloseAbout: "닫기",
             drawerResetTitle: "장소 재설정",
@@ -188,7 +189,8 @@ window.I18n = (function () {
             lblAppVer: "Version",
             lblAppDev: "Developer",
             lblAppWeb: "Developer Website",
-            lblAppCert: "Security Signature",
+            lblAppCert: "Signing fingerprint",
+            lblAppLicense: "License",
             aboutDisclaimer: "Experimental estimates from NREL SPA, the Bird clear-sky baseline, Open-Meteo forecasts, and public scene data—not measured UV dose, cabin temperature, or medical protection. Location, route samples, and search terms may be sent to public APIs including OSRM and Open-Meteo. Real road routing is unavailable offline. Forecast failures are labeled as clear-sky or heuristic fallbacks.",
             btnCloseAbout: "Close",
             drawerResetTitle: "Change Location",
@@ -407,6 +409,7 @@ window.I18n = (function () {
         setElemText('lbl-app-dev', dict.lblAppDev);
         setElemText('lbl-app-web', dict.lblAppWeb);
         setElemText('lbl-app-cert', dict.lblAppCert);
+        setElemText('lbl-app-license', dict.lblAppLicense);
         setElemText('about-disclaimer', dict.aboutDisclaimer);
         setElemText('btn-close-about-modal', dict.btnCloseAbout);
 

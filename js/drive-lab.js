@@ -133,7 +133,14 @@
                 el('drive-lab-message').textContent=text(`관찰 저장됨 · 오탐 ${stats.falsePositive} · 누락 ${stats.falseNegative} · 예측 미확인 ${stats.unknown}. 자동 보정하지 않습니다.`,`Observation saved · ${stats.falsePositive} false alarms · ${stats.falseNegative} misses · ${stats.unknown} unknown predictions. No automatic recalibration.`);renderEvidence();frame();
             }catch{el('drive-lab-message').textContent=text('저장하지 못했습니다.','Could not save.');}
         };
-        el('btn-glare-clear').onclick=()=>{clear();el('drive-lab-message').textContent=text('눈부심 평가를 삭제했습니다.','Glare observations deleted.');if(originalRecording)load(originalRecording);};
+        el('btn-glare-clear').onclick=()=>{
+            if(!confirm(text('이 기기에 저장된 눈부심 평가를 모두 삭제할까요? 주행 기록은 유지됩니다.','Delete all glare observations on this device? Drive recordings will be kept.')))return;
+            const status=el('drive-lab-message');
+            try{clear();}
+            catch{status.textContent=text('평가를 삭제하지 못했습니다.','Could not delete glare observations.');return;}
+            if(originalRecording)load(originalRecording);
+            status.textContent=text('눈부심 평가를 삭제했습니다.','Glare observations deleted.');
+        };
         async function scenes(generation){
             const list=el('scene-repair-list');list.textContent=text('자료 확인 중…','Checking data…');
             try{

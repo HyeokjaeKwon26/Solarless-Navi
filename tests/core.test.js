@@ -3148,8 +3148,8 @@ test('heading-up gestures compensate CSS rotation and route preview frames both 
     assert.ok(appSource.includes('gesture.startOffset - angleDelta(nextTouchAngle, gesture.startAngle)'));
     assert.ok(appSource.includes('rotatePointToMapCoordinates'));
     assert.ok(appSource.includes('screenPointToRotatedLayout'));
-    assert.ok(appSource.includes('paddingTopLeft: [60, topSpace]'));
-    assert.ok(appSource.includes('paddingBottomRight: [60, bottomSpace]'));
+    assert.ok(appSource.includes('paddingTopLeft: [leftSpace, topSpace]'));
+    assert.ok(appSource.includes('paddingBottomRight: [rightSpace, bottomSpace]'));
     assert.ok(appSource.includes('maxZoom: PREVIEW_MAX_ZOOM'));
     assert.ok(appSource.includes('setLiveNavigationMapMode(true)'));
     assert.ok(appSource.includes('setLiveNavigationMapMode(false)'));

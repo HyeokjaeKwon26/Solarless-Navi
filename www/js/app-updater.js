@@ -190,6 +190,10 @@
             try {
                 const installed = await bounded(plugin.getInstalledInfo());
                 installedVersion = installed.versionName;
+                const fingerprint = byId('about-certificate');
+                const cert = installed.certificateSha256;
+                if (fingerprint) fingerprint.textContent = typeof cert === 'string' && /^[a-f0-9]{64}$/i.test(cert)
+                    ? 'SHA-256 ' + cert.slice(0, 8) + '…' + cert.slice(-8) : '—';
                 if (byId('about-app-version')) byId('about-app-version').textContent = `${installed.versionName} (${installed.versionCode})`;
                 const latest = await updateSource();
                 if (!latest) {

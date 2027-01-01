@@ -199,7 +199,7 @@
     async function clear(all=true){if(root.StorageBudget?.protected())return false;generation++;if(db)await new Promise((resolve,reject)=>{const tx=db.transaction('packs','readwrite');const store=tx.objectStore('packs');purge(store);if(all)store.clear();else{store.delete('local');store.delete('journey');store.delete('automatic');store.delete('automatic-index');}tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});if(all){placeBytes=0;root.PlaceLibrary?.attach(null);}pack=graph=null;catalog=[];if(layer){layer.remove();layer=null;}show();}
     function route(start,end,options={}){
         if(!valid())return Promise.reject(Error('NO_OFFLINE_ROAD_PACK'));
-        options={simpler:localStorage.getItem('solarless_offline_simpler')==='true',...options};
+        options={simpler:root.LocalPreferences?.read('solarless_offline_simpler')==='true',...options};
         return new Promise((resolve,reject)=>{
             const worker=new Worker('js/road-network-worker.js'),timer=setTimeout(()=>{worker.terminate();reject(Error('OFFLINE_ROUTING_TIMEOUT'));},10000);
             const done=()=>{clearTimeout(timer);worker.terminate();};

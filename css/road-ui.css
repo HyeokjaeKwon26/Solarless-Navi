@@ -77,8 +77,7 @@ body.live-driving .lane-chips span.lane-preferred {box-shadow:0 0 0 2px #fff}
         padding:2px 3px;font-size:21px;line-height:1;font-weight:800;
     }
     #mobile-turn-banner #banner-lanes>strong {display:inline;color:var(--lime);font-size:13px}
-    #mobile-turn-banner #banner-lanes .lane-detail,#mobile-turn-banner #banner-following .turn-long,
-    #start-search-modal:not(.editing-address) .input-label,#start-search-modal .fav-header,#sidebar-panel #route-preference-label {
+    #mobile-turn-banner #banner-lanes .lane-detail,#mobile-turn-banner #banner-following .turn-long,#sidebar-panel #route-preference-label {
         position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;
     }
     #mobile-turn-banner #banner-following .turn-short {display:inline;font-size:14px;font-weight:700}
@@ -139,8 +138,11 @@ body.live-driving:not(.pip-mode) #field-actions {
 /* Destination first. Keep the voice language switch and origin/GPS controls available. */
 #home-solar,#home-map-sources {display:none}
 #btn-voice-destination svg {display:none}
-@media (max-width:900px) and (min-height:571px) and (orientation:portrait) {
+@media (max-width:900px) and (min-height:541px) and (orientation:portrait) {
     #start-search-modal:not(.editing-address) {flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+    #start-search-modal:not(.editing-address) .input-label,#start-search-modal .fav-header {
+        position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+    }
     /* The portrait sheet covers the map footer. Keep credit in the space above it. */
     #start-search-modal:not(.editing-address) #home-map-sources:not(:empty) {
         display:block;flex:none;pointer-events:auto;max-width:calc(100% - 16px);
@@ -216,7 +218,8 @@ body.live-driving:not(.pip-mode) #field-actions {
     body #start-search-modal:not(.editing-address) #btn-start-free-drive {
         min-height:54px;background:var(--action)!important;border:none!important;color:white!important;border-radius:30px;font-size:17px;
     }
-    body:not(.live-driving) .app-header #btn-header-home {border-radius:30px;max-width:46vw;width:auto;padding-right:16px}
+    body:not(.live-driving) .app-header #btn-header-home {border-radius:30px;max-width:46vw;width:auto;padding:0 10px;gap:6px}
+    body:not(.live-driving) .app-header #btn-header-home h1 {white-space:normal}
     body:not(.live-driving) .app-header #btn-header-home h1 span {color:var(--blue)}
     body:not(.live-driving) .app-header button:not(.logo-group) {border-radius:50%}
 }
@@ -473,7 +476,7 @@ body:has(#about-app-modal:not(.hidden) .field-visible) :is(#map-attribution,#lau
     body.live-driving #mobile-turn-banner #banner-lanes>strong {font-size:12px}
     body.live-driving #mobile-turn-banner.active {overflow:hidden}
 }
-@media (orientation:portrait) and (min-height:571px) {
+@media (orientation:portrait) and (min-height:541px) {
     #start-search-modal:not(.editing-address) .dest-row #destination-input,
     #start-search-modal:not(.editing-address) .dest-row .input-wrapper {border-radius:32px!important;background:var(--mint)!important}
     #start-search-modal:not(.editing-address) .origin-wrapper #origin-input {background:transparent!important}
@@ -628,13 +631,33 @@ body:not(.live-driving) #launch-map-sources {display:none}
     body:not(.live-driving):not(.pip-mode) #map-top-bar {
         left:8px; transform:none; width:auto; right:74px; max-width:500px;
     }
-    body:not(.live-driving) #btn-top-bar-change {min-height:44px}
-    /* The GPS notice and multi-line credits may exceed the 42vh stack.
-       Grow toward the map, keeping the action inside the bottom edge. */
-    body:not(.live-driving):not(.pip-mode) #map-bottom-overlay-stack {justify-content:flex-end}
+    /* Measure the full preview, including multi-line credits and GPS notices. */
+    body:not(.live-driving):not(.pip-mode) #map-bottom-overlay-stack {max-height:none}
     body:not(.live-driving) #route-summary-box .summary-stats-wrapper {min-width:0; width:100%}
     body:not(.live-driving) #route-summary-box #btn-map-start-nav {min-width:110px; min-height:44px}
 }
+/* A four-button column clips the recenter button on short previews. */
+@media (max-width:900px) and (max-height:740px) {
+    body.route-ready:not(.live-driving):not(.pip-mode) #map-perspective-wrapper .map-controls-group {
+        display:grid;grid-template-columns:repeat(2,46px);max-width:none;
+    }
+}
+@media (max-width:900px) and (max-height:540px) {
+    body:not(.pip-mode) .start-search-overlay .start-search-card {max-height:100%}
+    body.route-ready:not(.live-driving):not(.pip-mode) #map-top-bar {right:122px}
+    #destination-review-modal {padding-block:4px}
+    #destination-review-modal .destination-review-card {display:flex;flex-direction:column;padding:4px 16px 0}
+    #destination-review-modal .destination-review-card>* {flex-shrink:0}
+    #destination-review-title {order:-2;font-size:18px}
+    #destination-review-map {order:-1;height:40dvh}
+}
+#destination-review-modal .destination-review-card {scroll-padding-bottom:96px}
+@media (min-width:540px) and (max-width:900px) and (max-height:540px) {
+    body.route-ready:not(.live-driving) #route-summary-box .summary-stats-wrapper {flex:1 1 240px;width:auto}
+    body.route-ready:not(.live-driving) #route-summary-box #btn-map-start-nav {width:auto}
+}
+#update-modal #update-info-msg {color:var(--ink)!important;overflow-wrap:anywhere}
+#update-modal #update-release-notes {overflow-wrap:anywhere}
 #start-search-modal #favorite-recovery {
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;
     background:var(--warn); color:var(--brown); border-radius:14px;
@@ -646,3 +669,12 @@ body:not(.live-driving) #launch-map-sources {display:none}
     background:var(--paper); color:var(--ink); font:inherit; font-weight:650;
 }
 #start-search-modal #favorite-recovery button.retry-favorite {background:var(--action);color:white}
+
+/* Match the details surface to the active palette, including power saver. */
+#about-app-modal .about-info-grid {background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:10px 12px;gap:0}
+#about-app-modal .about-row {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;border-color:var(--line);padding:8px 0;font-size:13px;line-height:1.4}
+#about-app-modal .about-lbl {color:var(--secondary);font-weight:600}
+#about-app-modal .about-val {min-width:0;max-width:100%;margin-inline-start:auto;overflow-wrap:anywhere;text-align:end;font-family:inherit;color:var(--ink)!important}
+#about-app-modal .about-val a,#about-app-modal .about-val.highlight {color:var(--blue)!important}
+#about-app-modal #about-app-version {background:var(--paper)!important;white-space:normal;padding:6px 10px;border:1px solid var(--line)}
+#about-app-modal summary {padding-block:10px;cursor:pointer;line-height:1.5}

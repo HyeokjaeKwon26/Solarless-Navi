@@ -513,7 +513,11 @@
         close();version.focus();
     };
     field('stop').onclick=()=>{
-        if(confirm(t('이번 주행의 검증 기록을 종료할까요? 길안내는 계속됩니다.','End this recording? Navigation will continue.')))J.finish('manual');
+        if(confirm(t('이번 주행의 검증 기록을 종료할까요? 길안내는 계속됩니다.','End this recording? Navigation will continue.'))){
+            J.finish('manual');
+            message('','');
+            refresh().catch(failure);
+        }
     };
     field('trips').onchange=()=>{message('','');review().catch(failure);};
     const slider=field('point'),sketch=field('sketch');

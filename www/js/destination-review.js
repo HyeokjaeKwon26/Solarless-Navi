@@ -34,7 +34,7 @@
         let remembered=el('remembered-entrance');
         if(!remembered){remembered=document.createElement('div');remembered.id='remembered-entrance';el('entrance-results').before(remembered);}
         remembered.replaceChildren();remembered.hidden=preview;
-        const parking=!preview&&root.ParkingMemory?.get(root.localStorage);
+        const parking=!preview&&root.ParkingMemory?.get(root.LocalPreferences.storage);
         const gapTo=p=>root.PublicTraffic.distance([p.lng,p.lat],[original.lng,original.lat]);
         if(parking&&gapTo(parking.destination)<=75&&gapTo(parking.parked)<=300){
             const use=document.createElement('button');use.type='button';use.className='nav-btn secondary';use.id='use-previous-parking';
@@ -45,7 +45,7 @@
             };
             remembered.append(use);
         }
-        const saved=!preview&&root.EntranceMemory.find(root.localStorage,name,original);
+        const saved=!preview&&root.EntranceMemory.find(root.LocalPreferences.storage,name,original);
         if(saved){
             const offer=document.createElement('button');offer.type='button';offer.className='nav-btn secondary';
             offer.textContent=ko?'이전에 직접 확인한 차량 입구 사용':'Use your previously confirmed entrance';
@@ -70,7 +70,10 @@
             : 'Check the house number and city. The pin may be a building center. Zoom in and adjust the arrival point if needed.';
         el('destination-review-distance').textContent = origin && Number.isFinite(origin.lat) && Number.isFinite(origin.lng)
             ? (ko ? '출발지에서 직선거리 ' : 'Straight-line distance from origin: ') + root.NavigationUnits.distance(root.NavigationGuidance.model({ analyzed: { coordinates: [[origin.lng, origin.lat], [selected.lng, selected.lat]] } }).total, { long: true }) : '';
-        el('btn-review-confirm').textContent = options.stop ? (ko?'경유지로 검토':'Review stop') : options.favorite ? (ko ? '이 위치를 즐겨찾기에 저장' : 'Save this location as favorite') : (ko ? '이 위치로 경로 찾기' : 'Find routes to this point');
+        el('btn-review-confirm').textContent = options.stop ? (ko?'경유지로 검토':'Review stop')
+            : options.favorite && options.navigate ? (ko?'즐겨찾기에 저장하고 경로 찾기':'Save favorite and find routes')
+            : options.favorite ? (ko?'이 위치를 즐겨찾기에 저장':'Save this location as favorite')
+            : (ko?'이 위치로 경로 찾기':'Find routes to this point');
         el('btn-review-cancel').textContent = ko ? '검색으로 돌아가기' : 'Back to search';
         el('btn-review-adjust').textContent = ko ? '도착점 조정' : 'Adjust arrival pin';
         el('btn-review-adjust').setAttribute('aria-pressed', 'false');
@@ -141,7 +144,7 @@
         const value={...selected,entranceConfirmed:el('destination-entrance-confirmed').checked,
             saveFavorite:el('destination-save-favorite').checked,
             source:el('destination-entrance-confirmed').checked||original.source==='user-pin'||selected.lat!==original.lat||selected.lng!==original.lng?'user-pin':'search'};
-        if(value.entranceConfirmed)root.EntranceMemory.save(root.localStorage,destinationName,original,value);
+        if(value.entranceConfirmed)root.EntranceMemory.save(root.LocalPreferences.storage,destinationName,original,value);
         finish(value);
     });
     el('btn-review-cancel').addEventListener('click', () => finish(null));

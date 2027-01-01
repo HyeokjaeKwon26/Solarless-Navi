@@ -35,13 +35,14 @@ document.addEventListener('DOMContentLoaded', () => {
     let gpsLastFixAt = 0;
     let gpsLastError = null;
     let gpsAccuracyCircle = null;
-    let navigationStartPending = false;
+    let navigationStartPending = null;
     let navigationTransitionPending = false;
     let navigationTransitionGeneration = 0;
     let liveDestinationBackup = null;
     let currentEnd = null;
     let destinationName = "";
     let pendingFavoriteRequest = null;
+    let searchReturnsToPreview = false;
     const unsavedFavorites = new Map();
     let cachedPreview = null, cachedPreviewLayer = null;
     let driveBand='road';
@@ -89,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let compassModeUserOverride = false;
     const PREVIEW_MAX_ZOOM = 16;
     const NAVIGATION_ZOOM = 17.5;
-    let isAutoDarkModeEnabled = true;
+    let isAutoDarkModeEnabled = LocalPreferences.read('solarless_auto_dark') !== 'false';
     let isTollFreeOnly = false;
     let isSatelliteViewActive = false;
     let isBatterySaverActive = false;
@@ -111,6 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let departureForeground = true;
     let routeData = null;
     let selectedRouteObj = null;
+    let framedPreviewBounds = null;
     let pendingStopRequest = false;
     let activeRoutePolylineGroup = null;
     let dynamicRemainingPolylineGroup = null;
@@ -141,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Only for the optional summary, parking save and next leg. Never route to it.
     let completedStop = null;
     let isPipMode = false;
-    const etaLearning = EtaLearning.create(localStorage);
+    const etaLearning = EtaLearning.create(LocalPreferences.storage);
     const recentDelay = EtaProgress.tracker();
     const corridorDelay = EtaProgress.corridor();
     const signalPressure=EtaProgress.signalPressure(),junctionTraffic=EtaProgress.congestion();
@@ -419,8 +421,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let solarRefreshTimer = null;
     let lastJourneyRefresh = 0, journeyRefreshBusy = false, lastJunctionZoom = 0;
     const autoZoomToggle = document.getElementById('junction-auto-zoom');
-    autoZoomToggle.checked = localStorage.getItem('solarless_junction_zoom') !== 'false';
-    autoZoomToggle.addEventListener('change', () => localStorage.setItem('solarless_junction_zoom', String(autoZoomToggle.checked)));
+    function preferenceFailed(){
+        showApiNotice(I18n.getLanguage().startsWith('ko')?'설정을 저장하지 못해 이전 값으로 복원했습니다.':'Could not save this setting. Previous value restored.');
+    }
+    autoZoomToggle.checked = LocalPreferences.read('solarless_junction_zoom') !== 'false';
+    LocalPreferences.bind(autoZoomToggle,'solarless_junction_zoom',preferenceFailed);
     function placeSettings(note=''){
         const ko=I18n.getLanguage().startsWith('ko'),stats=PlaceLibrary.stats();
         const label=(id,a,b)=>{document.getElementById(id).textContent=ko?a:b;};
@@ -498,11 +503,11 @@ document.addEventListener('DOMContentLoaded', () => {
         catch{showApiNotice(I18n.getLanguage().startsWith('ko')?'자동 저장 설정을 확인하세요.':'Check automatic road storage.');}
         finally{autoRoadSwitch.checked=!!RoadPack.auto?.enabled;autoRoadSwitch.disabled=false;}
     });
-    document.getElementById('offline-simpler').checked=localStorage.getItem('solarless_offline_simpler')==='true';
-    document.getElementById('offline-simpler').addEventListener('change',event=>localStorage.setItem('solarless_offline_simpler',String(event.target.checked)));
-    const savedVoiceLanguage=localStorage.getItem('solarless_voice_input_language');
+    document.getElementById('offline-simpler').checked=LocalPreferences.read('solarless_offline_simpler')==='true';
+    LocalPreferences.bind(document.getElementById('offline-simpler'),'solarless_offline_simpler',preferenceFailed);
+    const savedVoiceLanguage=LocalPreferences.read('solarless_voice_input_language');
     if(['en-US','ko-KR'].includes(savedVoiceLanguage))document.getElementById('voice-search-language').value=savedVoiceLanguage;
-    document.getElementById('voice-search-language').addEventListener('change',event=>localStorage.setItem('solarless_voice_input_language',event.target.value));
+    LocalPreferences.bind(document.getElementById('voice-search-language'),'solarless_voice_input_language',preferenceFailed);
     document.getElementById('btn-road-pack').addEventListener('click', async event => {
         if (isLiveNavActive) { showApiNotice('주행을 종료한 뒤 저장하세요 / Stop navigation before downloading roads'); return; }
         event.currentTarget.disabled = true;
@@ -717,7 +722,6 @@ document.addEventListener('DOMContentLoaded', () => {
         journeyDetailTrigger?.focus();
     });
     document.getElementById('journey-detail-modal').addEventListener('keydown', event => {
-        if (event.key === 'Escape') document.getElementById('btn-close-journey-detail').click();
         if (event.key === 'Tab') { event.preventDefault(); document.getElementById('btn-close-journey-detail').focus(); }
     });
     document.getElementById('btn-departures').addEventListener('click', () => {
@@ -1213,7 +1217,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!wrapper || !stack) return;
         const summary = document.getElementById('route-summary-box');
         if (summary && summary.parentElement !== stack) stack.appendChild(summary);
-        const update = () => {
+        const update = entries => {
             const height = Math.ceil(stack.getBoundingClientRect().height || 0);
             wrapper.style.setProperty('--map-bottom-overlay-height', height+'px');
             const stop = document.getElementById('btn-map-start-nav').getBoundingClientRect();
@@ -1250,6 +1254,11 @@ document.addEventListener('DOMContentLoaded', () => {
             DriveExperience.setConstrained(!!(isLiveNavActive && !isPipMode && (landscape ? bounds.width<700 && turn.height>0 && distanceSize>28 :
                 (narrowJunction || available < 6 * (button.height || 48) + 30))));
             protectVehicleFromNotice();
+            if (framedPreviewBounds && !isLiveNavActive && compassMode === 'north-up' &&
+                Math.abs(manualMapRotation) < 0.1 && document.body.classList.contains('route-ready') &&
+                Array.isArray(entries) && entries.some(e => e.target === wrapper || e.target === stack)) {
+                fitPreviewBounds(framedPreviewBounds);
+            }
             validateMapOverlayLayout();
         };
         if (typeof ResizeObserver !== 'undefined') {
@@ -1492,7 +1501,6 @@ document.addEventListener('DOMContentLoaded', () => {
         close.addEventListener('click', closeRouteLegend);
         modal.addEventListener('click', event => { if (event.target === modal) closeRouteLegend(); });
         modal.addEventListener('keydown', event => {
-            if (event.key === 'Escape') { event.preventDefault(); closeRouteLegend(); }
             if (event.key === 'Tab') { event.preventDefault(); close.focus({ preventScroll: true }); }
         });
     }
@@ -1666,11 +1674,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (isUserMapPanning) resetRecenterInactivityTimer();
         });
         map.on('movestart', (e) => {
+            // A manual pan, zoom or GPS recenter relinquishes automatic preview fitting.
+            framedPreviewBounds = null;
             if (e.originalEvent) onUserPan();
         });
 
         // Global touch/pointer listener to keep user uninterrupted when touching any menu, button, or drawer!
-        const onAnyUserInteraction = () => {
+        const onAnyUserInteraction = event => {
+            // Hiding this toast on pointer down prevents its matching click.
+            if (event.target.closest?.('#btn-recenter-now-toast')) return;
             if (isLiveNavActive && isUserMapPanning) {
                 resetRecenterInactivityTimer();
             }
@@ -2010,7 +2022,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateFlatRoadStyle() {
-        const enabled=NavigationMap.settings(localStorage).style;
+        const enabled=NavigationMap.settings(LocalPreferences.storage).style;
         for(const [theme,layer] of Object.entries(roadLayerSet?.primary||{})){
             if(layer?._glMap?.isStyleLoaded())NavigationMap.style(layer._glMap,theme==='dark',enabled,isLiveNavActive);
         }
@@ -2052,6 +2064,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e) { e.preventDefault(); e.stopPropagation(); }
             const sidebar = document.getElementById('sidebar-panel');
             document.getElementById('start-search-modal').classList.add('hidden');
+            if (pendingStopRequest || pendingFavoriteRequest) clearSearchMode();
             setSidebarOpen(!(sidebar && sidebar.classList.contains('active')));
         };
 
@@ -2072,6 +2085,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Auto Dark Mode Toggle Checkbox
         const chkAutoDark = document.getElementById('toggle-auto-dark');
         if (chkAutoDark) {
+            chkAutoDark.checked = isAutoDarkModeEnabled;
+            LocalPreferences.bind(chkAutoDark,'solarless_auto_dark',preferenceFailed);
             chkAutoDark.addEventListener('change', (e) => {
                 isAutoDarkModeEnabled = e.target.checked;
                 checkAndUpdateMapTileTheme();
@@ -2123,11 +2138,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.preventDefault();
                 e.stopPropagation();
                 modalAbout.classList.remove('hidden');
+                btnCloseAbout.focus({preventScroll:true});
             });
         }
         if (btnCloseAbout && modalAbout) {
             btnCloseAbout.addEventListener('click', () => {
                 modalAbout.classList.add('hidden');
+                btnAbout.focus({preventScroll:true});
             });
         }
 
@@ -2158,6 +2175,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
 
                 I18n.setLanguage(nextLang);
+                renderSearchTitle();
                 renderPreviewRequest();
                 journeyControls?.refreshOfferText();
                 refreshRouteLegend();
@@ -3007,17 +3025,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getLocalizedFavName(fav) {
         const isKo = I18n.getLanguage().startsWith('ko');
-        const id = fav.id || '';
-        const rawName = fav.name || '';
-        if (id === 'home' || rawName.includes('집') || rawName.includes('Home')) return isKo ? '🏠 집' : '🏠 Home';
-        if (id === 'work' || rawName.includes('회사') || rawName.includes('Work') || rawName.includes('Office')) return isKo ? '🏢 회사' : '🏢 Work';
-        if (id === 'mart' || rawName.includes('마트') || rawName.includes('Mart') || rawName.includes('쇼핑몰') || rawName.includes('Mall') || rawName.includes('Supermarket')) return isKo ? '🛒 마트' : '🛒 Supermarket';
-        return rawName;
+        if (fav.id === 'home') return isKo ? '🏠 집' : '🏠 Home';
+        if (fav.id === 'work') return isKo ? '🏢 회사' : '🏢 Work';
+        if (fav.id === 'mart') return isKo ? '🛒 마트' : '🛒 Supermarket';
+        return fav.name || '';
     }
 
     function beginFavoriteSearch(query, request) {
         openSearchModal();
         pendingFavoriteRequest = request;
+        renderSearchTitle();
         document.getElementById('destination-input').value = query.trim();
         document.getElementById('btn-confirm-destination').disabled = false;
         destinationSearch.submit();
@@ -3069,9 +3086,9 @@ document.addEventListener('DOMContentLoaded', () => {
         addBtn.addEventListener('click', async (event) => {
             event.stopPropagation();
             const name = prompt(isKo ? "즐겨찾기 장소 별칭을 입력하세요 (예: 할머니댁, 자주가는 카페):" : "Enter a nickname for this favorite place (e.g. Grandma's, Favorite Cafe):");
-            if (!name) return;
+            if (!name?.trim()) return;
             const addr = prompt(isKo ? `'${name}'의 주소 또는 건물명을 입력하세요:` : `Enter address or building name for '${name}':`);
-            if (!addr) return;
+            if (!addr?.trim()) return;
 
             beginFavoriteSearch(addr, { name: `⭐ ${name.trim()}`, navigate: false });
         });
@@ -3130,7 +3147,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function getDestinationHistory() {
         try {
             const data = localStorage.getItem('solaris_dest_history');
-            return data ? JSON.parse(data) : [];
+            const rows=data?JSON.parse(data):[];
+            if(!Array.isArray(rows))return [];
+            // Some older or interrupted writes contain entries without a usable point.
+            return rows.filter(row=>typeof row?.name==='string'&&row.name.trim()&&
+                Number.isFinite(row.coords?.lat)&&Math.abs(row.coords.lat)<=90&&
+                Number.isFinite(row.coords.lng)&&Math.abs(row.coords.lng)<=180).slice(0,8);
         } catch (e) {
             return [];
         }
@@ -3990,36 +4012,85 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setupHardwareBackButtonHandler() {
-        if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-            window.Capacitor.Plugins.App.addListener('backButton', () => {
-                handleHardwareBackButton();
-            });
-        }
+        window.Capacitor?.Plugins?.App?.addListener('backButton', handleHardwareBackButton);
+        window.addEventListener('popstate', handleHardwareBackButton);
+        // Capture before local Escape handlers. A single press must never close
+        // both a dialog and the controls underneath it (e.g. legend and tools).
+        window.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229 || event.defaultPrevented) return;
+            if (event.repeat || dismissBackLayer()) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        }, true);
+    }
 
-        window.addEventListener('popstate', (e) => {
-            handleHardwareBackButton();
-        });
+    // Reuse each dialog's cleanup, including timers, pending promises and focus.
+    const dismissModal = {
+        'update-modal': () => document.getElementById('btn-close-update-modal').click(),
+        'journey-detail-modal': () => document.getElementById('btn-close-journey-detail').click(),
+        'destination-review-modal': () => DestinationReview.cancel(),
+        'route-compare-modal': () => RouteCompareView.close(),
+        'trip-preview-modal': () => journeyControls.closePreview(),
+        'route-legend-modal': closeRouteLegend,
+        'drive-lab-modal': () => DriveLab.close(),
+        'about-app-modal': () => document.getElementById('btn-close-about-modal').click(),
+        'arrival-modal': () => document.getElementById('btn-close-arrival-modal').click()
+    };
+    function dismissBackLayer() {
+        if (journeyControls?.dismissStopChoice()) return true;
+        // An update may arrive while another dialog is open. Equal z-indices
+        // paint in document order, with the last dialog on top.
+        const dialogs = document.querySelectorAll('.start-search-overlay:not(.hidden,#start-search-modal), #route-compare-modal');
+        const top = [...dialogs].sort((a,b) => Number(getComputedStyle(a).zIndex) - Number(getComputedStyle(b).zIndex)).pop();
+        if (top) {
+            dismissModal[top.id]?.();
+            return true;
+        }
+        const search = document.getElementById('start-search-modal');
+        if (!search.classList.contains('hidden')) {
+            if (destinationSearch.dismiss() || originSearch.dismiss()) {
+                if (pendingFavoriteRequest && !search.classList.contains('editing-address')) clearSearchMode();
+                return true;
+            }
+            if (search.classList.contains('editing-address') || pendingFavoriteRequest || pendingStopRequest) {
+                if (search.contains(document.activeElement)) document.activeElement.blur();
+                document.getElementById('search-return').click();
+                document.getElementById('search-grip').focus({preventScroll:true});
+                return true;
+            }
+            if (isLiveNavActive || (currentEnd && searchReturnsToPreview)) {
+                if (sheetAction()) dismissSearchModal();
+                return true;
+            }
+            return false;
+        }
+        if (document.getElementById('sidebar-panel').classList.contains('active')) {
+            setSidebarOpen(false);
+            document.getElementById('mobile-toggle-panel').focus({preventScroll:true});
+            return true;
+        }
+        if (document.body.classList.contains('map-tools-open')) {
+            DriveExperience.closeTools();
+            document.getElementById('btn-map-tools').focus({preventScroll:true});
+            return true;
+        }
+        if (stopQuoteCancel) { stopQuoteCancel(); return true; }
+        if (!document.getElementById('closure-offer').classList.contains('hidden')) {
+            document.getElementById('btn-closure-dismiss').click();
+            return true;
+        }
+        if (!document.getElementById('live-alternative').hidden) {
+            document.getElementById('alternative-keep').click();
+            return true;
+        }
+        if (countdown) { dismissDeparture(true); return true; }
+        return false;
     }
 
     function handleHardwareBackButton() {
-        if(journeyControls?.dismissStopChoice())return;
-        if(stopQuoteCancel){stopQuoteCancel();return true;}
-        if(document.getElementById('route-compare-modal')){RouteCompareView.close();return;}
-        if (!document.getElementById('trip-preview-modal').classList.contains('hidden')) { journeyControls?.closePreview(); return; }
+        if (dismissBackLayer() || navigationTransitionPending) return;
         const isKo = I18n.getLanguage().startsWith('ko');
-        if (!document.getElementById('journey-detail-modal').classList.contains('hidden')) {
-            document.getElementById('btn-close-journey-detail').click(); return;
-        }
-        if (DestinationReview.isOpen()) { DestinationReview.cancel(); return; }
-        if (!document.getElementById('update-modal').classList.contains('hidden')) {
-            document.getElementById('btn-close-update-modal').click();
-            return;
-        }
-        if (!document.getElementById('route-legend-modal').classList.contains('hidden')) {
-            closeRouteLegend();
-            return;
-        }
-
         if (isLiveNavActive) {
             if(journeyControls?.chooseStop())return;
             const confirmExit = confirm(isKo ? "경로 안내를 종료하시겠습니까?" : "Exit route navigation?");
@@ -4030,21 +4101,18 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const sidebar = document.getElementById('sidebar-panel');
-        if (sidebar && sidebar.classList.contains('active')) {
-            setSidebarOpen(false);
-            return;
-        }
-
         const startModal = document.getElementById('start-search-modal');
         if (startModal && startModal.classList.contains('hidden')) {
-            openSearchModal();
+            openSearchModal({home:true});
             return;
         }
 
-        const exitApp = confirm(isKo ? "SolarLess Navi 앱을 종료하시겠습니까?" : "Exit SolarLess Navi app?");
-        if (exitApp && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-            window.Capacitor.Plugins.App.exitApp();
+        const app = window.Capacitor?.Plugins?.App;
+        // A second Back during a sheet's exit animation must not quit the app.
+        const closing = document.querySelectorAll('.start-search-overlay.hidden:not(#start-search-modal)');
+        if ([...closing].some(layer => getComputedStyle(layer).visibility === 'visible')) return;
+        if (app?.exitApp && confirm(isKo ? "SolarLess Navi 앱을 종료하시겠습니까?" : "Exit SolarLess Navi app?")) {
+            app.exitApp();
         }
     }
 
@@ -4196,6 +4264,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (gpsFixPromise) return gpsFixPromise;
         gpsFixState = 'pending';
+        const startAtRequest = currentStart;
+        const originInput = document.getElementById('origin-input');
+        const originText = originInput.value;
+        const choseAddress = () => currentStart?.source === 'selected-address' && currentStart !== startAtRequest;
 
         setGpsStatusIndicator(true, false);
 
@@ -4206,6 +4278,12 @@ document.addEventListener('DOMContentLoaded', () => {
             ));
 
         gpsFixPromise = acquirePosition.then((pos) => {
+                // The permission prompt may have outlived a manual origin selection.
+                if (choseAddress()) {
+                    gpsFixState = 'ready';
+                    setGpsStatusIndicator(false, true);
+                    return currentStart;
+                }
                 const previousTimestamp = gpsLastFixAt;
                 const initialTimestamp = Number(pos && pos.timestamp) > 0 ? Number(pos.timestamp) : Date.now();
                 const source = pos && pos.coords && Number.isFinite(Number(pos.coords.accuracy)) && Number(pos.coords.accuracy) < 100
@@ -4227,10 +4305,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 Promise.resolve().then(async () => {
                     let addr = '';
                     try { addr = await Geocoder.reverseGeocode(lat, lng); } catch (e) { /* GPS fix remains valid if address lookup fails. */ }
-                    if (currentStart?.lat === lat && currentStart?.lng === lng) NavigationUnits.setCountry(Geocoder.detectCountry(lat, lng, Geocoder.getCachedCountryCode(lat, lng)));
-                    const input = document.getElementById('origin-input');
+                    if (choseAddress() || currentStart?.lat !== lat || currentStart.lng !== lng) return;
+                    NavigationUnits.setCountry(Geocoder.detectCountry(lat, lng, Geocoder.getCachedCountryCode(lat, lng)));
                     const myLocLabel = I18n.getLanguage().startsWith('ko') ? "🎯 내 위치" : "🎯 My Location";
-                    if (input) input.value = `${myLocLabel}: ${addr}`;
+                    if (originInput.value === originText) originInput.value = `${myLocLabel}: ${addr}`;
 
                     updateSunInfo();
                     checkAndUpdateMapTileTheme();
@@ -4246,6 +4324,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 // delaying route preparation or opening another permission UI.
                 if (source !== 'high-accuracy' && navigator.geolocation) {
                     navigator.geolocation.getCurrentPosition(refined => {
+                        if (choseAddress()) return;
                         const refinedAccuracy = Number(refined && refined.coords && refined.coords.accuracy);
                         const refinedTimestamp = Number(refined && refined.timestamp) || 0;
                         const currentAccuracy = currentStart && Number(currentStart.accuracy);
@@ -4279,8 +4358,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 // permission result is settling; the Permissions API state
                 // (when available) is the source of truth for the alert.
                 setGpsStatusIndicator(false, false);
-                if (isInitial) {
-                    document.getElementById('origin-input').value = I18n.getLanguage().startsWith('ko') ? "🎯 내 위치 (현재 GPS)" : "🎯 My Location (Current GPS)";
+                if (isInitial && !choseAddress() && originInput.value === originText) {
+                    originInput.value = I18n.getLanguage().startsWith('ko') ? "🎯 내 위치 (현재 GPS)" : "🎯 My Location (Current GPS)";
                 }
                 updateSunInfo();
                 checkAndUpdateMapTileTheme();
@@ -4659,6 +4738,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setLiveNavigationMapMode(active) {
+        if (active) framedPreviewBounds = null;
 
         const wrapper = document.getElementById('map-perspective-wrapper');
         if (!wrapper) return;
@@ -4768,10 +4848,30 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function applyDestinationSelection(coords, name, options = {}) {
-        if(pendingStopRequest&&!options.keepTrip){pendingStopRequest=false;return addTripStop(coords,name);}
-        const lat = Number(coords && coords.lat);
-        const lng = Number(coords && coords.lng);
+        const lat = Number(coords?.lat);
+        const lng = Number(coords?.lng);
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
+
+        // Suggestions, recent places and map pins share the same search intent.
+        // Back to search must leave that intent intact until a pin is confirmed.
+        if (!options.keepTrip && !options.reviewed) {
+            if (pendingStopRequest) return addTripStop(coords, name);
+            if (pendingFavoriteRequest) {
+                const request = pendingFavoriteRequest;
+                const reviewed = await DestinationReview.show(coords, name, currentStart, {
+                    favorite: true, navigate: request.navigate
+                });
+                if (!reviewed || request !== pendingFavoriteRequest) return false;
+                pendingFavoriteRequest = null;
+                renderSearchTitle();
+                const {lat, lng, source, entranceConfirmed} = reviewed;
+                const point = {lat, lng, source, entranceConfirmed};
+                const saved = saveFavorite({id: request.id, icon: request.icon || 'fa-location-dot',
+                    name: request.name, coords: point, address: name});
+                if (!request.navigate) return saved;
+                return applyDestinationSelection(point, name, {reviewed: true, armDeparture: true});
+            }
+        }
 
         if (!isLiveNavActive && !options.reviewed) {
             const reviewed = await DestinationReview.show({ ...coords, lat, lng }, name, currentStart);
@@ -4801,7 +4901,15 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        if(!options.keepTrip&&!previousLiveDestination){TripTools.clear();pendingStopRequest=false;renderTripPlan();}
+        if(!options.keepTrip&&!previousLiveDestination){
+            // An unavailable optional store must not block an ordinary destination.
+            if(TripTools.get()){
+                try{TripTools.clear();}
+                catch{showApiNotice(I18n.getLanguage().startsWith('ko')?
+                    '기존 경유지를 지우지 못해 경로를 유지합니다.':'Could not clear the existing stops. Route unchanged.');return false;}
+            }
+            pendingStopRequest=false;renderTripPlan();
+        }
         currentEnd = nextEnd;
         dismissDeparture();
         if (!isLiveNavActive && options.armDeparture) {
@@ -4848,7 +4956,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (!currentEnd || destinationName !== typedText) {
+        if (pendingStopRequest || pendingFavoriteRequest || !currentEnd || destinationName !== typedText) {
             // A typed query is not a selected destination. Show candidates
             // with their full address instead of navigating to the first hit.
             await destinationSearch.submit();
@@ -4882,15 +4990,22 @@ document.addEventListener('DOMContentLoaded', () => {
     async function startNavigationFlow() {
         if (!currentEnd) return;
         if (currentStart) {
+            navigationStartPending = null;
             startNavigationFlowAfterGps();
             return;
         }
-        if (navigationStartPending) return;
-        navigationStartPending = true;
+        // A newer selection can reuse the same GPS fix. Only its confirmation
+        // may close search, write history and start the preview.
+        if (navigationStartPending?.end === currentEnd) return;
+        const request = {end: currentEnd};
+        navigationStartPending = request;
+        const current = () => navigationStartPending === request && request.end && request.end === currentEnd;
         const isKo = I18n.getLanguage().startsWith('ko');
         try {
             await requestUserGpsLocation(false);
+            if (!current()) return;
         } catch (e) {
+            if (!current()) return;
             // Some Android WebViews report a transient code-1 geolocation
             // failure even after the native permission dialog was accepted.
             // Show the settings message only when the permission state is
@@ -4904,7 +5019,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             return;
         } finally {
-            navigationStartPending = false;
+            if (navigationStartPending === request) navigationStartPending = null;
         }
         if (currentStart) startNavigationFlowAfterGps();
     }
@@ -4932,14 +5047,28 @@ document.addEventListener('DOMContentLoaded', () => {
         updateRoute();
     }
 
-    function openSearchModal() {
+    function renderSearchTitle() {
+        const ko=I18n.getLanguage().startsWith('ko');
+        document.getElementById('search-modal-title').textContent = pendingStopRequest
+            ? (ko?'경유지 검색':'Find a stop')
+            : pendingFavoriteRequest ? (ko?'즐겨찾기 등록':'Add a favorite') : I18n.getText('searchTitle');
+    }
+
+    function clearSearchMode() {
+        pendingStopRequest = false;
+        pendingFavoriteRequest = null;
+        renderSearchTitle();
+        journeyControls?.render();
+    }
+
+    function openSearchModal({home=false} = {}) {
+        // Back from preview goes home. Only a manually opened search should
+        // return to preview, otherwise repeated Back would cycle forever.
+        searchReturnsToPreview = !home && !!currentEnd;
         dismissDeparture();
         document.body.classList.remove('map-browsing');
         stopQuoteCancel?.();
-        pendingStopRequest = false;
-        document.getElementById('search-modal-title').textContent=I18n.getLanguage().startsWith('ko')?'어디로 가시나요?':'Where to go?';
-        journeyControls?.render();
-        pendingFavoriteRequest = null;
+        clearSearchMode();
         renderFavorites();
         renderRecentDestinationHistory();
         document.getElementById('start-search-modal').classList.remove('hidden');
@@ -6216,22 +6345,35 @@ document.addEventListener('DOMContentLoaded', () => {
         const allCoords = coordinates.map(c => [c[1], c[0]]);
         if (currentEnd) allCoords.push([currentEnd.lat, currentEnd.lng]);
         if (allCoords.length < 2) return;
+        fitPreviewBounds(L.latLngBounds(allCoords));
+    }
+
+    function fitPreviewBounds(bounds) {
         const size = map.getSize();
+        if (!size.x || !size.y) return;
         const mapRect = map.getContainer().getBoundingClientRect();
-        const topBar = document.getElementById('map-top-bar')?.getBoundingClientRect();
-        const bottomStack = document.getElementById('map-bottom-overlay-stack')?.getBoundingClientRect();
-        const topSpace = Math.min(size.y * 0.25, Math.max(68, topBar ? topBar.bottom - mapRect.top + 12 : 68));
-        const bottomSpace = Math.min(size.y * 0.45, Math.max(156, bottomStack ? mapRect.bottom - bottomStack.top + 20 : 156));
-        map.fitBounds(L.latLngBounds(allCoords), {
-            paddingTopLeft: [60, topSpace],
-            paddingBottomRight: [60, bottomSpace],
+        const topBar = document.getElementById('map-top-bar').getBoundingClientRect();
+        const bottomStack = document.getElementById('map-bottom-overlay-stack').getBoundingClientRect();
+        const tools = document.querySelector('.map-controls-group').getBoundingClientRect();
+        const speed = document.getElementById('speedometer-bottom-left').getBoundingClientRect();
+        // Reserve room for the pins on all four edges. Keep positive space for
+        // Leaflet even in split screen or with expanded preview details.
+        const topSpace = Math.min(size.y * 0.4, Math.max(24, topBar.bottom - mapRect.top + 24));
+        const bottomSpace = Math.min(size.y - topSpace - 32, Math.max(24, mapRect.bottom - bottomStack.top + 24));
+        const leftSpace = Math.min(size.x * 0.35, Math.max(60, speed.right - mapRect.left + 24));
+        const rightSpace = Math.min(size.x * 0.45, Math.max(60, mapRect.right - tools.left + 24));
+        map.fitBounds(bounds, {
+            paddingTopLeft: [leftSpace, topSpace],
+            paddingBottomRight: [rightSpace, bottomSpace],
             maxZoom: PREVIEW_MAX_ZOOM,
             animate: false
         });
+        framedPreviewBounds = bounds;
     }
 
     /* CLEAR ALL MAP POLYLINES, DESTINATION MARKERS, & BANNER WHEN GUIDANCE ENDS */
     function clearRouteFromMap(keepDestination = false) {
+        framedPreviewBounds = null;
         setPreviewRequest(null);
         RoadPack.auto?.reset();
         drivingSceneSegments=null;
@@ -6542,7 +6684,10 @@ document.addEventListener('DOMContentLoaded', () => {
         function typed() {
             markRecentRouteEditing();
             if (isDestination) {
-                pendingFavoriteRequest=null;
+                if (navigationStartPending) {
+                    navigationStartPending.end = null;
+                    dismissDeparture();
+                }
                 document.getElementById('btn-confirm-destination').disabled=!input.value.trim();
             }
             cancel();
@@ -6601,28 +6746,25 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         new MutationObserver(()=>{if(sheet.classList.contains('hidden'))close();})
             .observe(sheet,{attributes:true,attributeFilter:['class']});
-        return {submit:()=>runSearch(true)};
+        function dismiss() {
+            if (!dropdown.classList.contains('active')) return false;
+            close();
+            return true;
+        }
+        function captureQuery() {
+            const token=generation, text=input.value;
+            return ()=>token===generation && input.value===text && !sheet.classList.contains('hidden');
+        }
+        return {submit:()=>runSearch(true), dismiss, captureQuery};
     }
 
-    setupAutocomplete('origin-input', 'origin-results', (coords, name) => {
+    const originSearch = setupAutocomplete('origin-input', 'origin-results', (coords, name) => {
         currentStart = { ...coords, source: 'selected-address' };
-        if (currentEnd) updateRoute();
+        if (currentEnd && !navigationStartPending) updateRoute();
+        else if (currentEnd && navigationStartPending.end === currentEnd) startNavigationFlow();
     });
 
-    const destinationSearch = setupAutocomplete('destination-input', 'destination-results', async (coords, name) => {
-        if(pendingStopRequest){pendingStopRequest=false;await addTripStop(coords,name);return;}
-        if (pendingFavoriteRequest) {
-            const request = pendingFavoriteRequest; pendingFavoriteRequest = null;
-            const reviewed = await DestinationReview.show(coords, name, currentStart, { favorite: !request.navigate });
-            if (!reviewed) return;
-            const {lat, lng, source, entranceConfirmed} = reviewed;
-            const point = {lat, lng, source, entranceConfirmed};
-            saveFavorite({ id: request.id, icon: request.icon || 'fa-location-dot', name: request.name, coords: point, address: name });
-            if (request.navigate) applyDestinationSelection(point, name, { reviewed: true, armDeparture:true });
-            return;
-        }
-        applyDestinationSelection(coords, name);
-    });
+    const destinationSearch = setupAutocomplete('destination-input', 'destination-results', applyDestinationSelection);
 
     document.getElementById('btn-confirm-destination').addEventListener('click', resolveAndStartNavigation);
     function renderTripPlan(){
@@ -6649,7 +6791,7 @@ document.addEventListener('DOMContentLoaded', () => {
         openSearchModal();pendingStopRequest=true;
         const input=document.getElementById('destination-input');
         input.value=query;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();
-        document.getElementById('search-modal-title').textContent=ko?'경유지 검색':'Find a stop';
+        renderSearchTitle();
         document.getElementById('search-trip').hidden=true;
     }
     document.getElementById('btn-add-stop').addEventListener('click',()=>requestStop());
@@ -6706,13 +6848,23 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!reviewed||live!==isLiveNavActive||!TripTools.same(end,currentEnd))return;
         try{
             const plan=TripTools.insert({coords:end,name:destinationName},{coords:reviewed,name:String(name).slice(0,300)},old);
+            pendingStopRequest=false;
+            renderSearchTitle();
             if(live){
                 if(!await liveStopReview(reviewed,name,end)||original!==JSON.stringify(TripTools.get())){
                     showApiNotice(ko?'기존 안내를 유지합니다.':'Original guidance kept.');return;
                 }
                 return applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true,confirmLive:false,nextPlan:plan});
             }
-            if(await applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true,armDeparture:true})){TripTools.set(plan);renderTripPlan();return true;}
+            // A failed write must not silently turn a stop into the final destination.
+            TripTools.set(plan);
+            let applied=false;
+            try{
+                applied=await applyDestinationSelection(reviewed,name,{reviewed:true,keepTrip:true,armDeparture:true});
+                if(applied){renderTripPlan();return true;}
+            }finally{
+                if(!applied){if(old)TripTools.set(old);else TripTools.clear();}
+            }
         }catch{showApiNotice(ko?'중복 지점, 저장 공간 또는 경유지 8개 한도를 확인하세요.':'Check for duplicates, storage or the eight-stop limit.');}
     }
 
@@ -6721,14 +6873,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const button=event.currentTarget,ko=I18n.getLanguage().startsWith('ko'),status=document.getElementById('voice-search-status');
         const plugin=window.Capacitor?.Plugins?.VoiceInput;
         if(!plugin?.recognize){status.textContent=ko?'Android 앱의 시스템 음성 입력을 사용하세요.':'Voice input requires the Android app and a system recognizer.';return;}
+        const current=destinationSearch.captureQuery();
         button.disabled=true;status.textContent=ko?'듣는 중…':'Listening…';
         try{const result=await plugin.recognize({language:document.getElementById('voice-search-language').value});
+            if(!current()){status.textContent='';return;}
             if(result.cancelled||!String(result.text||'').trim()){status.textContent=ko?'음성 입력 취소':'Voice input cancelled';return;}
             const input=document.getElementById('destination-input');
             input.value=String(result.text).slice(0,300);input.dispatchEvent(new Event('input',{bubbles:true}));
             status.textContent=ko?'검색 결과에서 주소를 선택해 주세요.':'Choose the correct address from the results.';
             await destinationSearch.submit();
-        }catch{status.textContent=ko?'음성 입력을 사용할 수 없습니다. 시스템 음성 앱을 확인하거나 직접 입력하세요.':'Voice input unavailable. Check the system recognizer or type the address.';}
+        }catch{status.textContent=current()?(ko?'음성 입력을 사용할 수 없습니다. 시스템 음성 앱을 확인하거나 직접 입력하세요.':'Voice input unavailable. Check the system recognizer or type the address.'):'';}
         finally{button.disabled=false;}
     });
     const mic=document.getElementById('drive-mic');
@@ -6964,13 +7118,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const button = document.getElementById(id);
         if (button) button.addEventListener('click', startFreeDriveMode);
     });
-    NaviUI.bindPull(sheetAction, mode=>{
+    function dismissSearchModal() {
         document.body.classList.toggle('map-browsing', !isLiveNavActive && !currentEnd);
-        pendingStopRequest=false;
-        pendingFavoriteRequest=null;
         document.getElementById('start-search-modal').classList.add('hidden');
+        clearSearchMode();
         if (!currentEnd && !isLiveNavActive) document.getElementById('browse-search').focus({preventScroll:true});
-    });
+    }
+    document.getElementById('search-return').addEventListener('click', clearSearchMode);
+    NaviUI.bindPull(sheetAction, dismissSearchModal);
     document.getElementById('btn-open-search-modal').addEventListener('click', openSearchModal);
     document.getElementById('btn-top-bar-change').addEventListener('click', openSearchModal);
     document.getElementById('preview-change').addEventListener('click', openSearchModal);
@@ -8058,12 +8213,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!completedStop || !isFreeDriveMode || liveDestinationBackup) return;
         journeyControls?.render();
         document.getElementById('arrival-modal').classList.remove('hidden');
+        document.getElementById('btn-close-arrival-modal').focus({preventScroll:true});
     });
     const btnCloseArrival = document.getElementById('btn-close-arrival-modal');
     if (btnCloseArrival) {
         btnCloseArrival.addEventListener('click', () => {
             const arrivalModal = document.getElementById('arrival-modal');
             if (arrivalModal) arrivalModal.classList.add('hidden');
+            document.getElementById('btn-arrival-summary').focus({preventScroll:true});
         });
     }
 

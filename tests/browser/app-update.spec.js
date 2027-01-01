@@ -50,7 +50,7 @@ async function updater(page, options = {}) {
     }, { config, options });
     await page.route('**/__update_test__', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
         <style>.hidden,[hidden]{display:none}</style>
-        <button id="btn-check-update">Check</button><p id="update-check-status"></p>
+        <span id="about-certificate"></span><button id="btn-check-update">Check</button><p id="update-check-status"></p>
         <div id="update-modal" class="hidden">
         <h2 id="update-modal-title"></h2><p id="update-driving-status" hidden></p><button id="btn-retry-update" hidden>Retry</button><p id="update-info-msg"></p><pre id="update-release-notes"></pre><p id="update-status"></p>
         <progress id="update-progress" max="100" hidden></progress><button id="btn-cancel-update" hidden>Cancel</button>
@@ -65,6 +65,7 @@ async function updater(page, options = {}) {
 test('verified download requires explicit installation and permission retry; notes are plain text', async ({ page }) => {
     await updater(page);
     await expect(page.locator('#update-modal')).toBeVisible();
+    await expect(page.locator('#about-certificate')).toHaveText('SHA-256 '+config.certificateSha256.slice(0,8)+'…'+config.certificateSha256.slice(-8));
     await expect(page.locator('#update-release-notes')).toContainText('<img');
     expect(await page.evaluate(() => window.injected)).toBeUndefined();
     await page.locator('#btn-download-update').click();

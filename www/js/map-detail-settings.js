@@ -1,6 +1,6 @@
 (function(root){
     'use strict';
-    let initialized=false,notify=()=>{},state={},preferences=root.NavigationMap.settings(root.localStorage);const $=id=>document.getElementById(id),ko=()=>root.I18n.getLanguage().startsWith('ko'),t=(a,b)=>ko()?a:b;
+    let initialized=false,notify=()=>{},state={},preferences=root.NavigationMap.settings(root.LocalPreferences.storage);const $=id=>document.getElementById(id),ko=()=>root.I18n.getLanguage().startsWith('ko'),t=(a,b)=>ko()?a:b;
     const names={style:['주행용 도로·글자 강조','Driving road and label style'],arrows:['지도 위 회전 화살표','Turn arrows on the map'],buildings:['주변 3D 건물 · 자동 단순화','Nearby 3D buildings · adaptive'],arrival:['도착점·차량 입구 지도','Arrival pin and entrance map'],cache:['본 지도 임시 저장 · 최대 32 MiB','Cache viewed maps · up to 32 MiB'],shade:['전방 역광 예상 구간 점선','Forward glare · dashed edge'],terrain:['입체 지형·지형 음영','3D terrain and hillshade']};
     function init(onChange){
         if(initialized)return;initialized=true;notify=onChange||notify;const section=document.createElement('section');section.id='map-detail-settings';section.className='settings-section';
@@ -23,7 +23,7 @@
     }
     async function refresh(){if(!initialized)return;const s=await root.MapCache.stats();$('map-cache-status').textContent=t(`지도 캐시 ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count}개`,`Map cache ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count} resources`)+(s.native?'':t(' · 앱에서 사용 가능',' · available in the Android app'))+(s.storageFailed?t(' · 저장 공간 사용 불가',' · storage unavailable'):'');await root.StorageSettings.refresh();}
     function render(){
-        if(!initialized)return;const prefs=root.NavigationMap.settings(localStorage);$('map-detail-title').textContent=t('지도 표시와 저장 공간','Map display and storage');
+        if(!initialized)return;const prefs=root.NavigationMap.settings(root.LocalPreferences.storage);$('map-detail-title').textContent=t('지도 표시와 저장 공간','Map display and storage');
         $('map-preset-label').textContent=t('지도 표시 프리셋','Map display preset');
         for(const o of $('map-detail-preset').options)o.textContent=({basic:t('기본','Basic'),detailed:t('상세 · 추가 지도 자료 사용','Detailed · additional map data'),low:t('저부하 · 건물·지형·그늘 끄기','Low load · no buildings, terrain or shade'),custom:t('개별 설정','Custom')})[o.value];
         $('map-detail-preset').value=root.NavigationMap.presetName(prefs);root.StorageSettings.render();

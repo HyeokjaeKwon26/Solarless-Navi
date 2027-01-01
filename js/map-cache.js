@@ -8,7 +8,7 @@
     function native(){return root.Capacitor?.isNativePlatform?.()===true;}
     const byteLimit=()=>root.StorageBudget?.limit('map')||MAX_BYTES;
     function setOffline(value){if(offline===value)return;offline=value;root.dispatchEvent?.(new Event('map-cache-status'));}
-    function enabled(){return native()&&!disabled&&(root.MapDetailSettings?.get()||root.NavigationMap?.settings(root.localStorage))?.cache!==false;}
+    function enabled(){return native()&&!disabled&&(root.MapDetailSettings?.get()||root.NavigationMap?.settings(root.LocalPreferences?.storage||root.localStorage))?.cache!==false;}
     function expiry(headers,now){
         const control=headers.get('cache-control')||'';if(/no-store|private|no-cache/i.test(control))return null;
         const age=Number(headers.get('age'))||0,match=control.match(/(?:^|,)\s*max-age=(\d+)/i);

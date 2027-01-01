@@ -66,6 +66,12 @@ body #sidebar-panel {background:var(--canvas);color:var(--ink);scroll-padding-to
 #start-search-modal .input-label {margin-bottom:4px;color:var(--secondary)!important}
 #start-search-modal .input-wrapper {border:1px solid var(--line)}
 #start-search-modal .input-wrapper:focus-within {outline:2px solid #0284c7}
+/* Let the GPS label reserve its actual width, including system text scaling. */
+#start-search-modal .origin-wrapper {gap:4px;padding-right:4px}
+#start-search-modal .origin-wrapper input {flex:1;min-width:0;padding-right:0;border:0}
+#start-search-modal .origin-wrapper input:not(:focus) {text-overflow:ellipsis}
+#start-search-modal .origin-wrapper .gps-auto-btn {position:static;transform:none;flex:none}
+#start-search-modal .address-search-btn {min-width:44px}
 #start-search-modal .search-results-dropdown.active {position:relative;inset:auto;margin:6px 0;max-height:clamp(148px,45dvh,440px);overflow:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--elevation);overscroll-behavior:contain}
 #start-search-modal .search-results-dropdown .result-item {min-height:48px;padding:10px 12px;margin:0;color:var(--ink)!important;background:var(--paper)!important;border:0;border-radius:0;font-size:14px;line-height:1.32;gap:11px}
 #start-search-modal .search-results-dropdown .result-item+.result-item {border-top:1px solid var(--line)}
@@ -185,7 +191,7 @@ body #map-attribution a {color:var(--secondary)}
     #destination-review-map {order:-1;margin:0 -16px;width:calc(100% + 32px);height:30dvh}
     #destination-review-address {font-weight:750}
     #review-actions {margin-top:auto}
-    body:not(.live-driving) #map-top-bar {background:var(--paper);color:var(--ink);box-shadow:var(--elevation);border:0;top:62px;border-radius:13px}
+    body:not(.live-driving) #map-top-bar {background:var(--paper);color:var(--ink);box-shadow:var(--elevation);border:0;top:62px;border-radius:13px;padding-block:5px}
     #map-top-bar :is(.orig-chip,.dest-chip,.bar-change-btn) {color:var(--ink);border-color:var(--line)}
     #map-bottom-overlay-stack {width:100%;bottom:0;gap:3px;max-height:none}
     body #route-summary-box {border-radius:20px 20px 0 0;padding-bottom:max(10px,env(safe-area-inset-bottom))}
@@ -205,7 +211,12 @@ body #map-attribution a {color:var(--secondary)}
 }
 @media(max-height:630px) {
     body.route-ready:not(.live-driving) #quick-routes {display:none}
-    body.route-ready:not(.live-driving) #quick-sun {-webkit-line-clamp:1;min-height:32px}
+}
+@media(min-height:541px) and (max-height:630px) {
+    body.route-ready:not(.live-driving) #quick-sun:not([aria-expanded=true]) {display:block;white-space:nowrap;text-overflow:ellipsis}
+}
+@media(min-height:631px) {
+    body.route-ready:not(.live-driving) #quick-sun:not([aria-expanded=true]) {padding-block:0}
 }
 @media(max-height:540px) {
     body.route-ready:not(.live-driving) #quick-actions,body.route-ready:not(.live-driving) #quick-sun {display:none}
@@ -401,7 +412,7 @@ body.live-driving #map-top-bar:has(#trip-pill){display:none}
 #start-search-modal.hidden,#route-summary-box.calculating::after{display:none!important}
 #bar-route-summary,#bar-dest-text{min-width:0}
 #bar-dest-text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#btn-top-bar-change{flex-shrink:0}
+#btn-top-bar-change{flex-shrink:0;min-height:44px}
 #sidebar-panel .settings-shortcuts{padding-inline-end:18px;mask-image:linear-gradient(to right,black calc(100% - 16px),transparent)}
 #sidebar-panel :is(#btn-clear-stops,#trip-delete){color:#ffb5ad;border-color:#a25150;background:#361f29}
 #stop-gain span,#stop-gain small{display:block}
@@ -417,7 +428,7 @@ body.live-driving #map-top-bar:has(#trip-pill){display:none}
     body:has(#sidebar-panel.active.trip-focus) .app-header{visibility:hidden}
     #mobile-turn-banner #banner-lanes{line-height:1.2}
 }
-@media(max-width:400px){#bar-route-summary:has(#trip-pill:not([hidden])) :is(.orig-chip,i){display:none}}
+@media(max-width:400px){#bar-route-summary :is(.orig-chip,i){display:none}}
 
 /* The maneuver and trip panels share a surface even when tunnel mode changes mid-leg. */
 body {
