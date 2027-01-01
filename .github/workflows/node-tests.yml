@@ -77,11 +77,12 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         bundle: [root, www]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -91,4 +92,4 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       # One software-WebGL browser at a time on each independent runner.
-      - run: npx playwright test --project=${{ matrix.bundle }}
+      - run: npx playwright test --project=${{ matrix.bundle }} --workers=1 --fully-parallel --shard=${{ matrix.shard }}/4

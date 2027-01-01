@@ -2064,6 +2064,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e) { e.preventDefault(); e.stopPropagation(); }
             const sidebar = document.getElementById('sidebar-panel');
             document.getElementById('start-search-modal').classList.add('hidden');
+            // Closing settings without a trip must restore the same map as pulling down search.
+            if (!isLiveNavActive && !currentEnd) document.body.classList.add('map-browsing');
             if (pendingStopRequest || pendingFavoriteRequest) clearSearchMode();
             setSidebarOpen(!(sidebar && sidebar.classList.contains('active')));
         };

@@ -39,6 +39,35 @@ test('Back and Escape return from About to the settings drawer',async({page})=>{
     expect(state.errors).toEqual([]);
 });
 
+test('Settings before selecting a destination returns to a translated browse map without empty route controls',async({page})=>{
+    await page.setViewportSize({width:360,height:800});
+    await page.addInitScript(()=>localStorage.setItem('solarless_ui_language','en-US'));
+    const state=await launch(page);
+    for(const [language,label,drive] of [['en-US','Search destination','Free drive'],['ko-KR','목적지 검색','자유 주행']]){
+        await page.locator('#mobile-toggle-panel').click();
+        if(language==='en-US'){
+            await page.locator('#settings-go-update').click();
+            await page.locator('#btn-about-app').click();
+            await back(page);
+            await expect(page.locator('#sidebar-panel')).toHaveClass(/active/);
+            await back(page);
+        }else{
+            await page.locator('#btn-toggle-lang').click();
+            await page.locator('#btn-close-drawer').click();
+        }
+        await expect(page.locator('#browse-search')).toBeVisible();
+        await expect(page.locator('#browse-search-label')).toHaveText(label);
+        await expect(page.locator('#browse-free-drive')).toHaveText(drive);
+        await expect(page.locator('#bar-dest-text')).toBeHidden();
+        await expect(page.locator('#route-summary-box')).toBeHidden();
+        await expect(page.locator('body')).not.toHaveClass(/live-driving/);
+        await page.locator('#browse-search').click();
+        await expect(page.locator('#destination-input')).toBeVisible();
+    }
+    expect(state.errors).toEqual([]);
+    expect(await prompts(page)).toEqual([]);
+});
+
 test('Back dismisses drive replay before Escape closes settings',async({page})=>{
     const state=await launch(page);
     await page.locator('#mobile-toggle-panel').click();

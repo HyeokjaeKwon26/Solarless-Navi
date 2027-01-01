@@ -3930,7 +3930,7 @@ test('reliability native guidance retries failures with bounded backoff and clea
     expect(result).toEqual({bounded:2,calls:3,clears:1});expect(state.errors).toEqual([]);
 });
 
-async function detailedMapFixture(page){
+async function detailedMapFixture(page,{waitForTurn=false}={}){
     const state=await fixtures(page,{pitched:true});await captureDrivingMap(page);await captureJourneyControls(page);
     const {GeoJSONVT}=await import('@maplibre/geojson-vt'),{fromGeojsonVt}=await import('@maplibre/vt-pbf');
     const features=[[-71.0678,42.3607],[-71.07,42.3602]].map(([x,y],i)=>({type:'Feature',id:i+1,properties:{render_height:20},geometry:{type:'Polygon',coordinates:[[[x,y],[x+.00012,y],[x+.00012,y+.00012],[x,y+.00012],[x,y]]]}}));
@@ -3947,7 +3947,18 @@ async function detailedMapFixture(page){
     await expect(page.locator('#driving-map')).toHaveClass(/ready/);await expect.poll(()=>page.evaluate(()=>journeyTestApi.state().busy)).toBe(false);
     // Deterministic renderer inputs after the normal startup path. GPS/routing
     // integration remains exercised by the unmodified driving tests above.
-    await page.evaluate(()=>{window.mapDetailBase={...drivingTestState};window.mapDetailUpdate=drivingTestController.update.bind(drivingTestController);drivingTestController.update=()=>{};});
+    // The map can be ready one frame before guidance supplies the maneuver.
+    // Capture the eligible frame atomically. If it never arrives, report the
+    // missing guidance input separately from failures of the arrow renderer.
+    await expect.poll(()=>page.evaluate(requireTurn=>{
+        const s=window.drivingTestState,m=s?.maneuver;
+        if(requireTurn&&(!s?.reliable||!m||m.type==='arrive'||!Number.isFinite(m.progressMeters)||
+            !(m.distanceFromCar>=0&&m.distanceFromCar<=500)))return false;
+        window.mapDetailBase={...s};
+        window.mapDetailUpdate=drivingTestController.update.bind(drivingTestController);
+        drivingTestController.update=()=>{};
+        return true;
+    },waitForTurn),{message:'Expected a live map frame with the required guidance input'}).toBe(true);
     return {...state,count:()=>resources,block:()=>{blocked=true;}};
 }
 
@@ -3964,7 +3975,7 @@ test('map upgrade settings fit 320px, keep heavy detail optional and persist',as
 });
 
 test('map upgrades render bounded buildings, route arrows, shade and arrival without changing geometry',async({page})=>{
-    const state=await detailedMapFixture(page);
+    const state=await detailedMapFixture(page,{waitForTurn:true});
     await expect.poll(()=>page.evaluate(()=>drivingTestMap.querySourceFeatures('buildings',{'sourceLayer':'building'}).length)).toBeGreaterThan(0);
     // Building tiles and route overlays finish independently.
     await page.evaluate(()=>mapDetailUpdate({...mapDetailBase,reliable:true}));

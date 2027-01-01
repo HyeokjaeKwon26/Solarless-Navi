@@ -65,11 +65,12 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         bundle: [root, www]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -78,7 +79,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --project=${{ matrix.bundle }}
+      - run: npx playwright test --project=${{ matrix.bundle }} --workers=1 --fully-parallel --shard=${{ matrix.shard }}/4
 
   publish:
     needs: [validate, browser]
