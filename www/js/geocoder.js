@@ -383,9 +383,93 @@ window.Geocoder = (function () {
     }
 
     /* OSM Overpass lookup for nearby speed-limit, tunnel, highway, toll and sign tags */
+    let recentWays=null;
+    function rankWays(lat,lng,wayCandidates,roadContext){
+        const targetBearing = roadContext.heading !== null && roadContext.heading !== undefined &&
+            Number.isFinite(Number(roadContext.heading)) ? Number(roadContext.heading) : null;
+        const normalize = value => String(value || '').trim().toLowerCase();
+        const names = [roadContext.name,roadContext.ref].map(normalize).filter(Boolean);
+        const ranked = wayCandidates
+            .map(elem => {
+                const tags = elem.tags;
+                const access = tags.motorcar || tags.motor_vehicle || tags.vehicle || tags.access;
+                if (['no','private'].includes(access) ||
+                    (!['yes','permissive','designated'].includes(access) &&
+                    ['footway','cycleway','path','steps','pedestrian','bridleway','construction','proposed','platform'].includes(tags.highway))) return null;
+                const local = localWaySegment(lat,lng,elem);
+                if (local.distance > 25) return null;
+                const difference = targetBearing === null ? null : bearingDifference(local.bearing,targetBearing);
+                const directionError = difference === null ? 0 : ['yes','1','true'].includes(tags.oneway) ? difference :
+                    tags.oneway === '-1' ? 180-difference : Math.min(difference,180-difference);
+                if (directionError>65) return null;
+                const sameName = [tags.name,tags.ref].some(value=>names.includes(normalize(value)));
+                return {elem,difference,distance:local.distance,score:local.distance + directionError*.3 - (sameName?6:0)};
+            }).filter(Boolean).sort((a,b)=>a.score-b.score);
+        return {targetBearing,ranked};
+    }
+    function explicitLimit(tags,direction,country){
+        if(!tags||tags['maxspeed:conditional']||tags['maxspeed:variable']&&tags['maxspeed:variable']!=='no'||
+            tags['maxspeed:lanes']||tags['maxspeed:lanes:'+direction]||tags['maxspeed:'+direction+':lanes']||
+            (direction?tags['maxspeed:'+direction+':conditional']:tags['maxspeed:forward:conditional']||tags['maxspeed:backward:conditional'])||
+            (!direction&&(tags['maxspeed:forward']||tags['maxspeed:backward'])))return null;
+        return parseMaxspeed(tags['maxspeed:'+direction]??tags.maxspeed,country);
+    }
+    // An ambiguous junction can have an unambiguous speed. Never choose a
+    // road's other attributes by a speed tie, or transfer across parallel ways.
+    function sharedLimit(ranked,country){
+        const first=ranked[0];
+        if(!first||first.distance>12)return null;
+        const near=ranked.filter(c=>c.score-first.score<4);
+        if(near.length<2)return null;
+        const tags=first.elem.tags;
+        if(!tags.name||!first.elem.nodes?.length)return null;
+        let agreed=null;
+        for(const c of near){
+            if(c.elem.tags.name!==tags.name||c.elem.tags.layer!==tags.layer||c.distance>12||
+                c.elem.tags.bridge!==tags.bridge||c.elem.tags.tunnel!==tags.tunnel||
+                ![c.elem.nodes?.[0],c.elem.nodes?.at(-1)].some(n=>n!=null&&(first.elem.nodes[0]===n||first.elem.nodes.at(-1)===n)))return null;
+            const parsed=explicitLimit(c.elem.tags,c.difference===null?null:c.difference<90?'forward':'backward',country);
+            if(!parsed||(agreed&&agreed.speedLimitKmh!==parsed.speedLimitKmh))return null;
+            agreed=parsed;
+        }
+        return agreed;
+    }
+    function localRoadLimit(lat,lng,context,graphs,country){
+        if(!Number.isFinite(context?.heading)||!Number.isFinite(context.accuracy)||context.accuracy<=0||
+           context.accuracy>20||!Array.isArray(graphs))return null;
+        // The last 45 m response is safe to re-match inside its inner 20 m.
+        // Re-evaluate the actual way and direction, never just carry a number.
+        if(recentWays&&Date.now()>=recentWays.at&&Date.now()-recentWays.at<90000&&
+            111320*Math.hypot(lat-recentWays.lat,(lng-recentWays.lng)*Math.cos(lat*Math.PI/180))<=19){
+            const {ranked}=rankWays(lat,lng,recentWays.ways,context);
+            const c=ranked[0];
+            if(!c||c.distance>12)return null;
+            if(ranked[1]&&ranked[1].score-c.score<4)return sharedLimit(ranked,country)?.speedLimitKmh??null;
+            return explicitLimit(c.elem.tags,c.difference<90?'forward':'backward',country)?.speedLimitKmh??null;
+        }
+        const names=[context.name,context.ref].filter(Boolean).map(n=>n.trim().toLowerCase());
+        let agreed=null;
+        for(const g of graphs){
+            const roads=g.nearbyRules?.(lng,lat,context.heading);
+            if(!roads?.length)continue;
+            const first=roads[0];
+            if(first.distance>10)continue;
+            if(roads.length>1&&roads[1].distance-first.distance<5)return null;
+            const {tags,sign,heading}=first;
+            if(!sign||bearingDifference(heading,context.heading)>32||(!names.length&&first.distance>6)||
+                names.length&&![tags.name,tags.ref].some(v=>v&&names.includes(v.trim().toLowerCase())))return null;
+            const limit=explicitLimit(tags,sign,country);
+            if(!limit||agreed&&agreed.speedLimitKmh!==limit.speedLimitKmh)return null;
+            agreed=limit;
+        }
+        return agreed?.speedLimitKmh??null;
+    }
     async function fetchCurrentRoadSpeedLimitAndRules(lat, lng, options = {}) {
-        const resolvedCountryCode = await resolveCountryCode(lat, lng, options);
-        const country = detectCountry(lat, lng, resolvedCountryCode || options.countryCode);
+        // Overlap the two independent requests. Preserve the resolved ISO
+        // country before choosing sign style and units near borders.
+        const pendingCountry=resolveCountryCode(lat,lng,options).catch(()=>null);
+        let resolvedCountryCode=getCachedCountryCode(lat,lng)||options.countryCode;
+        let country = detectCountry(lat, lng, resolvedCountryCode || options.countryCode);
         let speedLimit = null;
         let isStopSignAhead = false;
         const controls=[];
@@ -425,32 +509,28 @@ window.Geocoder = (function () {
                 timeoutMs: 5000,
                 messageKey: 'routeNetworkError'
             });
+            resolvedCountryCode=await pendingCountry||resolvedCountryCode;
+            country=detectCountry(lat,lng,resolvedCountryCode);
+            rawUnit=(country==='US'||country==='GB')?'mph':'km/h';
+            if(options.rememberRules&&!options.signal?.aborted)recentWays=null;
             if (data && Array.isArray(data.elements) && data.elements.length > 0) {
                 const wayCandidates = data.elements.filter(elem => elem.type === 'way' && elem.tags &&
                     (elem.tags.highway || elem.tags.maxspeed) && Array.isArray(elem.geometry) && elem.geometry.length >= 2);
                 const roadContext = options.roadContext || {};
-                const targetBearing = roadContext.heading !== null && roadContext.heading !== undefined &&
-                    Number.isFinite(Number(roadContext.heading)) ? Number(roadContext.heading) : null;
-                const normalize = value => String(value || '').trim().toLowerCase();
-                const names = [roadContext.name,roadContext.ref].map(normalize).filter(Boolean);
-                const ranked = wayCandidates
-                    .map(elem => {
-                        const tags = elem.tags;
-                        const access = tags.motorcar || tags.motor_vehicle || tags.vehicle || tags.access;
-                        if (['no','private'].includes(access) ||
-                            (!['yes','permissive','designated'].includes(access) &&
-                            ['footway','cycleway','path','steps','pedestrian','bridleway','construction','proposed','platform'].includes(tags.highway))) return null;
-                        const local = localWaySegment(lat,lng,elem);
-                        if (local.distance > 25) return null;
-                        const difference = targetBearing === null ? null : bearingDifference(local.bearing,targetBearing);
-                        const directionError = difference === null ? 0 : ['yes','1','true'].includes(tags.oneway) ? difference :
-                            tags.oneway === '-1' ? 180-difference : Math.min(difference,180-difference);
-                        if (directionError>65) return null;
-                        const sameName = [tags.name,tags.ref].some(value=>names.includes(normalize(value)));
-                        return {elem,difference,score:local.distance + directionError*.3 - (sameName?6:0)};
-                    }).filter(Boolean).sort((a,b)=>a.score-b.score);
+                if(!options.signal?.aborted&&options.rememberRules){
+                    recentWays=wayCandidates.length<=60&&wayCandidates.reduce((n,w)=>n+w.geometry.length,0)<=2400
+                        ?{lat,lng,at:Date.now(),ways:wayCandidates}:null;
+                }
+                const {targetBearing,ranked}=rankWays(lat,lng,wayCandidates,roadContext);
                 const match = ranked[0] && (!ranked[1] || ranked[1].score-ranked[0].score>=4) ? ranked[0] : null;
                 const matchedWay = match?.elem;
+                if(!matchedWay){
+                    const shared=sharedLimit(ranked,country);
+                    if(shared){
+                        speedLimit=speedLimitKmh=shared.speedLimitKmh;
+                        rawSpeedLimit=shared.value;rawSpeedLimitUnit=shared.sourceUnit;
+                    }
+                }
 
                 // Suppress nearby side-road/behind signs. Missing way membership
                 // is unknown, not evidence that the sign applies to this car.
@@ -514,18 +594,12 @@ window.Geocoder = (function () {
                         const pt=direction==='forward'?forwardNodes[0]:forwardNodes.at(-1);
                         controls.push({kind,lat:pt.lat,lon:pt.lon,heading:targetBearing});
                     }
-                    const directional = tags['maxspeed:forward'] || tags['maxspeed:backward'];
-                    const conditional = tags['maxspeed:conditional'] || tags['maxspeed:variable'] && tags['maxspeed:variable'] !== 'no'
-                        || (direction ? tags['maxspeed:'+direction+':conditional'] : tags['maxspeed:forward:conditional'] || tags['maxspeed:backward:conditional']);
-                    if (!conditional && (!directional || direction)) {
-                        const parsed = parseMaxspeed(tags['maxspeed:'+direction] ?? tags.maxspeed, country);
-                        if (parsed) {
-                            speedLimitKmh = parsed.speedLimitKmh;
-                            speedLimit = speedLimitKmh;
-                            rawSpeedLimit = parsed.value;
-                            rawSpeedLimitUnit = parsed.sourceUnit;
-                            rawUnit = parsed.displayUnit;
-                        }
+                    const parsed=explicitLimit(tags,direction,country);
+                    if(parsed){
+                        speedLimit=speedLimitKmh=parsed.speedLimitKmh;
+                        rawSpeedLimit=parsed.value;
+                        rawSpeedLimitUnit=parsed.sourceUnit;
+                        rawUnit=parsed.displayUnit;
                     }
                 }
             }
@@ -874,7 +948,7 @@ window.Geocoder = (function () {
 
     return {
         searchPlaces, rankPlaces, instantPlaces, queryInfo, rescueQuery, tokens,
-        clearSearchCache(){memoryEpoch++;searchCache.clear();instantCache=null;},
+        clearSearchCache(){recentWays=null;memoryEpoch++;searchCache.clear();instantCache=null;},
         reverseGeocode: reverseGeocode,
         detectCountry: detectCountry,
         getCachedCountryCode: getCachedCountryCode,
@@ -882,6 +956,7 @@ window.Geocoder = (function () {
         parseMaxspeed: parseMaxspeed,
         pointToSegmentDistanceMeters: pointToSegmentDistanceMeters,
         distanceToWayMeters: (lat,lng,element) => localWaySegment(lat,lng,element).distance,
+        localRoadLimit,clearNearbyRules:()=>{recentWays=null;},
         fetchCurrentRoadSpeedLimitAndRules: fetchCurrentRoadSpeedLimitAndRules
     };
 })();

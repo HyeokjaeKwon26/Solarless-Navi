@@ -54,7 +54,7 @@ async function session({automatic=false,cold=false}={}){
             ctx.self=ctx;
             vm.runInContext(read('road-network-worker.js'),ctx);
         }
-        postMessage(data){calls.sent.push(data);ctx.onmessage({data:structuredClone(data)});}
+        postMessage(data,transfer=[]){calls.sent.push(data);ctx.onmessage({data:structuredClone(data,{transfer})});}
         terminate(){jobs.clear();}
     }
     const style=new Set();
@@ -63,7 +63,7 @@ async function session({automatic=false,cold=false}={}){
     const window={document,navigator:{deviceMemory:4,connection:{}},localStorage:{getItem:()=>null}};
     if(automatic)window.AutoRoads=require('../js/auto-roads');
     const timers=new Map();
-    vm.runInNewContext(read('road-pack.js'),{Worker,indexedDB,crypto:webcrypto,TextEncoder,window,Date:Clock,
+    vm.runInNewContext(read('road-pack.js'),{Worker,indexedDB,crypto:webcrypto,TextEncoder,window,Date:Clock,AbortController,MessageChannel,
         RoadGraph:G,OfflineCatalog:{build:()=>[]},document,
         setTimeout:(fn,ms)=>{timers.set(fn,ms);return fn;},clearTimeout:fn=>timers.delete(fn)});
     const api=window.RoadPack;
@@ -222,4 +222,43 @@ test('a cached branch is never consumed on the observation that created it',asyn
     const plan=await recover();
     assert.equal(calls.plans.at(-1).cachedBranches,undefined);
     assert.ok(plan&&!plan.search.branchHit);
+});
+
+test('review calculation is single use and rejected after edits, expiry and resource limits',async()=>{
+    const {api,calls,advance,style}=await session();
+    const o={dateMs:Date.now(),mode:'fastest',endpointAccess:true,tollFree:false};
+    const warm=async()=>{
+        assert.equal(api.prepareReview(start,end,o),true);
+        await new Promise(resolve=>setImmediate(resolve));
+    };
+    await warm();
+    const before=calls.sent.length;
+    let reason;
+    assert.ok(await api.devicePlan(start,end,{...o,onDecision:r=>reason=r}));
+    assert.equal(reason,'review-hit');
+    assert.equal(calls.sent.length,before);
+    for(const changes of [{tollFree:true},{endpointExact:true},{mode:'shade'},{dateMs:o.dateMs+9000},{}]){
+        await warm();
+        if(!Object.keys(changes).length)advance(9000);
+        const count=calls.sent.length;
+        await api.devicePlan(start,end,{...o,...changes});
+        assert.equal(calls.sent.length,count+1);
+    }
+    style.add('battery-saver-active');
+    assert.equal(api.prepareReview(start,end,o),false);
+});
+
+test('automatic guidance graph answers signs without restarting the worker or replacing its planner listener',async()=>{
+    const {api,calls,style}=await session({automatic:true});
+    const count=calls.reads,workers=calls.workers;
+    const abort=new AbortController();
+    const roads=await api.guidanceRules(start.lat,start.lng,90,abort.signal);
+    assert.equal(roads[0].tags.name,'Street 10');
+    assert.equal(roads[0].sign,'forward');
+    assert.equal(calls.reads,count);
+    assert.equal(calls.workers,workers);
+    abort.abort();
+    assert.equal(api.guidanceRules(start.lat,start.lng,90,abort.signal),null);
+    style.add('thermal-reduced');
+    assert.equal(api.guidanceRules(start.lat,start.lng,90,new AbortController().signal),null);
 });

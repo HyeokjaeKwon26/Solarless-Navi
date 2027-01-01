@@ -688,7 +688,7 @@
     function clearSceneStorage(){return sceneSerial(async()=>{
         if(root.StorageBudget?.protected())return false;const db=await openPrecomputedDb();if(!db||root.StorageBudget?.protected())return false;
         const ok=await sceneTransaction(db,tx=>{tx.objectStore('tiles').clear();tx.objectStore('manifests').clear();});
-        if(ok){searchRecord=null;precomputedTileCache.clear();precomputedTileCacheBytes=0;precomputedManifestCache.clear();persistentTouchAt.clear();}return ok;
+        if(ok){dropScenes();searchRecord=null;precomputedTileCache.clear();precomputedTileCacheBytes=0;precomputedManifestCache.clear();persistentTouchAt.clear();}return ok;
     });}
 
     // One replaceable, budget-accounted prior for a future device search.
@@ -1466,6 +1466,69 @@
         return sceneResult;
     }
 
+    // A convex enclosure of every complete solar ray, with 2 m for numeric
+    // margin. Reject only polygons wholly outside one face. Atlas collection
+    // also needs nearby buildings outside this enclosure.
+    function buildingExclusion(selectionProfiles,origin,prior){
+        if(!selectionProfiles.length)return null;
+        const direction=selectionProfiles[0].direction*RAD;
+        const X=Math.sin(direction),Y=Math.cos(direction);
+        const f=RAD*EARTH_RADIUS, fx=f*(Math.cos(origin.lat*RAD)||1);
+        let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+        function add(x,y){
+            const u=x*X+y*Y,v=x*Y-y*X;
+            u0=Math.min(u0,u);u1=Math.max(u1,u);
+            v0=Math.min(v0,v);v1=Math.max(v1,v);
+        }
+        for(const {anchor,direction} of selectionProfiles){
+            if(!anchor||!Number.isFinite(+direction))return null;
+            add(anchor.x,anchor.y);add(anchor.x+Math.sin(direction*RAD)*MAX_SHADOW_RAY_DISTANCE_METERS,
+                                     anchor.y+Math.cos(direction*RAD)*MAX_SHADOW_RAY_DISTANCE_METERS);
+        }
+        if(!Number.isFinite(u0+u1+v0+v1))return null;
+        return function(poly){
+            let flags=15;
+            if(!Array.isArray(poly)||prior)return false;
+            for(let i=0;i<poly.length;i++){
+                const p=poly[i];if(!Array.isArray(p)||!finite(p[0])||!finite(p[1]))return false;
+                const x=(p[1]-origin.lng)*fx,y=(p[0]-origin.lat)*f;
+                const u=x*X+y*Y,v=x*Y-y*X;
+                flags&=(u<u0-2?1:u>u1+2?2:0)|(v<v0-2?4:v>v1+2?8:0);
+                if(!flags)return false;
+            }
+            return true;
+        };
+    }
+
+    // Only immutable, complete scene inputs. Never cache traffic, route rank,
+    // weather analysis or ETA. Identity follows the actual manifest object.
+    const recentScenes=new Map();
+    let sceneEpoch=0,expiry;
+    function dropScenes(){recentScenes.clear();sceneEpoch++;clearTimeout(expiry);}
+    root.document?.addEventListener?.('visibilitychange',()=>{if(root.document.hidden)dropScenes();});
+    root.addEventListener?.('pagehide',dropScenes);
+    function keepScene(key,manifest,scene){
+        const units=scene.sampleCount*3+scene.segmentCoverage.length+scene.buildings.reduce(
+            (n,b)=>n+12+b.polygon.length,0)+scene.tunnels.reduce((n,t)=>n+12+(t.points?.length||t.line?.length||0),0);
+        // A terrain sample carries the grid key and both coordinate systems.
+        // Cap weighted vertices as well as route count. No persistent copy.
+        const budget=root.navigator?.deviceMemory>=4?500000:120000;
+        if(!Number.isFinite(units)||units>Math.min(130000,budget/2)||root.document?.hidden)return;
+        recentScenes.delete(key);
+        let total=units;
+        for(const record of recentScenes.values())total+=record.units;
+        while(recentScenes.size>=6||total>budget){
+            const oldest=recentScenes.keys().next().value;
+            total-=recentScenes.get(oldest).units;
+            recentScenes.delete(oldest);
+        }
+        recentScenes.set(key,{scene:{...scene},manifest,units,at:Date.now()});
+        if(root.document){
+            clearTimeout(expiry);
+            expiry=setTimeout(dropScenes,90000);
+        }
+    }
+
     async function fetchPrecomputedSceneForRouteSingle(coordinates, options = {}) {
         if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
         const routeLengthMeters = calculateRouteLengthMeters(coordinates);
@@ -1489,6 +1552,20 @@
         if (!tileKeys.length) return null;
         if (tileKeys.length > maxTiles) throw createSceneError('SCENE_TILE_LIMIT_EXCEEDED', `scene route requires ${tileKeys.length} tiles`);
         if (options.signal && options.signal.aborted) throw createSceneError('SCENE_REQUEST_ABORTED', 'scene request aborted');
+        const epoch=sceneEpoch;
+        const allowReuse=options.reuseSceneCache===true&&coordinates.length<=1800&&
+            Number.isFinite(options.dateObj?.getTime?.())&&Number.isFinite(options.durationSec)&&
+            !root.document?.hidden&&!root.document?.body?.classList?.contains('thermal-reduced')&&
+            !root.document?.body?.classList?.contains('battery-saver-active')&&
+            !(root.navigator?.deviceMemory>0&&root.navigator.deviceMemory<3);
+        const memoKey=allowReuse?JSON.stringify([coordinates,options.dateObj.getTime(),options.durationSec,
+            Array.from(options.timeLookup||[]),tileKeys,plan.profiles.map(p=>[p.coordinateIndex,p.direction,p.elevation])]):null;
+        const memo=memoKey&&recentScenes.get(memoKey);
+        if(memo&&memo.manifest===manifest&&Date.now()>=memo.at&&Date.now()-memo.at<90000){
+            recentScenes.delete(memoKey);
+            recentScenes.set(memoKey,memo);
+            return {...memo.scene};
+        }
         const availableTileKeys = tileKeys.filter(key => manifest.tiles[key]);
         const missingTileKeys = tileKeys.filter(key => !manifest.tiles[key]);
         // Coastal cells, state boundaries and neighboring regional extracts
@@ -1521,6 +1598,7 @@
             !root.navigator?.connection?.saveData&&!classes?.contains('thermal-reduced')&&
             !classes?.contains('battery-saver-active')&&!classes?.contains('pip-mode')&&
             (!cachedSearchScene()||Date.now()-searchRecord.lastAccess>=30000)&&root.SunPaths?.createAtlas?.();
+        const exclude=buildingExclusion(selectionProfiles,origin,solarPrior);
         try {
             // Consume one tile at a time. Raw tile objects and non-relevant
             // building geometry become collectible immediately after this
@@ -1530,7 +1608,7 @@
                 for (const building of tile.buildings || []) {
                     const key = String(building.id || `building:${JSON.stringify(building.polygon)}`);
                     totalBuildingIds.add(key);
-                    if (buildings.has(key)) continue;
+                    if (buildings.has(key) || exclude?.(building.polygon)) continue;
                     const candidate = {
                         id: building.id,
                         polygon: (building.polygon || []).filter(point => Array.isArray(point) && finite(point[0]) && finite(point[1]))
@@ -1666,7 +1744,7 @@
         const precisionReady = terrainAvailable && buildingGroundAvailable && segmentCount > 0 &&
             coveredSegments === segmentCount;
         if(!options.signal?.aborted&&!failedTileKeys.length)rememberSearchScene(solarPrior);
-        return {
+        const scene = {
             departureTiles: manifest.schema === 3 && manifest.grid ? [{
                 identity: await manifestCacheIdentity(manifest), grid: manifest.grid,
                 tileSizeM: manifest.tileSizeM, errorM: manifest.uncertaintyModel?.terrain?.relativeVerticalErrorM,
@@ -1723,6 +1801,9 @@
             tileKeys: [...loadedTileKeys],
             missingTileKeys: [...new Set([...missingTileKeys, ...failedTileKeys])]
         };
+        if(memoKey&&epoch===sceneEpoch&&precisionReady&&!scene.missingTileKeys.length&&!options.signal?.aborted)
+            keepScene(memoKey,manifest,scene);
+        return scene;
     }
 
     function reprojectScenePoint(point, fromOrigin, toOrigin) {
@@ -2269,6 +2350,7 @@
         getCacheStats: () => ({
             overpass: overpassCache.size,
             terrain: terrainCache.size,
+            recentScenes: recentScenes.size,
             precomputedEntries: precomputedTileCache.size,
             precomputedParsedEntries: [...precomputedTileCache.values()].filter(record => typeof record.value !== 'string').length,
             precomputedBytes: precomputedTileCacheBytes,
@@ -2277,6 +2359,7 @@
             ttlMs: CACHE_TTL_MS
         }),
         clearPrecomputedMemoryCache: () => {
+            dropScenes();
             searchRead=null;
             searchRecord=null;
             precomputedTileCache.clear();
@@ -2284,6 +2367,7 @@
             precomputedTileInflight.clear();
         },
         clearCaches: () => {
+            dropScenes();
             searchRead=null;
             searchRecord=null;
             overpassCache.clear();

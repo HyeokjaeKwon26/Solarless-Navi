@@ -7,9 +7,26 @@
     const hints=policy.cache(()=>root.localStorage);
     const native=root.Capacitor?.getPlatform?.()==='android' && root.Capacitor.Plugins?.Pip;
     let accepted=false,stopped=false,permission=null,system=null,position=null,preview=null,
-        latest=null,forward=null,prepared=null,ready=false,overlay=null,sketch=null,stamp=0;
+        latest=null,forward=null,prepared=null,ready=false,overlay=null,sketch=null,savedCenter=null,stamp=0;
     const stats={};
-    let offset=0;
+    let offset=0, handed=false;
+    function surface(action,props={}){
+        if(!native?.launchRoads||handed&&action==='handoff')return;
+        if(action==='handoff'&&props.live)handed=true;
+        try{
+            Promise.resolve(native.launchRoads({action,...props})).then(values=>{
+                if(action!=='handoff'||!values)return;
+                for(const key of ['preview','nativePoint']){
+                    if(Number.isFinite(values[key])&&values[key]>=0)
+                        stats[key]=Math.min(stats[key]??Infinity,values[key]);
+                }
+                root.dispatchEvent(new Event('solarless:startup'));
+            }).catch(()=>{});
+        }catch{/* Existing WebView fallback remains available. */}
+    }
+    function handoff(live=false){
+        if(native&&!handed)requestAnimationFrame(()=>requestAnimationFrame(()=>surface('handoff',{live})));
+    }
     function mark(what){
         if(stats[what]!=null||document.hidden)return;
         stats[what]=Math.round(performance.now()+offset);
@@ -22,10 +39,11 @@
         document.getElementById('launch-map-badge')?.remove();
     }
     function clear(){
-        stamp++;dismiss();
+        stamp++;savedCenter=null;dismiss();surface('clear');
         try{root.localStorage.removeItem(key);}catch{}
     }
     function close(){
+        if(!handed){handed=true;surface('stop');}
         stopped=true;dismiss();
     }
     function enabled(){
@@ -58,7 +76,7 @@
             if(!enabled()||!nearby(saved,value)||!policy.valid(value,Date.now(),maxAge)||
                typeof value.image!=='string'||value.image.length>100000||
                !/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(value.image)){clear();return;}
-            sketch=value;display();
+            savedCenter={lat:value.lat,lng:value.lng};sketch=value;display();
             if(document.readyState==='loading'&&!document.getElementById('map')){
                 const wait=()=>{
                     if(stopped||!sketch)return;
@@ -89,7 +107,7 @@
         if(accepted||stopped||document.hidden||!policy.valid(p,Date.now(),live?5000:maxAge))return;
         if(!live&&latest&&(latest.live||latest.timestamp>=p.timestamp))return;
         latest={...p,live};
-        if(sketch&&!nearby(p,sketch))dismiss();
+        if(sketch&&!nearby(p,sketch))clear();
         if(ready)prepare();
     }
     function receive(p){
@@ -167,6 +185,7 @@
     }
     function claim(){
         mark("app");
+        handoff();
         accepted=true;
         const result=prepared;prepared=null;
         return result;
@@ -183,9 +202,19 @@
     }
     function save(value,token){
         if(stamp!==token||!enabled()||!value?.image?.startsWith('data:image/webp;base64,')||value.image.length>100000)return;
-        try{root.localStorage.setItem(key,JSON.stringify(value));}catch{}
+        try{
+            const hint=hints.read();
+            if(!nearby(hint,value))return;
+            savedCenter={lat:value.lat,lng:value.lng};
+            const data=JSON.stringify({...value,ko:ko()});
+            root.localStorage.setItem(key,data);
+            surface('save',{data});
+        }catch{clear();}
     }
-    root.StartupMap={previewZoom,prepare,claim,acquire,confirm,getSystem,close,clear,attach,mark,onPaint,save,
+    function moved(p){
+        if(savedCenter&&p?.accuracy>0&&p.accuracy<=50&&policy.valid(p,Date.now(),5000)&&!nearby(savedCenter,p))clear();
+    }
+    root.StartupMap={moved,handoff,previewZoom,prepare,claim,acquire,confirm,getSystem,close,clear,attach,mark,onPaint,save,
         enabled,nearby,stats,token:()=>stamp};
     if(native){
         document.addEventListener('visibilitychange',()=>{

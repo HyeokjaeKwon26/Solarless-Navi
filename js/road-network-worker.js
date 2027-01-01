@@ -74,6 +74,15 @@ async function readStored(key) {
 self.onmessage = async event => {
     const {id,pack,start,end,options,device,stored,other,prime} = event.data;
     try {
+        if(event.data.rulePort){
+            const {rulePort,point,heading}=event.data;
+            try{
+                const rules=warmGraph?.nearbyRules(point[0],point[1],heading)||[];
+                rulePort.postMessage(rules.slice(0,2));
+            }catch{rulePort.postMessage([]);}
+            finally{rulePort.close();}
+            return;
+        }
         if(event.data.clearBranches){clearBranches();return;}
         if(event.data.prepareBranches){prepareBranches(event.data);return;}
         if(event.data.prepare){

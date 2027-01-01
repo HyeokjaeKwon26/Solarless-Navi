@@ -25,9 +25,13 @@
     async function refresh(){if(!initialized)return;const s=await root.MapCache.stats();$('map-cache-status').textContent=t(`지도 캐시 ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count}개`,`Map cache ${(s.bytes/1048576).toFixed(1)} / ${s.maxBytes/1048576} MiB · ${s.count} resources`)+(s.native?'':t(' · 앱에서 사용 가능',' · available in the Android app'))+(s.storageFailed?t(' · 저장 공간 사용 불가',' · storage unavailable'):'');await root.StorageSettings.refresh();}
     function timing(){
         const stats=root.StartupMap?.stats||{};
-        const parts=[['preview','저장 지도','Saved area'],['fix','위치 수신','Location'],['detail','지도 준비','Map ready']]
+        const parts=[['preview','저장 지도','Saved area'],['nativePoint','첫 위치점','First position'],['fix','위치 수신','Location'],['detail','지도 준비','Map ready']]
             .filter(([key])=>Number.isFinite(stats[key]))
             .map(([key,ko,en])=>t(ko,en)+' '+(stats[key]/1000).toFixed(1)+t('초',' s'));
+        for(const [key,ko,en] of [['first','경로 후보','First route'],['done','경로 분석','Route analysis']]){
+            const ms=stats.route?.[key];
+            if(Number.isFinite(ms))parts.push(t(ko,en)+' '+ms+' ms');
+        }
         const line=$('map-startup-times');
         line.hidden=!parts.length;
         line.textContent=t('이번 실행 · ','This launch · ')+parts.join(' · ');

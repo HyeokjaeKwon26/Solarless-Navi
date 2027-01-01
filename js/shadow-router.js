@@ -1345,9 +1345,7 @@ window.ShadowRouter = (function () {
     // within that band integrated direct energy is the tie-breaker.
     const SUNLIT_TIME_TIE_TOLERANCE_SEC = 30;
     const MIN_SUNLIT_TIME_REDUCTION_SEC = 30;
-    const SCENE_ROUTE_CACHE_TTL_MS = 10 * 60 * 1000;
-    const SCENE_ROUTE_CACHE_MAX = 24;
-    const sceneRouteCache = new Map();
+
     const OSRM_ROUTE_CACHE_TTL_MS = 5 * 60 * 1000;
     const OSRM_ROUTE_CACHE_MAX = 12;
     const osrmRouteCache = new Map();
@@ -1734,25 +1732,6 @@ window.ShadowRouter = (function () {
         if (message.includes('checksum')) return 'SCENE_PACK_CHECKSUM_FAILURE';
         if (message.includes('decompress') || message.includes('worker')) return 'SCENE_DECOMPRESS_FAILURE';
         return 'SCENE_DATA_UNAVAILABLE';
-    }
-
-    function getCachedScene(routeId) {
-        const entry = sceneRouteCache.get(routeId);
-        if (!entry) return null;
-        if (entry.expiresAt <= Date.now()) {
-            sceneRouteCache.delete(routeId);
-            return null;
-        }
-        sceneRouteCache.delete(routeId);
-        sceneRouteCache.set(routeId, entry);
-        return entry.scene;
-    }
-
-    function cacheScene(routeId, scene) {
-        if (!routeId || !scene) return;
-        sceneRouteCache.delete(routeId);
-        sceneRouteCache.set(routeId, { scene, expiresAt: Date.now() + SCENE_ROUTE_CACHE_TTL_MS });
-        while (sceneRouteCache.size > SCENE_ROUTE_CACHE_MAX) sceneRouteCache.delete(sceneRouteCache.keys().next().value);
     }
 
     function createRoleRouteView(route, analyzed, mode, fallbackReason = null) {
@@ -2170,6 +2149,12 @@ window.ShadowRouter = (function () {
             else{
                 const before=Date.now();
                 audit.device='no-valid-plan';
+                // Only a confirmed, online search may start a regional feed.
+                // Share the in-flight fetch with checkTraffic, including OSRM fallback.
+                if(online&&!options.recovery&&!options.moving&&!options.comparisonRoute&&!constrained()&&
+                    !window.navigator?.connection?.saveData&&!window.document?.hidden&&!options.signal?.aborted){
+                    window.PublicTraffic?.warm?.([[start.lng,start.lat],[end.lng,end.lat]]);
+                }
                 try{
                     const plan=await pack.devicePlan(start,end,{
                         streetExpansion:!options.comparisonRoute&&!options.moving&&!options.recovery,
@@ -2676,6 +2661,7 @@ window.ShadowRouter = (function () {
                 }
                 const sceneSignal = options.sceneSignal || options.signal;
                 const sceneOptions = {
+                    reuseSceneCache: options.reuseSceneCache===true,
                     dateObj,
                     durationSec: route.passage.durationSec,
                     timeLookup: buildStepTimeLookup(precisionCoordinates, route.passage.steps, route.passage.durationSec),

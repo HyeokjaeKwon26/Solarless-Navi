@@ -449,6 +449,30 @@
         updateAutomatic();
     }
 
+    // No worker launch, graph read, idle extension or network access for a
+    // sign. A private reply port cannot replace the planner's onmessage.
+    function guidanceRules(lat,lng,heading,signal){
+        const active=planner;
+        if(!active?.ready||active.finish||active.area===pack||!active.held||!hold(active.area)||
+            signal.aborted||!Number.isFinite(heading)||typeof MessageChannel!=='function')return null;
+        return new Promise(resolve=>{
+            const {port1,port2}=new MessageChannel();
+            function close(){
+                clearTimeout(timer);
+                signal.removeEventListener('abort',close);
+                port1.close();
+                resolve(null);
+            }
+            const timer=setTimeout(close,200);
+            signal.addEventListener('abort',close,{once:true});
+            port1.onmessage=e=>{
+                if(planner===active&&active.held&&hold(active.area)&&!signal.aborted)resolve(e.data);
+                close();
+            };
+            try{active.worker.postMessage({rulePort:port2,point:[lng,lat],heading},[port2]);}
+            catch{port2.close();close();}
+        });
+    }
     function warmForSearch(){
         if(archived(guidanceArea))primePlanner(guidanceArea,guidanceArea.size,true);
         else if(hasAuto()&&(!guidanceArea||guidanceArea===automatic))primePlanner(automatic,automatic.size,true);
@@ -631,7 +655,50 @@
         if(maxDni-Math.min(...values)>120)return;
         o.solarWeather={dateMs:o.dateMs,coverSec,dni:values.reduce((a,b)=>a+b,0)/values.length,maxDni};
     }
+    // One bounded, local-only attempt while the driver reviews a pin.
+    // Only reuse a completed graph search. Never wait for speculation on
+    // cancellation, diversion, movement, new graph or changed options.
+    let review=null;
+    function discardReview(){
+        const old=review;
+        review=null;
+        if(old){clearTimeout(old.timer);old.controller.abort();}
+    }
+    function reviewKey(start,end,o){
+        return JSON.stringify([start.lng,start.lat,end.lng,end.lat,exactEnd(end,o),
+            o.mode,o.tollFree,o.detour,o.weight,o.heading,o.maxExtraSec,
+            o.disableWeatherRefinement===true,o.endpointAccess===true,o.streetExpansion!==false,
+            root.DriverProfile?.get?.()?.eye]);
+    }
+    function prepareReview(start,end,o){
+        discardReview();
+        if(!canWarm()||!start||!end||!Number.isFinite(o.dateMs)||!warmCoverage(start,end)||
+            root.navigator?.onLine===false||planner?.preparing||planner?.branches)return false;
+        const controller=new AbortController();
+        const entry={area:planner.area,key:reviewKey(start,end,o),at:Date.now(),date:o.dateMs,controller};
+        review=entry;
+        entry.timer=setTimeout(discardReview,8000);
+        planNow(start,end,{...o,signal:controller.signal,timeoutMs:650}).then(result=>{
+            if(review===entry)entry.result=result;
+        },()=>{if(review===entry)discardReview();});
+        return true;
+    }
     async function devicePlan(start,end,options={}){
+        const entry=review;
+        if(entry&&!options.observation){
+            const age=Date.now()-entry.at;
+            discardReview();
+            if(entry.result&&age>=0&&age<8000&&Math.abs(entry.date-options.dateMs)<8000&&
+                !options.recovery&&!options.followup&&!options.track&&!options.branchKey&&
+                !options.signal?.aborted&&canWarm()&&entry.area===eligibleArea(start,end)&&
+                entry.area.savedAt===entry.result.packSavedAt&&reviewKey(start,end,options)===entry.key){
+                options.onDecision?.('review-hit',{stage:'review',detail:'exact',attempts:1});
+                return entry.result;
+            }
+        }
+        return planNow(start,end,options);
+    }
+    async function planNow(start,end,options={}){
         const {signal,heading,tollFree,detour,maxExtraSec,weight,mode,dateMs}=options;
         const decision=(reason,trace)=>{try{options.onDecision?.(reason,trace||{stage:'planner',detail:reason,attempts:0});}catch{}};
         if(signal?.aborted){decision('cancelled');return null;}
@@ -718,18 +785,18 @@
             try{active.worker.postMessage(request);}catch{stop('worker-error');}
         });
     }
-    root.addEventListener?.('pagehide',()=>{auto?.refresh();retirePlanner('page-hidden');});
+    root.addEventListener?.('pagehide',()=>{discardReview();auto?.refresh();retirePlanner('page-hidden');});
     root.addEventListener?.('offline',()=>auto?.refresh());
     root.addEventListener?.('online',()=>auto?.refresh());
     root.navigator?.connection?.addEventListener?.('change',()=>auto?.refresh());
     root.addEventListener?.('pageshow',()=>refreshGuidance());
     root.document?.addEventListener?.('visibilitychange',()=>{
         if(root.document.visibilityState!=='visible'){
-            auto?.refresh();
+            discardReview();auto?.refresh();
             if(planner&&!planner.finish)retirePlanner('page-hidden');
         }else refreshGuidance();
     });
-    root.RoadPack={auto,setAuto,environment,updateAutomatic,get hasRoads(){return !!valid()||!!hasAuto()||!!(auto?.enabled&&archive.some(a=>districts.valid(a,Date.now())));},canPlanDevice,deviceEligibility,devicePlan,warmForSearch,
+    root.RoadPack={auto,setAuto,environment,updateAutomatic,get hasRoads(){return !!valid()||!!hasAuto()||!!(auto?.enabled&&archive.some(a=>districts.valid(a,Date.now())));},canPlanDevice,deviceEligibility,devicePlan,warmForSearch,prepareReview,discardReview,guidanceRules,
         warmCoverage,prepareBranches,clearBranches,guidance,refreshGuidance,get glareGraphs(){
         const now=Date.now();
         return [valid()?graph:null,...windows.filter(g=>now>=g.pack.savedAt&&now-g.pack.savedAt<1800000)].filter(Boolean);

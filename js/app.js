@@ -1053,6 +1053,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentSpeedUnit = NavigationUnits.speedUnit();
     let lastDisplaySpeedKmh = 0;
     let lastTurnPresentation = { maneuver: null, glare: 0.05 };
+    let deferredCity=null;
     let currentSpeedLimit = null; // null if no road speed limit data exists
     let lastSpeedLimitFetchTime = 0;
     let speedLimitRequestGeneration = 0;
@@ -4392,11 +4393,20 @@ document.addEventListener('DOMContentLoaded', () => {
             accuracyConfidenceLevel: accuracyMetadata.confidenceLevel,
             accuracySource: accuracyMetadata.accuracySource
         };
-        if(accuracy>0&&accuracy<=100&&Math.abs(Date.now()-timestamp)<30000)SpeedHumps.ensureCities([[[lng,lat]]]);
+        if(accuracy>0&&accuracy<=100&&Math.abs(Date.now()-timestamp)<30000){
+            if(isLiveNavActive||currentEnd||StartupMap.stats.map!=null)SpeedHumps.ensureCities([[[lng,lat]]]);
+            else if(!deferredCity){
+                deferredCity=setTimeout(()=>{
+                    deferredCity=null;
+                    if(!document.hidden&&currentStart&&StartupLocation.valid(currentStart,Date.now(),30000)&&currentStart.accuracy<=100)
+                        SpeedHumps.ensureCities([[[currentStart.lng,currentStart.lat]]]);
+                },3000);
+            }
+        }
         gpsLastFixSource = source || 'web';
         gpsLastFixAt = timestamp;
         if(StartupLocation.valid(currentStart,Date.now(),5000))StartupMap.mark('fix');
-        if(hasGrantedLocationPermission() && gpsPermissionState!=='coarse-granted')mapHints.remember(currentStart);
+        if(hasGrantedLocationPermission() && gpsPermissionState!=='coarse-granted'){mapHints.remember(currentStart);StartupMap.moved(currentStart);}
         if(!hasGrantedLocationPermission())gpsPermissionState='coarse-granted';
         gpsFixState = 'ready';
         gpsLastError = null;
@@ -4466,6 +4476,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }else{
                         positionStartupMap(currentStart,StartupLocation.zoom(currentStart.accuracy));
                         updateVehicleMarkerPosition(currentStart.lat,currentStart.lng,currentHeading,0,{snapToRoute:false});
+                        StartupMap.handoff(true);
                     }
                 }
 
@@ -4531,7 +4542,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 return currentStart;
             }).catch((err) => {
-                if(err?.code===1){mapHints.clear();removeMapHint();}
+                if(err?.code===1){StartupMap.clear();mapHints.clear();removeMapHint();}
                 locatingStatus('error');
                 gpsFixState = 'error';
                 gpsLastError = err && err.code;
@@ -5057,8 +5068,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!isLiveNavActive && !options.reviewed) {
-            const reviewed = await DestinationReview.show({ ...coords, lat, lng }, name, currentStart);
-            if (!reviewed) return false;
+            const review = DestinationReview.show({ ...coords, lat, lng }, name, currentStart);
+            const preflight=setTimeout(()=>{
+                if(isLiveNavActive||!currentStart||currentStart.courseFix||isBatterySaverActive||
+                    isPipMode||document.hidden||TripTools.get()||(!isRealTimeMode&&selectedTimeMinutes==null)||
+                    document.getElementById('destination-review-modal')?.classList.contains('hidden')||
+                    (currentStart.source!=='selected-address'&&!StartupLocation.valid(currentStart,Date.now(),15000)))return;
+                window.RoadPack?.prepareReview?.(currentStart,{...coords,lat,lng},{
+                    mode:currentMode,tollFree:isTollFreeOnly,detour:budgetSetting,weight:window.GlareContext?.weight,
+                    dateMs:isRealTimeMode?Date.now():+getDateFromMinutes(selectedTimeMinutes),
+                    endpointAccess:true,streetExpansion:true
+                });
+            },160);
+            const reviewed = await review.finally(()=>clearTimeout(preflight));
+            if (!reviewed) {window.RoadPack?.discardReview?.();return false;}
             return applyDestinationSelection(reviewed, name, { ...options, reviewed: true, armDeparture:true });
         }
 
@@ -5587,6 +5610,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const requestEnd = { ...currentEnd, lat: Number(currentEnd.lat), lng: Number(currentEnd.lng) };
         const requestMode = currentMode;
         const requestTollFree = isTollFreeOnly;
+        const started=performance.now();
+        const times={};
+        const routeTiming=key=>{
+            if(isMidDrive||document.hidden||times[key]!=null)return;
+            times[key]=Math.round(performance.now()-started);
+            StartupMap.stats.route=times;
+            window.dispatchEvent(new Event('solarless:startup'));
+        };
         const requestOriginProvisional = window.RouteState && typeof window.RouteState.isProvisionalRouteOrigin === 'function'
             ? window.RouteState.isProvisionalRouteOrigin(requestStart, Date.now())
             : Number(requestStart.accuracy) > 50;
@@ -5776,6 +5807,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     },
                     onProgress: async progress => {
                         if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
+                        routeTiming('first');
                         const progressRequestKey = requestKey;
                         // Enrichment can finish after another junction. Keep the
                         // committed path, but don't switch onto a missed turn.
@@ -5974,6 +6006,7 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
             if (requestGeneration !== routeAnalysisGeneration || requestController.signal.aborted || routeAbortController !== requestController) return;
+            routeTiming('done');
             const completedRequestKey = requestKey;
             if(precision&&!liveRerouteCommitted){
                 pendingRouteRequestKey=null;activeRouteRequestKey=null;routeRefinementPending=false;
@@ -7462,6 +7495,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sectionRoad=null;
         nearbyControls=[];
         currentSpeedLimit = null;
+        localSign=false;
         isSpeedingWarningActive = false;
         for (const id of ['speed-limit-badge-kr','speed-limit-badge-us','us-stop-sign-badge','road-badge-highway',
             'road-badge-toll','road-badge-tollbooth','speeding-warning-overlay']) document.getElementById(id)?.classList.add('hidden');
@@ -7474,6 +7508,8 @@ document.addEventListener('DOMContentLoaded', () => {
         speedLimitAbortController?.abort();
         speedLimitAbortController=null;
         lastSpeedLimitQueryPosition=null;
+        latestRuleFix=workerSign=null;
+        Geocoder.clearNearbyRules?.();
         lastSpeedLimitFetchTime=0;
         clearRoadRules();
     }
@@ -7514,31 +7550,66 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* COUNTRY-SPECIFIC ROAD SIGN DISPLAY (US MUTCD RECTANGULAR vs KR RED CIRCLE & US STOP SIGN) */
+    let localSign=false,latestRuleFix=null,workerSign=null;
+    function showSpeedLimit(kmh,country,local=false){
+        const visible=Number.isFinite(kmh)&&kmh>0;
+        currentSpeedLimit=visible?kmh:null;
+        localSign=visible&&local;
+        for(const style of ['us','kr']){
+            const show=visible&&((country==='US')===(style==='us'));
+            const badge=document.getElementById('speed-limit-badge-'+style);
+            if(show)hudText(document.getElementById('limit-val-'+style),String(NavigationUnits.speed(kmh)));
+            badge?.classList.toggle('hidden',!show);
+        }
+        if(!visible){
+            isSpeedingWarningActive=false;
+            document.getElementById('speeding-warning-overlay')?.classList.add('hidden');
+        }
+    }
     async function updateSpeedLimitDisplay(lat, lng, snap) {
         const now = Date.now();
         const roadContext = getRoadRuleQueryContext(lat, lng, snap);
         if (!roadContext) { holdRoadRules(); return; }
+        latestRuleFix={lat,lng,roadContext};
+        const localLimit=()=>{
+            const {lat,lng,roadContext}=latestRuleFix;
+            const country=Geocoder.detectCountry(lat,lng,Geocoder.getCachedCountryCode(lat,lng));
+            const graphs=window.RoadPack?.glareGraphs||[];
+            const snapshot=workerSign;
+            if(snapshot&&Date.now()-snapshot.at<=6000&&
+                ShadowRouter.calculateDistanceMeters(lat,lng,snapshot.lat,snapshot.lng)<=5)
+                graphs.push({nearbyRules:()=>snapshot.rules});
+            const value=Geocoder.localRoadLimit?.(lat,lng,{...roadContext,accuracy:lastProcessedNavigationAccuracy},
+                graphs,country);
+            showSpeedLimit(value,country,true);
+        };
         const needsRefresh = shouldRefreshRoadRules(now, roadContext);
         const requestInFlight = speedLimitAbortController && !speedLimitAbortController.signal.aborted;
         const movedSinceQuery = lastSpeedLimitQueryPosition
             ? ShadowRouter.calculateDistanceMeters(lastSpeedLimitQueryPosition.lat, lastSpeedLimitQueryPosition.lng, lat, lng)
             : Infinity;
         const headingSinceQuery = lastSpeedLimitQueryHeading === null
-            ? Infinity
-            : Math.abs(((roadContext.heading - lastSpeedLimitQueryHeading + 540) % 360) - 180);
+            ? (roadContext.heading===null?0:Infinity)
+            : roadContext.heading===null?Infinity:Math.abs(((roadContext.heading - lastSpeedLimitQueryHeading + 540) % 360) - 180);
         const segmentChanged = roadContext.segmentIndex !== null && roadContext.segmentIndex !== lastSpeedLimitQuerySegment;
         const urgentContextChange = segmentChanged || movedSinceQuery >= SPEED_LIMIT_MOVE_REFRESH_METERS ||
             headingSinceQuery >= SPEED_LIMIT_HEADING_REFRESH_DEGREES ||
             roadContext.routeKey !== lastSpeedLimitQueryRouteKey;
         // Do cadence/spatial checks before touching the active request. A GPS
         // tick must not abort a valid lookup and then return due to throttle.
-        if (!needsRefresh) return;
+        if (!needsRefresh&&!urgentContextChange) {
+            if(localSign||requestInFlight&&currentSpeedLimit===null)localLimit();
+            return;
+        }
         if (requestInFlight && now - speedLimitRequestStartedAt < SPEED_LIMIT_MIN_REFRESH_MS && !urgentContextChange) return;
         if (lastSpeedLimitFetchTime && now - lastSpeedLimitFetchTime < SPEED_LIMIT_MIN_REFRESH_MS &&
             !urgentContextChange) return;
 
+        workerSign=null;
         if (segmentChanged || roadContext.routeKey !== lastSpeedLimitQueryRouteKey ||
+            headingSinceQuery >= SPEED_LIMIT_HEADING_REFRESH_DEGREES ||
             (roadContext.segmentIndex === null && urgentContextChange)) clearRoadRules();
+        if(currentSpeedLimit===null||localSign||movedSinceQuery>=SPEED_LIMIT_MOVE_REFRESH_METERS)localLimit();
         const requestGeneration = ++speedLimitRequestGeneration;
         if (speedLimitAbortController) speedLimitAbortController.abort();
         lastSpeedLimitFetchTime = now;
@@ -7549,12 +7620,16 @@ document.addEventListener('DOMContentLoaded', () => {
         lastSpeedLimitQueryRouteKey = roadContext.routeKey;
         const requestController = new AbortController();
         speedLimitAbortController = requestController;
+        let authoritative=false;
+        if(roadContext.routeKey&&currentSpeedLimit===null&&lastProcessedNavigationAccuracy<=20)
+            window.RoadPack?.guidanceRules?.(lat,lng,roadContext.heading,requestController.signal)?.then(rules=>{
+                if(!rules?.length||authoritative||requestController.signal.aborted||
+                    requestGeneration!==speedLimitRequestGeneration)return;
+                workerSign={lat,lng,rules,at:now};
+                localLimit();
+            },()=>{});
 
-        const badgeKr = document.getElementById('speed-limit-badge-kr');
-        const badgeUs = document.getElementById('speed-limit-badge-us');
         const stopBadgeUs = document.getElementById('us-stop-sign-badge');
-        const valKr = document.getElementById('limit-val-kr');
-        const valUs = document.getElementById('limit-val-us');
 
         // Reuse the reverse-geocoder ISO code for this quantized GPS cell.
         // The geocoder resolves and caches it when it is not available, while
@@ -7567,13 +7642,14 @@ document.addEventListener('DOMContentLoaded', () => {
             roadData = await Geocoder.fetchCurrentRoadSpeedLimitAndRules(lat, lng, {
                 countryCode: cachedCountryCode || undefined,
                 signal: requestController.signal,
-                roadContext
+                rememberRules:true, roadContext
             });
         } catch (error) {
             if (!requestController.signal.aborted && requestGeneration === speedLimitRequestGeneration) {
                 // Do not leave a previous road's limit visible after a lookup
                 // failure; an unknown limit is safer than a stale one.
                 clearRoadRules();
+                localLimit();
                 DriveExperience.roadRuleAvailability(true);
             }
             return;
@@ -7581,6 +7657,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (speedLimitAbortController === requestController) speedLimitAbortController = null;
         }
         if (requestGeneration !== speedLimitRequestGeneration || requestController.signal.aborted) return;
+        authoritative=!roadData.errorCode;
         sectionRoad=roadData.roadName&&!roadData.errorCode?{name:roadData.roadName,lat,lng,at:now}:null;
         nearbyControls=(roadData.controls||[]).map(h=>({...h,at:Date.now()}));
         currentCountry = roadData.country;
@@ -7588,6 +7665,7 @@ document.addEventListener('DOMContentLoaded', () => {
         DriveExperience.roadRuleAvailability(!!roadData.errorCode);
         if (roadData.errorCode) {
             clearRoadRules();
+            localLimit();
             NavigationUnits.setCountry(currentCountry);
             renderSpeedDisplay();
             return;
@@ -7612,30 +7690,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // Country-Specific Speed Limit Sign Styling
-        const normalizedLimitKmh = Number.isFinite(Number(roadData.speedLimitKmh))
-            ? Number(roadData.speedLimitKmh)
-            : (Number.isFinite(Number(roadData.speedLimit)) ? Number(roadData.speedLimit) : null);
-        if (normalizedLimitKmh !== null && normalizedLimitKmh > 0) {
-            currentSpeedLimit = normalizedLimitKmh;
-            const displayLimit = NavigationUnits.speed(normalizedLimitKmh);
-
-            if (currentCountry === 'US') {
-                // US MUTCD Rectangular White Sign
-                if (valUs) valUs.innerText = displayLimit;
-                if (badgeUs) badgeUs.classList.remove('hidden');
-                if (badgeKr) badgeKr.classList.add('hidden');
-            } else {
-                // Korea / International Red Circle Sign
-                if (valKr) valKr.innerText = displayLimit;
-                if (badgeKr) badgeKr.classList.remove('hidden');
-                if (badgeUs) badgeUs.classList.add('hidden');
-            }
-        } else {
-            currentSpeedLimit = null; // No speed limit data for current road
-            if (badgeKr) badgeKr.classList.add('hidden');
-            if (badgeUs) badgeUs.classList.add('hidden');
-        }
+        // A complete live response supersedes the graph, including an
+        // explicit unknown, conditional zone or ambiguous match.
+        showSpeedLimit(Number(roadData.speedLimitKmh??roadData.speedLimit),currentCountry);
 
         // Highway, toll-road and toll-booth badges from nearby OSM tags
         const badgeHwy = document.getElementById('road-badge-highway');

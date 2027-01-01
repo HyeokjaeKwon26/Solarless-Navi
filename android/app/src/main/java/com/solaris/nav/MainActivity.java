@@ -9,6 +9,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     static volatile boolean foreground;
     private long launchTime;
+    LaunchRoadView launchRoads;
     long launchElapsedMs() {
         return Math.max(0,android.os.SystemClock.elapsedRealtime()-launchTime);
     }
@@ -38,6 +39,7 @@ public class MainActivity extends BridgeActivity {
         NativeGuidance.get(this).setBackground(false);
     }
     @Override public void onPause() {
+        if (launchRoads != null) launchRoads.stop();
         resumed = false;
         updateScreenTimeout();
         foreground = false; NativeGuidance.get(this).setBackground(true);
@@ -53,6 +55,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(VoiceInputPlugin.class);
         registerPlugin(FieldValidationPlugin.class);
         super.onCreate(savedInstanceState);
+        if (savedInstanceState == null && !LocationForegroundService.isRunning()) {
+            launchRoads = new LaunchRoadView(this);
+            launchRoads.start();
+        }
         // Identify ordinary map-resource requests to public tile providers.
         android.webkit.WebSettings webSettings = getBridge().getWebView().getSettings();
         String agent = webSettings.getUserAgentString();

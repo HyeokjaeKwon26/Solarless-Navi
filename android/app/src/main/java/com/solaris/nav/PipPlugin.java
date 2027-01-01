@@ -335,6 +335,28 @@ public class PipPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void launchRoads(PluginCall call) {
+        Activity activity = getActivity();
+        String action = call.getString("action", "");
+        if ("save".equals(action) || "clear".equals(action)) {
+            LaunchRoadView.store(getContext(), "save".equals(action) ? call.getString("data") : null);
+            if ("save".equals(action)) { call.resolve(); return; }
+        }
+        if (!(activity instanceof MainActivity)) { call.resolve(); return; }
+        activity.runOnUiThread(() -> {
+            LaunchRoadView cover = ((MainActivity) activity).launchRoads;
+            JSObject stats = new JSObject();
+            if (cover != null) {
+                if ("handoff".equals(action)) cover.handoff(call.getBoolean("live", false));
+                else cover.stop();
+                stats.put("preview", cover.previewMs());
+                stats.put("nativePoint", cover.pointMs());
+            }
+            call.resolve(stats);
+        });
+    }
+
+    @PluginMethod
     public void getLocationPermissionState(PluginCall call) {
         Activity activity = getActivity();
         boolean legacyGranted = activity != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.M;

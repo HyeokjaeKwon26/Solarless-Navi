@@ -267,7 +267,26 @@
                 }
             return [...found];
         }
-        return {route,nearby,around,snap,conflictingRoad,permitted,outgoing:id=>adj.get(id)||[],edges,nodes,pack,
+        // Keep the original tagged way. Routing costs can include estimates
+        // and must never be interpreted as posted speed limits.
+        let ruleWays;
+        function nearbyRules(lng,lat,heading){
+            const close=nearby([lng,lat],heading);
+            if(!close.length)return [];
+            ruleWays??=new Map(ways.map(way=>[way.id,way]));
+            const result=new Map();
+            for(const {edge,distance} of close){
+                if(result.has(edge.way))continue;
+                const way=ruleWays.get(edge.way);
+                if(!way)continue;
+                const i=way.nodes.indexOf(edge.from),j=way.nodes.indexOf(edge.to);
+                const sign=i>=0&&j>=0&&Math.abs(i-j)===1&&i===way.nodes.lastIndexOf(edge.from)&&
+                    j===way.nodes.lastIndexOf(edge.to)?(i<j?'forward':'backward'):null;
+                result.set(edge.way,{distance,tags:way.tags,sign,heading:edge.heading});
+            }
+            return [...result.values()];
+        }
+        return {route,nearby,nearbyRules,around,snap,conflictingRoad,permitted,outgoing:id=>adj.get(id)||[],edges,nodes,pack,
             handlesVia:r=>viaHandled.has(r),advance:unknownVia.size||viaTurns.size?advance:null};
     }
     // Enforce the original memory cap on decoded bytes, independent of gzip.

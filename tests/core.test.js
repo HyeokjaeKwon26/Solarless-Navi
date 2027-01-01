@@ -1029,7 +1029,17 @@ test('precomputed scene packs are loaded once, cached, and produce a precision s
         assert.ok(SceneShadow.getCacheStats().precomputedPersistentMaxBytes > SceneShadow.getCacheStats().precomputedMaxBytes);
         assert.equal(packFetchAttempts, 2, 'a failed pack download is retried exactly once');
         const countAfterFirst = fetchCount;
+        const cached={...options,reuseSceneCache:true};
+        const originalScene=await SceneShadow.fetchPrecomputedSceneForRoute(coordinates,cached);
+        assert.equal(SceneShadow.getCacheStats().recentScenes,1);
+        const repeated=await SceneShadow.fetchPrecomputedSceneForRoute(coordinates,cached);
+        assert.equal(repeated.terrainSamples,originalScene.terrainSamples);
+        for(const variant of [{durationSec:590},{dateObj:new Date(+cached.dateObj+1000)},{timeLookup:[0,595]}]){
+            const revised=await SceneShadow.fetchPrecomputedSceneForRoute(coordinates,{...cached,...variant});
+            assert.notEqual(revised.terrainSamples,originalScene.terrainSamples);
+        }
         SceneShadow.clearPrecomputedMemoryCache();
+        assert.equal(SceneShadow.getCacheStats().recentScenes,0);
         const second = await SceneShadow.fetchPrecomputedSceneForRoute(coordinates, options);
         assert.equal(second.precisionReady, true);
         assert.equal(fetchCount, countAfterFirst);
@@ -3957,4 +3967,56 @@ test('city cues for free driving require the matched street and suppress behind 
         assert.deepEqual(Array.from((await query(0)).controls,h=>h.lat),[42.36021,42.3607]);
         assert.equal((await query(null)).controls.length,0);
     }finally{sandbox.fetch=oldFetch;sandbox.SpeedHumps=oldH;sandbox.RoadControls=oldC;}
+});
+
+test('adjacent named OSM segments must agree on the explicit speed, units and directions',async()=>{
+    const original=sandbox.fetch;
+    const shared={highway:'residential',name:'Test Ave',maxspeed:'25 mph'};
+    const a={type:'way',id:1,nodes:[1,2],tags:shared,geometry:[{lat:42,lon:-71.001},{lat:42,lon:-71}]};
+    const b={type:'way',id:2,nodes:[2,3],tags:{...shared},geometry:[{lat:42,lon:-71},{lat:42,lon:-70.999}]};
+    sandbox.fetch=async()=>({ok:true,json:async()=>({elements:[a,b]})});
+    const run=()=>Geocoder.fetchCurrentRoadSpeedLimitAndRules(42,-71,{countryCode:'US',roadContext:{heading:90}});
+    try{
+        const result=await run();
+        assert.equal(result.speedLimitKmh,25*1.609344);
+        assert.equal(result.roadName,'');
+        for(const changed of [{maxspeed:'30 mph'},{name:'Other'},{maxspeed:null},{'maxspeed:conditional':'15 @ (Mo-Fr)'},{bridge:'yes'},{'maxspeed:lanes':'25|30'}]){
+            b.tags={...shared,...changed};
+            assert.equal((await run()).speedLimitKmh,null);
+        }
+        b.tags={...shared};b.nodes=[4,5];
+        assert.equal((await run()).speedLimitKmh,null);
+    }finally{sandbox.fetch=original;}
+});
+test('local speed uses OSM tags only, refuses uncertain fixes, conflicting packs or the wrong street',()=>{
+    const G=require('../js/road-network');
+    const pack=tags=>G.build({version:1,savedAt:Date.now(),elements:[
+        {id:1,type:'node',lat:42,lon:-71.001},{id:2,type:'node',lat:42,lon:-70.999},
+        {id:3,type:'way',nodes:[1,2],tags:{highway:'residential',name:'Market Street',...tags}}
+    ]});
+    const g=pack({'maxspeed:forward':'25 mph','maxspeed:backward':'30 mph'});
+    const limit=(ctx={},graphs=[g])=>Geocoder.localRoadLimit(42,-71,{name:'Market Street',heading:90,accuracy:5,...ctx},graphs,'US');
+    assert.equal(limit(),25*1.609344);
+    assert.equal(limit({heading:270}),30*1.609344);
+    for(const ctx of [{accuracy:80},{heading:null},{name:'Other'},{heading:0}])assert.equal(limit(ctx),null);
+    for(const tags of [{},{maxspeed:'variable'},{maxspeed:'25 mph','maxspeed:variable':'yes'}])
+        assert.equal(limit({},[pack(tags)]),null);
+    assert.equal(limit({},[g,pack({maxspeed:'40 mph'})]),null);
+    assert.throws(()=>pack({maxspeed:'30 mph','maxspeed:conditional':'20 mph @ (wet)'}),/ROAD_PACK_EMPTY/);
+});
+
+test('re-match the tagged way on a reversal, expire the inner radius and clear on losing the road',async()=>{
+    const original=sandbox.fetch;
+    sandbox.fetch=async()=>({ok:true,json:async()=>({elements:[{id:1,type:'way',
+        tags:{highway:'residential','maxspeed:forward':'25 mph','maxspeed:backward':'20 mph'},
+        geometry:[{lat:42,lon:-71.001},{lat:42,lon:-70.999}]}]})});
+    const point=(lng,heading)=>Geocoder.localRoadLimit(42,lng,{heading,accuracy:5},[],'US');
+    try{
+        await Geocoder.fetchCurrentRoadSpeedLimitAndRules(42,-71,{countryCode:'US',roadContext:{heading:90},rememberRules:true});
+        assert.equal(point(-71,90),25*1.609344);
+        assert.equal(point(-71.0001,270),20*1.609344);
+        assert.equal(point(-71.0004,90),null);
+        Geocoder.clearNearbyRules();
+        assert.equal(point(-71,90),null);
+    }finally{sandbox.fetch=original;}
 });

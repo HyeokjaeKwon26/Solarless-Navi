@@ -145,8 +145,8 @@
             ? config.distanceMeters(lastPosition.lat, lastPosition.lng, context.lat, context.lng)
             : Infinity;
         const minMoveMeters = Number(config.minMoveMeters || 65);
-        const headingDelta = state.lastHeading === null || state.lastHeading === undefined
-            ? Infinity
+        const headingDelta = state.lastHeading == null || context.heading == null
+            ? (state.lastHeading == null && context.heading == null ? 0 : Infinity)
             : Math.abs(((Number(context.heading) - Number(state.lastHeading) + 540) % 360) - 180);
         const segmentChanged = context.segmentIndex !== null && context.segmentIndex !== undefined &&
             context.segmentIndex !== state.lastSegment;
