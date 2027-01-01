@@ -5784,8 +5784,9 @@ for(const motion of ['reduce','no-preference'])for(const pitched of [false,true]
 
 test.describe('two-finger focus',()=>{
  test.use({hasTouch:true,isMobile:true});
- for(const [drive,weak] of [[false,true],[true,true],[false,false]])test('stays under pinch '+(drive?'driving':'browsing')+(weak?' weak':' good'),async({page})=>{
+ for(const [drive,weak,wide] of [[false,true],[true,true],[false,false],[false,true,true]])test('stays under pinch '+(drive?'driving':'browsing')+(weak?' weak':' good')+(wide?' landscape':''),async({page})=>{
     test.setTimeout(90000);
+    if(wide)await page.setViewportSize({width:915,height:412});
     const state=await fixtures(page,{initialSpeed:0,brokenMap:true,initialAccuracy:drive||!weak?6:155});
     await page.route('**/js/leaflet.js',async r=>{const res=await r.fetch();await r.fulfill({response:res,body:await res.text()+'\n;L.Map.addInitHook(function(){if(this.getContainer().id==="map")window.flatTestMap=this;});'});});
     await page.goto('./');
@@ -5803,8 +5804,10 @@ test.describe('two-finger focus',()=>{
     const cdp=await page.context().newCDPSession(page);
     const results=[];
     try{
-     for(const [from,to,angle] of [[50,100,0],[100,50,0],[45,90,13],[90,45,-17],[50,82,0]]){
-        const x=146,y=353;
+     for(const [from,to,angle,mixed] of [[50,100,0],[100,50,0],[45,90,13],[90,45,-17],...(wide?[[50,82,0,true]]:[]),[50,82,0]]){
+        const x=wide?(mixed?410:584):146,y=wide?206:353;
+        const inside=await page.evaluate(({x,y,from})=>[-1,1].map(s=>flatTestMap.getContainer().contains(document.elementFromPoint(x+s*from,y))),{x,y,from});
+        expect(inside).toEqual([!mixed,true]);
         const anchor=await page.evaluate(([x,y])=>{const m=flatTestMap; return {ll:m.containerPointToLatLng(pinchPoint(x,y)),z:m.getZoom()}},[x,y]);
         for(let i=0;i<=10;i++){
           const a=i*angle*Math.PI/1800,len=from+(to-from)*i/10;
@@ -5814,7 +5817,10 @@ test.describe('two-finger focus',()=>{
         }
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         await page.waitForTimeout(460);
-        results.push(await page.evaluate(({anchor,x,y})=>{let m=flatTestMap;return {start:anchor.z,end:m.getZoom(),error:+m.latLngToContainerPoint(anchor.ll).distanceTo(pinchPoint(x,y)).toFixed(1)}}, {anchor,x,y}));
+        const result=await page.evaluate(({anchor,x,y})=>{let m=flatTestMap;return {start:anchor.z,end:m.getZoom(),error:+m.latLngToContainerPoint(anchor.ll).distanceTo(pinchPoint(x,y)).toFixed(1)}}, {anchor,x,y});
+        if(mixed)expect(result.end).toBe(result.start);
+        else results.push(result);
+        expect(result.error).toBeLessThanOrEqual(3);
      }
     }finally{await cdp.detach()}
     expect(results.filter(v=>Math.abs(v.start-v.end)!==1 || v.error>3)).toEqual([]);

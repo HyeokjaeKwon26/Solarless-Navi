@@ -1822,6 +1822,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         container.addEventListener('touchstart', event => {
             const pair = readTouchPair(event);
+            // TouchEvent.touches includes contacts on sibling controls. Leaflet
+            // would start a zoom, but the first touchend would go to the panel.
+            if(pair && Array.from(event.touches).some(t=>t.target && !container.contains(t.target))){
+                event.stopImmediatePropagation();
+                return;
+            }
             if (!pair || gesture || event.touches.length!==2) return;
             markUserMapPanning();
             // Use the displayed bearing, not a new (possibly noisy) GPS course.
