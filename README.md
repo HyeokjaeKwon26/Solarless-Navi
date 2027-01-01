@@ -1,10 +1,10 @@
 # <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="" width="58" align="middle"> SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.131](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.131/SolarLessNavi-1.3.131.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.132](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.132/SolarLessNavi-1.3.132.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-**1.3.131**에서는 가까운 두 갈림길을 만나면 첫 회전 전에 두 동작을 함께 보여 줍니다. 두 손가락으로 지도를 돌리면서 확대할 때 화면이 옆으로 밀리던 문제도 고쳤습니다. [17건의 주행기록과 두 손가락 테스트 결과](docs/NAVIGATION_1.3.131.md)
+**1.3.132**에서는 위치 권한이 있으면 최근 위치 주변을 먼저 보여 줍니다. 새 좌표가 도착하면 주소를 찾는 동안에도 지도를 갱신합니다. 직접 지도를 움직였다면 오른쪽 현재 위치 버튼을 누를 때까지 그 화면을 유지합니다. [버전별 시작 화면과 측정 결과](docs/NAVIGATION_1.3.132.md)
 
 ## 앱 화면
 
@@ -12,21 +12,21 @@
 
 | 목적지 검색 | 예상 역광 비교 | 연속 회전 안내 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui131/home-ko.png" width="248" alt="태양과 화살표 로고가 표시된 코플리 광장 출발 화면">](docs/screenshots/ui131/home-ko.png) | [<img src="docs/screenshots/ui131/compare-ko.png" width="248" alt="하버드 광장까지 두 경로의 시간과 역광 비교">](docs/screenshots/ui131/compare-ko.png) | [<img src="docs/screenshots/ui131/drive-ko.png" width="248" alt="클래런던 스트리트 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui131/drive-ko.png) |
+| [<img src="docs/screenshots/ui132/home-ko.png" width="248" alt="태양과 화살표 로고가 표시된 코플리 광장 출발 화면">](docs/screenshots/ui132/home-ko.png) | [<img src="docs/screenshots/ui132/compare-ko.png" width="248" alt="하버드 광장까지 두 경로의 시간과 역광 비교">](docs/screenshots/ui132/compare-ko.png) | [<img src="docs/screenshots/ui132/drive-ko.png" width="248" alt="클래런던 스트리트 우회전과 다음 MA 9 회전 안내">](docs/screenshots/ui132/drive-ko.png) |
 
-1.3.131에서 코플리 광장부터 하버드 광장까지 저장된 두 경로를 모의 GPS로 재생했습니다. 다른 길은 2분 25초 더 걸리지만 강한 역광 예상 시간은 22초에서 0초로 줄어듭니다. 이 22초는 모두 그늘 자료가 부족한 구간의 추정치입니다.
+1.3.132에서 코플리 광장부터 하버드 광장까지 저장된 두 경로를 모의 GPS로 재생했습니다. 다른 길은 2분 25초 더 걸리지만 강한 역광 예상 시간은 22초에서 0초로 줄어듭니다. 이 22초는 모두 그늘 자료가 부족한 구간의 추정치입니다.
 
 지도 자료는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)에서 제공합니다.
 
-### 두 갈림길이 14.6m 떨어져 있다면
+### 앱을 열었을 때 내 위치가 보이는 과정
 
-| 1.3.129 · 첫 동작 위주 | 1.3.131 · 두 동작을 함께 안내 |
-|:--:|:--:|
-| [<img src="docs/screenshots/ui131/v129-chain-ko.png" width="244" alt="80ft 앞 좌회전과 하단 보조 안내">](docs/screenshots/ui131/v129-chain-ko.png) | [<img src="docs/screenshots/ui131/v131-chain-ko.png" width="244" alt="왼쪽 진입 후 바로 좌회전 문구와 두 동작을 잇는 오른쪽 개요">](docs/screenshots/ui131/v131-chain-ko.png) |
+| 이전 버전 · 첫 좌표 수신 | 1.3.132 · 같은 좌표 수신 | 1.3.132 · 정밀 위치 수신 |
+|:--:|:--:|:--:|
+| [<img src="docs/screenshots/ui132/old-estimate-ko.png" width="248" alt="세계지도에 머무른 1.3.131">](docs/screenshots/ui132/old-estimate-ko.png) | [<img src="docs/screenshots/ui132/new-estimate-ko.png" width="248" alt="보스턴 주변에 대략적인 위치를 표시한 1.3.132">](docs/screenshots/ui132/new-estimate-ko.png) | [<img src="docs/screenshots/ui132/new-gps-ko.png" width="248" alt="정밀 위치가 들어온 뒤 코플리 광장 주변 도로를 확대한 지도">](docs/screenshots/ui132/new-gps-ko.png) |
 
-같은 모의 위치에서 촬영했습니다. 첫 갈림길이 **80ft 앞**, 그다음 좌회전이 **50ft 뒤**입니다. 새 버전은 첫 동작의 거리와 도로명을 유지하면서 두 동작을 한 문장과 오른쪽 그림으로 연결합니다. 예시 경로에는 배경 타일을 넣지 않았습니다.
+같은 모의 위치에서 첫 좌표의 오차 반경은 150m, 다음 좌표는 6m로 설정했습니다. 새 좌표를 받기 전에는 [최근 위치](docs/screenshots/ui132/new-recent-ko.png)를 표시할 수 있습니다. 쓸 수 있는 위치가 없으면 위치 확인 상태를 보여 줍니다. 위치 권한은 검색창의 **GPS** 버튼으로 허용할 수 있습니다.
 
-기존 주행기록 17건을 재생했을 때 연속 회전 32쌍 중 9쌍에서 다음 지시로 1초 일찍 넘어갔고, 23쌍은 전환 시점이 같았습니다. 14.6m 구간 두 건은 단독 안내 시점이 같았지만, 두 동작이 그보다 **3초와 2초 먼저** 주 문구와 개요에 함께 나타났습니다. [검증 범위와 실주행 확인 항목](docs/NAVIGATION_1.3.131.md) · [1.3.129의 GPS 복구 비교](docs/NAVIGATION_1.3.129.md)
+주소 조회를 1.8초 지연시킨 별도 모의 실험에서 첫 좌표를 받고 지도 중심을 바꾸기까지 걸리는 시간을 측정했습니다. 오차 반경 5m에서 중앙값이 1,821ms에서 4.5ms로 줄었습니다. GPS 수신 대기와 지도 로딩 시간은 제외했습니다. [전체 측정값과 검증 범위](docs/NAVIGATION_1.3.132.md) · [이전 버전의 연속 회전과 두 손가락 테스트](docs/NAVIGATION_1.3.131.md)
 
 <details>
 <summary>이전 버전의 작은 화면, 경유지 비교와 앱 아이콘</summary>
@@ -61,17 +61,17 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.131/SolarLessNavi-1.3.131.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.132/SolarLessNavi-1.3.132.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
 2. 앱을 새로 열면 업데이트를 확인합니다. 이동 중에는 알림이 보류될 수 있습니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.129에서 받은 알림 | Android 설치 확인 | 1.3.131 설치 후 |
+| 1.3.131에서 받은 알림 | Android 설치 확인 | 1.3.132 설치 후 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui131/startup-ko.png" width="226" alt="1.3.129에서 1.3.131로 업데이트하거나 일단 계속 사용하는 선택 화면">](docs/screenshots/ui131/startup-ko.png) | [<img src="docs/screenshots/ui131/install-ko.png" width="226" alt="다운로드한 SolarLess Navi 업데이트를 승인하는 Android 시스템 창">](docs/screenshots/ui131/install-ko.png) | [<img src="docs/screenshots/ui131/current-ko.png" width="226" alt="설치된 버전과 최신 버전이 모두 1.3.131인 업데이트 확인 창">](docs/screenshots/ui131/current-ko.png) |
+| [<img src="docs/screenshots/ui132/startup-ko.png" width="226" alt="1.3.131에서 1.3.132로 업데이트하거나 일단 계속 사용하는 선택 화면">](docs/screenshots/ui132/startup-ko.png) | [<img src="docs/screenshots/ui132/install-ko.png" width="226" alt="다운로드한 SolarLess Navi 업데이트를 승인하는 Android 시스템 창">](docs/screenshots/ui132/install-ko.png) | [<img src="docs/screenshots/ui132/current-ko.png" width="226" alt="설치된 버전과 최신 버전이 모두 1.3.132인 업데이트 확인 창">](docs/screenshots/ui132/current-ko.png) |
 
-Android 16 에뮬레이터에서 시작 알림을 열고 [다운로드와 서명 검증](docs/screenshots/ui131/downloaded-ko.png)을 거쳐 업데이트했습니다. 설치 후에도 최초 설치 시각과 한국어 설정이 유지됐고 APK 해시는 GitHub 공개본과 일치했습니다. 이미 1.3.131라면 같은 버전의 알림은 다시 뜨지 않습니다.
+Android 16 에뮬레이터에서 시작 알림을 열고 [다운로드와 서명 검증](docs/screenshots/ui132/downloaded-ko.png)을 거쳐 업데이트했습니다. 설치 후에도 최초 설치 시각과 한국어 설정이 유지됐고 설치한 APK의 해시가 GitHub 공개본과 일치했습니다. 1.3.132를 설치한 기기에는 같은 버전의 알림이 다시 뜨지 않습니다.
 
-[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.131) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.131/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.131/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.132) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.132/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.132/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -641,6 +641,8 @@ CSV, JSON과 SVG 그래프도 보고서와 함께 저장됩니다. 재현 명령
 
 ## 외부 서비스와 개인정보
 
+정밀 위치 권한이 있으면 마지막 지도 표시용 좌표 한 곳을 소수점 셋째 자리로 반올림해 시각, 정확도와 함께 기기에 저장합니다. 12시간이 지난 값은 다음에 읽을 때 지웁니다. 이 값은 지도를 여는 데만 쓰며, 주변 지도를 불러올 때 지도 제공자에게 대략적인 지역이 알려질 수 있습니다.
+
 개발자 검증을 켜면 기기에 정밀 위치와 시각, 센서 수치, 예측값을 최대 5회분 저장합니다. 검증 기록은 자동으로 전송하지 않습니다. 후면 카메라는 선택 사항이며 사진과 영상은 저장하지 않습니다. ZIP에서 좌표를 제외해도 시각과 이동 정보는 남습니다. [저장 항목과 삭제 방법](docs/FIELD_VALIDATION_1.3.70.md)
 
 위치, 경로 좌표 또는 검색어가 기능에 따라 아래 서비스로 전송될 수 있습니다.
@@ -720,17 +722,17 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.131](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.131/SolarLessNavi-1.3.131.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.131) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.131/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.132](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.132/SolarLessNavi-1.3.132.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.132) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.132/SHA256SUMS.txt)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
 | Destination search | Glare comparison | Turn guidance |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui131/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui131/home-en.png) | [<img src="docs/screenshots/ui131/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui131/compare-en.png) | [<img src="docs/screenshots/ui131/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui131/drive-en.png) |
+| [<img src="docs/screenshots/ui132/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui132/home-en.png) | [<img src="docs/screenshots/ui132/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui132/compare-en.png) | [<img src="docs/screenshots/ui132/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui132/drive-en.png) |
 
-The screenshots show a simulated drive from Copley Square to Harvard Square in version 1.3.131. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [OpenMapTiles](https://openmaptiles.org/) and [OpenFreeMap](https://openfreemap.org/).
+The screenshots show a simulated drive from Copley Square to Harvard Square in version 1.3.132. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [OpenMapTiles](https://openmaptiles.org/) and [OpenFreeMap](https://openfreemap.org/).
 
-Version 1.3.131 shows closely spaced turns together before the first maneuver. Across 17 recorded drives, the main instruction advanced one second earlier for 9 of 32 consecutive turns. Timing stayed the same for the other 23. On two passes through a 14.6 m connector, the combined cue appeared 3 and 2 seconds before the second turn took over. These are replay results. The update also keeps the map anchored between your fingers when you pinch and rotate. [Tests and limitations](docs/NAVIGATION_1.3.131.md) · [Previous GPS recovery tests](docs/NAVIGATION_1.3.129.md) · [1.3.128 interaction checks](docs/NAVIGATION_1.3.128.md) · [1.3.124 road coverage](docs/NAVIGATION_1.3.124.md).
+Version 1.3.132 can show a recent location while GPS is warming up. It centers the map on the first usable fix before the address lookup finishes. Moving the map pauses automatic centering. Tap the location button to return. A saved map center is never used to start a route. [Startup tests and limitations](docs/NAVIGATION_1.3.132.md) · [Consecutive turns and pinch gestures](docs/NAVIGATION_1.3.131.md) · [GPS recovery](docs/NAVIGATION_1.3.129.md) · [Road coverage](docs/NAVIGATION_1.3.124.md).
 
 [Automatic road downloads in 1.3.111](docs/AUTO_ROADS_1.3.111.md). Search for a route to prepare nearby roads. When the route changes, the app requests missing areas from public Overpass servers using approximate rectangles. Automatic saving is on by default. Turn it off in Settings to clear only automatic saves. The app limits automatic road responses to 16 MiB per 24 hours and looks roughly 12 km ahead on long trips. Uncovered or ambiguous trips may still use the route server. Map tiles and weather are separate. [Previous device routing results](docs/RECOVERY_1.3.110.md).
 
