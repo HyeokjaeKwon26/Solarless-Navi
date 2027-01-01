@@ -1,12 +1,20 @@
 # <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="" width="58" align="middle"> SolarLess Navi
 
-**[Android APK 다운로드 · 1.3.128](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.128/SolarLessNavi-1.3.128.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
+**[Android APK 다운로드 · 1.3.129](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.129/SolarLessNavi-1.3.129.apk)**　·　[설치와 업데이트](#설치와-업데이트)　·　[앱 화면](#앱-화면)　·　[경로 비교 결과](#경로-비교-결과)　·　[English](#english)
 
 같은 길도 출발 시각에 따라 햇빛이 들어오는 방향이 달라집니다. SolarLess Navi는 각 도로를 지날 시각의 태양 위치를 계산해 **운전 중 강한 눈부심이 예상되는 시간**과 **직사광선에 노출될 시간**을 경로별로 비교하는 실험용 Android 내비게이션입니다.
 
-**1.3.128**에서는 뒤로 가기를 누르면 열린 창부터 닫힙니다. GPS나 음성 검색 결과가 늦게 와도 방금 고른 주소가 유지됩니다. 첫 화면에서 설정을 닫으면 목적지 검색과 자유 주행을 바로 선택할 수 있습니다. [조작 검사와 전후 화면](docs/NAVIGATION_1.3.128.md) · [1.3.124 장거리 도로 준비 결과](docs/NAVIGATION_1.3.124.md)
+**1.3.129**에서는 GPS가 다시 확인되는 순간 상단 안내와 지도 화살표를 함께 갱신합니다. 정차 중 동작 줄이기를 켰을 때 길게 남던 표시 지연도 줄였습니다. [원인과 재현 실험](docs/NAVIGATION_1.3.129.md) · [이전 버전 조작 검사](docs/NAVIGATION_1.3.128.md) · [장거리 도로 준비 결과](docs/NAVIGATION_1.3.124.md)
 
 ## 앱 화면
+
+### 1.3.129 GPS 복구 직후의 좌회전
+
+| 1.3.128 | 1.3.129 |
+| --- | --- |
+| [<img src="docs/screenshots/ui129/v128-arrow.png" width="238" alt="상단은 210피트 후 좌회전, 지도에는 파란 선만 표시">](docs/screenshots/ui129/v128-arrow.png) | [<img src="docs/screenshots/ui129/v129-arrow.png" width="238" alt="같은 거리에서 지도에도 흰색 좌회전 화살표 표시">](docs/screenshots/ui129/v129-arrow.png) |
+
+모의 경로에서 GPS 복구 직후 같은 순간을 캡처했습니다. 배경 타일을 비운 2D 브라우저 테스트 화면입니다. 2D·3D와 동작 줄이기 설정을 조합한 실험에서, 위치가 확정된 같은 처리 시점에 화살표를 지도에 전달한 횟수가 0/20회에서 20/20회로 늘었습니다.
 
 ### 1.3.128 작은 화면에서 경로 확인
 
@@ -46,17 +54,17 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 
 ## 설치와 업데이트
 
-1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.128/SolarLessNavi-1.3.128.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
+1. Android 폰에서 [서명된 APK](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.129/SolarLessNavi-1.3.129.apk)를 열고 설치합니다. 같은 서명의 정식 버전을 사용 중이라면 기존 앱을 삭제할 필요가 없습니다.
 2. 앱을 열면 새 버전을 확인합니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.127 시작 알림 | Android 설치 확인 | 1.3.128 설치 후 |
+| 1.3.128 시작 알림 | Android 설치 확인 | 1.3.129 설치 후 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui128/startup.png" width="226" alt="1.3.127에서 1.3.128 업데이트를 알리는 화면">](docs/screenshots/ui128/startup.png) | [<img src="docs/screenshots/ui128/android-install.png" width="226" alt="Android 앱 업데이트 승인">](docs/screenshots/ui128/android-install.png) | [<img src="docs/screenshots/ui128/settings-updates.png" width="226" alt="설정에서 설치 버전과 최신 버전 모두 1.3.128로 표시">](docs/screenshots/ui128/settings-updates.png) |
+| [<img src="docs/screenshots/ui129/startup.png" width="226" alt="1.3.128에서 1.3.129 업데이트를 알리는 화면">](docs/screenshots/ui129/startup.png) | [<img src="docs/screenshots/ui129/android-install.png" width="226" alt="Android 앱 업데이트 승인">](docs/screenshots/ui129/android-install.png) | [<img src="docs/screenshots/ui129/settings-updates.png" width="226" alt="설정에서 설치 버전과 최신 버전 모두 1.3.129로 표시">](docs/screenshots/ui129/settings-updates.png) |
 
-Android 16 에뮬레이터에서 1.3.127을 실행해 새 버전 알림을 받았습니다. [다운로드와 서명 검증](docs/screenshots/ui128/downloaded.png) 후 업데이트해도 초기 설치 시각과 영어 설정이 유지됐습니다. 설치된 APK의 SHA-256이 공개본과 일치했고, [업데이트 재확인](docs/screenshots/ui128/current-version.png) 화면에는 최신 버전 1.3.128이 표시됐습니다.
+Android 16 에뮬레이터에서 1.3.128을 실행해 새 버전 알림을 받았습니다. [다운로드와 서명 검증](docs/screenshots/ui129/downloaded.png) 후 업데이트해도 초기 설치 시각과 영어 설정이 유지됐습니다. 설치된 APK의 SHA-256이 공개본과 일치했고, [업데이트 재확인](docs/screenshots/ui129/current-version.png) 화면에는 최신 버전 1.3.129이 표시됐습니다.
 
-[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.128) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.128/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.128/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
+[1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.129) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.129/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.129/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
 오래된 1.0 APK나 디버그 빌드는 서명이 다를 수 있습니다. 앱을 삭제하면 주행기록과 설정이 사라질 수 있으니 먼저 서명을 확인하세요.
 
@@ -705,7 +713,7 @@ SolarLess Navi는 연구·연습 목적의 실험용 소프트웨어입니다. �
 
 ## English
 
-**[Download the signed Android APK · 1.3.128](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.128/SolarLessNavi-1.3.128.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.128) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.128/SHA256SUMS.txt)
+**[Download the signed Android APK · 1.3.129](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.129/SolarLessNavi-1.3.129.apk)** · [Screenshots](#앱-화면) · [Release notes](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.129) · [SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.129/SHA256SUMS.txt)
 
 SolarLess Navi estimates when drivers may face low sun and how long a route may receive direct sunlight. Choose the fastest route, fewer turns, less glare or more shade, then set the extra driving time you can accept. Compare departure times before leaving. If the alternatives offer little benefit, several options may show the same route.
 
@@ -713,7 +721,7 @@ SolarLess Navi estimates when drivers may face low sun and how long a route may 
 |:--:|:--:|:--:|
 | [<img src="docs/screenshots/ui120/home-en.png" width="248" alt="SolarLess Navi at Copley Square">](docs/screenshots/ui120/home-en.png) | [<img src="docs/screenshots/ui120/compare-en.png" width="248" alt="Glare and travel time for two routes to Harvard Square">](docs/screenshots/ui120/compare-en.png) | [<img src="docs/screenshots/ui120/drive-en.png" width="248" alt="Right turn onto Clarendon Street with the following turn on MA 9">](docs/screenshots/ui120/drive-en.png) |
 
-Version 1.3.128 closes the top dialog first on Back, preserves a newer destination when GPS or speech responses arrive late, and keeps both route pins and map controls in view on small screens. In 100 automated browser sessions per build, sessions with uncaught errors dropped from 15 to zero. The test deliberately included 17 storage faults. These counts do not measure field reliability. [Test scope and screenshots](docs/NAVIGATION_1.3.128.md) · [1.3.124 road coverage](docs/NAVIGATION_1.3.124.md).
+Version 1.3.129 sends the confirmed turn to both the banner and the map in the same location update. In the stationary browser replay, 20 of 20 recoveries delivered the arrow during that update, up from 0 of 20. Phone display latency remains unmeasured. [Reproduction and screenshots](docs/NAVIGATION_1.3.129.md) · [1.3.128 interaction checks](docs/NAVIGATION_1.3.128.md) · [1.3.124 road coverage](docs/NAVIGATION_1.3.124.md).
 
 [Automatic road downloads in 1.3.111](docs/AUTO_ROADS_1.3.111.md). Search for a route to prepare nearby roads. When the route changes, the app requests missing areas from public Overpass servers using approximate rectangles. Automatic saving is on by default. Turn it off in Settings to clear only automatic saves. The app limits automatic road responses to 16 MiB per 24 hours and looks roughly 12 km ahead on long trips. Uncovered or ambiguous trips may still use the route server. Map tiles and weather are separate. [Previous device routing results](docs/RECOVERY_1.3.110.md).
 
