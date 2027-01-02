@@ -71,6 +71,10 @@ test('close cue stays inside three seconds and a 60 m ceiling',()=>{
     assert.ok(N.closeCue(36.097,52.1));assert.ok(!N.closeCue(52,52.1));
     assert.ok(!N.closeCue(60.1,110));assert.ok(!N.closeCue(25,8));
 });
+test('reroute preserves the named first instruction at the boundary of the short cue',()=>{
+    assert.equal(N.closeCue(25,36,true),false);
+    assert.equal(N.closeCue(25,36,false),true);
+});
 test('one short retry covers the route ahead with overlap before the next window',()=>{
     const line=Array.from({length:21},(_,i)=>[-71,42+i*.009]);
     const a=A.windowAt(line),b=A.windowAt(line,0,true,true);

@@ -337,8 +337,10 @@
     }
     // If a newly exposed turn is already within three seconds, use
     // one short instruction instead of immediately interrupting a prepare cue.
-    function closeCue(distance,speedKmh){
-        return speedKmh>=25&&distance<=Math.min(60,speedKmh/3.6*3);
+    function closeCue(distance,speedKmh,newRoute=false){
+        // Keep the first street name after a reroute. A resumed route has
+        // no previous prepare cue that the driver can rely on.
+        return !newRoute&&speedKmh>=25&&distance<=Math.min(60,speedKmh/3.6*3);
     }
     function thresholds(speedKmh, maneuver = {}) {
         const speed = clamp(Number(speedKmh) || 0, 0, 180) / 3.6;

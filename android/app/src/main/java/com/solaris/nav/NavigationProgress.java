@@ -157,8 +157,8 @@ final class NavigationProgress {
         while (history.size()>32) history.remove(0);
         return progress;
     }
-    static boolean closeCue(double distance,double speed) {
-        return speed*3.6>=25 && distance<=Math.min(60,speed*3);
+    static boolean closeCue(double distance,double speed,boolean resumedRoute) {
+        return !resumedRoute && speed*3.6>=25 && distance<=Math.min(60,speed*3);
     }
     static int phase(double distance, double speed) {
         return phase(distance, speed, false);
