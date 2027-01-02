@@ -589,7 +589,7 @@
             el('comparison-action').hidden=!actions;
             if(actions){
                 const extra=Math.max(travel(route)-travel(baseline),delta)-detourMinutes*60;
-                const eligible=root.JourneyUpgrades.canChoose(baseline,route,detourMinutes);
+                const eligible=root.JourneyUpgrades.canChoose(baseline,route,detourMinutes,delta);
                 go.disabled=starting||!eligible;
                 go.textContent=t('이 경로로 지금 안내','Start this route now');
                 notice.textContent=!eligible?t('우회 한도 밖의 경로입니다.','Outside your detour range.'):
@@ -800,13 +800,14 @@
             groups = root.RouteComparison.groups(list);
             const flex=el('flex-offer');
             flex.hidden=true;
-            if(actions && detourMinutes>0){
+            if(actions){
                 const initial=root.ShadowRouter.glareMetrics(baseline.analyzed);
                 const offer=groups.map(({route:r},index)=>{
-                    if(!root.JourneyUpgrades.canChoose(baseline,r,detourMinutes)||r.analysisMode!==baseline.analysisMode||
+                    const quoted=(actions.quote?.(r)?.seconds??travel(r))-(actions.quote?.(baseline)?.seconds??travel(baseline));
+                    if(!root.JourneyUpgrades.canChoose(baseline,r,detourMinutes,quoted)||r.analysisMode!==baseline.analysisMode||
                         r.analyzed.startTimestamp!==baseline.analyzed.startTimestamp||r.weatherMode!==baseline.weatherMode)return null;
                     if(r.tradeoff?.glareCheck&&r.tradeoff.glareCheck.status!=='stable')return null;
-                    const extra=travel(r)-travel(baseline)-detourMinutes*60;
+                    const extra=Math.max(quoted,travel(r)-travel(baseline))-detourMinutes*60;
                     const grade=root.ShadowRouter.glareMetrics(r.analyzed), gain=initial.strongSeconds-grade.strongSeconds;
                     return extra>0&&gain>=30&&grade.longestSeconds<=initial.longestSeconds&&grade.burden<initial.burden?
                         {index,extra,gain}:null;

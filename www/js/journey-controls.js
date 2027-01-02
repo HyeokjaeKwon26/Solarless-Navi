@@ -50,6 +50,10 @@ window.JourneyControls={create(api){
             context.push(text('최장 역광 ','Longest glare ')+(continuous>0?'−':'+')+elapsed(continuous));
         if(reason==='time'&&Math.abs(glare)>=30&&Math.abs(continuous)<15)
             context.push(text('예상 역광 ','Est. glare ')+(glare>0?'−':'+')+elapsed(glare));
+        const trigger=displayedChoice.base?.trigger;
+        const why={fork:['분기점 전','Before the fork'],'eta-shift':['도착 시각 변동','ETA changed'],weather:['날씨 변화','Weather changed'],
+            sunset:['일몰 이후','After sunset'],cleared:['정체 해소','Queue cleared'],queue:['정체 감지','Queue detected'],'sun-ahead':['전방 햇빛','Sun ahead']}[trigger];
+        if(why&&context.length<2)context.push(text(...why));
         if(personal)context.push(text('내 기록 ETA','Personal ETA'));
         $('alternative-context').textContent=context.join(' · ')||text('대안 경로','Alternative');
         const bubble=$('alternative-bubble');
@@ -96,7 +100,7 @@ window.JourneyControls={create(api){
             const turn=NavigationGuidance.next(r,snap);
             return !!turn&&turn.distanceFromCar>Math.max(250,s.speed/3.6*16)&&turn.modifier!=='uturn';
         },
-        display:showAlternative,refresh:refreshOfferText,commit:(data,r)=>api.commit(data,r),
+        display:showAlternative,refresh:refreshOfferText,commit:(data,r,cost)=>api.commit(data,r,cost),
         failed:e=>window.DebugLogger?.log('alternative-unavailable',{code:e?.code||'unavailable'})
     });
     $('alternative-keep').addEventListener('click',alternatives.clear);
@@ -125,10 +129,10 @@ window.JourneyControls={create(api){
                 `Vs fastest +${Math.max(0,choice.extraSeconds/60).toFixed(1)} min · ${choice.turnsSaved>=0?'-':'+'}${Math.abs(choice.turnsSaved)} turns · ${choice.rapidTurnsSaved>=0?'-':'+'}${Math.abs(choice.rapidTurnsSaved)} close turns · ${choice.uturnsSaved>=0?'-':'+'}${Math.abs(choice.uturnsSaved)} U-turns · ${-choice.sharpTurnsSaved} sharp turns · ${-choice.branchesSaved} branches. `)
             :text('허용 시간 안에서 충분히 단순한 후보가 없어 최단시간 경로를 사용합니다. ','No sufficiently simpler candidate within the time limit; using fastest. ')):'';
         const budgetNote=$('route-budget-note');
-        budgetNote.textContent=s.mode==='fastest'?text('가장 빠른 후보를 먼저 보여 줍니다.','Fastest candidate first.'):
-            s.data?.routes?.fastest?DetourPolicy.describe(s.policy,s.budget*60,ko()):
-                text('자동 15% (5~15분) · 시간 우선 10% (2~10분) · 햇빛 회피 20% (5~25분). 짧은 길은 최대 35%.',
-                    'Auto 15% (5–15 min) · Quicker 10% (2–10 min) · Less sun 20% (5–25 min). Short trips capped at 35%.');
+        budgetNote.textContent=s.mode==='fastest'&&s.policy!=='auto'?text('가장 빠른 후보를 먼저 보여 줍니다.','Fastest candidate first.'):
+            s.data?.routes?.fastest?DetourPolicy.describe(s.policy,s.budget*60,ko(),s.policy==='auto'&&!s.live?s.manualSec:null):
+                text('자동 추천 한도는 10분 거리에서 2분, 1시간에서 6분, 장거리에서 최대 12분입니다. 더 긴 우회는 직접 선택할 수 있습니다.',
+                    'Auto allows 2 min on a 10 min trip, 6 min on a 1 hour trip and up to 12 min on long trips. Longer detours require your approval.');
         $('route-preference-status').textContent=comfort+text('수신한 후보만 비교합니다. 편한 경로는 최대 2분·20% 및 설정한 우회 한도 안에서 선택합니다. 폭 자료가 없으면 좁은 도로로 추정하지 않습니다.',
             'Compares returned candidates only. Easier routes stay within 2 min, 20%, and your detour limit. Missing width data is not treated as a narrow road.')+(s.route&&c.known?text(` 현재: 회전 ${c.turns} · 유턴 ${c.uturns} · 연속 회전 ${c.rapidTurns} · 급회전 ${c.sharpTurns}`,` Current: ${c.turns} turns · ${c.uturns} U-turns · ${c.rapidTurns} close turns · ${c.sharpTurns} sharp turns`):'');
         $('btn-trip-preview').textContent=text('전체 여정 미리보기','Preview entire journey');

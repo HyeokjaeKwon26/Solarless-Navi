@@ -226,7 +226,7 @@
             if(best&&offers.size<128)offers.set(request,{at,original:activePath,suggested:path(best.route),
                 baselineSec:num(quote(baseline).seconds),suggestedSec:num(quote(best.route).seconds)});
             add('candidates',{request,stage:'live-offer',search:data.search,trigger:s.trigger,slow:!!s.slow,sky:s.sky,gainSec:num(best?.saved),
-                glareSavedSec:num(best?.glare),sunSavedSec:num(best?.sun),congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
+                minimumSec:num(best?.minimum),extraSec:num(best?.extraSec),additionalSec:num(s.additionalSec),glareSavedSec:num(best?.glare),sunSavedSec:num(best?.sun),congested:!!s.congested,delaySec:num(s.delay),mode:s.mode,budgetMin:s.budget,
                 suggested:path(best?.route),baseline:path(baseline),rows});
         }
         // Only transitions create a frame probe. Never let a callback for a

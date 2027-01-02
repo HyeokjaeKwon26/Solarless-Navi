@@ -8,9 +8,13 @@
     // alone: a motorway can have hundreds of metres between vertices.
     function separate(current,other){
         if(!current?.length||!other?.length)return null;
+        return indexRoute(current)(other);
+    }
+    // Reuse the spatial index only within one comparison. No trip cache.
+    function indexRoute(current){
         const x0=current[0][0],y0=current[0][1],scale=111195*Math.cos(y0*Math.PI/180);
         const xy=p=>[(p[0]-x0)*scale,(p[1]-y0)*111195];
-        const line=[],cells=new Map();
+        const cells=new Map();
         const m=16,cell=48;
         function sample(points,fn){
             let along=0;
@@ -40,34 +44,50 @@
             }
             return best<=22*22?at:null;
         }
-        let run=null,last=0,previous=null;
-        const parts=[];
-        function finish(p){
-            if(!run)return;
-            if(p)run.points.push(p);
-            if(run.length>=48)parts.push(run);
-            run=null;
-        }
-        sample(other,(p,d)=>{
-            const at=nearest(p);
-            if(at!=null){finish(p);last=at;}
-            else{
-                if(!run)run={at:last,start:d,points:previous?[previous]:[]};
-                run.points.push(p);run.length=d-run.start;
+        return other=>{
+            const line=[];
+            let run=null,last=0,previous=null;
+            const parts=[];
+            function finish(p){
+                if(!run)return;
+                if(p)run.points.push(p);
+                if(run.length>=48)parts.push(run);
+                run=null;
             }
-            previous=p;
-        });
-        finish(null);
-        if(!parts.length)return null;
-        const first=parts[0],path=first.points;
-        for(const r of parts){
-            // The base map already displays the common portions.
-            const keep=r.points.filter((p,i)=>i===0||i===r.points.length-1||i%2||roads.projection(p,r.points[i-1],r.points[i+1]).distance>1);
-            line.push(keep);
+            sample(other,(p,d)=>{
+                const at=nearest(p);
+                if(at!=null){finish(p);last=at;}
+                else{
+                    if(!run)run={at:last,start:d,points:previous?[previous]:[]};
+                    run.points.push(p);run.length=d-run.start;
+                }
+                previous=p;
+            });
+            finish(null);
+            if(!parts.length)return null;
+            const first=parts[0],path=first.points;
+            for(const r of parts){
+                // The base map already displays the common portions.
+                const keep=r.points.filter((p,i)=>i===0||i===r.points.length-1||i%2||roads.projection(p,r.points[i-1],r.points[i+1]).distance>1);
+                line.push(keep);
+            }
+            const signature=[path[1],path[Math.floor(path.length/2)],path.at(-2)];
+            return {lines:line,divergenceMeters:first.length,at:Math.min(first.at,first.start),anchors:path.slice(1,33),
+                key:signature.map(([x,y])=>[Math.round(x*1000),Math.round(y*1000)].join(',')).join('/')};
+        };
+    }
+    function branches(reference,sorted,similar){
+        if(!reference?.geometry?.coordinates?.length)return [];
+        const selected=[],keys=new Set(),compare=indexRoute(reference.geometry.coordinates);
+        for(const r of sorted.slice(0,6)){
+            if(r===reference||!r.geometry?.coordinates?.length||r.geometry.coordinates===reference.geometry.coordinates)continue;
+            const part=compare(r.geometry.coordinates);
+            if(!part||keys.has(part.key))continue;
+            if(part.divergenceMeters<120&&similar({geometry:reference.geometry},{geometry:r.geometry}))continue;
+            keys.add(part.key);selected.push(r);
+            if(selected.length===3)break;
         }
-        const signature=[path[1],path[Math.floor(path.length/2)],path.at(-2)];
-        return {lines:line,at:Math.min(first.at,first.start),anchors:path.slice(1,33),
-            key:signature.map(([x,y])=>[Math.round(x*1000),Math.round(y*1000)].join(',')).join('/')};
+        return selected;
     }
     function safe(split,base,s){
         if(!split)return false;
@@ -137,5 +157,5 @@
         }
         return !count?null:dni/count<80?'dim':dni/count>300?'bright':'mixed';
     }
-    return {separate,safe,constrained,monitor,weather};
+    return {separate,branches,safe,constrained,monitor,weather};
 });

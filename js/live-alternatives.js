@@ -80,6 +80,72 @@
         }
         return shared/Math.min(x.length,y.length);
     }
+    // Linear interpolation between 10/20/30/60/120/180 minutes remaining.
+    function minimumSaving(t,congested=false){
+        return Math.ceil(Math.max(congested?90:60,Math.min(300,.05*t+30,t/30+60,t/60+120)));
+    }
+    // A distant afternoon forecast alone cannot justify spending more time now.
+    // Compare the same first hour on both sides, trimming the crossing segment.
+    function horizon(analysis,cap=3600){
+        let left=cap,sun=0,energy=0,strong=0,run=0,longest=0;
+        const threshold=globalThis.WeatherRadiation?.DIRECT_SUN_DNI_THRESHOLD_WM2??120;
+        for(const s of analysis?.segments||[]){
+            const dt=s.segmentDurationSec;
+            if(!(dt>=0&&Number.isFinite(dt)))return null;
+            if(!dt)continue;
+            const t=Math.min(left,dt);
+            if(!Number.isFinite(s.glareRisk)||!Number.isFinite(s.sunAltitude))return null;
+            if(s.glareRisk>.45){strong+=t;run+=t;longest=Math.max(longest,run);}else run=0;
+            if(s.sunAltitude>0){
+                if(!Number.isFinite(s.irradiance?.dni)||!Number.isFinite(s.directSolarEnergyWhM2))return null;
+                if(s.irradiance.dni>=threshold&&s.occlusionRatio!==1)sun+=t;
+                energy+=s.directSolarEnergyWhM2*t/dt;
+            }
+            left-=t;
+            if(left<=.001)return {sun,energy,strong,longest};
+        }
+        return null;
+    }
+    function nextFork(s){
+        const turns=s.maneuvers;
+        if(!turns?.length||!Number.isFinite(s.progress)||!(s.speed>=15))return null;
+        const perSec=s.speed/3.6;
+        let lo=0,hi=turns.length;
+        while(lo<hi){const m=(lo+hi)>>>1;if(turns[m].progressMeters<s.progress+perSec*180)lo=m+1;else hi=m;}
+        for(let i=lo;i<turns.length&&i<lo+64;i++){
+            const m=turns[i],d=m.progressMeters-s.progress;
+            if(d>perSec*600)break;
+            if(d>500&&['fork','off ramp','on ramp','merge','motorway junction'].includes(m.type))return m.progressMeters;
+        }
+        return null;
+    }
+    function reevaluation(){
+        let route,session,anchor,checkedFork,day,solarAt=-Infinity,dusk=false,shiftSince;
+        function observe(s,now,solar){
+            if(route!==s.route||session!==s.session){
+                route=s.route;session=s.session;anchor=checkedFork=day=shiftSince=null;solarAt=-Infinity;dusk=false;
+            }
+            const eta=s.displayedLegSeconds??s.remainingSec;
+            const arrival=Number.isFinite(eta)&&eta>0?now+eta*1000:null;
+            if(anchor==null)anchor=arrival;
+            if(arrival!=null&&Math.abs(arrival-anchor)>=180000)shiftSince??=now;
+            else shiftSince=null;
+            if(solar&&now-solarAt>=60000&&Number.isFinite(s.start.lat)&&Number.isFinite(s.start.lng)){
+                solarAt=now;
+                const altitude=globalThis.SunCalc?.getPosition(new Date(now),s.start.lat,s.start.lng)?.altitude;
+                if(Number.isFinite(altitude)){
+                    if(day&&altitude<=0)dusk=true;
+                    day=altitude>0;
+                    if(day)dusk=false;
+                }
+            }
+            const fork=nextFork(s);
+            return {trigger:solar&&dusk?'sunset':shiftSince!=null&&now-shiftSince>=10000?'eta-shift':
+                fork!=null&&fork!==checkedFork?'fork':null,
+                checked(){anchor=arrival;shiftSince=null;dusk=false;if(fork!=null)checkedFork=fork;}};
+        }
+        return {observe};
+    }
     function rank(base,r,fastest,s,metrics,times,reasons){
         const reject=reason=>{reasons?.set(r,reason);return null;};
         if(!base||!r||base.traffic?.blocked||r.traffic?.blocked||r.offline||!r.analyzed||
@@ -94,6 +160,8 @@
         // buy an otherwise excessive diversion during active guidance.
         if(!(r.durationSec<=Math.min(base.durationSec,fastest.durationSec)+60*s.budget)||
             r.durationSec>base.durationSec*1.35)return reject('profile-detour');
+        const extraSec=Math.max(0,-saved,r.durationSec-base.durationSec);
+        if(extraSec>(s.additionalSec??Infinity))return reject('trip-allowance');
         const a=metrics(base.analyzed),b=metrics(r.analyzed);
         const glare=a.strongSeconds-b.strongSeconds;
         const sun=base.analyzed.sunlitTimeSeconds-r.analyzed.sunlitTimeSeconds;
@@ -110,8 +178,8 @@
         // Personal time estimates must still save a minute at the conservative
         // ends of the observed ranges before a time-only offer is shown.
         const robustSaving=(times?.lowCurrent??current)-(times?.highAlternative??alternative);
-        const queueGain=s.congested&&saved>=90&&saved>=current*.15&&robustSaving>=60;
-        const faster=(queueGain||saved>=120&&saved>=current*.1)&&(!(times?.personal||s.delay>0)||robustSaving>=60);
+        const minimum=minimumSaving(current,s.congested);
+        const faster=saved>=minimum&&robustSaving>=60;
         if(s.mode==='glareFree'&&(glare< -15||b.longestSeconds>a.longestSeconds+15))return reject('worse-glare');
         if(s.mode==='shade'&&(sun< -30||weighted< -30||after>energy*1.1))return reject('worse-sun');
         let reason=faster?'time':null;
@@ -122,15 +190,26 @@
             const w=s.glareWeight;
             if(w===0||(a.burden-b.burden+continuous)*w<=Math.max(0,-saved)*(100-w))reason=faster?'time':null;
         }
-        if(!reason)return reject('insufficient-gain');
+        if(!reason)return reject(saved>=minimum&&robustSaving<60?'eta-overlap':'insufficient-gain');
+        if(reason!=='time'&&Math.min(current,alternative)>3600){
+            const x=horizon(base.analyzed),y=horizon(r.analyzed);
+            const nearby=x&&y&&(reason==='sun'?x.sun-y.sun>=90&&y.energy<=x.energy:
+                reason==='continuous'?x.longest-y.longest>=60&&y.strong<=x.strong+15:
+                x.strong-y.strong>=60&&y.longest<=x.longest);
+            if(!nearby){
+                if(!faster)return reject('distant-benefit');
+                reason='time';
+            }
+        }
         if(saved<0&&reason!=='time'){
             const status=s.mode==='shade'?shade?.status:globalThis.RouteComparison?.glareCheck?.(base,r)?.status;
             if(status&&status!=='stable')return reject('uncertain-benefit');
         }
         const friction=globalThis.JourneyUpgrades?.friction?.(base,r)||0;
+        if(reason==='time'&&saved-friction<minimum)return reject('driving-complexity');
         const benefit=reason==='continuous'?continuous:reason==='sun'?(weighted??sun):glare;
         if(reason!=='time'&&benefit+Math.min(0,saved)*.25<=friction)return reject('driving-complexity');
-        return {route:r,reason,saved,glare,sun,weighted,continuous,personal:!!times?.personal,
+        return {route:r,reason,minimum,extraSec,saved,glare,sun,weighted,continuous,personal:!!times?.personal,
             score:(reason==='time'?saved:600+benefit+saved*.25)-friction};
     }
     // The initial rank still requires the full margin. Do not re-probe the network,
@@ -151,7 +230,7 @@
     function monitorGain(best,base,metrics){
         const {reason,route}=best;
         const weighted=reason==='sun'&&best.weighted>=90;
-        const min=reason==='time'?(base.congested?90:120):reason==='sun'?(weighted?90:120):60;
+        const min=reason==='time'?(best.minimum??(base.congested?90:120)):reason==='sun'?(weighted?90:120):60;
         const key=reason==='time'?'saved':reason==='sun'?(weighted?'weighted':'sun'):reason;
         const initial=best[key],keep=retention(min);
         let forecast=base.route.remainingForecast,gain=initial;
@@ -181,9 +260,10 @@
     }
     function create(api){
         let session,started,lastProbeMeters=-Infinity,lastTrigger='',last=-Infinity,request,offer,voice=null,failed=0;
-        const seen=new Map(),calls=[],monitor=watch.monitor();
+        const seen=new Map(),calls=[],monitor=watch.monitor(),review=reevaluation();
         const trace=(method,...args)=>globalThis.FieldJournal?.trace?.(method,...args);
         function clear(reason='cancelled'){
+            if(request)trace('add','offer-skipped',{request:request.id,reason:typeof reason==='string'?reason:'cancelled'});
             request?.abort();request=null;voice=null;
             if(offer){
                 trace('resolveOffer',offer.id,typeof reason==='string'?reason:'kept');
@@ -240,16 +320,18 @@
                 return;
             }
             if(request){if(!valid(s,request.base))clear();return;}
-            if(!eligible(s,now)||now-started<30000)return;
+            if(!eligible(s,now))return;
+            const solar=['glareFree','shade'].includes(s.mode);
+            const event=review.observe(s,now,solar);
+            if(now-started<30000)return;
             while(calls.length&&now-calls[0]>=3600000)calls.shift();
             if(calls.length>=(s.reduced?5:12))return;
             const backlog=s.congested&&s.delay>=30;
-            const solar=['glareFree','shade'].includes(s.mode);
             const upcoming=solar&&glareAhead(s.route,s.progress,now,s.mode);
             const trigger=s.incident?'incident':backlog?'queue':evidence.creeping?'slow-progress':
-                s.delay>=60?'delayed':solar&&evidence.skyChanged?'weather':solar&&evidence.clearing?'cleared':upcoming?'sun-ahead':
-                s.mode==='glareFree'&&s.glare>.45?'glare':s.delay>=40?'pace':'periodic';
-            const urgent=['queue','incident','slow-progress','delayed','weather','cleared','sun-ahead'].includes(trigger);
+                s.delay>=60?'delayed':solar&&evidence.skyChanged?'weather':evidence.clearing?'cleared':upcoming?'sun-ahead':event.trigger||(
+                s.mode==='glareFree'&&s.glare>.45?'glare':s.delay>=40?'pace':'periodic');
+            const urgent=['queue','incident','slow-progress','delayed','weather','cleared','sun-ahead','fork','eta-shift','sunset'].includes(trigger);
             // Space repeat checks across the hour instead of exhausting the budget in the first queue.
             const interval=s.reduced?720000:trigger!==lastTrigger&&urgent?(backlog?180000:120000):
                 trigger==='periodic'&&s.meters>=30000?480000:300000;
@@ -260,16 +342,17 @@
             const remaining=api.remaining();
             if(!remaining||remaining.duration<(urgent?180:240))return;
             const base={...s,start:{...s.start},end:{...s.end},trigger,slow:evidence.creeping};
+            event.checked();
             calls.push(now);lastProbeMeters=s.progress;lastTrigger=trigger;
             const controller=new AbortController();
-            controller.base=base;request=controller;last=now;
-            trace('add','offer-search',{trigger,attemptsLastHour:calls.length,remainingSec:Math.round(remaining.duration),reduced:!!s.reduced});
+            controller.base=base;controller.id='offer-'+now;request=controller;last=now;
+            trace('add','offer-search',{request:controller.id,trigger,attemptsLastHour:calls.length,remainingSec:Math.round(remaining.duration),reduced:!!s.reduced});
             const timer=setTimeout(()=>controller.abort(),12000);
             try{
                 const result=await api.search(base,remaining,controller.signal);
                 const fresh=api.state();
                 if(!result||controller.signal.aborted||!valid(fresh,base)||api.now()-now>=12000){
-                    if(request===controller)trace('add','offer-skipped',{request:'offer-'+now,reason:controller.signal.aborted?'timeout':result?'stale':'no-result'});
+                    if(request===controller)trace('add','offer-skipped',{request:'offer-'+now,reason:controller.signal.aborted?'timeout':result?'stale':base.noAlternative||'no-result'});
                     return;
                 }
                 failed=0;
@@ -323,7 +406,9 @@
                 offer={...best,split,data,base,rechecking:false,benefit:monitorGain(best,base,api.metrics),id:'offer-'+now,until:api.now()+25000};
                 api.display(offer,remaining.coordinates);
             }catch(error){
-                if(request===controller){failed=Math.min(4,failed+1);if(!controller.signal.aborted)api.failed?.(error);}
+                if(request===controller){
+                    trace('add','offer-skipped',{request:controller.id,reason:controller.signal.aborted?'timeout':'search-failed',code:error?.code});
+                    failed=Math.min(4,failed+1);if(!controller.signal.aborted)api.failed?.(error);}
             }finally{
                 clearTimeout(timer);
                 if(request===controller)request=null;
@@ -331,10 +416,10 @@
         }
         function accept(source){
             if(!current()){clear('stale');return false;}
-            const {data,route,id}=offer;
+            const {data,route,id,extraSec}=offer;
             trace('add','offer-accepted',{request:id,path:trace('path',route),method:source==='voice'?'voice':'button'});
             clear('accepted');
-            return api.commit(data,route)??true;
+            return api.commit(data,route,extraSec)??true;
         }
         return {tick,clear,accept,listen,listening,respond,endListening:token=>{if(token===voice)voice=null;}};
     }
@@ -353,5 +438,5 @@
         const common=(available-local)*overlap+local*(same?1:overlap);
         return Math.round(Math.max(0,common-Math.max(0,prior-included)));
     }
-    return {create,eligible,rank,glareAhead,commonApproach,sharedDelay,retention,monitorGain};
+    return {create,eligible,rank,minimumSaving,horizon,nextFork,reevaluation,glareAhead,commonApproach,sharedDelay,retention,monitorGain};
 });

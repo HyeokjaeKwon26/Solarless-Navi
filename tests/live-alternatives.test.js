@@ -23,7 +23,8 @@ test('preference and budget protect against marginal or mismatched comparisons',
     assert.equal(check(candidate,'fastest'),undefined);
     assert.equal(check(candidate,'shade',0),undefined);
     assert.equal(check(route(780,180,600),'fastest'),'time');
-    assert.equal(check(route(781),'fastest'),undefined);
+    assert.equal(check(route(825),'fastest'),'time');
+    assert.equal(check(route(826),'fastest'),undefined);
     assert.equal(check(route(720,240),'glareFree'),undefined);
     assert.equal(check({...candidate,weatherMode:'forecast'},'glareFree'),undefined);
     assert.equal(check({...candidate,traffic:{blocked:true}},'shade'),undefined);
@@ -100,7 +101,7 @@ test('backlog allows an earlier comparison, never auto-commits and expires on re
 test('queue savings require an independent margin and conservative ranges',()=>{
     const base=route(600),r=route(510),s={mode:'fastest',congested:true,delay:30,budget:0};
     assert.equal(rank(base,r,r,s,metrics)?.reason,'time');
-    assert.equal(rank(base,r,r,{...s,congested:false},metrics),null);
+    assert.equal(rank(base,r,r,{...s,congested:false},metrics)?.minimum,60);
     assert.equal(rank(base,r,r,s,metrics,{lowCurrent:569,highAlternative:510}),null);
     assert.equal(rank(base,route(511),r,s,metrics),null);
 });

@@ -6,13 +6,21 @@
     // Rank on the clock the solar analysis used, including known queues and
     // learned corrections. Keep the unadjusted duration for progress/learning.
     const seconds=route=>route?.passage?.durationSec??route?.durationSec;
-    function canChoose(base,road,minutes){
+    const manualLimits=new WeakMap();
+    function canChoose(base,road,minutes,quotedExtra=0){
         const best=seconds(base),candidate=seconds(road);
         if(!base||!road||road.traffic?.blocked||!Number.isFinite(best)||!(best>0)||
             !Number.isFinite(candidate)||candidate<best||!road.analyzed?.coordinates?.length)return false;
         // One explicitly confirmed near miss, never a new default.
         const cap=budget(minutes)*60;
-        return candidate<=Math.min(best*1.35,best+Math.min(Math.max(600,cap),cap+(cap?120:0)))+.001;
+        const manual=manualLimits.get(base);
+        const extra=Math.max(candidate-best,quotedExtra);
+        if(manual!==undefined){
+            const short=best<=60;
+            if(short&&extra>0&&!(road.tradeoff?.strongGlareSecondsSaved>0&&road.tradeoff?.glareCheck?.status==='stable'))return false;
+            return extra<=Math.min(manual,best*.35,short?18:Infinity)+.001;
+        }
+        return extra<=Math.min(best*.35,Math.max(600,cap),cap+(cap?120:0))+.001;
     }
     function complexity(route){
         const steps=route?.raw?.legs?.flatMap(l=>l.steps||[])||route?.routeSteps||[];
@@ -111,9 +119,37 @@
         }
         return winner;
     }
-    function apply(data,minutes){
+    // Only consider routes already cleared by the weather, sensitivity, effort
+    // and user-weight filters. Do not trade away a stronger/longer glare event.
+    function nearBest(eligible,mode){
+        const first=eligible[0];
+        if(eligible.length<2)return first;
+        const shade=mode==='shade',tier=first.tradeoff?.shadeCheck?.tier;
+        const benefit=r=>{
+            const t=r.tradeoff;
+            if(!t)return NaN;
+            if(!shade)return t.glareBurdenSaved+t.continuousGlareSecondsSaved;
+            if(t.shadeCheck?.tier!==tier)return NaN;
+            return tier?t.shadeCheck.marginSec:t.sunlitTimeReductionSec;
+        };
+        const gain=benefit(first);
+        if(!(gain>0))return first;
+        const comparable=eligible.filter(r=>Number.isFinite(benefit(r)));
+        const peak=Math.max(...comparable.map(benefit));
+        const best=comparable.find(r=>benefit(r)===peak);
+        const choices=comparable.filter(r=>benefit(r)>=peak*.90&&
+            (r===best||['strongGlareSecondsSaved','continuousGlareSecondsSaved'].every(k=>
+                !Number.isFinite(best.tradeoff[k])||r.tradeoff[k]>=Math.min(0,best.tradeoff[k])))&&
+            (r.tradeoff.frictionSec||0)<=(best.tradeoff.frictionSec||0));
+        const pick=choices.reduce((a,r)=>seconds(r)<seconds(a)?r:a,best);
+        // Keep a previously weighted winner if the substitution costs more time.
+        return seconds(pick)<seconds(first)?pick:first;
+    }
+    function apply(data,minutes,options={}){
         if(!data?.routes?.fastest)return data;
         const routes=data.routes,base=routes.fastest,cap=budget(minutes)*60;
+        if(options.policy==='auto'&&Number.isFinite(options.manualSec))manualLimits.set(base,options.manualSec);
+        else manualLimits.delete(base);
         data.unboundedRoles ||= {glareFree:routes.glareFree,shade:routes.shade};
         const allowed=r=>r&&Number.isFinite(seconds(r))&&seconds(r)>0&&!r.traffic?.blocked&&seconds(r)<=seconds(base)+cap+.001;
         const candidates=[base,...(routes.all||[])].filter(allowed);
@@ -123,7 +159,8 @@
         data.comfortChoice=choices[0]?.comparison||{eligible:false,extraSeconds:0,turnsSaved:0,uturnsSaved:0,rapidTurnsSaved:0,sharpTurnsSaved:0,narrowMetersSaved:null};
         for (const mode of ['glareFree','shade']) {
             const ranked = data.solarAlternatives?.[mode] || [data.unboundedRoles[mode]];
-            routes[mode] = ranked.find(allowed) || base;
+            const eligible=ranked.filter(allowed);
+            routes[mode]=(options.policy==='auto'?nearBest(eligible,mode):eligible[0])||base;
         }
         data.preferenceBudgetMinutes=budget(minutes);
         return data;
@@ -156,5 +193,5 @@
         if(!isCurrent()||!await inspect(legs.map(l=>l.raw))||!isCurrent())throw Error('TRIP_UNVERIFIED');
         return {legs,dwell:legs.reduce((n,l)=>n+l.dwell,0),seconds:legs.reduce((n,l)=>n+l.raw.duration,0),meters:legs.reduce((n,l)=>n+l.raw.distance,0)};
     }
-    return {seconds,canChoose,connectorCount,preference,modes,budget,complexity,friction,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
+    return {seconds,nearBest,canChoose,connectorCount,preference,modes,budget,complexity,friction,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
 });

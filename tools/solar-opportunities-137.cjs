@@ -12,6 +12,7 @@ assert.equal(require('node:crypto').createHash('sha256').update(raw).digest('hex
 const c={};c.window=c.self=c;vm.createContext(c);
 for(const name of ['nrel-spa','solar-physics'])vm.runInContext(fs.readFileSync(__dirname+'/../js/'+name+'.js','utf8'),c);
 const S=require('../js/sun-paths.js');
+const review=process.argv.includes('--detours')?require('./detour-review-138.cjs'):null;
 
 const g=G.build({version:1,savedAt:Date.now(),elements:JSON.parse(raw).elements});
 const valid=([x,y])=>x>=-77.0516&&x<=-77.0123&&y>=38.89&&y<=38.9057;
@@ -174,6 +175,16 @@ for(let attempt=0;pairs.size<target&&attempt<2000;attempt++){
             return {flat,glare,direct};
         }
         const all=paths.map(o=>({...score(o),o})),base=all[0];
+        if(review){
+            review.observe(all,fastest,(o,shift)=>{
+                let glare=0,direct=0;
+                for(const [e,t,len] of o.t){
+                    const when=t+shift*60,sky=light(e,when),v=model(e,when,dt,e===start?1:e===end?2:0,sky,shift);
+                    direct+=v*len;glare+=v*len*(e.tunnel?0:sky.glare);
+                }
+                return {glare,direct};
+            });
+        }
         const best=(list,key)=>list.reduce((a,b)=>a[key]<=b[key]?a:b);
         const skyWinner=best(all,'flat'),shadeWinner=best(all,'direct'),glareWinner=best(all,'glare');
         const sec=base.flat-skyWinner.flat;
@@ -231,6 +242,7 @@ for(let attempt=0;pairs.size<target&&attempt<2000;attempt++){
     }
 }
 const {rows,kept}=N;
+if(review)review.report();
 {
 
     assert.equal(rows.length,2184);assert.equal(rows.filter(r=>r.bg-r.g[0]>=Math.max(5,.2*r.bg)).length,164);

@@ -87,14 +87,14 @@ test('dwell belongs to the junction and does not change the pace clock or route 
 });
 test('auto, fixed and ratio limits share one allowance across stops, with undo',()=>{
     assert.equal(D.parse(null),'auto');assert.equal(D.parse('0'),0);
-    assert.deepEqual([300,1200,3600,10800].map(s=>D.limit('auto',s)),[105,300,540,900]);
+    assert.deepEqual([300,1200,3600,10800].map(s=>D.limit('auto',s)),[105,420,1260,1500]);
     assert.equal(D.limit('5',3600),300);assert.equal(D.limit('pct20',3600),720);
     assert.equal(D.limit('pct20',36000),1500);
     const l=D.ledger();l.start(420,150,2);
     const undo=l.remember();l.next();assert.equal(l.available('auto',1800),270);
     undo();assert.equal(l.available('auto',1800),420);
     l.next();l.start(360,130,1);l.next();assert.equal(l.available('auto',1800),140);
-    l.reset();assert.equal(l.available('auto',1800),300);
+    l.reset();assert.equal(l.available('auto',1800),630);
 });
 test('multiple exposed intervals, timing reversals and low direct radiation',()=>{
     const row={distance:200,segmentDurationSec:40,heading:0,p1:[42,-71],passTime:new Date(),weather:{},irradiance:{dni:400}};

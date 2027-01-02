@@ -2505,10 +2505,10 @@ window.ShadowRouter = (function () {
         // Both sides use the very same feed snapshot, departure time and sky model.
         let reference=null;
         if(options.comparisonRoute){
-            if(rawCandidates.some(r=>r.offline))return null;
+            if(rawCandidates.some(r=>r.offline)){options.onNoAlternative?.('offline-reference');return null;}
             const checked=await checkTraffic([options.comparisonRoute,...rawCandidates]);
             reference=checked.shift();
-            if(reference.traffic?.blocked)return null;
+            if(reference.traffic?.blocked){options.onNoAlternative?.('reference-blocked');return null;}
             rawCandidates=checked;
         }else if(!checkedDevice)rawCandidates = await checkTraffic(rawCandidates);
         if (!progressEmitted && rawCandidates && rawCandidates.length && typeof options.onProgress === 'function') {
@@ -2551,9 +2551,13 @@ window.ShadowRouter = (function () {
         if (uniqueRoutes.length === 0) uniqueRoutes.push(filteredCandidates[0]);
 
         if(reference){
-            const distinct=uniqueRoutes.filter(r=>!areRoutesGeometricallySimilar(
-                {geometry:reference.geometry},{geometry:r.geometry})).slice(0,3);
-            if(!distinct.length)return null;
+            // Global overlap can hide a useful local bypass on a long trip.
+            // Use the same bounded spatial test as the actual offer, before deduplication.
+            const distinct=window.RouteWatch?.branches
+                ? window.RouteWatch.branches(reference,filteredCandidates.filter(r=>projectedTime(r)<=minDuration*1.60)
+                    .sort((a,b)=>projectedTime(a)-projectedTime(b)),areRoutesGeometricallySimilar)
+                : uniqueRoutes.filter(r=>!areRoutesGeometricallySimilar({geometry:reference.geometry},{geometry:r.geometry})).slice(0,3);
+            if(!distinct.length){options.onNoAlternative?.('same-corridor');return null;}
             const raws=[reference,...distinct];
             let weather=cachedWeather(raws);
             try{
@@ -2589,10 +2593,16 @@ window.ShadowRouter = (function () {
         initialByGeometry.clear();
 
         const maxExtraSeconds=allowance(analyzedRoutes);
-        const selection = selectPrecisionCandidates(analyzedRoutes, 5, options.preferredRouteRole, maxExtraSeconds);
+        const soft=options.recommendLimit?.(Math.min(...analyzedRoutes.map(routeDurationForSelection)))??maxExtraSeconds;
+        const selection = selectPrecisionCandidates(analyzedRoutes, 5, options.preferredRouteRole, soft);
+        if(options.reviewExtra&&soft<maxExtraSeconds&&selection.precisionCandidates.length<5){
+            const wide=selectPrecisionCandidates(analyzedRoutes,5,options.preferredRouteRole,maxExtraSeconds);
+            const spare=wide.precisionCandidates.find(r=>!selection.precisionCandidates.includes(r));
+            if(spare)selection.precisionCandidates.push(spare);
+        }
         // Evaluate at most one promising near miss after normal candidates.
         // It can never replace an in-budget role or consume its analysis slot.
-        if (options.reviewExtra && maxExtraSeconds>0 && maxExtraSeconds<600 &&
+        if (options.reviewExtra && soft===maxExtraSeconds && maxExtraSeconds>0 && maxExtraSeconds<600 &&
             selection.precisionCandidates.length<5 && options.preferredRouteRole==='glareFree'){
             const near=analyzedRoutes.map(route=>({route,t:calculateRouteTradeoff(selection.fastest,route)}))
                 .filter(({t})=>t.extraDurationSec>maxExtraSeconds&&t.extraDurationSec<=Math.min(600,maxExtraSeconds+120)&&

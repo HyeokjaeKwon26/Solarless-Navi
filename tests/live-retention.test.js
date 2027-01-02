@@ -26,12 +26,12 @@ test('falling queue estimate updates text without repeating speech, network sear
     const s={live:true,realtime:true,mode:'fastest',budget:1,route:{},session:1,start:{},end:{lat:1,lng:2},
         meters:3000,turn:800,progress:100,accuracy:7,snapped:true,fixAt:0,delay:100};
     let shown=null,offers=0,searches=0,updates=0;
-    const candidate={durationSec:760,analyzed:{}};
+    const candidate={durationSec:790,analyzed:{}};
     const ctrl=create({now:()=>s.fixAt,state:()=>s,aligned:()=>true,metrics:()=>({}),key:()=>1,remaining:()=>({duration:900}),
         search:async()=>{searches++;return {baseline:{durationSec:900,analyzed:{}},data:{routes:{fastest:candidate,all:[candidate]}}};},
         display:v=>{shown=v;if(v)offers++;},refresh:()=>updates++,commit:()=>assert.fail('unexpected change')});
-    await ctrl.tick();s.fixAt=60000;await ctrl.tick();assert.equal(shown.saved,140);
-    s.delay=60;s.fixAt+=1000;await ctrl.tick();assert.equal(shown.saved,100);assert(shown.rechecking);
+    await ctrl.tick();s.fixAt=60000;await ctrl.tick();assert.equal(shown.minimum,75);assert.equal(shown.saved,110);
+    s.delay=60;s.fixAt+=1000;await ctrl.tick();assert.equal(shown.saved,70);assert(shown.rechecking);
     assert.equal(ctrl.listen(),null);assert.equal(updates,1);
     s.delay=90;s.fixAt+=1000;await ctrl.tick();assert(!shown.rechecking);
     s.delay=0;s.fixAt+=1000;await ctrl.tick();assert.equal(shown,null);
