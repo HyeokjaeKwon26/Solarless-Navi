@@ -166,8 +166,21 @@
         if(!h||h.at-m>Math.min(300,Math.max(95,speed*3)))return null;
         return {...h,distance:h.at-m};
     }
-    // Cells may finish loading after the route selection deadline. Only refresh
-    // visual/approach evidence, leaving the chosen route's cost and ETA intact.
+    // Preserve the original price. The HUD uses the difference between this
+    // list and the original to budget late signal arrivals.
+    const routeCells=new WeakMap();
+    function coverage(route){
+        const line=route?.analyzed?.coordinates;
+        if(!Array.isArray(line))return null;
+        let cells=routeCells.get(line);
+        if(!cells){
+            cells=[...new Set(line.map(([x,y])=>cell(x,y)))];
+            routeCells.set(line,cells);
+        }
+        const available=cells.filter(k=>root.ControlIndex?.entries?.[k]||grid.has(k));
+        return {cells:cells.length,available:available.length,loaded:available.filter(k=>grid.has(k)).length,
+            pending:available.filter(k=>jobs.has(k)&&!grid.has(k)).length};
+    }
     const currentRevision=()=>revision+(humps?.revision||0);
     function onRoute(route) {
         if (!route) return [];
@@ -210,5 +223,5 @@
         }
         for(const [id,marker] of markers)if(!seen.has(id)){marker.remove();markers.delete(id);}
     }
-    return {get revision(){return currentRevision();},kinds,label,preload,register,match,plan,ahead,onRoute,sign,pins,icon,sync};
+    return {get revision(){return currentRevision();},coverage,kinds,label,preload,register,match,plan,ahead,onRoute,sign,pins,icon,sync};
 });

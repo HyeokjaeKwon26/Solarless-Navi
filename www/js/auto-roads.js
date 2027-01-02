@@ -93,9 +93,9 @@
     }
     // Keep the window anchored to progress along the accepted line. Long
     // journeys advance at discrete milestones, without a new GPS subscription.
-    function windowAt(line,progress=0,compact=false){
+    function windowAt(line,progress=0,compact=false,priority=false){
         if(!Array.isArray(line)||line.length<2||line.length>50000||!Number.isFinite(progress)||progress<0)throw Error('INVALID_ROUTE');
-        const start=Math.floor(progress/500)*500,stop=start+11800,part=[];
+        const start=Math.floor(progress/500)*500,stop=start+(priority?3800:11800),part=[];
         let walked=0;
         for(let i=1;i<line.length;i++){
             const a=line[i-1],b=line[i],len=G.distance(a,b);
@@ -134,10 +134,10 @@
         }else padExits(part,area,start===0,walked<stop);
         const boxes=area.boxes.map(b=>b.map((v,i)=>(i<2?Math.floor:Math.ceil)(v*2000)/2000));
         if(!boxes.every(validBox))return null;
-        return {boxes,part,next:walked>=stop?start+7000:Infinity};
+        return {boxes,part,next:walked>=stop?start+(priority?2200:7000):Infinity};
     }
-    function plan(line,progress,areas,now=Date.now(),compact=false){
-        const w=windowAt(line,progress,compact);
+    function plan(line,progress,areas,now=Date.now(),compact=false,priority=false){
+        const w=windowAt(line,progress,compact,priority);
         if(!w)return null;
         let best=null;
         const valid=areas.filter(p=>fresh(p,now)&&known(p).some(b=>w.boxes.some(t=>overlaps(t,b)))).slice(0,8);
@@ -533,7 +533,7 @@
             if(!env.allowed()){update('paused');return;}
             const sources=env.areas();
             if(forward&&(job||active||timer||tx||sources[0]!==forward.src||state!=='covered'))return;
-            let planArea=forward||plan(task.line,task.progress,task.clean?[]:sources,env.now(),task.compact);
+            let planArea=forward||plan(task.line,task.progress,task.clean?[]:sources,env.now(),task.compact,task.priority);
             if(!forward&&planArea&&!task.compact&&env.supplement)
                 planArea=env.supplement(planArea,task.line)||planArea;
             if(!planArea){update('unavailable');return;}
@@ -541,7 +541,7 @@
             if(!planArea.need.length){
                 update('covered');
                 env.atlas?.warm(task.line);
-                if(!forward&&planArea.src===sources[0]&&env.localArea?.(planArea.src,task.line[0],env.now())){
+                if(!forward&&!task.priority&&planArea.src===sources[0]&&env.localArea?.(planArea.src,task.line[0],env.now())){
                     const owner=task;
                     timer=setTimeout(()=>{
                         timer=null;
@@ -593,6 +593,9 @@
                         compact:!!task.compact,boxes:planArea.boxes.length});
                     if(!task.retried){
                         task.retried=true;
+                        // Spend the one existing retry on the immediate road ahead.
+                        task.priority=true;
+                        task.compact=true;
                         schedule(300010);
                     }
                     return;
@@ -699,6 +702,7 @@
             if(!enabled||progress<task.next)return;
             // A late worker must not overwrite a newer coverage window.
             stop();task.next=Infinity;task.retried=false;task.clean=false;
+            if(task.priority){task.priority=false;task.compact=false;}
             schedule(1200);
         }
         function refresh(){

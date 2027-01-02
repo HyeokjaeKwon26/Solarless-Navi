@@ -254,6 +254,7 @@ final class NativeGuidance {
             int phase = NavigationProgress.phase(distance, speed, turn.optBoolean("complex", false));
             if(resumedRoute && phase==0)phase=1;
             boolean pass=ManeuverVoice.passWindow(turn,distance,location.hasBearing()&&accuracy<=10&&speed*3.6>=8);
+            if (phase==2 && !pass && NavigationProgress.closeCue(distance,speed)) phase=3;
             int milestone=phase*2+(phase==2&&pass?1:0);
             if (milestone<=phases[i] || (phase!=3 && now-lastVoice<2500))return;
             String text=ManeuverVoice.timed(turn,phase,distance,speed,unitSystem,language,pass,speech.speechRate());

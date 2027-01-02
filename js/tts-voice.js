@@ -418,12 +418,13 @@ window.TTSVoice = (function () {
         const now = Date.now();
         guidancePaused = false;
         const limits = window.NavigationGuidance.thresholds(speedKmh, maneuver);
-        const stage = distanceMeters <= limits.execute ? 3 : distanceMeters <= limits.prepare ? 2 : distanceMeters <= limits.preview || newRouteNotice || repeat ? 1 : 0;
+        const gap=maneuver.cue?.passGap;
+        const pass=maneuver.ordinalReliable && distanceMeters>gap+6 && distanceMeters<gap+45;
+        const close=!repeat&&!pass&&window.NavigationGuidance.closeCue?.(distanceMeters,speedKmh);
+        const stage = distanceMeters <= limits.execute || close ? 3 : distanceMeters <= limits.prepare ? 2 : distanceMeters <= limits.preview || newRouteNotice || repeat ? 1 : 0;
         if(stage>=2)nearTurnUntil=now+2000;
         if (!stage) return;
         const key = `${maneuver.sequence ?? ''}|${maneuver.location}|${maneuver.type}|${maneuver.modifier}`;
-        const gap=maneuver.cue?.passGap;
-        const pass=maneuver.ordinalReliable && distanceMeters>gap+6 && distanceMeters<gap+45;
         const milestone=stage*2+(stage===2&&pass?1:0);
         const previousMilestone=spokenStages.get(key)||0;
         if (!repeat && previousMilestone >= milestone) return;

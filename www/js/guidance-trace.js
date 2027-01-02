@@ -14,12 +14,15 @@
             if(override)return 'explicit-choice';
             if(recovery&&recovery!=='preferred')return 'recovery-'+recovery;
             if(r===base)return mode==='fastest'?'fastest':'fastest-fallback';
+            if(mode==='fastest'||mode!=='simple'&&!roles?.includes(r)&&r.isNight)return r.distanceMeters<=base.distanceMeters-500?'near-tie-shorter':'near-tie-mainline';
             if(mode==='simple')return 'simpler-turns';
             return mode==='shade'?'less-sun':'less-glare';
         }
         if(!comparable)return 'outside-comparison-tier';
         if(override)return 'not-chosen-by-user';
         if(recovery==='forward-recovery'&&root.RecoveryPolicy?.profile(r)?.earlyUturns)return 'avoid-early-uturn';
+        if(r===base&&selected?.isNight&&base.isNight&&mode!=='simple'&&!roles?.includes(selected))
+            return selected.distanceMeters<=base.distanceMeters-500?'near-tie-longer':'near-tie-more-ramps';
         if(r===base)return mode==='simple'?'more-complex':mode==='shade'?'more-sun':'more-glare';
         if(mode==='fastest')return seconds(r)===seconds(base)?'time-tie':'slower';
         if(seconds(r)>seconds(base)+budget*60+.001)return 'over-time-budget';

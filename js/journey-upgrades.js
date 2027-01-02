@@ -67,6 +67,50 @@
             rapidTurnsSaved:a.rapidTurns-b.rapidTurns,sharpTurnsSaved:a.sharpTurns-b.sharpTurns,branchesSaved:a.branches-b.branches,
             narrowMetersSaved:widthComparable?a.narrowMeters-b.narrowMeters:null};
     }
+    // Count only a short departure followed by a verified return to the
+    // same road. Never stitch geometry or infer a traversable mainline.
+    function connectorCount(route){
+        const steps=route?.raw?.legs?.flatMap(l=>l.steps||[])||route?.routeSteps||[];
+        let n=0;
+        for(let i=1;i<steps.length;i++){
+            const out=steps[i].maneuver;
+            if(out?.type!=='off ramp')continue;
+            let d=0;
+            for(let j=i+1;j<Math.min(steps.length,i+5);j++){
+                d+=steps[j-1].distance;
+                if(!(d>=0&&d<=200))break;
+                const back=steps[j],m=back.maneuver,prev=steps[i-1];
+                if(!['merge','continue','on ramp'].includes(m?.type))continue;
+                const aligned=Math.abs((m.bearing_after-out.bearing_before+540)%360-180)<=25;
+                if(aligned&&((prev.ref&&prev.ref===back.ref)||(prev.name&&prev.name===back.name))){
+                    n++;break;
+                }
+            }
+        }
+        return n;
+    }
+    function preference(routes,mode,minutes){
+        const base=routes.fastest,original=routes[mode]||base;
+        if(!base||original!==base||mode==='simple'||!base.isNight||base.traffic?.coverage>0||
+            base.traffic?.blocked||!budget(minutes))return original;
+        const cap=Math.min(60,seconds(base)*.03,budget(minutes)*60);
+        const exits=connectorCount(base);
+        let winner=base,best=0,effort;
+        for(const r of routes.all||[]){
+            if(r===base||!r?.isNight||!canChoose(base,r,minutes)||r.analyzed.coordinates.length<2||
+                r.traffic?.coverage>0||!!base.offline!==!!r.offline||r.analysisMode!==base.analysisMode||
+                (r.toll&&!base.toll)||r.analysisTier!==base.analysisTier||seconds(r)-seconds(base)>cap||!(r.distanceMeters>0))continue;
+            const saved=base.distanceMeters-r.distanceMeters;
+            const fewer=exits-connectorCount(r);
+            if(fewer<0||!(saved>=Math.max(500,base.distanceMeters*.12)||fewer>0&&saved>=-100))continue;
+            const other=complexity(r);
+            effort??=complexity(base);
+            if(!other.known||!effort.known||other.uturns>effort.uturns||other.weaves>effort.weaves)continue;
+            const score=saved+fewer*500-(seconds(r)-seconds(base))*5;
+            if(score>best){winner=r;best=score;}
+        }
+        return winner;
+    }
     function apply(data,minutes){
         if(!data?.routes?.fastest)return data;
         const routes=data.routes,base=routes.fastest,cap=budget(minutes)*60;
@@ -112,5 +156,5 @@
         if(!isCurrent()||!await inspect(legs.map(l=>l.raw))||!isCurrent())throw Error('TRIP_UNVERIFIED');
         return {legs,dwell:legs.reduce((n,l)=>n+l.dwell,0),seconds:legs.reduce((n,l)=>n+l.raw.duration,0),meters:legs.reduce((n,l)=>n+l.raw.distance,0)};
     }
-    return {seconds,canChoose,modes,budget,complexity,friction,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
+    return {seconds,canChoose,connectorCount,preference,modes,budget,complexity,friction,comfort,apply,reorder,closureKey,proposalCurrent,itinerary};
 });

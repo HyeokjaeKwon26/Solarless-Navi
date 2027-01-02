@@ -948,7 +948,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (candidate.isSnapped && nearby.hold) {
             Object.assign(candidate, { isSnapped: false, lat, lng, reason: 'nearby-road-conflict' });
         }
-        const confirmed = NavigationGuidance.confirmMatch(candidate, fix, previous);
+        const confirmed = NavigationGuidance.confirmMatch(candidate, fix, previous, route);
+        if(confirmed.result.throughRejoin)FieldJournal.trace('add','through-rejoin',{progress:confirmed.result.progressMeters});
         candidate = confirmed.result;
         candidate.marker=NearbyRoads.marker(route,candidate,nearby,NavigationGuidance.next);
         // Keep raw route distance independent of continuity/heading rejection.
@@ -1299,6 +1300,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getRouteAnnouncementText(mode, isReroute = false) {
         const isKo = I18n.getLanguage().startsWith('ko');
+        if(!isReroute&&selectedRouteObj&&routeData?.routes&&selectedRouteObj!==routeData.routes[mode]&&selectedRouteObj!==routeData.routes.fastest&&
+            selectedRouteObj===JourneyUpgrades.preference(routeData.routes,mode,routeBudget)){
+            return isKo?'예상 시간이 비슷해 거리와 진출입 횟수를 고려했습니다.':'Similar travel time. Distance and ramp changes were considered.';
+        }
         if (mode === 'simple') return isKo ? '회전과 차로 변경 부담을 고려한 경로입니다.' : 'Accounts for turns and short lane transitions.';
         let targetRoute = null;
         if (routeData && routeData.routes) {
@@ -5432,10 +5437,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const inputs={progress:context.progress,accuracy:context.accuracy,speed:context.speed,wall:at,
             at:snap?.timestamp||at,base,nearControl:roadCue?.distance<55,snap:snap?.distMeters,
             interrupted:temporaryStop.status().held||temporaryStop.status().resuming};
-        const {pace,corridor,original,reserve,delay,observed,prior}=EtaProgress.estimateFix(
+        const {pace,corridor,original,reserve,delay,observed,prior,late}=EtaProgress.estimateFix(
             {recent:recentDelay,queue:corridorDelay,pressure:signalPressure,traffic:junctionTraffic},
             {...inputs,controls:context.controls,route,sourceRoute:selectedRouteObj,meters:remainingMeters,eligible,steps:selectedRouteObj?.routeSteps});
         recentDelaySeconds=observed;
+        if(FieldJournal.running()&&context.controls&&selectedRouteObj){
+            const plan=EtaProgress.approachPlan(selectedRouteObj,context.controls);
+            FieldJournal.trace('change','signal-coverage',{...RoadControls.coverage(selectedRouteObj),
+                quoted:plan?.initial,availableSignals:plan?.available,unpriced:plan?.charges.length});
+        }
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.trace('change','queue',{sustained:recentDelay.congested()});
         const seconds = !isLiveNavActive && selectedRouteObj ? etaQuote(selectedRouteObj,savedEstimate).seconds
             : Math.max(30, (Number(remainingSec) || 0)*estimate.factor+delay);
@@ -5455,7 +5465,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(isLiveNavActive&&!isFreeDriveMode)liveTimeFactor=remainingSec>=30?seconds/remainingSec:1;
         if(isLiveNavActive&&!isFreeDriveMode)FieldJournal.etaUpdate(selectedRouteObj,remainingSec,seconds+extra,delay,pace,remainingMeters,eligible,
             {...corridorDelay.state(),...signalPressure.state(),reserve,traffic:junctionTraffic.state(),
-                inputs,corridor,original,prior,personal:base-remainingSec},extra);
+                inputs,corridor,original,prior,late,personal:base-remainingSec},extra);
         displayedLegSeconds=seconds;
         hudText(arrivalEl,formatArrivalTime(seconds+extra));
         if(arrivalEl)hudText(document.getElementById('sum-time-lbl'),extra?(isKo?'최종 도착':'Final ETA'):(isKo?'도착 예정':'Arrival'));
@@ -5561,10 +5571,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 return chosen;
             }
             const preferred=data.routes[currentMode]||data.routes.fastest;
-            if(!guarded)return preferred;
+            if(!guarded)return isMidDrive?preferred:JourneyUpgrades.preference(data.routes,currentMode,routeBudget);
             const choice=RecoveryPolicy.choose(data,currentMode,routeBudget,ShadowRouter.glareMetrics,
                 route=>currentMode!=='simple'||JourneyUpgrades.comfort(data.routes.fastest,route,routeBudget).eligible,
                 moving?r=>moving.check(r,Date.now()):null);data.recovery=choice;
+            if(precision&&choice.reason==='preferred'){
+                const alt=JourneyUpgrades.preference(data.routes,currentMode,routeBudget);
+                if(alt!==preferred&&moving.check(alt,Date.now()).allowed)return alt;
+            }
             return choice.route||preferred;
         };
         const destinationBackup = isMidDrive && rerouteReason === 'destination-change' ? liveDestinationBackup : null;
@@ -7785,6 +7799,8 @@ document.addEventListener('DOMContentLoaded', () => {
         FieldJournal.begin(isFreeDriveMode?null:selectedRouteObj,isFreeDriveMode?'free':currentMode,
             isFreeDriveMode?null:{request:'departure',stage:routeData?.analysisPhase||'ready'});
         if(!isFreeDriveMode&&flatRouteFrame)traceFlatMap();
+        if(!isFreeDriveMode&&FieldJournal.running()&&selectedRouteObj)
+            FieldJournal.trace('change','signal-coverage',{...RoadControls.coverage(selectedRouteObj),phase:'departure'});
         if(!isFreeDriveMode)FieldJournal.trace('candidates',routeData,currentMode,routeBudget,selectedRouteObj,'departure',validationQuote);
         const navStartDistanceMeters = selectedRouteObj ? (selectedRouteObj.distanceMeters || 0) : 0;
         navigationSessionStartedAt = navStartTime;
@@ -8243,6 +8259,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (FieldJournal.running()) {
                 const blocked=!!(navigationRouteNeedsReliableOrigin||liveDestinationBackup||offRouteRecoveryController||offRouteEvidence.confirmed);
                 FieldJournal.sample({at:timestamp,lat,lng,speed:rawSpeedKmh,accuracy:incomingAccuracy,heading,
+                    sign:{value:currentSpeedLimit===null?null:NavigationUnits.speed(currentSpeedLimit),
+                        unit:NavigationUnits.speedUnit(),source:currentSpeedLimit===null?'unknown':localSign?'local':'network',
+                        pending:!!speedLimitAbortController&&!speedLimitAbortController.signal.aborted},
                     altitude:coords.altitude,altitudeAccuracy:coords.altitudeAccuracy,
                     route:isFreeDriveMode?null:selectedRouteObj,snap:navigationSnap,mode:currentMode,blocked,
                     paused:temporaryStop.status().held,pauseReason:temporaryStop.status().reason});

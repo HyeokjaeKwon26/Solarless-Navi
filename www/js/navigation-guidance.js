@@ -266,11 +266,35 @@
         return gap>=EXPIRED_FIX_MS || (gap>SIGNAL_GAP_MS &&
             (candidate.remainingMeters<=65 || candidate.progressMeters-last.progressMeters>20));
     }
-    function confirmMatch(candidate, fix, previous = {}) {
+    function throughRejoin(route,candidate,fix,previous){
+        const last=previous.snap;
+        if(!route||!last||previous.result?.reason!=='unmatched'||candidate.jump||
+           !(fix.accuracy>0&&fix.accuracy<=10&&fix.speedKmh>=20&&candidate.distMeters<=9)||
+           !Number.isFinite(fix.heading)||!Number.isFinite(candidate.heading))return false;
+        const dt=(fix.timestamp-last.timestamp)/1000,delta=candidate.progressMeters-last.progressMeters;
+        if(!(dt>=2&&dt<=4&&delta>=25&&delta<=Math.min(175,fix.speedKmh/3.6*dt*1.8+15))||
+            Math.abs((fix.heading-candidate.heading+540)%360-180)>15)return false;
+        const passed=next(route,candidate);
+        if(!passed||!['continue','merge','fork'].includes(passed.type)||
+            !(candidate.progressMeters>=passed.progressMeters&&passed.progressMeters>last.progressMeters))return false;
+        const turns=model(route).maneuvers;
+        for(let i=passed.sequence-1;i>=0&&turns[i].progressMeters>=last.progressMeters-40;i--){
+            if(turns[i].type==='off ramp')return true;
+        }
+        return false;
+    }
+    function confirmMatch(candidate, fix, previous = {},route=null) {
         const recovering = needsConfirmation(previous,candidate,fix.timestamp);
         if (!candidate.isSnapped) return { result: candidate, pending: null,
             recovering: !!recovering || ['ambiguous','nearby-road-conflict','motion-conflict','inaccurate'].includes(candidate.reason) };
-        if (!recovering) return { result: candidate, pending: null, recovering: false };
+        if (!recovering) {
+            // Suppress an already passed connector instruction, never force a snap.
+            if(throughRejoin(route,candidate,fix,previous)){
+                candidate.skipTo=candidate.progressMeters+.01;
+                candidate.throughRejoin=true;
+            }
+            return { result: candidate, pending: null, recovering: false };
+        }
         const pending = previous.pending;
         const elapsed = pending ? fix.timestamp - pending.timestamp : 0;
         const allowance = Math.max(45, Math.max(0, fix.speedKmh || 0) / 3.6 * elapsed / 1000 * 1.8 + Math.max(3, fix.accuracy || 10) * 2);
@@ -310,6 +334,11 @@
             priorGap:index>0&&maneuvers[index-1].type!=='depart'?m.progressMeters-maneuvers[index-1].progressMeters:null,
             following: following && following.type !== 'arrive'
             ? { ...following, distanceAfter: Math.max(0, following.progressMeters - m.progressMeters) } : null };
+    }
+    // If a newly exposed turn is already within three seconds, use
+    // one short instruction instead of immediately interrupting a prepare cue.
+    function closeCue(distance,speedKmh){
+        return speedKmh>=25&&distance<=Math.min(60,speedKmh/3.6*3);
     }
     function thresholds(speedKmh, maneuver = {}) {
         const speed = clamp(Number(speedKmh) || 0, 0, 180) / 3.6;
@@ -502,5 +531,5 @@
         }
         return text;
     }
-    return { speechSeconds, SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, clockwise, firstSegment, roadAt, match, confirmMatch, next, thresholds, complexTurn, laneArrows, shortRoad, roadLabel, validSession, powerProfile, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
+    return { speechSeconds, SIGNAL_GAP_MS, EXPIRED_FIX_MS, CONFIRM_MS, model, clockwise, firstSegment, roadAt, match, confirmMatch, next, thresholds, closeCue, complexTurn, laneArrows, shortRoad, roadLabel, validSession, powerProfile, shouldConserve, spokenRoad, speechSegments, voicePlan, voiceCue, voiceMessage };
 });

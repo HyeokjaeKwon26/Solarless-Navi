@@ -224,7 +224,7 @@ window.NaviUI = (() => {
     function trip(route,data,mode,budget){
         const estimate=explain(route,data,mode,budget);
         if(data?.routes?.[mode] && !DriveExperience.same(route,data.routes[mode]))
-            $('arrival-val-mode').textContent=t('직접 선택한 경로','Selected alternative');
+            $('arrival-val-mode').textContent=route.isNight?t('선택한 경로','Selected route'):t('직접 선택한 경로','Selected alternative');
         const value=$('arrival-val-score');
         value.dataset.hasEstimate='1';
         value.textContent=estimate?.duration||t('자료 없음','Unavailable');
@@ -291,6 +291,13 @@ window.NaviUI = (() => {
         const origin=route.raw?.device&&!shared?t('기기에서 계산','On device'):'';
         info.textContent=estimate?[speed,estimate.why,t('눈부심 예상 ','Predicted glare ')+estimate.duration,stability,
             estimate.uncertain,origin].filter(Boolean).join(' · '):t('눈부심 분석 대기 중','Awaiting glare estimate');
+        if(route.isNight&&route!==data.routes.fastest&&
+            window.JourneyUpgrades?.preference?.(data.routes,mode,budget)===route&&route!==data.routes[mode]){
+            const saved=data.routes.fastest.distanceMeters-route.distanceMeters;
+            const benefit=saved>=500?NavigationUnits.distance(saved,{long:true})+t(' 단축',' shorter'):t('진출입 감소','Fewer ramps');
+            info.textContent=[t('야간 추천','Night pick'),benefit,
+                extra>0?t('최단시간 대비 +','vs fastest +')+elapsed(extra):'',origin].filter(Boolean).join(' · ');
+        }
         info.setAttribute('aria-expanded','false');
         info.title=info.textContent;
     }

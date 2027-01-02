@@ -368,9 +368,9 @@
                 inputs:policy?.inputs,localPaceSec:E.n(pace,1),remainingM:E.n(meters,1),paceEligible:!!eligible,
                 approachLimited:!!policy?.limited,recovering:!!policy?.clearing,laterLegSec:E.n(extra,1),
                 components:root.EtaProgress?.contributions?.(base,hud,delta,pace,extra,policy),
-                signalReserveSec:E.n(policy?.reserve,1),signalBlocked:!!policy?.signalBlocked,signalClusters:policy?.signalClusters};
+                lateSignalSec:E.n(policy?.late,1),signalReserveSec:E.n(policy?.reserve,1),signalBlocked:!!policy?.signalBlocked,signalClusters:policy?.signalClusters};
     }
-    function sample({at,lat,lng,speed,accuracy,heading,route,snap,mode,blocked,altitude,altitudeAccuracy,paused,pauseReason}){
+    function sample({at,lat,lng,speed,accuracy,heading,sign,route,snap,mode,blocked,altitude,altitudeAccuracy,paused,pauseReason}){
         const s=active;
         if(!s||hidden()||!Number.isFinite(at)||at<=s.lastAt+800||s.count>=limit)return;
         s.lastAt=at;
@@ -382,7 +382,7 @@
             const row={id:s.id,seq:s.count++,at,paused:paused===true||undefined,resumed:s.resumed||undefined,lat:E.n(lat,6),lng:E.n(lng,6),speed:E.n(speed,1),
                 pauseReason:paused&&['fuel','parking'].includes(pauseReason)?pauseReason:undefined,
                 accuracy:E.n(accuracy,1),heading:E.n(heading,1),valid,reason:blocked?'held':snap?.reason||null,
-                screen:s.trace?.sample(),route:s.index,segment:index,geometryIndex:valid&&route?snap.segmentIndex:null,
+                screen:s.trace?.sample(),sign,route:s.index,segment:index,geometryIndex:valid&&route?snap.segmentIndex:null,
                 snapDistance:valid?E.n(snap?.distMeters,1):null,progress:valid?E.n(snap?.progressMeters,1):null,
                 fraction:valid?E.n(snap?.t):null,planned,live:null,screenRisk:null,
                 altitude:E.n(altitude,1),altitudeAccuracy:E.n(altitudeAccuracy,1),

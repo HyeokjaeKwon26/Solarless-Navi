@@ -818,7 +818,10 @@
                 const option = document.createElement('option');
                 option.value = i;
                 const isFastest = group.members.some(r => r.id === fastest.id);
-                const label=isFastest?t('최단시간','Fastest'):groups.length===2?t('다른 경로','Alternative'):t('경로 ','Route ')+(i+1);
+                const recommended=!isFastest&&chosen&&group.members.includes(chosen)&&
+                    root.JourneyUpgrades?.preference?.({fastest,all:list},'fastest',budget)===chosen;
+                const label=recommended?(chosen.distanceMeters<=fastest.distanceMeters-500?
+                    t('추천 · 단거리','Shorter route'):t('추천 · 본선','Fewer ramps')):isFastest?t('최단시간','Fastest'):groups.length===2?t('다른 경로','Alternative'):t('경로 ','Route ')+(i+1);
                 const eta=actions?.quote?.(group.route);
                 const minutes=Math.round((eta?.seconds??travel(group.route))/60)+t('분',' min');
                 option.textContent = [label, minutes,

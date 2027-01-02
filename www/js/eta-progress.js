@@ -671,6 +671,64 @@
     // Never add elapsed delay to a clock already measured from the current fix.
     // Shared by navigation and the local audit. The saved wall clock and fix clock
     // stay distinct (UI refreshes must not count as another trip observation).
+    // The live control list is replaced when a static tile arrives. The initial
+    // clock stays immutable, so repeated refreshes cannot charge the same red twice.
+    const approachPlans=new WeakMap();
+    function approachPlan(route,controls){
+        const steps=route.routeSteps, quoted=route.controls;
+        if(!Array.isArray(steps)||!steps.length||!Array.isArray(quoted)||!Array.isArray(controls))return null;
+        const hit=approachPlans.get(route);
+        if(hit&&hit.steps===steps&&hit.controls===controls&&hit.quoted===quoted)return hit.plan;
+        const lights=controls.filter(h=>h.kind==='signal'&&Number.isFinite(h.at)&&h.at>0).sort((a,b)=>a.at-b.at);
+        const priced=quoted.filter(h=>h.kind==='signal'&&Number.isFinite(h.at)).sort((a,b)=>a.at-b.at);
+        let end=0,fastEnd=-Infinity;
+        const spans=steps.map(s=>{
+            end+=s.distance;
+            const speed=s.duration>0?s.distance/s.duration*3.6:0;
+            if(s.distance>=1200&&speed>=68)fastEnd=end;
+            return {end,speed,fastEnd};
+        });
+        const charges=[];
+        let last=-Infinity,i=0,j=0;
+        for(const h of lights){
+            while(i<spans.length&&h.at>spans[i].end+2)i++;
+            if(!spans[i])break;
+            while(j<priced.length&&priced[j].at<h.at-48)j++;
+            if(h.at-last<95)continue;
+            if(h.samples||h.typical||h.measured||h.seconds>0||priced[j]?.at<=h.at+48){
+                last=h.at;
+                continue;
+            }
+            const {speed,fastEnd}=spans[i];
+            if(!(speed>16&&speed<85))continue;
+            // Residual for a mapped approach with no wait in the departure clock.
+            // Ramp up before an expressway exit, taper on slow, already costly links.
+            const exit=h.at>=fastEnd&&h.at-fastEnd<10000;
+            const seconds=(h.major?13:10)*clip92((speed-16)/19,0,1);
+            charges.push({at:h.at,seconds,exit:exit?fastEnd:null});
+            last=h.at;
+        }
+        const plan={charges,initial:priced.length,available:lights.length};
+        approachPlans.set(route,{steps,controls,quoted,plan});
+        return plan;
+    }
+    function lateSignals(route,controls,progress,base,observed){
+        if(!route||fullyPriced(route)||route.traffic?.coverage>0||route.staticTiming===false||
+           !Number.isFinite(progress)||progress<0||!(base>30)||!Number.isFinite(base)||!Number.isFinite(observed))return 0;
+        const plan=approachPlan(route,controls);
+        if(!plan?.charges.length)return 0;
+        let seconds=0;
+        for(const h of plan.charges){
+            const d=h.at-progress;
+            if(d<=0)continue;
+            const horizon=h.exit===null?clip92((6000-d)/3000,0,1):clip92((progress-h.exit+11000)/10000,0,1);
+            seconds+=h.seconds*horizon*clip92(d/100,0,1);
+        }
+        // Reconcile with the existing positive queue reserve, preserve the
+        // original quote at departure and never increase the last few seconds.
+        return Math.max(0,Math.min(210,base*.26,seconds)*clip92(progress/1200,0,1)*
+            clip92((base-30)/90,0,1)-Math.max(0,observed));
+    }
     function estimateFix(state,p){
         const {recent,queue,pressure,traffic}=state;
         const {route,sourceRoute,wall,base,meters,eligible,nearControl,progress,accuracy,speed,at,controls,steps}=p;
@@ -694,8 +752,9 @@
         const start=plan?clip92(1-progress/150,0,1):0;
         const target=plan?Math.min((base+plan.ordinary*start)*.1,plan.extra*share)+plan.ordinary*start:0;
         const prior=plan&&observed>=0&&!traffic.state?.()?.release?Math.max(0,target-observed):0;
-        const delay=observed+prior;
-        return {pace,corridor,original,reserve,observed,prior,delay,seconds:Math.max(30,base+delay)};
+        const late=valid&&accuracy>0&&accuracy<=25?lateSignals(sourceRoute,controls,progress,base,observed+prior):0;
+        const delay=observed+prior+late;
+        return {pace,corridor,original,reserve,observed,prior,late,delay,seconds:Math.max(30,base+delay)};
     }
     // Project only the excess of repeated *distinct* approaches onto the
     // near part of this corridor. Expire by both distance and clock time.
@@ -843,7 +902,7 @@
         if(!p?.traffic||![base,hud,delta,pace,extra,p.personal,p.corridor,p.original,p.reserve].every(Number.isFinite))return;
         const q=p.traffic,round=n=>Math.round(n*10)/10;
         const parts={personal:p.personal,pace,corridor:p.corridor-pace,paceLimit:p.original-p.corridor,
-            signals:p.reserve,queuePolicy:delta-p.original-p.reserve-(p.prior||0),otherLegs:extra,
+            signals:p.reserve,queuePolicy:delta-p.original-p.reserve-(p.prior||0)-(p.late||0),...(p.late>0?{lateSignals:p.late}:{}),otherLegs:extra,
             ...(p.prior>0?{peak:p.prior}:{}),
             minimum:hud-base-p.personal-delta-extra};
         return {seconds:Object.fromEntries(Object.entries(parts).map(([k,v])=>[k,round(v)])),
@@ -851,5 +910,5 @@
             release:!!q.release,approachM:Number.isFinite(q.approach?.at)?round(q.approach.at):null,
             linkSec:round(q.link||0),currentSec:round(q.local||0),downstreamSec:round(q.downstream||0),spillbackSec:round(q.spillback||0),densitySec:round(q.density||0)};
     }
-    return {interval,queueClock,linkQueue,estimateFix,arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,peakPlan,passage,passageScale,congestion,contributions};
+    return {lateSignals,approachPlan,interval,queueClock,linkQueue,estimateFix,arterialPlan,tracker,passages,corridor,scenario,remainingCycles,allowance,paceAdjustment,signalPressure,junctionReserve,departureReserve,peakPlan,passage,passageScale,congestion,contributions};
 });

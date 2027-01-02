@@ -111,4 +111,11 @@ public class NavigationProgressTest {
         assertEquals(3,NavigationProgress.phase(55,30));
         assertEquals(0,NavigationProgress.phase(-20,30));
     }
+
+    @org.junit.Test public void closeConnectorAvoidsInterruptedPrepare() {
+        assertEquals(true,NavigationProgress.closeCue(36.1,52.1/3.6));
+        assertEquals(false,NavigationProgress.closeCue(52,52.1/3.6));
+        assertEquals(false,NavigationProgress.closeCue(61,30));
+        assertEquals(false,NavigationProgress.closeCue(26,6));
+    }
 }
