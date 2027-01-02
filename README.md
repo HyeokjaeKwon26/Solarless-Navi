@@ -28,15 +28,15 @@
 
 지도 자료는 [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)에서 제공합니다.
 
-### 이전 버전의 시작 화면 · 1.3.136
+### 앱을 다시 열면 주변 도로부터 보입니다 · 1.3.137 실행 화면
 
 | 새 위치를 기다리는 동안 | 저장 지도 위의 새 위치 | 설정 → 전체 → 화면 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui136/waiting.png" width="248" alt="새 좌표를 받기 전 최근에 본 도로만 표시">](docs/screenshots/ui136/waiting.png) | [<img src="docs/screenshots/ui136/newfix.png" width="248" alt="새 모의 좌표가 표시된 저장 지도">](docs/screenshots/ui136/newfix.png) | [<img src="docs/screenshots/ui136/timings-ko.png" width="248" alt="위치점과 지도 준비 시간을 구분한 화면 설정">](docs/screenshots/ui136/timings-ko.png) |
+| [<img src="docs/screenshots/ui137/waiting.png" width="248" alt="새 좌표를 받기 전 최근에 본 도로만 표시">](docs/screenshots/ui137/waiting.png) | [<img src="docs/screenshots/ui137/newfix.png" width="248" alt="새 모의 좌표가 표시된 저장 지도">](docs/screenshots/ui137/newfix.png) | [<img src="docs/screenshots/ui137/timings-ko.png" width="248" alt="위치점과 지도 준비 시간을 구분한 화면 설정">](docs/screenshots/ui137/timings-ko.png) |
 
 **저장 지도**는 정밀 위치 권한과 지도 임시 저장이 켜져 있고 12시간 안에 이 지역의 도로를 저장한 경우에 보입니다. 새 위치가 확인되면 파란 점이 나타납니다. 길안내는 새로 확인한 위치나 직접 고른 출발지에서 시작합니다. 처음 사용한다면 검색창의 **GPS**로 위치 권한을 허용하세요.
 
-위 화면은 1.3.136에서 찍었습니다. 이전 성능 검사에서는 Android 16 에뮬레이터에서 1.3.133과 1.3.134를 각각 5회 완전히 종료하고 다시 열었습니다. 1초 뒤 모의 GPS를 공급했을 때 주변 도로와 새 위치가 함께 보이는 시간은 중앙값 **5.73초에서 1.51초로** 줄었습니다. 도로명까지 표시되는 [상세 지도](docs/screenshots/ui136/detail.png)는 7.04초에서 7.53초로 늦어졌습니다. [시작 화면 전후 비교와 경로 검색 실험](docs/NAVIGATION_1.3.134.md) · [이전 측정](docs/NAVIGATION_1.3.133.md)
+위 화면은 Android 16 에뮬레이터에서 1.3.137을 다시 실행해 찍었습니다. 가운데 화면에서는 재실행 직전에 모의 위치를 공급했습니다. 오른쪽의 시간은 해당 실행 한 번의 결과입니다. 이전 성능 검사에서는 Android 16 에뮬레이터에서 1.3.133과 1.3.134를 각각 5회 완전히 종료하고 다시 열었습니다. 1초 뒤 모의 GPS를 공급했을 때 주변 도로와 새 위치가 함께 보이는 시간은 중앙값 **5.73초에서 1.51초로** 줄었습니다. 도로명까지 표시되는 [상세 지도](docs/screenshots/ui137/detail.png)는 7.04초에서 7.53초로 늦어졌습니다. [시작 화면 전후 비교와 경로 검색 실험](docs/NAVIGATION_1.3.134.md) · [이전 측정](docs/NAVIGATION_1.3.133.md)
 
 <details>
 <summary>이전 버전의 작은 화면, 경유지 비교와 앱 아이콘</summary>
@@ -75,11 +75,11 @@ Android 16 에뮬레이터에서 기존 앱 위에 설치했습니다. 원래 �
 2. 앱을 새로 열면 업데이트를 확인합니다. 이동 중에는 알림이 보류될 수 있습니다. 시작 알림에서 **업데이트 다운로드** 또는 **일단 계속 사용**을 고르세요. 나중에 **설정 → 업데이트 → 업데이트 확인**에서 다시 열 수 있습니다.
 3. 주차 후 다운로드가 끝나면 **업데이트 설치**를 누릅니다. Android에서 설치 권한을 요청하면 해당 앱의 권한을 확인하고 돌아와 **업데이트 설치**를 다시 누른 뒤 시스템 창에서 승인합니다.
 
-| 1.3.135에서 받은 알림 | Android 설치 확인 | 1.3.136 설치 후 |
+| 1.3.136에서 받은 알림 | Android 설치 확인 | 1.3.137 설치 후 |
 |:--:|:--:|:--:|
-| [<img src="docs/screenshots/ui136/startup-ko.png" width="226" alt="1.3.135에서 1.3.136로 업데이트하거나 일단 계속 사용하는 선택 화면">](docs/screenshots/ui136/startup-ko.png) | [<img src="docs/screenshots/ui136/install-ko.png" width="226" alt="다운로드한 SolarLess Navi 업데이트를 승인하는 Android 시스템 창">](docs/screenshots/ui136/install-ko.png) | [<img src="docs/screenshots/ui136/current-ko.png" width="226" alt="설치된 버전과 최신 버전이 모두 1.3.136인 업데이트 확인 창">](docs/screenshots/ui136/current-ko.png) |
+| [<img src="docs/screenshots/ui137/startup-ko.png" width="226" alt="1.3.136에서 1.3.137 버전으로 업데이트하거나 일단 계속 사용하는 선택 화면">](docs/screenshots/ui137/startup-ko.png) | [<img src="docs/screenshots/ui137/install-ko.png" width="226" alt="다운로드한 SolarLess Navi 업데이트를 승인하는 Android 시스템 창">](docs/screenshots/ui137/install-ko.png) | [<img src="docs/screenshots/ui137/current-ko.png" width="226" alt="설치된 버전과 최신 버전이 모두 1.3.137인 업데이트 확인 창">](docs/screenshots/ui137/current-ko.png) |
 
-Android 16 에뮬레이터에서 시작 알림을 열고 [다운로드와 서명 검증](docs/screenshots/ui136/downloaded-ko.png)을 거쳐 업데이트했습니다. 설치 후에도 최초 설치 시각과 한국어 설정이 유지됐고 설치한 APK의 해시가 GitHub 공개본과 일치했습니다. 1.3.136에서 다시 확인하자 최신 버전으로 표시됐습니다. [1.3.134에서 1.3.136으로 직접 업데이트](docs/screenshots/ui136/direct134.png)하는 과정도 확인했습니다.
+Android 16 에뮬레이터에서 1.3.136을 열자 새 버전 알림이 떴습니다. [다운로드와 서명 검증](docs/screenshots/ui137/downloaded-ko.png)을 거쳐 Android 설치 창에서 업데이트를 승인했습니다. 최초 설치 시각과 한국어 설정이 유지됐고, 설치된 APK의 해시가 GitHub 공개본과 일치했습니다. 설정에서 다시 확인하자 1.3.137이 최신 버전으로 표시됐습니다.
 
 [1.3.111 경로 주변 도로 자동 저장](docs/AUTO_ROADS_1.3.111.md) · [릴리스 노트](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/tag/app-v1.3.137) · [APK SHA-256](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.137/SHA256SUMS.txt) · [업데이트 정보](https://github.com/HyeokjaeKwon26/Solarless-Navi/releases/download/app-v1.3.137/update.json) · [서명과 업데이트 안내](docs/APP_UPDATES.md)
 
