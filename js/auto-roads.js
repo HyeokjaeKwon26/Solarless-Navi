@@ -535,7 +535,7 @@
             if(forward&&(job||active||timer||tx||sources[0]!==forward.src||state!=='covered'))return;
             let planArea=forward||plan(task.line,task.progress,task.clean?[]:sources,env.now(),task.compact,task.priority);
             if(!forward&&planArea&&!task.compact&&env.supplement)
-                planArea=env.supplement(planArea,task.line)||planArea;
+                planArea=env.supplement(planArea,task.line,task.hints)||planArea;
             if(!planArea){update('unavailable');return;}
             if(!forward)task.next=planArea.next;
             if(!planArea.need.length){
@@ -651,23 +651,26 @@
                     other:planArea.other?env.key(planArea.other):null});
             }catch{finish(null);}
         }
-        function select(line,progress=0){
+        function select(line,progress=0,hints=null){
             if(!line){stop(true);update('idle');return;}
-            if(task?.line===line)return;
+            if(task?.line===line){if(hints?.length)task.hints=hints;return;}
             // Refinement can recreate the exact geometry while a fetch runs.
             const old=task?.line;
-            if(old?.length===line.length&&old.every((p,i)=>p[0]===line[i][0]&&p[1]===line[i][1]))return;
+            if(old?.length===line.length&&old.every((p,i)=>p[0]===line[i][0]&&p[1]===line[i][1])){
+                if(hints?.length)task.hints=hints;
+                return;
+            }
             // If a previous reservation overflowed in a dense area, an immediate
             // change of route must not lose the low-volume retry.
             const compact=!!task?.compact;
             if(job&&!job.forward&&enabled&&env.allowed()){
                 const w=reuseWindow(job.area,job.end,line,progress,compact);
                 if(w){
-                    task={line,progress,next:w.next,compact};env.atlas?.select(line);
+                    task={line,progress,next:w.next,compact,hints};env.atlas?.select(line);
                     return;
                 }
             }
-            stop(true);task={line,progress,next:Infinity,compact};if(enabled)env.atlas?.select(line);
+            stop(true);task={line,progress,next:Infinity,compact,hints};if(enabled)env.atlas?.select(line);
             update('idle');schedule(3200);
         }
         let lastConsidered=-Infinity;

@@ -24,6 +24,33 @@ function makeGraph(i=0,kind='open'){
     const raw={geometry:{coordinates:line},duration:100};
     return {graph,line,raw};
 }
+test('packed reverse time never removes a legal path at the budget boundary',()=>{
+    for(const kind of ['open','reverse','turn','toll','conditional','private','gate']){
+        const {graph:g,line}=makeGraph(29,kind);
+        const a=line[0],b=line.at(-1),end=g.snap(b,undefined,true);
+        const opts={mode:'shade',includeEdgeIds:true,tollFree:true};
+        const routes=S.search(g,a,b,light,opts);
+        for(const {time} of routes){
+            const limit=time+.0001;
+            const bounds=S.turnBounds(g,end,limit,Date.now()+1000);
+            assert(bounds instanceof Float64Array);
+            const expected=S.search(g,a,b,light,{...opts,maxSeconds:limit});
+            assert.deepEqual(S.search(g,a,b,light,{...opts,maxSeconds:limit,roadBounds:bounds}),expected);
+        }
+        assert.equal(S.turnBounds(g,end,120,Date.now()-1),null);
+    }
+});
+test('partial last edge is reachable even when its far endpoint is not',()=>{
+    const {graph:g}=makeGraph();
+    const last=g.edges[2],prev=g.edges[1];
+    const t=last.seconds*.25;
+    const b=S.turnBounds(g,[{edge:last,t:.25}],t+.01,Date.now()+1000);
+    assert.equal(b[prev.id],t);
+    assert.equal(b[last.id],Infinity);
+    const repeat=S.turnBounds(g,[{edge:last,t:.75}],t+.01,Date.now()+1000);
+    assert.equal(repeat[prev.id],Infinity);
+    assert.equal(b[prev.id],t);
+});
 const light=e=>e.way===100?{direct:1,glare:.92}:{direct:.05,glare:0};
 test('1200 directed networks: 600 open and 600 restricted side streets, glare and shade',()=>{
     const locks=['reverse','turn','private','conditional','driveway','gate','toll'];

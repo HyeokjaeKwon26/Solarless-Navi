@@ -13,7 +13,8 @@ initSpa();
 const browser={};browser.window=browser;
 vm.runInNewContext(fs.readFileSync(path.join(js,'shadow-router.js'),'utf8'),browser);
 const similar=browser.ShadowRouter.areRoutesGeometricallySimilar;
-const frozen=previous(),old=previous('app-v1.3.122',['device-endpoints','moving-recovery']),live=modules(js);
+// --v136 compares identical origin/destination pairs and resident scenes.
+const frozen=previous(),old=previous(process.argv.includes('--v136')?'app-v1.3.136':'app-v1.3.122',['device-endpoints','moving-recovery']),live=modules(js);
 const {dc,dcPad,bos,bosPad}=samples(),used=new Set();
 const sets=[
     ['dc',dcPad,pairs(frozen,dc,200,1138,used),'f789b8d98677da133a60ef56411d34a87512cbdfd481975f5143a2fa56a6f220'],

@@ -7,7 +7,7 @@ const [dir,tiles]=process.argv.slice(2);
 if(!dir)throw Error('Supply a private directory of validation ZIPs');
 const baseline=name=>{
     const m={exports:{}};
-    const source=require('node:child_process').execFileSync('git',['show','app-v1.3.134:js/'+name+'.js'],{encoding:'utf8'});
+    const source=require('node:child_process').execFileSync('git',['show',(process.argv.includes('--v136')?'app-v1.3.136:js/':'app-v1.3.134:js/')+name+'.js'],{encoding:'utf8'});
     new Function('module',source)(m);
     return m.exports;
 };

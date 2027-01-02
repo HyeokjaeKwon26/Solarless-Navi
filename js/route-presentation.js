@@ -158,6 +158,10 @@
         const cap=(data.preferenceBudgetMinutes??5)*60;
         const candidates=(data.routes.all||[]).filter(r=>r.id!==base.id&&!r.traffic?.blocked&&
             (!data.comparisonIds||data.comparisonIds.includes(r.id))&&r.tradeoff?.extraDurationSec<=cap+.001);
+        if(candidates.some(r=>r.tradeoff.shadeGuard==='strong-glare'))
+            return prefix+(ko?'그늘 우회로에서 강한 역광이 더 길어집니다.':'A shadier detour adds strong glare.');
+        if(candidates.some(r=>r.tradeoff.shadeGuard==='timing'))
+            return prefix+(ko?'통과 시각에 따라 직사광이 더 길어질 수 있습니다.':'A delay could mean more direct sun.');
         const checks=candidates.map(r=>r.tradeoff?.shadeCheck).filter(Boolean);
         const uncertain=checks.find(c=>c.status==='uncertain');
         if(uncertain)return prefix+shadeCheckText(uncertain,language);

@@ -256,7 +256,9 @@
             // A reusable direction occupies a slot, not a search attempt.
             // When a higher-ranked arm fails, spend any remaining attempt
             // on another road instead of leaving the second slot empty.
-            if(choices.length>2&&deadEnd(g,p,r,seed))continue;
+            // A proven cul-de-sac cannot lead to the target even when it
+            // is the only fork. Preserve the two attempts for viable arms.
+            if(!seed.reserveM&&deadEnd(g,p,r,seed))continue;
             if(Date.now()>=r.deadline)return done('time-limit');
             attempts++;
             const plan=D.plan(g,seed.anchor,r.end,{

@@ -1181,30 +1181,53 @@
             !options.retainEdges&&!options.observation&&!Number.isFinite(options.searchDeadline)&&
             !(forecast&&weather.maxDni<80)&&Date.now()+110<options.solarDeadline;
         parameters.timeAlternatives=temporal&&probes.some(v=>v.sun.altitude>0&&v.sun.altitude<25);
-        const labels=S.search(scoped,start,end,score,parameters);
-        // The fastest route and original alternatives always have first claim
-        // on the deadline. A missing cache must never delay the next maneuver.
-        if(!options.solarScene&&!options.rasterShade)return labels;
+        const room=()=>options.solarDeadline-Date.now();
+        const foreground=streets&&!options.observation&&!options.retainEdges&&!Number.isFinite(options.searchDeadline);
+        // The accumulated time in SunPaths is the forward half of the bound.
+        // Do not spend recovery time on this optional, turn-aware reverse pass.
+        if(foreground&&(options.solarScene||options.rasterShade||!lower)&&room()>160){
+            const reverse=S.turnBounds?.(g,ends,parameters.maxSeconds,Date.now()+Math.min(16,room()*.06));
+            if(reverse){parameters.roadBounds=reverse;report.turnBound=true;}
+        }
+        let open;
+        const ordinary=()=>open??=(room()<=35?[]:S.search(scoped,start,end,score,parameters));
+        if(!options.solarScene&&!options.rasterShade)return ordinary();
         report.prior='skipped';
-        if(Date.now()+45>=options.solarDeadline||probes.every(v=>v.sun.altitude>=70))return labels;
+        if(room()<=45||probes.every(v=>v.sun.altitude>=70))return ordinary();
         report.forecast=forecast?'cached':'clear-sky';
-        if(forecast&&weather.maxDni<80){report.prior='overcast';return labels;}
+        if(forecast&&weather.maxDni<80){report.prior='overcast';return ordinary();}
         try{
             const probe=options.solarScene&&S.sceneProbe(options.solarScene,g.pack.bounds,date.getUTCMonth(),options.solarDeadline);
-            if(!probe&&!options.rasterShade){report.prior='no-overlap';return labels;}
-            if(Date.now()+35>=options.solarDeadline)return labels;
+            if(!probe&&!options.rasterShade){report.prior='no-overlap';return ordinary();}
+            if(room()<=35)return ordinary();
             const eye=options.eye>=1&&options.eye<=2.3?options.eye:1.5;
+            let rays=192;
             const estimate=(e,t,p)=>{
                 const {sun,light}=sky(t);
                 if(sun.altitude<=0||light.dni<80)return {};
                 const dni=forecast?Math.min(light.dni,weather.dni):light.dni;
-                const shaded=Math.max(shadow(p,sun),probe?.shade(p,sun,eye)||0,
-                    options.rasterShade?.(p,e.heading,sun,eye)||0);
+                const blocked=q=>Math.max(shadow(q,sun),probe?.shade(q,sun,eye)||0,
+                    options.rasterShade?.(q,e.heading,sun,eye)||0);
+                let shaded=blocked(p);
+                // Long unsplit roads can straddle a roof edge. Only sample
+                // extra points on full edges and within a fixed CPU allowance.
+                if(foreground&&e.length>=45&&rays>1&&room()>100&&
+                    p[0]===e.a[0]+(e.b[0]-e.a[0])*.5&&p[1]===e.a[1]+(e.b[1]-e.a[1])*.5){
+                    rays-=2;
+                    const dx=(e.b[0]-e.a[0])/3,dy=(e.b[1]-e.a[1])/3;
+                    shaded=(shaded+blocked([p[0]-dx,p[1]-dy])+blocked([p[0]+dx,p[1]+dy]))/3;
+                }
                 return {glare:physics.drivingGlare(e.heading,sun,forecast?{...light,dni}:light,shaded).glareRisk,
                     direct:Math.min(1,dni/600)*(1-shaded)};
             };
-            parameters.timeAlternatives=temporal&&Date.now()+110<options.solarDeadline;
-            const expanded=S.search(scoped,start,end,estimate,parameters);
+            // Run the resident scene before the open-sky fallback in the
+            // foreground. Keep the ordinary pass and its independent labels.
+            if(!foreground)ordinary();
+            const expanded=S.search(scoped,start,end,estimate,{...parameters,
+                timeAlternatives:temporal&&room()>110,
+                solarDeadline:foreground?options.solarDeadline-55:options.solarDeadline});
+            report.early=foreground&&expanded.length>0;
+            report.extraRays=192-rays;
             Object.assign(report,{prior:'evaluated',buildings:probe?.roofs||0,trees:probe?.trees||0,
                 terrain:probe?.terrain||0,raster:!!options.rasterShade});
             // A short peak does not imply low cumulative exposure. Reserve
@@ -1215,12 +1238,17 @@
                 const extreme=expanded.reduce((p,q)=>exposure(p)<=exposure(q)?p:q);
                 const dose=mode==='shade'?extreme:expanded.reduce((p,q)=>p.glare<=q.glare?p:q);
                 const easy=expanded.reduce((p,q)=>p.time+p.difficulty<=q.time+q.difficulty?p:q);
-                expanded.unshift(...new Set([expanded[0],dose,extreme,easy]));
+                const ordered=[expanded[0],dose,extreme,easy];
+                if(foreground){
+                    const streak=expanded.reduce((a,b)=>a.longest<=b.longest?a:b);
+                    ordered.splice(2,0,streak);
+                }
+                expanded.unshift(...new Set(ordered));
             }
-            return [...labels,...Array.from(new Set(expanded),l=>({...l,refined:true}))];
+            return [...ordinary(),...Array.from(new Set(expanded),l=>({...l,refined:true}))];
         }catch{
             report.prior='unavailable';
-            return labels;
+            return ordinary();
         }
     }
 
@@ -1557,17 +1585,23 @@
         const used=streets?new Set(fastest.ids):null;
         for (const l of labels) {
             if(!l.refined&&routes.length>=3)continue;
-            if(l.refined&&(Date.now()>=options.solarDeadline||priorIds.length>=2))break;
+            if(l.refined&&(Date.now()>=options.solarDeadline||routes.length>=5||
+                priorIds.length>=2&&!solarSearch.early))break;
             if (!l.edgeIds||keys.has(l.edgeIds.join(','))) continue;
             // Two new slots should not go to near-identical corridors. Count
             // overlap by seconds, not node count, so dense junctions don't win.
-            if(l.refined&&priorIds.some(ids=>l.edgeIds.reduce((n,id)=>n+(ids.has(id)?g.edges[id].seconds:0),0)>.94*l.time))continue;
+            if(l.refined&&priorIds.some(({ids,prior})=>{
+                if(l.edgeIds.reduce((n,id)=>n+(ids.has(id)?g.edges[id].seconds:0),0)<=.94*l.time)return false;
+                // A parallel block with a different roof line can still
+                // improve the exposure frontier. Final comparison is separate.
+                return !(l.direct+10<prior.direct||l.glare+5<prior.glare||l.longest+10<prior.longest);
+            }))continue;
             const route=check(l.edgeIds);
             if (!route||Math.abs(route.duration-l.time)>.001||route.duration<base.duration-.001||
                 route.duration>ceiling) continue;
             routes.push(route);keys.add(l.edgeIds.join(','));
             if(used)for(const id of l.edgeIds)used.add(id);
-            if(l.refined)priorIds.push(new Set(l.edgeIds));
+            if(l.refined)priorIds.push({ids:new Set(l.edgeIds),prior:l});
         }
         if(solarSearch.prior)solarSearch.additional=priorIds.length;
         if(used&&routes.length<5&&Date.now()+70<options.solarDeadline){

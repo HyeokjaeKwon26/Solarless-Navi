@@ -42,6 +42,52 @@
         }
         return times;
     }
+    // Incoming directed turns, packed once per immutable road snapshot. No
+    // position, forecast, user settings or trip weights survive a query.
+    const incomingCSR=new WeakMap();
+    function turnBounds(graph,ends,limit,deadline){
+        const edges=graph.edges,n=edges?.length;
+        if(!n||n>32000||!ends?.length||!(limit>0)||!Number.isFinite(deadline)||Date.now()>=deadline)return null;
+        let csr=incomingCSR.get(edges);
+        if(!csr){
+            const index=new Map(),offset=new Uint32Array(n+1),ids=new Uint32Array(n);
+            for(let i=0;i<n;i++){
+                if((i&255)===0&&Date.now()>=deadline||edges[i].id!==i)return null;
+                const v=edges[i].to;
+                if(!index.has(v))index.set(v,index.size);
+                offset[index.get(v)+1]++;
+            }
+            for(let i=1;i<=index.size;i++)offset[i]+=offset[i-1];
+            const cursor=offset.slice(0,index.size);
+            for(const e of edges)ids[cursor[index.get(e.to)]++]=e.id;
+            csr={index,offset,ids};
+            incomingCSR.set(edges,csr);
+        }
+        const {index,offset,ids}=csr,q=new Heap(),remain=new Float64Array(n).fill(Infinity);
+        let work=0;
+        // Costs start AFTER a directed edge. Seed with the partial final
+        // edge, not the full destination street. Omit via-way state, tolls
+        // and coverage to stay optimistic. Never use a bound as permission.
+        function relax(e,dt){
+            const k=index.get(e.from);
+            if(k===undefined)return;
+            for(let j=offset[k];j<offset[k+1];j++){
+                const p=edges[ids[j]];
+                if(dt>=remain[p.id]||!graph.permitted(p,e))continue;
+                const t=dt+(Math.abs((p.heading-e.heading+540)%360-180)>40?3:0);
+                if(t<=limit+1e-6&&t<remain[p.id]){
+                    remain[p.id]=t;q.push({id:p.id,cost:t});
+                }
+            }
+        }
+        for(const h of ends)relax(h.edge,h.edge.seconds*h.t);
+        while(q.items.length){
+            if((work++&63)===0&&Date.now()>=deadline)return null;
+            const {id,cost}=q.pop();
+            if(cost===remain[id]&&cost+edges[id].seconds<=limit+1e-6)relax(edges[id],cost+edges[id].seconds);
+        }
+        return Date.now()<deadline?remain:null;
+    }
     const strength=(l,mode,w)=>l.time+.8*l.difficulty+.4*l.sharedLight+(mode==='shade'?l.direct*1.7+l.glare*.32+l.longest*.18:(l.glare*2+l.longest*.7)*w/75);
     // A bucket is safe only if the caller quantizes its solar/forecast clock
     // the same way. Never share scores across queries, partial edges or lanes.
@@ -149,7 +195,8 @@
             return bucket.includes(l);
         }
         function visit(prev,e,a,b,goal,replay=false){
-            if(!ok(e)||b<a)return;
+            // A partial goal may be reachable even if driving beyond it isn't.
+            if(!goal&&roadBounds&&roadBounds[e.id]===Infinity||!ok(e)||b<a)return;
             const restriction=graph.advance?.(prev?.restriction,prev?.edge,e);
             if(restriction===false)return;
             const angle=prev?Math.abs((e.heading-prev.edge.heading+540)%360-180):0;
@@ -673,5 +720,5 @@
         return {reversed:bestDelta<-10,stable:worstDelta>0,worstDelta,bestDelta,overcast:a.overcast&&b.overcast,
             ...(queueDelta!=null?{queueDelta}:{}),...(cloudDelta!=null?{cloudDelta}:{})};
     }
-    return {search,windows,probes,verify,dominates,section,clearanceTest,obstacles,sensitivity,compare,signalShock,createAtlas,sceneProbe};
+    return {search,turnBounds,windows,probes,verify,dominates,section,clearanceTest,obstacles,sensitivity,compare,signalShock,createAtlas,sceneProbe};
 });

@@ -639,6 +639,11 @@
             if(route!==baseline&&root.JourneyUpgrades.complexity(baseline).weaves>ease.weaves)
                 details.push(t('급한 차로 변경 구간이 더 적음','Fewer short lane transitions'));
             if(route.raw?.device)details.push(t('저장된 도로망에서 기기가 계산한 경로','Calculated on this device from local roads'));
+            if(route.raw?.device&&!route.isNight){
+                if(route.raw.searchScene==='early')details.push(t('후보를 찾을 때부터 저장된 차폐 자료를 반영했습니다.','Saved shade data was used to find routes.'));
+                if(route.raw.searchScene==='limited')details.push(t('경로 탐색 시 차폐 자료가 제한적이었습니다.','Limited shade data during route search.'));
+                if(route.raw.searchScene==='cloudy')details.push(t('흐린 날씨로 일조 우회 탐색을 줄였습니다.','Reduced sun detour search under cloud cover.'));
+            }
             const clock=route.timeBreakdown;
             if(selectedEta.scenario){
                 const span=Math.round(selectedEta.scenario.low/60)+'–'+Math.round(selectedEta.scenario.high/60);

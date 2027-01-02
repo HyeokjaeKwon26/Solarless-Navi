@@ -95,6 +95,45 @@
         return options.sort((a,b) => Number(!!b.rejoin) - Number(!!a.rejoin) || rank(a) - rank(b));
     }
 
+    // A paired side exit and re-entry let us try a different block instead
+    // of two nearly identical via points. The offset is a search hint only.
+    // Reject detours that cannot fit even at 65 km/h on an urban street.
+    function wider(junction,extra){
+        const a=junction?.junction,b=junction?.rejoin?.junction;
+        if(!Array.isArray(a)||!Array.isArray(b)||a.length!==2||b.length!==2||!a.every(Number.isFinite)||!b.every(Number.isFinite)||!Number.isFinite(extra)||extra<45||!Number.isFinite(junction.direction)||
+            Math.abs(a[1])>74||Math.abs(a[0])>179)return null;
+        const d=roads.distance(a,b);
+        if(!(d>=280&&d<=1800))return null;
+        const r=junction.direction*Math.PI/180;
+        const width=Math.min(680,extra*5,d*.86);
+        if(width<320)return null;
+        const lat=(a[1]+b[1])/2+width*Math.cos(r)/111195;
+        const lng=(a[0]+b[0])/2+width*Math.sin(r)/(111195*Math.cos(lat*Math.PI/180));
+        if(!Number.isFinite(lng)||Math.abs(lng)>179||Math.abs(lat)>74||
+            roads.distance(a,[lng,lat])+roads.distance([lng,lat],b)>d+extra*18)return null;
+        return {...junction,lat,lng,urban:true,wide:true,rejoin:null,joinJunction:b};
+    }
+    // Pick only a small set of points on an already analysed alternative.
+    // The download layer independently checks the gap and the request cap.
+    function frontier(selected,choices,mode,extraSec){
+        if(!['shade','glareFree'].includes(mode)||selected?.isNight||!(extraSec>0)||
+            !Array.isArray(choices)||!selected?.analyzed?.segments?.some(s=>
+                s.sunAltitude>0&&s.irradiance?.dni>=120&&
+                (mode==='shade'?s.directSolarExposure>.1&&!s.confirmedShade:s.glareRisk>.45)))return [];
+        const base=selected;
+        const seconds=r=>Number(r?.passage?.durationSec||r?.durationSec);
+        const max=seconds(base)+Math.min(extraSec,seconds(base)*.35);
+        const hints=[];
+        for(const other of choices.slice(0,5)){
+            if(!other||other.id===selected.id||other.traffic?.blocked||!(seconds(other)>0&&seconds(other)<=max))continue;
+            const idx=indexRoute({geometry:{coordinates:other.analyzed?.coordinates}});
+            if(!idx||idx.total>12000)continue;
+            for(let i=1;i<16;i++)hints.push(pointAlong(idx,idx.total*i/16));
+            if(hints.length>=30)break;
+        }
+        return hints;
+    }
+
     // Independent of sunshine: look for doglegs or groups of signals.
     // The routing service must confirm the entire street-to-street connection.
     function urban(raw,controls=[],live=false,timedSteps=[]){
@@ -300,5 +339,5 @@
         }
         return result;
     }
-    return {select,junctions,followsJunction,urban,shortcuts};
+    return {select,junctions,followsJunction,urban,shortcuts,wider,frontier};
 });

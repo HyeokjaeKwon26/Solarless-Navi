@@ -6508,7 +6508,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const previous = navigationRouteProgress.coordinates;
         const coordinates = selectedRouteObj.analyzed.coordinates;
         if(!selectedRouteObj.offline&&currentEnd&&(!isFreeDriveMode||!isLiveDrive)){
-            RoadPack.auto?.select(coordinates);
+            const hints=!isLiveDrive&&!isBatterySaverActive&&!isPipMode&&routeData?.routes?.fastest===selectedRouteObj
+                ?window.SolarExploration?.frontier?.(selectedRouteObj,routeData.routes.all,currentMode,routeBudget*60):null;
+            RoadPack.auto?.select(coordinates,0,hints);
             if(isLiveNavActive&&isLiveDrive)RoadPack.guidance?.(currentStart,currentEnd);
         }
         const sameDrive = isLiveDrive && isLiveNavActive &&

@@ -429,7 +429,8 @@
     }
     const auto=root.AutoRoads?.create({
         atlas,localArea:(src,p,now)=>optionalAllowed()?districts?.home(src,p,now):null,
-        supplement:(area,line)=>districts?.supplement(area,atlas?.use(line)),
+        supplement:(area,line,hints)=>districts?.supplement(area,atlas?.use(line))||
+            (optionalAllowed()&&area.need.length<=12&&hints?.length?districts?.supplement(area,hints):null),
         storage:{getItem:k=>root.localStorage.getItem(k),setItem:(k,v)=>root.localStorage.setItem(k,v)},
         ready:init,now:()=>Date.now(),allowed:()=>typeof Worker==='function'&&canWarm()&&
             root.navigator?.onLine!==false&&!['slow-2g','2g'].includes(root.navigator?.connection?.effectiveType),

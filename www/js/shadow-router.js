@@ -1491,7 +1491,7 @@ window.ShadowRouter = (function () {
         if(tradeoff.frictionSec>0&&tradeoff.glareBurdenSaved+tradeoff.continuousGlareSecondsSaved<=tradeoff.frictionSec)return false;
         if(tradeoff.extraDurationSec>0&&tradeoff.timingGlare){
             const t=tradeoff.timingGlare;
-            if(t.overcast||t.reversed||t.worstDelta < -5)return false;
+            if(t.overcast||t.reversed||t.worstDelta < 0)return false;
         }
         return tradeoff.detourRatio <= MAX_ALTERNATIVE_DETOUR_RATIO &&
             // A small average gain must not buy a longer uninterrupted hazard.
@@ -1666,6 +1666,17 @@ window.ShadowRouter = (function () {
                 else if(Math.min(...pair.savings)<=0)return false;
             }
             const baseline=isMeaningfulShadeAlternative(t);
+            // A cooler detour should not introduce a long new stretch of
+            // strong forward glare. Keep it available for manual comparison.
+            if(t.extraDurationSec>0&&(t.continuousGlareSecondsSaved< -15||t.strongGlareSecondsSaved< -30)){
+                t.shadeGuard='strong-glare';
+                return false;
+            }
+            if(t.extraDurationSec>0&&t.timingShade&&!t.timingShade.overcast&&
+                t.timingShade.worstDelta<0&&t.sunlitTimeReductionSec>0){
+                t.shadeGuard='timing';
+                return false;
+            }
             if(t.frictionSec>0&&t.extraDurationSec>0&&Math.max(t.sunlitTimeReductionSec,margin??0)<=t.frictionSec)return false;
             if(!Number.isFinite(margin))return baseline;
             if(t.extraDurationSec>0&&(t.timingShade?.overcast||t.timingShade?.reversed||
@@ -2175,6 +2186,9 @@ window.ShadowRouter = (function () {
                         const routes=deviceRoutes(plan);
                         audit.deviceGenerated=plan.routes.length;
                         if(plan.solarSearch)audit.solarSearch=plan.solarSearch;
+                        for(const r of routes)r.searchScene=plan.solarSearch?.early?'early':
+                            plan.solarSearch?.prior==='overcast'?'cloudy':
+                            ['shade','glareFree'].includes(options.preferredRouteRole)&&!options.recovery?'limited':null;
                         if (plan.corridorRetry) audit.corridorRetry = plan.corridorRetry;
                         const checked=routes.length?await checkTraffic(routes):[];
                         const usable=checked.filter(r=>!r.traffic?.blocked&&
@@ -2421,6 +2435,16 @@ window.ShadowRouter = (function () {
             const viaBudget = liveProbe ? Math.min(1,streets.length+junctions.length,requestedBudget) :
                 directDistinct >= 3 && !solarExploration && !streets.length && requestedBudget <= 2 ? 0
                 : (Number.isFinite(requestedBudget) ? Math.min(4, Math.max(0, Math.floor(requestedBudget))) : 0);
+            // Keep the first local/nearby test. Use a spare slot to reach a
+            // parallel road only when we can verify both junctions. No extra
+            // requests, and no speculative leg during live rerouting.
+            if(solarExploration&&!liveProbe&&viaBudget>=2&&hotspots.length===1&&
+                offsets.length>=viaBudget&&directDistinct<3&&junctions[0]?.rejoin){
+                const wide=window.SolarExploration?.wider?.(junctions[0],options.detourLimit?.(projectedTime(fastestRaw)));
+                const last=offsets[viaBudget-1];
+                if(wide&&!last?.sunPath&&!last?.shortcut&&offsets.slice(0,viaBudget-1)
+                    .every(p=>calculateDistanceMeters(wide.lat,wide.lng,p.lat,p.lng)>200))offsets[viaBudget-1]=wide;
+            }
             if (viaBudget === 0) {
                 if (window.DebugLogger) window.DebugLogger.log('osrm-via-skipped', { reason: 'DIRECT_ALTERNATIVES_SUFFICIENT', directDistinct });
             }
@@ -2448,7 +2472,7 @@ window.ShadowRouter = (function () {
             if (window.DebugLogger) window.DebugLogger.log('osrm-via-end', { requested: viaUrls.slice(0, viaBudget).length, fulfilled: responses.filter(result => result.status === 'fulfilled').length });
             responses.forEach((res,responseIndex) => {
                 const hint=offsets[responseIndex];
-                const entry={kind:hint?.sunPath?'solar':hint?.shortcut?'shortcut':hint?.urban?'street':hint?.junction?'junction':'via',result:'unavailable'};
+                const entry={kind:hint?.wide?'wide':hint?.sunPath?'solar':hint?.shortcut?'shortcut':hint?.urban?'street':hint?.junction?'junction':'via',result:'unavailable'};
                 audit.results.push(entry);
                 if (res.status === 'fulfilled' && res.value && res.value.routes) {
                     audit.generated+=res.value.routes.length;
